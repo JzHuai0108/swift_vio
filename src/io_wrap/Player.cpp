@@ -17,7 +17,7 @@
 namespace swift_vio {
 Player::~Player() {}
 
-Player::Player(okvis::VioInterface *vioInterfacePtr,
+Player::Player(std::shared_ptr<okvis::VioInterface> vioInterfacePtr,
                const okvis::VioParameters &params)
     : mbFinished(false),
       vioInterface_(vioInterfacePtr),

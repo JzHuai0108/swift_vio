@@ -48,7 +48,7 @@ class Player {
 
   ~Player();
 
-  Player(okvis::VioInterface* vioInterfacePtr,
+  Player(std::shared_ptr<okvis::VioInterface> vioInterfacePtr,
          const okvis::VioParameters& param_reader);
 
   void Run();
@@ -71,7 +71,7 @@ class Player {
 
   /// @}
 
-  okvis::VioInterface* vioInterface_;  ///< The VioInterface.
+  std::shared_ptr<okvis::VioInterface> vioInterface_;  ///< The VioInterface.
   okvis::VioParameters
       vioParameters_;  ///< The parameters and settings. //huai: although
                        ///< cameraGeometry info is included but not used through

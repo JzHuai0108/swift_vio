@@ -51,7 +51,7 @@ Subscriber::~Subscriber() {
 }
 
 Subscriber::Subscriber(ros::NodeHandle& nh,
-                       okvis::VioInterface* vioInterfacePtr,
+                       std::shared_ptr<okvis::VioInterface> vioInterfacePtr,
                        const okvis::VioParametersReader& param_reader)
     : vioInterface_(vioInterfacePtr) {
   param_reader.getParameters(vioParameters_);

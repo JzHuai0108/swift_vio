@@ -42,11 +42,11 @@
  * @author Andreas Forster
  */
 
-#include <stdlib.h>
 #include <fstream>
 #include <functional>
 #include <iostream>
 #include <memory>
+#include <stdlib.h>
 
 #include <gflags/gflags.h>
 
@@ -63,24 +63,25 @@
 #include "rosbag/chunked_file.h"
 #include "rosbag/view.h"
 
+#include "VioSystemWrap.hpp"
 #include <io_wrap/CommonGflags.hpp>
 #include <io_wrap/Player.hpp>
 #include <io_wrap/RosParametersReader.hpp>
 #include <io_wrap/Subscriber.hpp>
 #include <loop_closure/LoopClosureDetectorParams.h>
 #include <swift_vio/VioFactoryMethods.hpp>
-#include "VioSystemWrap.hpp"
 
 DEFINE_bool(
     publish_via_ros, true,
     "If to publish via ros, rosnode will be created, and rostopics registers.");
 
 class RosbagIteratorChecker {
- public:
+public:
   RosbagIteratorChecker(
-      rosbag::View& view_imu,
-      const std::vector<std::shared_ptr<rosbag::View> >& view_cams_ptr)
-      : view_imu_(view_imu), view_cams_ptr_(view_cams_ptr), numCameras_(view_cams_ptr.size()) {}
+      rosbag::View &view_imu,
+      const std::vector<std::shared_ptr<rosbag::View>> &view_cams_ptr)
+      : view_imu_(view_imu), view_cams_ptr_(view_cams_ptr),
+        numCameras_(view_cams_ptr.size()) {}
 
   bool atImuEnd(rosbag::View::iterator view_imu_iterator) const {
     if (view_imu_iterator == view_imu_.end()) {
@@ -97,7 +98,8 @@ class RosbagIteratorChecker {
     }
   }
 
-  bool atImageEnd(const std::vector<rosbag::View::iterator>& view_cam_iterators) const {
+  bool atImageEnd(
+      const std::vector<rosbag::View::iterator> &view_cam_iterators) const {
     for (size_t i = 0; i < numCameras_; ++i) {
       if (view_cam_iterators[i] == view_cams_ptr_[i]->end()) {
         LOG(INFO) << "Finished images. Press any key to exit.";
@@ -113,9 +115,9 @@ class RosbagIteratorChecker {
     return false;
   }
 
- private:
-  rosbag::View& view_imu_;
-  std::vector<std::shared_ptr<rosbag::View> > view_cams_ptr_;
+private:
+  rosbag::View &view_imu_;
+  std::vector<std::shared_ptr<rosbag::View>> view_cams_ptr_;
   size_t numCameras_;
 };
 
@@ -134,10 +136,10 @@ void messageCenterSpinOnce() {
 }
 
 int main(int argc, char **argv) {
-  google::ParseCommandLineFlags(&argc, &argv, true);  // true to strip gflags
+  google::ParseCommandLineFlags(&argc, &argv, true); // true to strip gflags
   google::InitGoogleLogging(argv[0]);
   FLAGS_logtostderr = 1;
-  FLAGS_stderrthreshold = 0;  // INFO: 0, WARNING: 1, ERROR: 2, FATAL: 3
+  FLAGS_stderrthreshold = 0; // INFO: 0, WARNING: 1, ERROR: 2, FATAL: 3
   FLAGS_colorlogtostderr = 1;
 
   std::shared_ptr<ros::NodeHandle> nh;
@@ -162,9 +164,10 @@ int main(int argc, char **argv) {
   vio_parameters_reader.getParameters(parameters);
   swift_vio::setInputParameters(&parameters.input);
 
-  // Caution: Objects including shared_ptrs are destroyed in reverse order of construction,
-  // and an object shared by shared_ptr will be destroyed when no shared_ptr shares its ownership.
-  // Publisher is created before ThreadedKFVio as it depends on publisher in publisherLoop().
+  // Caution: Objects including shared_ptrs are destroyed in reverse order of
+  // construction, and an object shared by shared_ptr will be destroyed when no
+  // shared_ptr shares its ownership. Publisher is created before VioSystem as
+  // it depends on publisher in publisherLoop().
   std::shared_ptr<swift_vio::StreamPublisher> publisher;
   if (FLAGS_publish_via_ros) {
     publisher.reset(new swift_vio::Publisher(*nh));
@@ -180,11 +183,10 @@ int main(int argc, char **argv) {
   std::shared_ptr<okvis::Estimator> estimator = swift_vio::createBackend(
       parameters.optimization.algorithm, backendParams, mapPtr);
   std::shared_ptr<okvis::Frontend> frontend = swift_vio::createFrontend(
-      parameters.nCameraSystem.numCameras(),
-      parameters.frontendOptions,
+      parameters.nCameraSystem.numCameras(), parameters.frontendOptions,
       parameters.optimization.algorithm);
   std::shared_ptr<swift_vio::LoopClosureDetectorParams> lcParams(
-        new swift_vio::LoopClosureDetectorParams());
+      new swift_vio::LoopClosureDetectorParams());
   std::string lcdConfigFilename = FLAGS_lcd_params_yaml;
   if (lcdConfigFilename.empty()) {
     LOG(WARNING) << "Default parameters for loop closure will be used as no "
@@ -204,21 +206,20 @@ int main(int argc, char **argv) {
   }
   std::shared_ptr<swift_vio::LoopClosureMethod> loopClosureMethod =
       swift_vio::createLoopClosureMethod(lcParams);
-  okvis::ThreadedKFVio vioSystem(parameters, estimator, frontend,
-                                       loopClosureMethod);
+  std::shared_ptr<okvis::VioInterface> vioSystem(new okvis::ThreadedKFVio(
+      parameters, estimator, frontend, loopClosureMethod));
   swift_vio::VioSystemWrap::registerCallbacks(
-      FLAGS_output_dir, parameters, &vioSystem, publisher.get(),
-      &pgoPublisher);
+      FLAGS_output_dir, parameters, vioSystem, publisher.get(), &pgoPublisher);
 
-  vioSystem.setBlocking(true);
+  vioSystem->setBlocking(true);
 
   if (FLAGS_bagname.empty()) {
     // player to grab messages directly from files on a hard drive
-    swift_vio::Player player(&vioSystem, parameters);
+    swift_vio::Player player(vioSystem, parameters);
     player.RunBlocking();
     std::string filename = swift_vio::removeTrailingSlash(FLAGS_output_dir) +
                            "/feature_statistics.txt";
-    vioSystem.saveStatistics(filename);
+    vioSystem->saveStatistics(filename);
     return 0;
   }
 
@@ -241,7 +242,7 @@ int main(int argc, char **argv) {
   rosbag::View::iterator view_imu_iterator = view_imu.begin();
   LOG(INFO) << "No. IMU messages: " << view_imu.size();
 
-  std::vector<std::shared_ptr<rosbag::View> > view_cams_ptr;
+  std::vector<std::shared_ptr<rosbag::View>> view_cams_ptr;
   std::vector<rosbag::View::iterator> view_cam_iterators;
   std::vector<okvis::Time> times;
   okvis::Time latest(0);
@@ -259,13 +260,15 @@ int main(int argc, char **argv) {
         view_cam_iterators[i]->instantiate<sensor_msgs::Image>();
     times.push_back(
         okvis::Time(msg1->header.stamp.sec, msg1->header.stamp.nsec));
-    if (times.back() > latest) latest = times.back();
+    if (times.back() > latest)
+      latest = times.back();
     LOG(INFO) << "No. cam " << i
               << " messages: " << view_cams_ptr.back()->size();
   }
 
   for (size_t i = 0; i < numCameras; ++i) {
-    if ((latest - times[i]).toSec() > 0.01) view_cam_iterators[i]++;
+    if ((latest - times[i]).toSec() > 0.01)
+      view_cam_iterators[i]++;
   }
 
   int counter = 0;
@@ -273,7 +276,7 @@ int main(int argc, char **argv) {
   RosbagIteratorChecker endGuard(view_imu, view_cams_ptr);
   while (messageCenterOk()) {
     messageCenterSpinOnce();
-    vioSystem.display();
+    vioSystem->display();
 
     // check if at the end
     if (endGuard.atImuEnd(view_imu_iterator)) {
@@ -309,13 +312,14 @@ int main(int argc, char **argv) {
 
         // add the IMU measurement for (blocking) processing
         if (t_imu - start > deltaT)
-          vioSystem.addImuMeasurement(t_imu, acc, gyr);
+          vioSystem->addImuMeasurement(t_imu, acc, gyr);
 
         view_imu_iterator++;
       } while (view_imu_iterator != view_imu.end() && t_imu <= t);
 
       // add the image to the frontend for (blocking) processing
-      if (t - start > deltaT) vioSystem.addImage(t, i, filtered);
+      if (t - start > deltaT)
+        vioSystem->addImage(t, i, filtered);
       // The imu messages may end for the next image message in the NFrame.
       if (endGuard.atImuEnd(view_imu_iterator)) {
         return 0;

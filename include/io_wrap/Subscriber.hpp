@@ -87,7 +87,7 @@ class Subscriber {
    * @param vioInterfacePtr Pointer to the VioInterface.
    * @param param_reader  Parameter reader.
    */
-  Subscriber(ros::NodeHandle& nh, okvis::VioInterface* vioInterfacePtr,
+  Subscriber(ros::NodeHandle& nh, std::shared_ptr<okvis::VioInterface> vioInterfacePtr,
              const okvis::VioParametersReader& param_reader);
 
   /// @brief Set the node handle. This sets up the callbacks. This is called in
@@ -157,7 +157,7 @@ class Subscriber {
       cameraConfigReconfigureService_;  ///< dynamic reconfigure service.
 #endif
 
-  okvis::VioInterface* vioInterface_;  ///< The VioInterface.
+  std::shared_ptr<okvis::VioInterface> vioInterface_;  ///< The VioInterface.
   okvis::VioParameters
       vioParameters_;  ///< The parameters and settings. //huai: although
                        ///< cameraGeometry info is included but not used through
