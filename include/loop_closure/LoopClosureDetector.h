@@ -8,9 +8,15 @@
 
 /**
  * @file   LoopClosureDetector.cpp
- * @brief  Pipeline for detection and reporting of Loop Closures between frames
+ * @brief  Pipeline for detection and reporting of Loop Closures between frames.
  * @author Marcus Abate, Luca Carlone
+ * @author Jianzhu Huai
  */
+// TODO(jhuai): This loop closure method has a major drawback that keyframes
+// have to be processed sequentially (i.e., blocking = true) because the
+// odometry constraints between keyframes are weighed by variances computed from
+// their covariances from the estimator. This implies that the keyframes are
+// indexed sequentially in the database.
 
 #pragma once
 
