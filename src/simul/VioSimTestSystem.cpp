@@ -70,17 +70,18 @@ void VioSimTestSystem::createSensorSystem(const TestSetting &testSetting) {
     simul::CameraSystemCreator csc(testSetting.visionParams.cameraModelId,
                                    testSetting.visionParams.cameraOrientationId,
                                    testSetting.visionParams.projOptModelName,
-                                   testSetting.visionParams.extrinsicModelName,
                                    testSetting.visionParams.timeOffset,
                                    testSetting.visionParams.readoutTime);
-    csc.createNominalCameraSystem(swift_vio::cameras::DistortionNameToTypeId(testSetting.visionParams.distortionType),
-                                  &refCameraSystem_);
+    csc.createNominalCameraSystem(
+          &refCameraSystem_, swift_vio::cameras::DistortionNameToTypeId(testSetting.visionParams.distortionType),
+          testSetting.visionParams.extrinsicModelNames);
   } else {
     std::string cameraImuYaml =
         testSetting.simDataDir + "/camchain_imucam.yaml";
     refCameraSystem_ = loadCameraSystemYaml(cameraImuYaml);
-    refCameraSystem_->setProjectionOptMode(0, testSetting.visionParams.projOptModelName);
-    refCameraSystem_->setExtrinsicOptMode(0, testSetting.visionParams.extrinsicModelName);
+    int camId = 0;
+    refCameraSystem_->setProjectionOptMode(camId, testSetting.visionParams.projOptModelName);
+    refCameraSystem_->setExtrinsicOptMode(camId, testSetting.visionParams.extrinsicModelNames[camId]);
   }
 
   refImuParameters_.model_type = testSetting.imuParams.imuModel;
@@ -106,7 +107,7 @@ void VioSimTestSystem::createEstimator(const TestSetting &testSetting) {
   if (testSetting.visionParams.noisyInitialSensorParams) {
     initialCameraSystem_ = createNoisyCameraSystem(
         refCameraSystem_, refCameraNoiseParameters_,
-          testSetting.visionParams.extrinsicModelName);
+          testSetting.visionParams.extrinsicModelNames);
   } else {
     initialCameraSystem_ = refCameraSystem_->deepCopy();
   }
@@ -178,8 +179,9 @@ void VioSimTestSystem::createEstimator(const TestSetting &testSetting) {
 
   estimator_->addImu(initialImuParameters_);
   estimator_->addCameraSystem(*initialCameraSystem_);
-  estimator_->addCameraParameterStds(initialCameraNoiseParameters_);
-
+  for (size_t j = 0u; j < initialCameraSystem_->numCameras(); ++j) {
+    estimator_->addCameraParameterStds(initialCameraNoiseParameters_);
+  }
   estimatedCameraSystem_ = initialCameraSystem_->deepCopy();
 }
 
@@ -305,7 +307,9 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
         mf->setTimestamp(frameStamp);
         estimator_->getEstimatedCameraSystem(estimatedCameraSystem_);
         mf->resetCameraSystemAndFrames(*estimatedCameraSystem_);
-        mf->setTimestamp(0u, frameStamp);
+        for (size_t j = 0u; j < estimatedCameraSystem_->numCameras(); ++j) {
+          mf->setTimestamp(j, frameStamp);
+        }
 
         VLOG(1) << "Processing frame " << id << " of index " << frameCount;
 

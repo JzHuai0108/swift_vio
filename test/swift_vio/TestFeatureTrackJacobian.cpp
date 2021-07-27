@@ -131,7 +131,7 @@ public:
         noise_factor);
     simul::SimVisionParameters visionParams(
         true, true, cameraModelId, cameraOrientationId,
-        "RadialTangentialDistortion", "FXY_CXY", "P_CB", true, 0.02, 0.0,
+        "RadialTangentialDistortion", "FXY_CXY", {"P_CB"}, true, 0.02, 0.0,
         timeOffset, readoutTime, false, simul::LandmarkGridType::FourWalls,
         landmarkRadius);
     simul::SimEstimatorParameters estimatorParams(

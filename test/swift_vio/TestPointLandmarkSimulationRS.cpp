@@ -28,20 +28,22 @@ class PointLandmarkSimulationRSTest : public ::testing::Test {
     // create camera system
     simul::CameraSystemCreator csc(simul::SimCameraModelType::EUROC,
                                    simul::CameraOrientation::Forward,
-                                   "FXY_CXY", "P_CB", td, tr);
+                                   "FXY_CXY", td, tr);
     if (withDistortion) {
       okvis::ExtrinsicsEstimationParameters extrinsicsEstimationParameters;
       extrinsicsEstimationParameters.sigma_distortion =
           std::vector<double>{0.05, 0.01, 0.001, 0.001, 0.0001};
       csc.createNominalCameraSystem(
+          &cameraSystem,
           okvis::cameras::NCameraSystem::DistortionType::RadialTangential,
-          &cameraSystem);
+          {"P_CB"});
       cameraSystem = simul::createNoisyCameraSystem(
-          cameraSystem, extrinsicsEstimationParameters, "P_CB");
+          cameraSystem, extrinsicsEstimationParameters, {"P_CB"});
     } else {
       csc.createNominalCameraSystem(
+          &cameraSystem,
           okvis::cameras::NCameraSystem::DistortionType::RadialTangential,
-          &cameraSystem);
+          {"P_CB"});
     }
     cameraGeometry0 = cameraSystem->cameraGeometry(0);
 

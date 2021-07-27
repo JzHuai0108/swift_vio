@@ -66,14 +66,12 @@ TEST(EpipolarFactor, Jacobians) {
   simul::SimCameraModelType cameraModelId = simul::SimCameraModelType::EUROC;
   simul::CameraOrientation cameraOrientationId = simul::CameraOrientation::Forward;
   simul::CameraSystemCreator csc(cameraModelId, cameraOrientationId,
-                                 projOptModelName, extrinsicModelName, vio::gauss_rand(0, sigma_td),
-                                 0.0);
+                                 projOptModelName, vio::gauss_rand(0, sigma_td), 0.0);
 
   // reference camera system
   std::shared_ptr<okvis::cameras::NCameraSystem> cameraSystem0;
-  std::shared_ptr<okvis::cameras::CameraBase> cameraGeometry0 =
-      csc.createNominalCameraSystem(
-          okvis::cameras::NCameraSystem::DistortionType::RadialTangential, &cameraSystem0);
+  csc.createNominalCameraSystem(&cameraSystem0,  okvis::cameras::NCameraSystem::DistortionType::RadialTangential, {extrinsicModelName});
+  std::shared_ptr<okvis::cameras::CameraBase> cameraGeometry0 = cameraSystem0->cameraGeometryMutable(0);
 
   // create the camera visible landmarks, compute their observations in two
   // views

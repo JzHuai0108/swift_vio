@@ -35,8 +35,8 @@ enum class SimCameraModelType {
  * @param orientationId: forward, backward, left, right
  * @return T_BC
  */
-Eigen::Matrix<double, 4, 4> create_T_BC(CameraOrientation orientationId,
-                                        int /*camIdx*/);
+okvis::kinematics::Transformation create_T_BC(CameraOrientation orientationId,
+                                              int camIdx);
 
 /**
  * @brief createNoisyCameraSystem add noise to a reference camera system.
@@ -47,7 +47,8 @@ Eigen::Matrix<double, 4, 4> create_T_BC(CameraOrientation orientationId,
  */
 std::shared_ptr<okvis::cameras::NCameraSystem> createNoisyCameraSystem(
     std::shared_ptr<const okvis::cameras::NCameraSystem> cameraSystem,
-    const okvis::ExtrinsicsEstimationParameters &cameraNoiseParams, const std::string extrinsicModel);
+    const okvis::ExtrinsicsEstimationParameters &cameraNoiseParams,
+    const std::vector<std::string>& extrinsicModels);
 
 /**
  * @brief loadCameraSystemYaml
@@ -78,18 +79,24 @@ class CameraSystemCreator {
   CameraSystemCreator(SimCameraModelType cameraModelId,
                       CameraOrientation cameraOrientationId,
                       const std::string projIntrinsicRep,
-                      const std::string extrinsicRep, double td, double tr);
+                      double td, double tr);
 
-  std::shared_ptr<okvis::cameras::CameraBase> createNominalCameraSystem(
+  /**
+   * @brief createNominalCameraSystem
+   * @param cameraSystem
+   * @param distortionType
+   * @param extrinsicModels size should be no greater than 4.
+   * @return
+   */
+  void createNominalCameraSystem(
+      std::shared_ptr<okvis::cameras::NCameraSystem> *cameraSystem,
       okvis::cameras::NCameraSystem::DistortionType distortionType,
-      std::shared_ptr<okvis::cameras::NCameraSystem> *cameraSystem);
+      const std::vector<std::string>& extrinsicModels);
 
  private:
    std::shared_ptr<okvis::cameras::CameraBase> createCameraGeometry(
        SimCameraModelType cameraModelId,
        okvis::cameras::NCameraSystem::DistortionType distortionType);
-
-   static const int camIdx_ = 0;
 
    static const std::map<SimCameraModelType, CameraProjectionIntrinsics>
        cameraModels_;
@@ -109,7 +116,6 @@ class CameraSystemCreator {
    const SimCameraModelType cameraModelId_;
    const CameraOrientation cameraOrientationId_;
    const std::string projIntrinsicRep_;
-   const std::string extrinsicRep_;
    const double timeOffset_;
    const double readoutTime_;
 };

@@ -147,8 +147,8 @@ class SimulationFrontend {
 
   /**
    * @brief matchToFrame find the keypoint matches between two multiframes
-   * @param previousKeypointIndices the keypoint index for each landmark in each previous frame, -1 if not exist.
-   * @param currentKeypointIndices the keypoint index for each landmark in each current frame, -1 if not exist.
+   * @param previousKeypointIndices keypoint indices for landmarks in every previous frame, -1 if not exist.
+   * @param currentKeypointIndices keypoint indices for landmarks in every current frame, -1 if not exist.
    * @param prevFrameId
    * @param currFrameId
    * @param landmarkMatches the list of keypoint match between the two frames of one landmark

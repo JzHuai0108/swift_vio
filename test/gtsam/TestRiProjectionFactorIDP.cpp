@@ -30,14 +30,13 @@ class RiProjectionFactorIDPTest : public ::testing::Test {
     double td = 0.0;
     double tr = 0.0;
     simul::CameraSystemCreator csc(cameraModelId, cameraOrientationId,
-                                   projOptModelName, extrinsicModelName, td,
-                                   tr);
+                                   projOptModelName, td, tr);
     // reference camera system
     std::shared_ptr<okvis::cameras::NCameraSystem> cameraSystemRef;
-    std::shared_ptr<okvis::cameras::CameraBase> cameraGeometryRef =
-        csc.createNominalCameraSystem(
-            okvis::cameras::NCameraSystem::DistortionType::RadialTangential,
-            &cameraSystemRef);
+    csc.createNominalCameraSystem(
+            &cameraSystemRef, okvis::cameras::NCameraSystem::DistortionType::RadialTangential,
+            {extrinsicModelName});
+    std::shared_ptr<okvis::cameras::CameraBase> cameraGeometryRef = cameraSystemRef->cameraGeometryMutable(0);
 
     // camera extrinsics
     okvis::kinematics::Transformation T_BC = *cameraSystemRef->T_SC(0u);
