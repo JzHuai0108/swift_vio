@@ -428,18 +428,16 @@ swift_vio::MeasurementJacobianStatus MSCKF::measurementJacobianGeneric(
       cameraRig_.getDistortionType(camIdx);
   int projOptModelId = cameraRig_.getProjectionOptMode(camIdx);
   int extrinsicModelId = cameraRig_.getExtrinsicOptMode(camIdx);
-  int imuModelId = imuRig_.getModelId(0);
   swift_vio::MeasurementJacobianStatus status =
       swift_vio::MeasurementJacobianStatus::GeneralProjectionFailed;
-  switch (imuModelId) {
-    IMU_MODEL_CHAIN_CASE(Imu_BG_BA)
-    IMU_MODEL_CHAIN_CASE(Imu_BG_BA_TG_TS_TA)
-    IMU_MODEL_CHAIN_CASE(ScaledMisalignedImu)
+  switch (extrinsicModelId) {
+    EXTRINSIC_MODEL_CHAIN_CASE(ImuModel, swift_vio::Extrinsic_p_CB)
+    EXTRINSIC_MODEL_CHAIN_CASE(ImuModel, swift_vio::Extrinsic_p_BC_q_BC)
     default:
-      MODEL_DOES_NOT_EXIST_EXCEPTION
+      MODEL_DOES_NOT_APPLY_EXCEPTION
       break;
   }
-#undef IMU_MODEL_CHAIN_CASE
+
 #undef EXTRINSIC_MODEL_CHAIN_CASE
 #undef DISTORTION_MODEL_CHAIN_CASE
 #undef PROJECTION_INTRINSIC_MODEL_CHAIN_CASE

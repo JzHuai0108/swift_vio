@@ -16,8 +16,7 @@
 #include <swift_vio/ceres/ReprojectionErrorWithPap.hpp>
 
 namespace swift_vio {
-template <class CameraGeometry, class ProjectionIntrinsicModel,
-          class ExtrinsicModel, class PointLandmarkModel, class ImuModel>
+template <class CameraGeometry, class ProjectionIntrinsicModel, class ExtrinsicModel>
 swift_vio::MeasurementJacobianStatus
 HybridFilter::computeCameraObservationJacobians(
     const swift_vio::PointLandmark& pointLandmark,
@@ -72,8 +71,7 @@ HybridFilter::computeCameraObservationJacobians(
   switch (optimizationOptions_.cameraObservationModelId) {
     case swift_vio::cameras::kReprojectionErrorId: {
       typedef okvis::ceres::RsReprojectionError<
-          CameraGeometry, ProjectionIntrinsicModel, ExtrinsicModel,
-          PointLandmarkModel>
+          CameraGeometry, ProjectionIntrinsicModel, ExtrinsicModel>
           RsReprojectionErrorModel;
       std::shared_ptr<const okvis::ImuMeasurementDeque> imuMeasDequePtr =
           statesIter->second.imuReadingWindow;
@@ -163,9 +161,7 @@ HybridFilter::computeCameraObservationJacobians(
       break;
     }
     case swift_vio::cameras::kChordalDistanceId: {
-      typedef okvis::ceres::ChordalDistance<
-          CameraGeometry, ProjectionIntrinsicModel, ExtrinsicModel,
-          swift_vio::ParallaxAngleParameterization, ImuModel>
+      typedef okvis::ceres::ChordalDistance<CameraGeometry, ProjectionIntrinsicModel, ExtrinsicModel>
           CameraErrorModel;
       bool R_WCnmf = false;
       observationError.reset(new CameraErrorModel(
@@ -219,10 +215,9 @@ HybridFilter::computeCameraObservationJacobians(
                       Eigen::Matrix<double, krd, 9, Eigen::RowMajor>>>
           de_dSpeedAndBias_minimal(kPoseNumber);
 
-      Eigen::Matrix<double, krd, PointLandmarkModel::kGlobalDim,
-                    Eigen::RowMajor>
+      Eigen::Matrix<double, krd, 4, Eigen::RowMajor>
           de_dPoint;
-      Eigen::Matrix<double, krd, PointLandmarkModel::kLocalDim, Eigen::RowMajor>
+      Eigen::Matrix<double, krd, 3, Eigen::RowMajor>
           de_dPoint_minimal;
       Eigen::Matrix<double, krd, ExtrinsicModel::kGlobalDim, Eigen::RowMajor>
           de_dExtrinsic;
@@ -317,8 +312,7 @@ HybridFilter::computeCameraObservationJacobians(
     }
     case swift_vio::cameras::kReprojectionErrorWithPapId: {
         typedef okvis::ceres::ReprojectionErrorWithPap<
-            CameraGeometry, ProjectionIntrinsicModel, ExtrinsicModel,
-            swift_vio::ParallaxAngleParameterization, ImuModel>
+            CameraGeometry, ProjectionIntrinsicModel, ExtrinsicModel>
             CameraErrorModel;
         observationError.reset(new CameraErrorModel(
             argCameraGeometry, obs, obsCov, observationIndex, pointDataPtr));
@@ -371,10 +365,9 @@ HybridFilter::computeCameraObservationJacobians(
                         Eigen::Matrix<double, krd, 9, Eigen::RowMajor>>>
             de_dSpeedAndBias_minimal(kPoseNumber);
 
-        Eigen::Matrix<double, krd, PointLandmarkModel::kGlobalDim,
-                      Eigen::RowMajor>
+        Eigen::Matrix<double, krd, 4, Eigen::RowMajor>
             de_dPoint;
-        Eigen::Matrix<double, krd, PointLandmarkModel::kLocalDim, Eigen::RowMajor>
+        Eigen::Matrix<double, krd, 3, Eigen::RowMajor>
             de_dPoint_minimal;
         Eigen::Matrix<double, krd, ExtrinsicModel::kGlobalDim, Eigen::RowMajor>
             de_dExtrinsic;

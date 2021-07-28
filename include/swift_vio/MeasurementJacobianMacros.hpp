@@ -7,32 +7,10 @@
 #define PROJECTION_INTRINSIC_MODEL_CHAIN_CASE(                                \
     ImuModel, ExtrinsicModel, CameraGeometry, ProjectionIntrinsicModel)       \
   case ProjectionIntrinsicModel::kModelId:                                    \
-    switch (pointLandmarkOptions_.landmarkModelId) {                                               \
-      case okvis::ceres::HomogeneousPointLocalParameterization::kModelId:                 \
         status = computeCameraObservationJacobians<                           \
-            CameraGeometry, ProjectionIntrinsicModel, ExtrinsicModel,         \
-            okvis::ceres::HomogeneousPointLocalParameterization, ImuModel>(               \
+            CameraGeometry, ProjectionIntrinsicModel, ExtrinsicModel>(        \
             pointLandmark, baseCameraGeometry, obs, obsCov, observationIndex, \
             pointDataPtr, J_X, J_pfi, J_n, residual);                         \
-        break;                                                                \
-      case swift_vio::InverseDepthParameterization::kModelId:                     \
-        status = computeCameraObservationJacobians<                           \
-            CameraGeometry, ProjectionIntrinsicModel, ExtrinsicModel,         \
-            swift_vio::InverseDepthParameterization, ImuModel>(                   \
-            pointLandmark, baseCameraGeometry, obs, obsCov, observationIndex, \
-            pointDataPtr, J_X, J_pfi, J_n, residual);                         \
-        break;                                                                \
-      case swift_vio::ParallaxAngleParameterization::kModelId:                    \
-        status = computeCameraObservationJacobians<                           \
-            CameraGeometry, ProjectionIntrinsicModel, ExtrinsicModel,         \
-            swift_vio::ParallaxAngleParameterization, ImuModel>(                  \
-            pointLandmark, baseCameraGeometry, obs, obsCov, observationIndex, \
-            pointDataPtr, J_X, J_pfi, J_n, residual);                         \
-        break;                                                                \
-      default:                                                                \
-        MODEL_DOES_NOT_EXIST_EXCEPTION                                        \
-        break;                                                                \
-    }                                                                         \
     break;
 #endif
 
@@ -79,19 +57,6 @@
         MODEL_DOES_NOT_APPLY_EXCEPTION                                    \
         break;                                                            \
     }                                                                     \
-    break;
-#endif
-
-#ifndef IMU_MODEL_CHAIN_CASE
-#define IMU_MODEL_CHAIN_CASE(ImuModel)                          \
-  case ImuModel::kModelId:                                      \
-    switch (extrinsicModelId) {                                 \
-      EXTRINSIC_MODEL_CHAIN_CASE(ImuModel, swift_vio::Extrinsic_p_CB)      \
-      EXTRINSIC_MODEL_CHAIN_CASE(ImuModel, swift_vio::Extrinsic_p_BC_q_BC) \
-      default:                                                  \
-        MODEL_DOES_NOT_APPLY_EXCEPTION                          \
-        break;                                                  \
-    }                                                           \
     break;
 #endif
 

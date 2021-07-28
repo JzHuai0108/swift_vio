@@ -665,8 +665,7 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
       Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> *Ri,
       RetrieveObsSeqType seqType) const;
 
-  template <class CameraGeometry, class ProjectionIntrinsicModel,
-  class ExtrinsicModel, class PointLandmarkModel, class ImuModel>
+  template <class CameraGeometry, class ProjectionIntrinsicModel, class ExtrinsicModel>
   swift_vio::MeasurementJacobianStatus computeCameraObservationJacobians(
       const swift_vio::PointLandmark& pointLandmark,
       std::shared_ptr<const okvis::cameras::CameraBase> baseCameraGeometry,
