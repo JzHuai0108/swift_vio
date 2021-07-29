@@ -175,13 +175,13 @@ void IMUOdometryTrapezoidRule(
 
   Eigen::Vector3d v_WS = sb.head<3>();
   swift_vio::ImuErrorModel<double> imuModel(sb.tail<6>(), vTgTsTa);
-  Eigen::Matrix<double, 6, 1> linearizationPoint;
-  linearizationPoint << T_WS.r(), v_WS;
+  Eigen::Matrix<double, 6, 1> positionVelocityLin;
+  positionVelocityLin << T_WS.r(), v_WS;
   numUsedImuMeasurements = swift_vio::ImuOdometry::propagation(
       imuMeasurements, imuParams, T_WS, v_WS, imuModel,
       imuMeasurements.begin()->timeStamp, imuMeasurements.rbegin()->timeStamp,
       covariance, jacobian,
-      usePositionVelocityLin ? &linearizationPoint : nullptr);
+      usePositionVelocityLin ? &positionVelocityLin : nullptr);
   sb.head<3>() = v_WS;
   double timeElapsed = okvisTimer.stop();
 
@@ -211,7 +211,7 @@ void IMUOdometryTrapezoidRule(
   }
 }
 
-TEST(ImuOdometry, linearizationPointForPV) {
+TEST(ImuOdometry, positionVelocityLin) {
   srand((unsigned int)time(0));
   CovPropConfig cpc(false, true);
   bool zeroVarForImuExtraParams = true;

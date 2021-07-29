@@ -230,6 +230,24 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
       Eigen::Matrix<double, 2, 3>* J_pfi, Eigen::Vector2d* residual) const;
 
   /**
+   * @brief test measurementJacobian with auto diff on a ceres solver cost function.
+   * @param homogeneousPoint
+   * @param obs
+   * @param observationIndex
+   * @param pointDataPtr
+   * @param J_x
+   * @param J_pfi
+   * @param residual
+   * @return
+   */
+  bool measurementJacobianAutoDiff(
+      const Eigen::Vector4d &homogeneousPoint, const Eigen::Vector2d &obs,
+      size_t observationIndex,
+      std::shared_ptr<const swift_vio::PointSharedData> pointDataPtr,
+      Eigen::Matrix<double, 2, Eigen::Dynamic> *J_x,
+      Eigen::Matrix<double, 2, 3> *J_pfi, Eigen::Vector2d *residual) const;
+
+  /**
    * @brief slamFeatureJacobian, compute the residual and Jacobians for a SLAM
    * feature i observed in the current NFrame.
    * We assume that the landmark is well observed including its depth.

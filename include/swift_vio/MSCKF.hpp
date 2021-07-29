@@ -24,7 +24,7 @@
 
 namespace swift_vio {
 /**
- * @brief The MSCKF class implement the MSCKF with first estimate Jacobian technique.
+ * @brief The MSCKF with the first estimate Jacobian technique.
  * It does not include landmarks in the state vector but supports iterative EKF.
  */
 class MSCKF : public HybridFilter {

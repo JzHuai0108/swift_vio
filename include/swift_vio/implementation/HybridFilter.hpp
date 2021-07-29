@@ -78,7 +78,7 @@ HybridFilter::computeCameraObservationJacobians(
       CHECK_GT(imuMeasDequePtr->size(), 0u)
           << "The IMU measurement does not exist";
       std::shared_ptr<const Eigen::Matrix<double, 6, 1>> posVelFirstEstimate =
-          statesIter->second.linearizationPoint;
+          statesIter->second.positionVelocityLin;
       okvis::Time stateEpoch = statesIter->second.timestamp;
       double tdAtCreation = statesIter->second.tdAtCreation;
       double gravity = pointDataPtr->gravityNorm();
