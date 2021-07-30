@@ -7,6 +7,7 @@
 namespace swift_vio {
 class SerialKFVio final : public okvis::VioInterface {
 public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   SerialKFVio(const okvis::VioParameters& parameters);
 
   virtual ~SerialKFVio();

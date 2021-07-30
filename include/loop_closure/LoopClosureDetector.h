@@ -56,6 +56,8 @@ std::unique_ptr<T> make_unique(Args&&... args) {
 }
 
 struct LoopKeyframeMetadata {
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
   LoopKeyframeMetadata(size_t dbowId,
                        const okvis::kinematics::Transformation& vio_T_WB)
       : dbowId_(dbowId), vio_T_WB_(vio_T_WB) {}

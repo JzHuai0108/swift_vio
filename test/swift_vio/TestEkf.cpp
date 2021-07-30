@@ -18,6 +18,8 @@
 namespace swift_vio {
 class SimPoseFilter : public BaseFilter {
 public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
   SimPoseFilter()
       : poseParameterBlock(new okvis::ceres::PoseParameterBlock(
             okvis::kinematics::Transformation(), 1u, okvis::Time(0.0))) {}

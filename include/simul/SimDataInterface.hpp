@@ -16,6 +16,8 @@ okvis::ImuSensorReadings interpolate(const okvis::ImuSensorReadings &left,
 
 class SimDataInterface {
  protected:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
   bool addImageNoise_;                ///< Add noise to image observations
   static const double imageNoiseMag_; // pixel unit
 
@@ -132,6 +134,8 @@ public:
 
 class SimFromRealData : public SimDataInterface {
 public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
   SimFromRealData(const std::string& dataDir, const okvis::ImuParameters& imuParameters,
                   bool addImageNoise, bool addImuNoise);
 
@@ -169,7 +173,7 @@ private:
   std::shared_ptr<CircularSinusoidalTrajectory> trajectory_;
 
 public:
-
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   CurveData(SimulatedTrajectoryType trajectoryType,
             const okvis::ImuParameters &imuParameters, bool addImageNoise, bool addImuNoise);
 

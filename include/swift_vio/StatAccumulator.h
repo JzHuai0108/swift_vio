@@ -7,6 +7,8 @@
 namespace swift_vio {
 class StatAccumulator {
 public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
   StatAccumulator() : numSucceededRuns(0) {}
 
   void refreshBuffer(int expectedNumEntries);

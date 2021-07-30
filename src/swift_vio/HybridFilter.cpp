@@ -1473,8 +1473,6 @@ bool HybridFilter::measurementJacobian(
   if (status != okvis::cameras::CameraBase::ProjectionStatus::Successful) {
     return false;
   } else if (!optimizationOptions_.useMahalanobisGating) {
-    // some heuristics to defend outliers is used, e.g., ignore correspondences
-    // of too large discrepancy between prediction and measurement
     if (std::fabs((*residual)[0]) > optimizationOptions_.maxProjectionErrorTol ||
         std::fabs((*residual)[1]) > optimizationOptions_.maxProjectionErrorTol) {
       return false;

@@ -45,6 +45,8 @@ class LCDFixture :public ::testing::Test {
   const double tran_tol = 0.20;
 
  public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
   LCDFixture()
       : lcd_test_data_path_(FLAGS_test_data_path +
                             std::string("/ForLoopClosureDetector")),

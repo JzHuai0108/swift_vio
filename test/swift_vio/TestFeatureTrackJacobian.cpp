@@ -100,6 +100,8 @@ void checkNEES(const Eigen::Vector3d & /*nees*/) {}
 
 class EstimatorTest {
 public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
   EstimatorTest(std::string _projOptModelName, std::string _extrinsicModelName,
                 std::string _outputFile, double _timeOffset,
                 double _readoutTime, int _cameraObservationModelId = 0,

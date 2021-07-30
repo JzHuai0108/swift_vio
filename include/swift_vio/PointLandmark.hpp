@@ -108,8 +108,6 @@ public:
    }
  }
 
-
-
  int modelId() const {
    return modelId_;
  }
