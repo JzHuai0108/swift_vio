@@ -59,7 +59,7 @@ namespace swift_vio {
 // Constructor if a ceres map is already available.
 HybridFilter::HybridFilter(std::shared_ptr<okvis::ceres::Map> mapPtr)
     : okvis::Estimator(mapPtr),
-      triangulateTimer("3.1.1.1 triangulateAMapPoint", true),
+      triangulateTimer("3.1.1.1 triangulateMapPoint", true),
       computeHTimer("3.1.1 featureJacobian", true),
       updateLandmarksTimer("3.1.5 updateLandmarks", true),
       mTrackLengthAccumulator(100, 0u),
@@ -69,7 +69,7 @@ HybridFilter::HybridFilter(std::shared_ptr<okvis::ceres::Map> mapPtr)
 // The default constructor.
 HybridFilter::HybridFilter()
     : okvis::Estimator(),
-      triangulateTimer("3.1.1.1 triangulateAMapPoint", true),
+      triangulateTimer("3.1.1.1 triangulateMapPoint", true),
       computeHTimer("3.1.1 featureJacobian", true),
       updateLandmarksTimer("3.1.5 updateLandmarks", true),
       mTrackLengthAccumulator(100, 0u),
@@ -78,6 +78,21 @@ HybridFilter::HybridFilter()
 
 HybridFilter::~HybridFilter() {
   LOG(INFO) << "Destructing HybridFilter";
+}
+
+void HybridFilter::setPointLandmarkOptions(const swift_vio::PointLandmarkOptions& plOptions) {
+  pointLandmarkOptions_ = plOptions;
+  switch (pointLandmarkOptions_.landmarkModelId) {
+    case okvis::ceres::HomogeneousPointLocalParameterization::kModelId:
+      landmarkParamizationPtr_.reset(new okvis::ceres::HomogeneousPointLocalParameterization());
+      break;
+    case swift_vio::InverseDepthParameterization::kModelId:
+      landmarkParamizationPtr_.reset(new swift_vio::InverseDepthParameterization());
+      break;
+    case swift_vio::ParallaxAngleParameterization::kModelId:
+      landmarkParamizationPtr_.reset(new swift_vio::ParallaxAngleParameterization());
+      break;
+  }
 }
 
 void HybridFilter::addImuAugmentedStates(const okvis::Time stateTime,
@@ -1005,11 +1020,9 @@ void HybridFilter::changeAnchors(
       okvis::kinematics::Transformation T_WCj = T_WBj * T_BCj;
 
       uint64_t toFind = mapPoint.id;
-      Eigen::AlignedDeque<
-          okvis::ceres::HomogeneousPointParameterBlock>::iterator landmarkIter =
-          std::find_if(
-              orderedLandmarks_.begin(), orderedLandmarks_.end(),
-              [toFind](const okvis::ceres::HomogeneousPointParameterBlock &x) {
+      std::deque<PointLandmark>::iterator landmarkIter =
+          std::find_if(orderedLandmarks_.begin(), orderedLandmarks_.end(),
+              [toFind](const PointLandmark &x) {
                 return x.id() == toFind;
               });
       OKVIS_ASSERT_TRUE(Exception, landmarkIter != orderedLandmarks_.end(),
@@ -1132,14 +1145,12 @@ void HybridFilter::changeAnchors(
       // Jacobian relative to landmark parameters.
       size_t covPtId = std::distance(orderedLandmarks_.begin(), landmarkIter);
       vCovPtId.push_back(covPtId);
-      Eigen::Matrix<double, 4, 3> dhPoint_dparams;
-      dhPoint_dparams.setZero();
-      dhPoint_dparams(0, 0) = 1;
-      dhPoint_dparams(1, 1) = 1;
-      dhPoint_dparams(3, 2) = 1;
+
+      Eigen::Matrix<double, 4, 3, Eigen::RowMajor> dhp_dparams;
+      InverseDepthParameterization::plusJacobian(nullptr, dhp_dparams.data());
 
       reparamJacobian.block<3, 3>(0, numNavImuCamPoseStates + 3 * covPtId) =
-          dnewParams_drhoxpCj * mtpjLin.dp_dpoint() * dhPoint_dparams;
+          dnewParams_drhoxpCj * mtpjLin.dp_dpoint() * dhp_dparams;
       reparamJacobianList.push_back(reparamJacobian);
 
       mapPoint.anchorStateId = newAnchorFrameId;
@@ -1211,7 +1222,7 @@ bool HybridFilter::applyMarginalizationStrategy(okvis::MapPointVector& removedLa
 bool HybridFilter::removeLandmarkParameterBlock(uint64_t landmarkId) {
   auto idPos = std::find_if(
       orderedLandmarks_.begin(), orderedLandmarks_.end(),
-      [landmarkId](const okvis::ceres::HomogeneousPointParameterBlock &x) {
+      [landmarkId](const PointLandmark &x) {
         return x.id() == landmarkId;
       });
   bool miss = (idPos == orderedLandmarks_.end());
@@ -1226,7 +1237,7 @@ bool HybridFilter::removeLandmarkParameterBlock(uint64_t landmarkId) {
 bool HybridFilter::hasLandmarkParameterBlock(uint64_t landmarkId) const {
   auto idPos = std::find_if(
       orderedLandmarks_.begin(), orderedLandmarks_.end(),
-      [landmarkId](const okvis::ceres::HomogeneousPointParameterBlock &x) {
+      [landmarkId](const PointLandmark &x) {
         return x.id() == landmarkId;
       });
   return idPos != orderedLandmarks_.end();
@@ -1248,7 +1259,7 @@ void HybridFilter::decimateCovarianceForLandmarks(const std::vector<uint64_t>& t
     uint64_t toFind = *it;
     auto idPos = std::find_if(
         orderedLandmarks_.begin(), orderedLandmarks_.end(),
-        [toFind](const okvis::ceres::HomogeneousPointParameterBlock &x) {
+        [toFind](const PointLandmark &x) {
           return x.id() == toFind;
         });
     OKVIS_ASSERT_TRUE(Exception, idPos != orderedLandmarks_.end(),
@@ -1347,7 +1358,7 @@ void HybridFilter::updateSensorRigs() {
 }
 
 bool HybridFilter::measurementJacobian(
-    const Eigen::Vector4d& homogeneousPoint,
+    const PointLandmark& homogeneousPoint,
     const Eigen::Vector2d& obs,
     size_t observationIndex,
     std::shared_ptr<const swift_vio::PointSharedData> pointDataPtr,
@@ -1356,8 +1367,8 @@ bool HybridFilter::measurementJacobian(
   // compute Jacobians for a measurement in current image j of feature i \f$f_i\f$.
   // C_{t(i,j)} is the camera frame at the observation epoch t(i,j).
   // B_{t(i,j)} is the body frame at the observation epoch t(i,j).
-  // B_j is the body frame at the state epoch t_j associated with image j.
-  // C_{t(a)} is the camera frame k at the epoch t_a associated with the anchor Nframe.
+  // B_j is the body frame at the state epoch t_j associated with the NFrame of image j.
+  // B_a is the body frame at the state epoch t_a associated with the anchor NFrame.
 
   Eigen::Vector2d imagePoint;  // projected pixel coordinates of the point
                                // \f${z_u, z_v}\f$ in pixel units
@@ -1406,11 +1417,12 @@ bool HybridFilter::measurementJacobian(
   // state poses involved in the transformation chain from left to right.
   Eigen::AlignedVector<okvis::kinematics::Transformation> T_WBt_list{T_WBtj};
 
-  Eigen::Matrix<double, 4, 3> dhPoint_dparams; // dHomogeneousPoint_dParameters.
-  dhPoint_dparams.setZero();
+  Eigen::Matrix<double, 4, 3, Eigen::RowMajor> dhp_dparams;
+  homogeneousPoint.ComputeJacobian(dhp_dparams.data());
 
+  // TODO(jhuai): write measurementJacobian separately for HPP and AIDP.
   okvis::kinematics::Transformation T_CtjX; // X is W or \f$C_{t(a)}\f$.
-  Eigen::Vector4d homogeneousPointLin;
+  Eigen::Vector4d homogeneousPointLin = homogeneousPoint.getLinearizationPoint();
   if (pointLandmarkOptions_.landmarkModelId ==
       swift_vio::InverseDepthParameterization::kModelId) {
     size_t anchorCamIdx = pointDataPtr->anchorIds()[0].cameraIndex_;
@@ -1446,27 +1458,13 @@ bool HybridFilter::measurementJacobian(
     observationIndices.push_back(anchorObservationIndex);
     frameIndices.push_back(pointDataPtr->anchorIds()[0].frameId_);
     T_WBt_list.push_back(T_WBta);
-
-    // TODO(jhuai): Does hPoint need to be blurred?
-    homogeneousPointLin = (T_WBta_lin * T_BCa).inverse() * T_WCta * homogeneousPoint;
-    homogeneousPointLin /= homogeneousPointLin[2];
-
-    dhPoint_dparams(0, 0) = 1;
-    dhPoint_dparams(1, 1) = 1;
-    dhPoint_dparams(3, 2) = 1;
   } else {
     T_CtjX = (T_WBtj * T_BCj).inverse();
-
-    homogeneousPointLin = homogeneousPoint;
-
-    dhPoint_dparams(0, 0) = 1;
-    dhPoint_dparams(1, 1) = 1;
-    dhPoint_dparams(2, 2) = 1;
   }
 
   std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry =
       cameraRig_.getCameraGeometry(camIdx);
-  Eigen::Vector3d rhoxpCtj = (T_CtjX * homogeneousPoint).head<3>();
+  Eigen::Vector3d rhoxpCtj = (T_CtjX * homogeneousPoint.estimate()).head<3>();
   okvis::cameras::CameraBase::ProjectionStatus status = cameraGeometry->project(
       rhoxpCtj, &imagePoint, &dz_drhoxpCtj, &intrinsicsJacobian);
   *residual = obs - imagePoint;
@@ -1578,7 +1576,7 @@ bool HybridFilter::measurementJacobian(
         intrinsicsJacobian;
   }
   // Jacobian relative to landmark parameters.
-  (*J_pfi) = dz_drhoxpCtj * mtpjLin.dp_dpoint().topRows<3>() * dhPoint_dparams;
+  (*J_pfi) = dz_drhoxpCtj * mtpjLin.dp_dpoint().topRows<3>() * dhp_dparams;
   return true;
 }
 
@@ -1588,6 +1586,8 @@ bool HybridFilter::measurementJacobianAutoDiff(
     std::shared_ptr<const swift_vio::PointSharedData> /*pointDataPtr*/,
     Eigen::Matrix<double, 2, Eigen::Dynamic> */*J_x*/,
     Eigen::Matrix<double, 2, 3> */*J_pfi*/, Eigen::Vector2d */*residual*/) const {
+  // Refer to measurementJacobianGeneric to implement a costFunction for HPP and one for AIDP.
+  // Both cost functions may rely on PointSharedData and can be tested as in TestSmootherObservationJacobians.
   // create ceres solver cost function for the anchored inverse depth parameterization
   // compute Jacobians for the cost function with auto diff
   // assign residual and Jacobians
@@ -1605,7 +1605,7 @@ bool HybridFilter::featureJacobian(
 
   std::shared_ptr<swift_vio::PointSharedData> pointDataPtr(new swift_vio::PointSharedData());
   pointLandmark->setModelId(pointLandmarkOptions_.landmarkModelId);
-  swift_vio::TriangulationStatus status = triangulateAMapPoint(
+  swift_vio::TriangulationStatus status = triangulateMapPoint(
       mp, obsInPixel, *pointLandmark, imageNoiseStd,
       pointDataPtr.get(), orderedCulledFrameIds, optimizationOptions_.useEpipolarConstraint);
   if (!status.triangulationOk) {
@@ -1639,9 +1639,6 @@ bool HybridFilter::featureJacobian(
   vJ_pfi.reserve(numObservations);
   vri.reserve(numObservations);
 
-  Eigen::Vector4d homogeneousPoint =
-      Eigen::Map<Eigen::Vector4d>(pointLandmark->data(), 4);
-
   // containers of the above Jacobians for all observations of a mappoint
   Eigen::AlignedVector<Eigen::Matrix<double, 2, Eigen::Dynamic>> vJ_X;
   vJ_X.reserve(numObservations);
@@ -1655,7 +1652,7 @@ bool HybridFilter::featureJacobian(
     Eigen::Matrix<double, 2, 3> J_pfi;
     Eigen::Vector2d residual;
     bool validJacobian = measurementJacobian(
-        homogeneousPoint, obsInPixel[observationIndex],
+        *pointLandmark, obsInPixel[observationIndex],
         observationIndex, pointDataPtr, &J_x, &J_pfi, &residual);
     if (!validJacobian) {
         ++observationIter;
@@ -1716,7 +1713,7 @@ bool HybridFilter::featureJacobian(
 }
 
 bool HybridFilter::slamFeatureJacobian(const okvis::MapPoint &mp,
-                                       Eigen::Vector4d homoPointRep,
+                                       const PointLandmark &homoPointRep,
                                        Eigen::MatrixXd &H_x,
                                        Eigen::Matrix<double, -1, 1> &r_i,
                                        Eigen::MatrixXd &R_i,
@@ -1841,29 +1838,11 @@ bool HybridFilter::slamFeatureJacobian(const okvis::MapPoint &mp,
 
   if (pointLandmarkOptions_.landmarkModelId ==
       swift_vio::InverseDepthParameterization::kModelId) {
-    if (homoPointRep[2] < 1e-6) {
-      LOG(WARNING) << "Negative depth in anchor camera frame point: "
-                   << homoPointRep.transpose();
-      computeHTimer.stop();
-      return false;
-    }
-    //[\alpha = X/Z, \beta= Y/Z, 1, \rho=1/Z] in anchor camera frame.
-    homoPointRep /= homoPointRep[2];
-
     // skip the anchor frame observation.
     ++observationIter;
     imageNoiseIter += 2;
     ++observationIndex;
-  } else {
-    if (homoPointRep[3] < 1e-6) {
-      LOG(WARNING) << "Point at infinity in world frame: "
-                   << homoPointRep.transpose();
-      computeHTimer.stop();
-      return false;
-    }
-    homoPointRep /= homoPointRep[3];  //[X, Y, Z, 1] in world frame.
-  }
-
+  } // else pass
   size_t numObservations = pointDataPtr->numObservations();
   // compute Jacobians for all observations in the current frame.
   Eigen::AlignedVector<Eigen::Matrix<double, 2, Eigen::Dynamic>> vJ_X;
@@ -1874,7 +1853,6 @@ bool HybridFilter::slamFeatureJacobian(const okvis::MapPoint &mp,
   vri.reserve(numObservations);
 
   size_t numValidObs = 0u;
-
   for (; observationIndex < numObservations; ++observationIndex) {
     Eigen::Matrix<double, 2, Eigen::Dynamic> J_x(2, featureVariableDimen);
     Eigen::Matrix<double, 2, 3> J_pfi;
@@ -2430,20 +2408,22 @@ void HybridFilter::updateStates(
   size_t lkStart = startIndexOfClonedStatesFast() + kClonedStateMinimalDimen * statesMap_.size();
   size_t aStart = lkStart - 3;  // a dummy initialization.
   for (auto iter = orderedLandmarks_.begin(), iterEnd = orderedLandmarks_.end();
-       iter != iterEnd; ++iter, ++numberLandmarks) {
-    Eigen::Vector4d homogeneousPoint = iter->estimate();
+       iter != iterEnd; ++iter, ++numberLandmarks) {    
     aStart = lkStart + 3 * numberLandmarks;
-    homogeneousPoint[0] += deltaX[aStart];
-    homogeneousPoint[1] += deltaX[aStart + 1];
-    switch (pointLandmarkOptions_.landmarkModelId) {
-    case swift_vio::InverseDepthParameterization::kModelId:
-      homogeneousPoint[3] += deltaX[aStart + 2];
-      break;
-    default:
-      homogeneousPoint[2] += deltaX[aStart + 2];
-      break;
-    }
-    iter->setEstimate(homogeneousPoint);
+    iter->Plus(deltaX.data() + aStart);
+
+//    Eigen::Vector4d homogeneousPoint = iter->estimate();
+//    homogeneousPoint[0] += deltaX[aStart];
+//    homogeneousPoint[1] += deltaX[aStart + 1];
+//    switch (pointLandmarkOptions_.landmarkModelId) {
+//    case swift_vio::InverseDepthParameterization::kModelId:
+//      homogeneousPoint[3] += deltaX[aStart + 2];
+//      break;
+//    default:
+//      homogeneousPoint[2] += deltaX[aStart + 2];
+//      break;
+//    }
+//    iter->setEstimate(homogeneousPoint);
   }
   OKVIS_ASSERT_EQ_DBG(Exception, aStart + 3, (size_t)deltaX.rows(),
                       "deltaX size not equal to what's' expected.");
@@ -2585,15 +2565,14 @@ void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
     uint64_t hpbid = mapPoint.id;
     auto idPos = std::find_if(
         orderedLandmarks_.begin(), orderedLandmarks_.end(),
-        [hpbid](const okvis::ceres::HomogeneousPointParameterBlock &x) {
+        [hpbid](const PointLandmark &x) {
           return x.id() == hpbid;
         });
     OKVIS_ASSERT_TRUE(Exception, idPos != orderedLandmarks_.end(),
                       "The tracked landmark " << hpbid << " is not in the state vector.");
     size_t covPtId = std::distance(orderedLandmarks_.begin(), idPos);
-    Eigen::Vector4d homoPointRep = idPos->estimate();
 
-    bool isValidJacobian = slamFeatureJacobian(mapPoint, homoPointRep, H_x, r_i, R_i, subH_f);
+    bool isValidJacobian = slamFeatureJacobian(mapPoint, *idPos, H_x, r_i, R_i, subH_f);
     if (!isValidJacobian) {
       mapPoint.setMeasurementFate(
           FeatureTrackStatus::kComputingJacobiansFailed);
@@ -2690,7 +2669,7 @@ void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
       uint64_t toFind = it->first;
       auto landmarkIter = std::find_if(
           orderedLandmarks_.begin(), orderedLandmarks_.end(),
-          [toFind](const okvis::ceres::HomogeneousPointParameterBlock &x) {
+          [toFind](const PointLandmark &x) {
             return x.id() == toFind;
           });
       if (it->second.anchorStateId == 0u) {
@@ -2743,7 +2722,7 @@ void HybridFilter::initializeLandmarksInFilter() {
 
   int capacity = pointLandmarkOptions_.maxInStateLandmarks - (int)(orderedLandmarks_.size());
   int numQualified = 0;
-  Eigen::AlignedVector<okvis::ceres::HomogeneousPointParameterBlock> landmarksToAdd;
+  std::vector<PointLandmark> landmarksToAdd;
   landmarksToAdd.reserve(16);
   for (okvis::PointMap::iterator pit = landmarksMap_.begin();
        pit != landmarksMap_.end(); ++pit) {
@@ -2794,7 +2773,7 @@ void HybridFilter::initializeLandmarksInFilter() {
       pit->second.status.inState = true;
       pit->second.setMeasurementFate(FeatureTrackStatus::kSuccessful);
       ++numQualified;
-      landmarksToAdd.emplace_back(homogeneousPoint, pit->first);
+      landmarksToAdd.emplace_back(pit->first, homogeneousPoint, pointLandmarkOptions_.landmarkModelId, landmarkParamizationPtr_.get());
 
       vz_1.push_back(Q1.transpose() * r_i);
       vz_o.push_back(z_o);
@@ -2861,29 +2840,32 @@ void HybridFilter::initializeLandmarksInFilter() {
     updateCovarianceTimer.stop();
 
     Eigen::Matrix<double, Eigen::Dynamic, 1> deltaLandmarks = invH_2 * z_1;
-    // TODO(jhuai): use polymorphism for variables.
-    switch (pointLandmarkOptions_.landmarkModelId) {
-      case swift_vio::InverseDepthParameterization::kModelId:
-        for (size_t j = 0u; j < nNewFeatures; ++j) {
-          Eigen::Vector4d ab1rho = landmarksToAdd[j].estimate();
-          ab1rho[0] += deltaLandmarks[j * 3];
-          ab1rho[1] += deltaLandmarks[j * 3 + 1];
-          ab1rho[3] += deltaLandmarks[j * 3 + 2];
-          landmarksToAdd[j].setEstimate(ab1rho);
-        }
-        break;
-      case okvis::ceres::HomogeneousPointLocalParameterization::kModelId:
-        for (size_t j = 0u; j < nNewFeatures; ++j) {
-            Eigen::Vector4d pointW = landmarksToAdd[j].estimate();
-            pointW[0] += deltaLandmarks[j * 3];
-            pointW[1] += deltaLandmarks[j * 3 + 1];
-            pointW[2] += deltaLandmarks[j * 3 + 2];
-            landmarksToAdd[j].setEstimate(pointW);
-        }
-        break;
-      default:
-        break;
+    for (size_t j = 0u; j < nNewFeatures; ++j) {
+        landmarksToAdd[j].Plus(deltaLandmarks.data() + j * 3);
     }
+
+//    switch (pointLandmarkOptions_.landmarkModelId) {
+//      case swift_vio::InverseDepthParameterization::kModelId:
+//        for (size_t j = 0u; j < nNewFeatures; ++j) {
+//          Eigen::Vector4d ab1rho = landmarksToAdd[j].estimate();
+//          ab1rho[0] += deltaLandmarks[j * 3];
+//          ab1rho[1] += deltaLandmarks[j * 3 + 1];
+//          ab1rho[3] += deltaLandmarks[j * 3 + 2];
+//          landmarksToAdd[j].setEstimate(ab1rho);
+//        }
+//        break;
+//      case okvis::ceres::HomogeneousPointLocalParameterization::kModelId:
+//        for (size_t j = 0u; j < nNewFeatures; ++j) {
+//            Eigen::Vector4d pointW = landmarksToAdd[j].estimate();
+//            pointW[0] += deltaLandmarks[j * 3];
+//            pointW[1] += deltaLandmarks[j * 3 + 1];
+//            pointW[2] += deltaLandmarks[j * 3 + 2];
+//            landmarksToAdd[j].setEstimate(pointW);
+//        }
+//        break;
+//      default:
+//        break;
+//    }
 
     orderedLandmarks_.insert(orderedLandmarks_.end(), landmarksToAdd.begin(),
                        landmarksToAdd.end());
@@ -3076,7 +3058,7 @@ void HybridFilter::propagatePoseAndVelocityForMapPoint(
   pointDataPtr->computePoseAndVelocityAtObservation();
 }
 
-swift_vio::TriangulationStatus HybridFilter::triangulateAMapPoint(
+swift_vio::TriangulationStatus HybridFilter::triangulateMapPoint(
     const okvis::MapPoint& mp,
     std::vector<Eigen::Vector2d, Eigen::aligned_allocator<Eigen::Vector2d>>&
         obsInPixel,

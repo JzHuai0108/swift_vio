@@ -302,7 +302,7 @@ bool MSCKF::featureJacobianGeneric(
 
   std::shared_ptr<swift_vio::PointSharedData> pointDataPtr(new swift_vio::PointSharedData());
   pointLandmark->setModelId(pointLandmarkOptions_.landmarkModelId);
-  swift_vio::TriangulationStatus status = triangulateAMapPoint(
+  swift_vio::TriangulationStatus status = triangulateMapPoint(
       mp, obsInPixel, *pointLandmark, vRi,
       pointDataPtr.get(), orderedCulledFrameIds, optimizationOptions_.useEpipolarConstraint);
   if (!status.triangulationOk) {
@@ -606,7 +606,7 @@ void MSCKF::optimize(size_t /*numIter*/, size_t /*numThreads*/, bool verbose) {
       swift_vio::PointLandmark pointLandmark(okvis::ceres::HomogeneousPointLocalParameterization::kModelId);
       swift_vio::PointSharedData psd;
       swift_vio::TriangulationStatus status =
-          triangulateAMapPoint(it->second, obsInPixel, pointLandmark, vRi,
+          triangulateMapPoint(it->second, obsInPixel, pointLandmark, vRi,
                                &psd, nullptr, false);
       if (status.triangulationOk) {
         it->second.quality = 1.0;

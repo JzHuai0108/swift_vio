@@ -121,6 +121,8 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
   }
   ///@}
 
+  void setPointLandmarkOptions(const swift_vio::PointLandmarkOptions& plOptions) final;
+
   uint64_t mergeTwoLandmarks(uint64_t lmIdA, uint64_t lmIdB) override;
 
   /**
@@ -165,7 +167,7 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
   void propagatePoseAndVelocityForMapPoint(swift_vio::PointSharedData* pointDataPtr) const;
 
   /**
-   * @brief triangulateAMapPoint initialize a landmark with proper
+   * @brief triangulateMapPoint initialize a landmark with proper
    * parameterization. If not PAP, then it does not support rays which arise
    * from static mode, pure rotation, or points at infinity. Assume the same
    * camera model for all observations, and rolling shutter effect is not
@@ -192,7 +194,7 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
    * function due to bad back projection.
    * @return true if triangulation successful
    */
-  swift_vio::TriangulationStatus triangulateAMapPoint(
+  swift_vio::TriangulationStatus triangulateMapPoint(
       const okvis::MapPoint &mp,
       std::vector<Eigen::Vector2d, Eigen::aligned_allocator<Eigen::Vector2d>>
           &obsInPixel,
@@ -223,7 +225,7 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
    * @return true if Jacobians are computed successfully.
    */
   bool measurementJacobian(
-      const Eigen::Vector4d& homogeneousPoint,
+      const PointLandmark& homogeneousPoint,
       const Eigen::Vector2d& obs, size_t observationIndex,
       std::shared_ptr<const swift_vio::PointSharedData> pointDataPtr,
       Eigen::Matrix<double, 2, Eigen::Dynamic>* J_x,
@@ -262,7 +264,7 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
    * @return true if succeeded in computing the residual and Jacobians.
    */
   bool slamFeatureJacobian(const okvis::MapPoint &mp,
-                           Eigen::Vector4d homoPointRep,
+                           const PointLandmark &homoPointRep,
                            Eigen::MatrixXd &H_x,
                            Eigen::Matrix<double, -1, 1> &r_i,
                            Eigen::MatrixXd &R_i,
@@ -712,6 +714,8 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
   // see Sun 2017 Robust stereo appendix D
   size_t minCulledFrames_;
 
+  std::shared_ptr<okvis::ceres::LocalParamizationAdditionalInterfaces> landmarkParamizationPtr_;
+
 private:
   bool hasLandmarkParameterBlock(uint64_t landmarkId) const;
 
@@ -720,7 +724,8 @@ private:
   void decimateCovarianceForLandmarks(const std::vector<uint64_t>& toRemoveLmIds);
 
   // landmark parameters estimated by the filter, ordered according to the covariance matrix.
-  Eigen::AlignedDeque<okvis::ceres::HomogeneousPointParameterBlock> orderedLandmarks_;
+  std::deque<PointLandmark> orderedLandmarks_;
+
 };
 
 /**

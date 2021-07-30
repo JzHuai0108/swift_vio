@@ -234,7 +234,7 @@ void TFVIO::optimize(size_t /*numIter*/, size_t /*numThreads*/, bool verbose) {
       swift_vio::PointLandmark pointLandmark(okvis::ceres::HomogeneousPointLocalParameterization::kModelId);
       swift_vio::PointSharedData psd;
       swift_vio::TriangulationStatus status =
-          triangulateAMapPoint(it->second, obsInPixel, pointLandmark, vRi,
+          triangulateMapPoint(it->second, obsInPixel, pointLandmark, vRi,
                                &psd, nullptr, false);
       if (status.triangulationOk) {
         it->second.quality = 1.0;

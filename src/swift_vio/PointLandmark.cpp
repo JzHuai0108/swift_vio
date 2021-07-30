@@ -67,8 +67,6 @@ void decideAnchors(const std::vector<std::pair<uint64_t, size_t>>& frameIds,
   }
 }
 
-PointLandmark::PointLandmark(int modelId) : modelId_(modelId) {
-}
 
 TriangulationStatus PointLandmark::initialize(
     const std::vector<

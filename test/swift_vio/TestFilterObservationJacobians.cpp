@@ -252,7 +252,7 @@ void CameraMeasurementJacobianTest::initialize() {
     int keypointIndex = 0;
     estimator_.addStates(mf, imuSegment, true);
     if (k < numObservations) {
-      // triangulateAMapPoint will set anchor id as the last frame observing the point.
+      // triangulateMapPoint will set anchor id as the last frame observing the point.
       if (distortionId_ == okvis::cameras::NCameraSystem::DistortionType::FOV) {
         estimator_.addObservation<
             okvis::cameras::PinholeCamera<okvis::cameras::FovDistortion>>(
@@ -289,7 +289,7 @@ void CameraMeasurementJacobianTest::computeAndCheckJacobians() const {
   size_t numLandmarks = estimator_.getLandmarks(landmarkMap);
   EXPECT_EQ(numLandmarks, 1u);
   const okvis::MapPoint& mp = landmarkMap.begin()->second;
-  estimator_.triangulateAMapPoint(mp, obsInPixel, pointLandmark, vRi,
+  estimator_.triangulateMapPoint(mp, obsInPixel, pointLandmark, vRi,
                                   pointDataPtr.get(), nullptr, false);
 
   Eigen::Vector4d homogeneousPoint = Eigen::Map<Eigen::Vector4d>(pointLandmark.data(), 4);
