@@ -38,246 +38,246 @@ MSCKF::MSCKF() {}
 
 MSCKF::~MSCKF() {}
 
-bool MSCKF::measurementJacobianAIDPMono(
-    const Eigen::Vector4d& ab1rho,
-    const Eigen::Vector2d& obs,
-    size_t observationIndex,
-    std::shared_ptr<const swift_vio::PointSharedData> pointDataPtr,
-    Eigen::Matrix<double, 2, Eigen::Dynamic>* J_x,
-    Eigen::Matrix<double, 2, 3>* J_pfi, Eigen::Vector2d* residual) const {
-  // compute Jacobians for a measurement in current image j of feature i \f$f_i\f$.
-  // C_{t(i,j)} is the camera frame at the observation epoch t(i,j).
-  // B_{t(i,j)} is the body frame at the observation epoch t(i,j).
-  // B_j is the body frame at the state epoch t_j associated with image j.
-  // B_{t(i,a)} is the body frame at the epoch of observation in the anchor frame.
+//bool MSCKF::measurementJacobianAIDPMono(
+//    const Eigen::Vector4d& ab1rho,
+//    const Eigen::Vector2d& obs,
+//    size_t observationIndex,
+//    std::shared_ptr<const swift_vio::PointSharedData> pointDataPtr,
+//    Eigen::Matrix<double, 2, Eigen::Dynamic>* J_x,
+//    Eigen::Matrix<double, 2, 3>* J_pfi, Eigen::Vector2d* residual) const {
+//  // compute Jacobians for a measurement in current image j of feature i \f$f_i\f$.
+//  // C_{t(i,j)} is the camera frame at the observation epoch t(i,j).
+//  // B_{t(i,j)} is the body frame at the observation epoch t(i,j).
+//  // B_j is the body frame at the state epoch t_j associated with image j.
+//  // B_{t(i,a)} is the body frame at the epoch of observation in the anchor frame.
 
-  Eigen::Vector2d imagePoint;  // projected pixel coordinates of the point
-                               // \f${z_u, z_v}\f$ in pixel units
-  Eigen::Matrix2Xd
-      intrinsicsJacobian;  // \f$\frac{\partial [z_u, z_v]^T}{\partial(intrinsics)}\f$
-  Eigen::Matrix<double, 2, 3>
-      dz_drhoxpCtj;  // \f$\frac{\partial [z_u, z_v]^T}{\partial
-                       // p_i^{C_{t(i,j)}}\f$
+//  Eigen::Vector2d imagePoint;  // projected pixel coordinates of the point
+//                               // \f${z_u, z_v}\f$ in pixel units
+//  Eigen::Matrix2Xd
+//      intrinsicsJacobian;  // \f$\frac{\partial [z_u, z_v]^T}{\partial(intrinsics)}\f$
+//  Eigen::Matrix<double, 2, 3>
+//      dz_drhoxpCtj;  // \f$\frac{\partial [z_u, z_v]^T}{\partial
+//                       // p_i^{C_{t(i,j)}}\f$
 
-  Eigen::Matrix<double, 2, kClonedStateMinimalDimen>
-      J_XBj;  // $\frac{\partial [z_u, z_v]^T}{delta\p_{B_j}^G, \delta\alpha
-              // (of q_{B_j}^G), \delta v_{B_j}^G$
-  Eigen::Matrix<double, 3, kClonedStateMinimalDimen>
-      factorJ_XBj;  // the second factor of J_XBj, see Michael Andrew Shelley
-                    // Master thesis sec 6.5, p.55 eq 6.66
-  Eigen::Matrix<double, 3, kClonedStateMinimalDimen> factorJ_XBa;
-  Eigen::Vector2d J_td;
-  Eigen::Vector2d J_tr;
-  // $\frac{\partial [z_u, z_v]^T}{\partial (delta\p_{B_a}^G \alpha of q_{B_a}^G, \delta v_{B_a}^G)}$
-  Eigen::Matrix<double, 2, kClonedStateMinimalDimen> J_XBa;
+//  Eigen::Matrix<double, 2, kClonedStateMinimalDimen>
+//      J_XBj;  // $\frac{\partial [z_u, z_v]^T}{delta\p_{B_j}^G, \delta\alpha
+//              // (of q_{B_j}^G), \delta v_{B_j}^G$
+//  Eigen::Matrix<double, 3, kClonedStateMinimalDimen>
+//      factorJ_XBj;  // the second factor of J_XBj, see Michael Andrew Shelley
+//                    // Master thesis sec 6.5, p.55 eq 6.66
+//  Eigen::Matrix<double, 3, kClonedStateMinimalDimen> factorJ_XBa;
+//  Eigen::Vector2d J_td;
+//  Eigen::Vector2d J_tr;
+//  // $\frac{\partial [z_u, z_v]^T}{\partial (delta\p_{B_a}^G \alpha of q_{B_a}^G, \delta v_{B_a}^G)}$
+//  Eigen::Matrix<double, 2, kClonedStateMinimalDimen> J_XBa;
 
-  uint64_t poseId = pointDataPtr->frameId(observationIndex);
-  size_t camIdx = pointDataPtr->cameraIndex(observationIndex);
+//  uint64_t poseId = pointDataPtr->frameId(observationIndex);
+//  size_t camIdx = pointDataPtr->cameraIndex(observationIndex);
 
-  const int minCamParamDim = cameraParamsMinimalDimFast(camIdx);
-  // $\frac{\partial [z_u, z_v]^T}{\partial(extrinsic, intrinsic, t_d, t_r)}$
-  Eigen::Matrix<double, 2, Eigen::Dynamic> J_Xc(2, minCamParamDim);
-  const okvis::kinematics::Transformation T_BCj = cameraRig_.getCameraExtrinsic(camIdx);
+//  const int minCamParamDim = cameraParamsMinimalDimFast(camIdx);
+//  // $\frac{\partial [z_u, z_v]^T}{\partial(extrinsic, intrinsic, t_d, t_r)}$
+//  Eigen::Matrix<double, 2, Eigen::Dynamic> J_Xc(2, minCamParamDim);
+//  const okvis::kinematics::Transformation T_BCj = cameraRig_.getCameraExtrinsic(camIdx);
 
-  size_t anchorCamIdx = pointDataPtr->anchorIds()[0].cameraIndex_;
-  const int minAnchorCamParamDim = cameraParamsMinimalDimFast(anchorCamIdx);
-  Eigen::Matrix<double, 2, Eigen::Dynamic> anchor_J_Xc(2, minAnchorCamParamDim);
-  const okvis::kinematics::Transformation T_BCa = cameraRig_.getCameraExtrinsic(anchorCamIdx);
-  okvis::kinematics::Transformation T_BC0 = cameraRig_.getCameraExtrinsic(kMainCameraIndex);
+//  size_t anchorCamIdx = pointDataPtr->anchorIds()[0].cameraIndex_;
+//  const int minAnchorCamParamDim = cameraParamsMinimalDimFast(anchorCamIdx);
+//  Eigen::Matrix<double, 2, Eigen::Dynamic> anchor_J_Xc(2, minAnchorCamParamDim);
+//  const okvis::kinematics::Transformation T_BCa = cameraRig_.getCameraExtrinsic(anchorCamIdx);
+//  okvis::kinematics::Transformation T_BC0 = cameraRig_.getCameraExtrinsic(kMainCameraIndex);
 
-  int projOptModelId = cameraRig_.getProjectionOptMode(camIdx);
-  int extrinsicModelId = cameraRig_.getExtrinsicOptMode(camIdx);
+//  int projOptModelId = cameraRig_.getProjectionOptMode(camIdx);
+//  int extrinsicModelId = cameraRig_.getExtrinsicOptMode(camIdx);
 
-  double kpN = pointDataPtr->normalizedRow(observationIndex);
-  const double featureTime = pointDataPtr->normalizedFeatureTime(observationIndex);
+//  double kpN = pointDataPtr->normalizedRow(observationIndex);
+//  const double featureTime = pointDataPtr->normalizedFeatureTime(observationIndex);
 
-  okvis::kinematics::Transformation T_WBtj = pointDataPtr->T_WBtij(observationIndex);
+//  okvis::kinematics::Transformation T_WBtj = pointDataPtr->T_WBtij(observationIndex);
 
-  okvis::kinematics::Transformation T_WBta;
+//  okvis::kinematics::Transformation T_WBta;
 
-  T_WBta = pointDataPtr->T_WB_mainAnchorStateEpoch();
+//  T_WBta = pointDataPtr->T_WB_mainAnchorStateEpoch();
 
-  okvis::kinematics::Transformation T_WCta = T_WBta * T_BCa;  // anchor frame to global frame
-  okvis::kinematics::Transformation T_CtjCta = (T_WBtj * T_BCj).inverse() * T_WCta;  // anchor frame to current camera frame
-  Eigen::Vector3d rhoxpCtj = (T_CtjCta * ab1rho).head<3>();
+//  okvis::kinematics::Transformation T_WCta = T_WBta * T_BCa;  // anchor frame to global frame
+//  okvis::kinematics::Transformation T_CtjCta = (T_WBtj * T_BCj).inverse() * T_WCta;  // anchor frame to current camera frame
+//  Eigen::Vector3d rhoxpCtj = (T_CtjCta * ab1rho).head<3>();
 
-  std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry =
-      cameraRig_.getCameraGeometry(camIdx);
-  okvis::cameras::CameraBase::ProjectionStatus status = cameraGeometry->project(
-      rhoxpCtj, &imagePoint, &dz_drhoxpCtj, &intrinsicsJacobian);
-  *residual = obs - imagePoint;
-  if (status != okvis::cameras::CameraBase::ProjectionStatus::Successful) {
-    return false;
-  } else if (!optimizationOptions_.useMahalanobisGating) {
-    // some heuristics to defend outliers is used, e.g., ignore correspondences
-    // of too large discrepancy between prediction and measurement
-    if (std::fabs((*residual)[0]) > optimizationOptions_.maxProjectionErrorTol ||
-        std::fabs((*residual)[1]) > optimizationOptions_.maxProjectionErrorTol) {
-      return false;
-    }
-  }
+//  std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry =
+//      cameraRig_.getCameraGeometry(camIdx);
+//  okvis::cameras::CameraBase::ProjectionStatus status = cameraGeometry->project(
+//      rhoxpCtj, &imagePoint, &dz_drhoxpCtj, &intrinsicsJacobian);
+//  *residual = obs - imagePoint;
+//  if (status != okvis::cameras::CameraBase::ProjectionStatus::Successful) {
+//    return false;
+//  } else if (!optimizationOptions_.useMahalanobisGating) {
+//    // some heuristics to defend outliers is used, e.g., ignore correspondences
+//    // of too large discrepancy between prediction and measurement
+//    if (std::fabs((*residual)[0]) > optimizationOptions_.maxProjectionErrorTol ||
+//        std::fabs((*residual)[1]) > optimizationOptions_.maxProjectionErrorTol) {
+//      return false;
+//    }
+//  }
 
-  double rho = ab1rho[3];
-  okvis::kinematics::Transformation T_WBtj_lin = pointDataPtr->T_WBtij_ForJacobian(observationIndex);
-  Eigen::Vector3d omega_Btj = pointDataPtr->omega_Btij(observationIndex);
-  Eigen::Vector3d v_WBtj_lin = pointDataPtr->v_WBtij_ForJacobian(observationIndex);
-  okvis::kinematics::Transformation T_BcA = T_WBtj_lin.inverse() * T_WCta;
-  J_td = dz_drhoxpCtj * T_BCj.C().transpose() *
-         (okvis::kinematics::crossMx((T_BcA * ab1rho).head<3>()) *
-              omega_Btj -
-          T_WBtj.C().transpose() * v_WBtj_lin * rho);
-  J_tr = J_td * kpN;
+//  double rho = ab1rho[3];
+//  okvis::kinematics::Transformation T_WBtj_lin = pointDataPtr->T_WBtij_ForJacobian(observationIndex);
+//  Eigen::Vector3d omega_Btj = pointDataPtr->omega_Btij(observationIndex);
+//  Eigen::Vector3d v_WBtj_lin = pointDataPtr->v_WBtij_ForJacobian(observationIndex);
+//  okvis::kinematics::Transformation T_BcA = T_WBtj_lin.inverse() * T_WCta;
+//  J_td = dz_drhoxpCtj * T_BCj.C().transpose() *
+//         (okvis::kinematics::crossMx((T_BcA * ab1rho).head<3>()) *
+//              omega_Btj -
+//          T_WBtj.C().transpose() * v_WBtj_lin * rho);
+//  J_tr = J_td * kpN;
 
-  if (fixCameraExtrinsicParams_[camIdx]) {
-    if (fixCameraIntrinsicParams_[camIdx]) {
-      J_Xc << J_td, J_tr;
-    } else {
-      ProjectionOptKneadIntrinsicJacobian(projOptModelId, &intrinsicsJacobian);
-      J_Xc << intrinsicsJacobian, J_td, J_tr;
-    }
-  } else {
-    Eigen::MatrixXd dpC_dExtrinsic;
-    Eigen::Matrix3d R_CfCa = T_CtjCta.C();
-    ExtrinsicModel_dpC_dExtrinsic_AIDP(extrinsicModelId, rhoxpCtj,
-                                       T_BCj.C().transpose(), &dpC_dExtrinsic,
-                                       &R_CfCa, &ab1rho);
-    if (fixCameraIntrinsicParams_[camIdx]) {
-      J_Xc << dz_drhoxpCtj * dpC_dExtrinsic, J_td, J_tr;
-    } else {
-      ProjectionOptKneadIntrinsicJacobian(projOptModelId, &intrinsicsJacobian);
-      J_Xc << dz_drhoxpCtj * dpC_dExtrinsic, intrinsicsJacobian, J_td, J_tr;
-    }
-  }
+//  if (fixCameraExtrinsicParams_[camIdx]) {
+//    if (fixCameraIntrinsicParams_[camIdx]) {
+//      J_Xc << J_td, J_tr;
+//    } else {
+//      ProjectionOptKneadIntrinsicJacobian(projOptModelId, &intrinsicsJacobian);
+//      J_Xc << intrinsicsJacobian, J_td, J_tr;
+//    }
+//  } else {
+//    Eigen::MatrixXd dpC_dExtrinsic;
+//    Eigen::Matrix3d R_CfCa = T_CtjCta.C();
+//    ExtrinsicModel_dpC_dExtrinsic_AIDP(extrinsicModelId, rhoxpCtj,
+//                                       T_BCj.C().transpose(), &dpC_dExtrinsic,
+//                                       &R_CfCa, &ab1rho);
+//    if (fixCameraIntrinsicParams_[camIdx]) {
+//      J_Xc << dz_drhoxpCtj * dpC_dExtrinsic, J_td, J_tr;
+//    } else {
+//      ProjectionOptKneadIntrinsicJacobian(projOptModelId, &intrinsicsJacobian);
+//      J_Xc << dz_drhoxpCtj * dpC_dExtrinsic, intrinsicsJacobian, J_td, J_tr;
+//    }
+//  }
 
-  // Jacobians relative to point landmark parameterization.
-  Eigen::Matrix3d tempM3d;
-  tempM3d << T_CtjCta.C().topLeftCorner<3, 2>(), T_CtjCta.r();
-  (*J_pfi) = dz_drhoxpCtj * tempM3d;
+//  // Jacobians relative to point landmark parameterization.
+//  Eigen::Matrix3d tempM3d;
+//  tempM3d << T_CtjCta.C().topLeftCorner<3, 2>(), T_CtjCta.r();
+//  (*J_pfi) = dz_drhoxpCtj * tempM3d;
 
-  // Jacobians relative to nav states.
-  Eigen::Vector3d pfinG = (T_WCta * ab1rho).head<3>();
-  factorJ_XBj << -rho * Eigen::Matrix3d::Identity(),
-      okvis::kinematics::crossMx(pfinG - T_WBtj_lin.r() * rho),
-      -rho * Eigen::Matrix3d::Identity() * featureTime;
-  J_XBj = dz_drhoxpCtj * (T_WBtj.C() * T_BCj.C()).transpose() * factorJ_XBj;
+//  // Jacobians relative to nav states.
+//  Eigen::Vector3d pfinG = (T_WCta * ab1rho).head<3>();
+//  factorJ_XBj << -rho * Eigen::Matrix3d::Identity(),
+//      okvis::kinematics::crossMx(pfinG - T_WBtj_lin.r() * rho),
+//      -rho * Eigen::Matrix3d::Identity() * featureTime;
+//  J_XBj = dz_drhoxpCtj * (T_WBtj.C() * T_BCj.C()).transpose() * factorJ_XBj;
 
-  factorJ_XBa.topLeftCorner<3, 3>() = rho * Eigen::Matrix3d::Identity();
-  factorJ_XBa.block<3, 3>(0, 3) =
-      -okvis::kinematics::crossMx(T_WBta.C() * (T_BCj * ab1rho).head<3>());
-  factorJ_XBa.block<3, 3>(0, 6) = Eigen::Matrix3d::Zero();
-  J_XBa = dz_drhoxpCtj * (T_WBtj.C() * T_BCj.C()).transpose() * factorJ_XBa;
+//  factorJ_XBa.topLeftCorner<3, 3>() = rho * Eigen::Matrix3d::Identity();
+//  factorJ_XBa.block<3, 3>(0, 3) =
+//      -okvis::kinematics::crossMx(T_WBta.C() * (T_BCj * ab1rho).head<3>());
+//  factorJ_XBa.block<3, 3>(0, 6) = Eigen::Matrix3d::Zero();
+//  J_XBa = dz_drhoxpCtj * (T_WBtj.C() * T_BCj.C()).transpose() * factorJ_XBa;
 
-  J_x->setZero();
-  int camParamStartIndex = intraStartIndexOfCameraParams(camIdx);
-  J_x->block(0, camParamStartIndex, 2, minCamParamDim) = J_Xc;
+//  J_x->setZero();
+//  int camParamStartIndex = intraStartIndexOfCameraParams(camIdx);
+//  J_x->block(0, camParamStartIndex, 2, minCamParamDim) = J_Xc;
 
-  size_t startIndexCameraParams = startIndexOfCameraParams(kMainCameraIndex);
-  auto poseid_iter = statesMap_.find(poseId);
-  int covid = poseid_iter->second.global.at(GlobalStates::T_WS).startIndexInCov;
+//  size_t startIndexCameraParams = startIndexOfCameraParams(kMainCameraIndex);
+//  auto poseid_iter = statesMap_.find(poseId);
+//  int covid = poseid_iter->second.global.at(GlobalStates::T_WS).startIndexInCov;
 
-  uint64_t anchorId = pointDataPtr->anchorIds()[0].frameId_;
-  J_x->block<2, 9>(0, covid - startIndexCameraParams) = J_XBj;
-  auto anchorid_iter = statesMap_.find(anchorId);
-  J_x->block<2, 9>(
-      0, anchorid_iter->second.global.at(GlobalStates::T_WS).startIndexInCov -
-             startIndexCameraParams) += J_XBa;
-  return true;
-}
+//  uint64_t anchorId = pointDataPtr->anchorIds()[0].frameId_;
+//  J_x->block<2, 9>(0, covid - startIndexCameraParams) = J_XBj;
+//  auto anchorid_iter = statesMap_.find(anchorId);
+//  J_x->block<2, 9>(
+//      0, anchorid_iter->second.global.at(GlobalStates::T_WS).startIndexInCov -
+//             startIndexCameraParams) += J_XBa;
+//  return true;
+//}
 
 
-bool MSCKF::measurementJacobianHPPMono(
-    const Eigen::Vector4d& v4Xhomog,
-    const Eigen::Vector2d& obs,
-    int observationIndex,
-    std::shared_ptr<const swift_vio::PointSharedData> pointDataPtr,
-    Eigen::Matrix<double, 2, Eigen::Dynamic>* J_Xc,
-    Eigen::Matrix<double, 2, 9>* J_XBj, Eigen::Matrix<double, 2, 3>* J_pfi,
-    Eigen::Vector2d* residual) const {
-  const Eigen::Vector3d v3Point = v4Xhomog.head<3>();
-  // compute Jacobians
-  Eigen::Vector2d imagePoint;  // projected pixel coordinates of the point
-                               // ${z_u, z_v}$ in pixel units
-  Eigen::Matrix2Xd
-      intrinsicsJacobian;  //$\frac{\partial [z_u, z_v]^T}{\partial( f_x, f_v,
-                           // c_x, c_y, k_1, k_2, p_1, p_2, [k_3])}$
-  Eigen::Matrix<double, 2, 3>
-      dz_dpCtij;  // $\frac{\partial [z_u, z_v]^T}{\partial
-                       // p_{f_i}^{C_j}}$
+//bool MSCKF::measurementJacobianHPPMono(
+//    const Eigen::Vector4d& v4Xhomog,
+//    const Eigen::Vector2d& obs,
+//    int observationIndex,
+//    std::shared_ptr<const swift_vio::PointSharedData> pointDataPtr,
+//    Eigen::Matrix<double, 2, Eigen::Dynamic>* J_Xc,
+//    Eigen::Matrix<double, 2, 9>* J_XBj, Eigen::Matrix<double, 2, 3>* J_pfi,
+//    Eigen::Vector2d* residual) const {
+//  const Eigen::Vector3d v3Point = v4Xhomog.head<3>();
+//  // compute Jacobians
+//  Eigen::Vector2d imagePoint;  // projected pixel coordinates of the point
+//                               // ${z_u, z_v}$ in pixel units
+//  Eigen::Matrix2Xd
+//      intrinsicsJacobian;  //$\frac{\partial [z_u, z_v]^T}{\partial( f_x, f_v,
+//                           // c_x, c_y, k_1, k_2, p_1, p_2, [k_3])}$
+//  Eigen::Matrix<double, 2, 3>
+//      dz_dpCtij;  // $\frac{\partial [z_u, z_v]^T}{\partial
+//                       // p_{f_i}^{C_j}}$
 
-  Eigen::Matrix<double, 3, 9>
-      factorJ_XBj;  // the second factor of J_XBj, see Michael Andrew Shelley
-                    // Master thesis sec 6.5, p.55 eq 6.66
+//  Eigen::Matrix<double, 3, 9>
+//      factorJ_XBj;  // the second factor of J_XBj, see Michael Andrew Shelley
+//                    // Master thesis sec 6.5, p.55 eq 6.66
 
-  Eigen::Vector2d J_td;
-  Eigen::Vector2d J_tr;
+//  Eigen::Vector2d J_td;
+//  Eigen::Vector2d J_tr;
 
-  size_t camIdx = pointDataPtr->cameraIndex(observationIndex);
-  std::shared_ptr<const okvis::cameras::CameraBase> tempCameraGeometry =
-      cameraRig_.getCameraGeometry(camIdx);
-  int projOptModelId = cameraRig_.getProjectionOptMode(camIdx);
-  int extrinsicModelId = cameraRig_.getExtrinsicOptMode(camIdx);
-  const okvis::kinematics::Transformation T_SC0 = cameraRig_.getCameraExtrinsic(camIdx);
-  double featureTime = pointDataPtr->normalizedFeatureTime(observationIndex);
-  double kpN = pointDataPtr->normalizedRow(observationIndex);
+//  size_t camIdx = pointDataPtr->cameraIndex(observationIndex);
+//  std::shared_ptr<const okvis::cameras::CameraBase> tempCameraGeometry =
+//      cameraRig_.getCameraGeometry(camIdx);
+//  int projOptModelId = cameraRig_.getProjectionOptMode(camIdx);
+//  int extrinsicModelId = cameraRig_.getExtrinsicOptMode(camIdx);
+//  const okvis::kinematics::Transformation T_SC0 = cameraRig_.getCameraExtrinsic(camIdx);
+//  double featureTime = pointDataPtr->normalizedFeatureTime(observationIndex);
+//  double kpN = pointDataPtr->normalizedRow(observationIndex);
 
-  okvis::kinematics::Transformation T_WB = pointDataPtr->T_WBtij(observationIndex);
-  Eigen::Vector3d omega_Btij = pointDataPtr->omega_Btij(observationIndex);
+//  okvis::kinematics::Transformation T_WB = pointDataPtr->T_WBtij(observationIndex);
+//  Eigen::Vector3d omega_Btij = pointDataPtr->omega_Btij(observationIndex);
 
-  okvis::kinematics::Transformation T_CW = (T_WB * T_SC0).inverse();
-  Eigen::Vector4d hp_C = T_CW * v4Xhomog;
-  Eigen::Vector3d pfiinC = hp_C.head<3>();
-  okvis::cameras::CameraBase::ProjectionStatus status = tempCameraGeometry->project(
-      pfiinC, &imagePoint, &dz_dpCtij, &intrinsicsJacobian);
-  *residual = obs - imagePoint;
-  if (status != okvis::cameras::CameraBase::ProjectionStatus::Successful) {
-    return false;
-  } else if (!optimizationOptions_.useMahalanobisGating) {
-    if (std::fabs((*residual)[0]) > optimizationOptions_.maxProjectionErrorTol ||
-        std::fabs((*residual)[1]) > optimizationOptions_.maxProjectionErrorTol) {
-      return false;
-    }
-  }
+//  okvis::kinematics::Transformation T_CW = (T_WB * T_SC0).inverse();
+//  Eigen::Vector4d hp_C = T_CW * v4Xhomog;
+//  Eigen::Vector3d pfiinC = hp_C.head<3>();
+//  okvis::cameras::CameraBase::ProjectionStatus status = tempCameraGeometry->project(
+//      pfiinC, &imagePoint, &dz_dpCtij, &intrinsicsJacobian);
+//  *residual = obs - imagePoint;
+//  if (status != okvis::cameras::CameraBase::ProjectionStatus::Successful) {
+//    return false;
+//  } else if (!optimizationOptions_.useMahalanobisGating) {
+//    if (std::fabs((*residual)[0]) > optimizationOptions_.maxProjectionErrorTol ||
+//        std::fabs((*residual)[1]) > optimizationOptions_.maxProjectionErrorTol) {
+//      return false;
+//    }
+//  }
 
-  okvis::kinematics::Transformation T_WB_lin =
-      pointDataPtr->T_WBtij_ForJacobian(observationIndex);
-  Eigen::Vector3d v_WBtij_lin =
-      pointDataPtr->v_WBtij_ForJacobian(observationIndex);
+//  okvis::kinematics::Transformation T_WB_lin =
+//      pointDataPtr->T_WBtij_ForJacobian(observationIndex);
+//  Eigen::Vector3d v_WBtij_lin =
+//      pointDataPtr->v_WBtij_ForJacobian(observationIndex);
 
-  J_td = dz_dpCtij * T_SC0.C().transpose() *
-         (okvis::kinematics::crossMx((T_WB_lin.inverse() * v4Xhomog).head<3>()) *
-              omega_Btij -
-          T_WB.C().transpose() * v_WBtij_lin);
-  J_tr = J_td * kpN;
+//  J_td = dz_dpCtij * T_SC0.C().transpose() *
+//         (okvis::kinematics::crossMx((T_WB_lin.inverse() * v4Xhomog).head<3>()) *
+//              omega_Btij -
+//          T_WB.C().transpose() * v_WBtij_lin);
+//  J_tr = J_td * kpN;
 
-  J_Xc->resize(2, cameraParamsMinimalDimFast(camIdx));
-  if (fixCameraExtrinsicParams_[camIdx]) {
-    if (fixCameraIntrinsicParams_[camIdx]) {
-      (*J_Xc) << J_td, J_tr;
-    } else {
-      ProjectionOptKneadIntrinsicJacobian(projOptModelId, &intrinsicsJacobian);
-      (*J_Xc) << intrinsicsJacobian, J_td, J_tr;
-    }
-  } else {
-    Eigen::MatrixXd dpC_dExtrinsic;
-    ExtrinsicModel_dpC_dExtrinsic_HPP(extrinsicModelId, hp_C,
-                                      T_SC0.C().transpose(), &dpC_dExtrinsic);
-    if (fixCameraIntrinsicParams_[camIdx]) {
-      (*J_Xc) << dz_dpCtij * dpC_dExtrinsic, J_td, J_tr;
-    } else {
-      ProjectionOptKneadIntrinsicJacobian(projOptModelId, &intrinsicsJacobian);
-      (*J_Xc) << dz_dpCtij * dpC_dExtrinsic, intrinsicsJacobian, J_td,
-          J_tr;
-    }
-  }
-  (*J_pfi) = dz_dpCtij * T_CW.C();
-  Eigen::Matrix3d Phi_pq = pointDataPtr->Phi_pq_feature(observationIndex);
-  factorJ_XBj << -Eigen::Matrix3d::Identity(),
-      okvis::kinematics::crossMx(v3Point - T_WB_lin.r()) - Phi_pq,
-      -Eigen::Matrix3d::Identity() * featureTime;
+//  J_Xc->resize(2, cameraParamsMinimalDimFast(camIdx));
+//  if (fixCameraExtrinsicParams_[camIdx]) {
+//    if (fixCameraIntrinsicParams_[camIdx]) {
+//      (*J_Xc) << J_td, J_tr;
+//    } else {
+//      ProjectionOptKneadIntrinsicJacobian(projOptModelId, &intrinsicsJacobian);
+//      (*J_Xc) << intrinsicsJacobian, J_td, J_tr;
+//    }
+//  } else {
+//    Eigen::MatrixXd dpC_dExtrinsic;
+//    ExtrinsicModel_dpC_dExtrinsic_HPP(extrinsicModelId, hp_C,
+//                                      T_SC0.C().transpose(), &dpC_dExtrinsic);
+//    if (fixCameraIntrinsicParams_[camIdx]) {
+//      (*J_Xc) << dz_dpCtij * dpC_dExtrinsic, J_td, J_tr;
+//    } else {
+//      ProjectionOptKneadIntrinsicJacobian(projOptModelId, &intrinsicsJacobian);
+//      (*J_Xc) << dz_dpCtij * dpC_dExtrinsic, intrinsicsJacobian, J_td,
+//          J_tr;
+//    }
+//  }
+//  (*J_pfi) = dz_dpCtij * T_CW.C();
+//  Eigen::Matrix3d Phi_pq = pointDataPtr->Phi_pq_feature(observationIndex);
+//  factorJ_XBj << -Eigen::Matrix3d::Identity(),
+//      okvis::kinematics::crossMx(v3Point - T_WB_lin.r()) - Phi_pq,
+//      -Eigen::Matrix3d::Identity() * featureTime;
 
-  (*J_XBj) = (*J_pfi) * factorJ_XBj;
-  return true;
-}
+//  (*J_XBj) = (*J_pfi) * factorJ_XBj;
+//  return true;
+//}
 
 bool MSCKF::featureJacobianGeneric(
     const okvis::MapPoint &mp, swift_vio::PointLandmark *pointLandmark, Eigen::MatrixXd &H_oi,

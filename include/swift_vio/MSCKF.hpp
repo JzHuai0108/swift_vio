@@ -61,12 +61,12 @@ class MSCKF : public HybridFilter {
    * @param residual
    * @return
    */
-  bool measurementJacobianAIDPMono(
-      const Eigen::Vector4d& ab1rho,
-      const Eigen::Vector2d& obs, size_t observationIndex,
-      std::shared_ptr<const swift_vio::PointSharedData> pointDataPtr,
-      Eigen::Matrix<double, 2, Eigen::Dynamic>* H_x,
-      Eigen::Matrix<double, 2, 3>* J_pfi, Eigen::Vector2d* residual) const;
+//  bool measurementJacobianAIDPMono(
+//      const Eigen::Vector4d& ab1rho,
+//      const Eigen::Vector2d& obs, size_t observationIndex,
+//      std::shared_ptr<const swift_vio::PointSharedData> pointDataPtr,
+//      Eigen::Matrix<double, 2, Eigen::Dynamic>* H_x,
+//      Eigen::Matrix<double, 2, 3>* J_pfi, Eigen::Vector2d* residual) const;
 
   /**
    * @brief measurementJacobianHPPMono
@@ -82,13 +82,13 @@ class MSCKF : public HybridFilter {
    * @param residual
    * @return
    */
-  bool measurementJacobianHPPMono(
-      const Eigen::Vector4d& v4Xhomog,
-      const Eigen::Vector2d& obs, int observationIndex,
-      std::shared_ptr<const swift_vio::PointSharedData> pointData,
-      Eigen::Matrix<double, 2, Eigen::Dynamic>* J_Xc,
-      Eigen::Matrix<double, 2, 9>* J_XBj, Eigen::Matrix<double, 2, 3>* J_pfi,
-      Eigen::Vector2d* residual) const;
+//  bool measurementJacobianHPPMono(
+//      const Eigen::Vector4d& v4Xhomog,
+//      const Eigen::Vector2d& obs, int observationIndex,
+//      std::shared_ptr<const swift_vio::PointSharedData> pointData,
+//      Eigen::Matrix<double, 2, Eigen::Dynamic>* J_Xc,
+//      Eigen::Matrix<double, 2, 9>* J_XBj, Eigen::Matrix<double, 2, 3>* J_pfi,
+//      Eigen::Vector2d* residual) const;
 
   /**
    * @brief Generic measurement Jacobian to handle different camera measurement

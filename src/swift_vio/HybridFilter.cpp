@@ -2026,15 +2026,17 @@ void HybridFilter::updateCameraSensorStates(const States& stateInQuestion,
               mapPtr_->parameterBlockPtr(extrinsicId));
 
       okvis::kinematics::Transformation T_XC = extrinsicParamBlockPtr->estimate();
-      Eigen::Vector3d t_XC;
-      Eigen::Quaterniond q_XC;
       int extrinsicOptModelId = cameraRig_.getExtrinsicOptMode(camIdx);
       int minExtrinsicDim = cameraRig_.getMinimalExtrinsicDimen(camIdx);
-      ExtrinsicModelUpdateState(extrinsicOptModelId, T_XC.r(), T_XC.q(),
-                                deltaX.segment(camParamIndex, minExtrinsicDim),
-                                &t_XC, &q_XC);
-      extrinsicParamBlockPtr->setEstimate(
-          okvis::kinematics::Transformation(t_XC, q_XC));
+//      Eigen::Vector3d t_XC;
+//      Eigen::Quaterniond q_XC;
+//      ExtrinsicModelUpdateState(extrinsicOptModelId, T_XC.r(), T_XC.q(),
+//                                deltaX.segment(camParamIndex, minExtrinsicDim),
+//                                &t_XC, &q_XC);
+
+      ExtrinsicModelOplus(extrinsicOptModelId, deltaX.data() + camParamIndex, &T_XC);
+
+      extrinsicParamBlockPtr->setEstimate(T_XC);
       camParamIndex += minExtrinsicDim;
     }
 
