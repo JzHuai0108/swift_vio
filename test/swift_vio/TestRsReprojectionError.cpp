@@ -9,6 +9,7 @@
 #include <swift_vio/ExtrinsicModels.hpp>
 #include <swift_vio/ProjParamOptModels.hpp>
 #include <swift_vio/ceres/RsReprojectionError.hpp>
+#include <swift_vio/ceres/RSCameraReprojectionError.hpp>
 
 #include <okvis/assert_macros.hpp>
 #include <okvis/cameras/EquidistantDistortion.hpp>
@@ -127,17 +128,17 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
 }
 
 TEST(CeresErrorTerms, RsReprojectionErrorNoiseFree) {
-  setupPoseOptProblem(false, false, false, swift_vio::cameras::kRsReprojectionErrorId);
+  setupPoseOptProblem(false, false, false, okvis::ceres::RsReprojectionErrorBase::kModelId);
 }
 
 TEST(CeresErrorTerms, RsReprojectionErrorNoisy) {
-  setupPoseOptProblem(true, true, true, swift_vio::cameras::kRsReprojectionErrorId);
+  setupPoseOptProblem(true, true, true, okvis::ceres::RsReprojectionErrorBase::kModelId);
 }
 
 TEST(CeresErrorTerms, RSCameraReprojectionErrorNoiseFree) {
-  setupPoseOptProblem(false, false, false, swift_vio::cameras::kRSCameraReprojectionErrorId);
+  setupPoseOptProblem(false, false, false, okvis::ceres::RSCameraReprojectionErrorBase::kModelId);
 }
 
 TEST(CeresErrorTerms, RSCameraReprojectionErrorNoisy) {
-  setupPoseOptProblem(true, true, true, swift_vio::cameras::kRSCameraReprojectionErrorId);
+  setupPoseOptProblem(true, true, true, okvis::ceres::RSCameraReprojectionErrorBase::kModelId);
 }

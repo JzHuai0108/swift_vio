@@ -54,16 +54,15 @@ eraseBadObservations(const std::vector<std::pair<uint64_t, int>> &dudIds,
 
 class PointLandmark {
 public:
-  PointLandmark(uint64_t id = 0u, Eigen::VectorXd params = Eigen::VectorXd(), int modelId = 0,
-                const okvis::ceres::LocalParamizationAdditionalInterfaces
-                    *localParameterizationPtr = nullptr)
-      : id_(id), modelId_(modelId),
+  PointLandmark(uint64_t id, int modelId,
+                okvis::ceres::LocalParamizationAdditionalInterfaces
+                    *localParameterizationPtr)
+      : id_(id), modelId_(modelId), fixed_(false), initialized_(false), linearized_(false),
         localParameterizationPtr_(localParameterizationPtr) {
-    setEstimate(params);
   }
 
   /**
-   * @brief initialize
+   * @brief initialize landmark parameters.
    * @param T_WSs
    * @param obsDirections a list of image coordinates at z=1, [x, y, 1]
    * @param T_BC0
@@ -91,7 +90,14 @@ public:
 
   const double *data() const { return parameters_.data(); }
 
+  size_t size() const { return parameters_.size(); }
+
   uint64_t id() const { return id_; }
+
+  okvis::ceres::LocalParamizationAdditionalInterfaces *
+  localParameterizationPtr() const {
+    return localParameterizationPtr_;
+  }
 
   Eigen::VectorXd estimate() const {
     Eigen::VectorXd result;
@@ -106,6 +112,7 @@ public:
     if (!linearized_) {
       parametersLin_ = parameters_;
     }
+    initialized_ = true;
   }
 
   void setEstimate(const Eigen::VectorXd &params) {
@@ -114,6 +121,7 @@ public:
     if (!linearized_) {
       parametersLin_ = parameters_;
     }
+    initialized_ = true;
   }
 
   int modelId() const { return modelId_; }
@@ -121,7 +129,7 @@ public:
   void setModelId(int modelId) { modelId_ = modelId; }
 
   void setLocalParameterizationPtr(
-      const okvis::ceres::LocalParamizationAdditionalInterfaces
+      okvis::ceres::LocalParamizationAdditionalInterfaces
           *localParameterizationPtr) {
     localParameterizationPtr_ = localParameterizationPtr;
   }
@@ -169,7 +177,7 @@ private:
   bool initialized_;
   bool linearized_;
 
-  const okvis::ceres::LocalParamizationAdditionalInterfaces
+  okvis::ceres::LocalParamizationAdditionalInterfaces
       *localParameterizationPtr_;
 };
 } // namespace swift_vio

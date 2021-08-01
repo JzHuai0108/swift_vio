@@ -19,8 +19,9 @@
 
 namespace {
 int examinLandmarkStackedJacobian(const okvis::MapPoint& mapPoint,
-                                   std::shared_ptr<swift_vio::MSCKF> estimator) {
-  swift_vio::PointLandmark pointLandmark;
+                                  std::shared_ptr<swift_vio::MSCKF> estimator, int landmarkModelId,
+                                  okvis::ceres::LocalParamizationAdditionalInterfaces* parameterizationPtr) {
+  swift_vio::PointLandmark pointLandmark(mapPoint.id, landmarkModelId, parameterizationPtr);
   Eigen::MatrixXd H_oi[2];
   Eigen::Matrix<double, Eigen::Dynamic, 1> r_oi[2];
   Eigen::MatrixXd R_oi[2];
@@ -94,7 +95,7 @@ void checkMSE(const Eigen::VectorXd & /*mse*/,
               const Eigen::VectorXd & /*desiredStdevs*/,
               const std::vector<std::string> & /*dimensionLabels*/) {}
 
-void checkNEES(const Eigen::Vector3d & /*nees*/) {}
+void checkNEES(const Eigen::VectorXd & /*nees*/) {}
 
 }  // namespace
 
@@ -112,7 +113,9 @@ public:
         timeOffset(_timeOffset),
         readoutTime(_readoutTime),
         cameraObservationModelId(_cameraObservationModelId),
-        landmarkModelId(_landmarkModelId), simSystem(checkMSE, checkNEES) {}
+        landmarkModelId(_landmarkModelId), simSystem(checkMSE, checkNEES) {
+    landmarkParameterizationPtr = swift_vio::createLandmarkLocalParameterization(landmarkModelId);
+  }
 
   void SetUp() {
     bool addImuNoise = true;
@@ -190,7 +193,8 @@ public:
                   // current frame.
       }
 
-      int examined = examinLandmarkStackedJacobian(mapPoint, filter);
+      int examined = examinLandmarkStackedJacobian(mapPoint, filter, landmarkModelId,
+                                                   landmarkParameterizationPtr.get());
       featureJacobianLandmarkCount += examined;
     }
     LOG(INFO) << "Examined " << featureJacobianLandmarkCount
@@ -257,6 +261,7 @@ public:
 
   int cameraObservationModelId;
   int landmarkModelId;
+  std::shared_ptr<okvis::ceres::LocalParamizationAdditionalInterfaces> landmarkParameterizationPtr;
   swift_vio::EstimatorAlgorithm algorithm = swift_vio::EstimatorAlgorithm::MSCKF;
 
 private:

@@ -82,17 +82,7 @@ HybridFilter::~HybridFilter() {
 
 void HybridFilter::setPointLandmarkOptions(const swift_vio::PointLandmarkOptions& plOptions) {
   pointLandmarkOptions_ = plOptions;
-  switch (pointLandmarkOptions_.landmarkModelId) {
-    case okvis::ceres::HomogeneousPointLocalParameterization::kModelId:
-      landmarkParamizationPtr_.reset(new okvis::ceres::HomogeneousPointLocalParameterization());
-      break;
-    case swift_vio::InverseDepthParameterization::kModelId:
-      landmarkParamizationPtr_.reset(new swift_vio::InverseDepthParameterization());
-      break;
-    case swift_vio::ParallaxAngleParameterization::kModelId:
-      landmarkParamizationPtr_.reset(new swift_vio::ParallaxAngleParameterization());
-      break;
-  }
+  landmarkParamizationPtr_ = createLandmarkLocalParameterization(pointLandmarkOptions_.landmarkModelId);
 }
 
 void HybridFilter::addImuAugmentedStates(const okvis::Time stateTime,
@@ -791,7 +781,9 @@ int HybridFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t numImuF
       continue;
     }
 
-    swift_vio::PointLandmark landmark;
+    swift_vio::PointLandmark landmark(okvis::IdProvider::instance().newId(),
+                                      pointLandmarkOptions_.landmarkModelId,
+                                      landmarkParamizationPtr_.get());
     Eigen::MatrixXd H_oi;                           //(nObsDim, dimH_o[1])
     Eigen::Matrix<double, Eigen::Dynamic, 1> r_oi;  //(nObsDim, 1)
     Eigen::MatrixXd R_oi;                           //(nObsDim, nObsDim)
@@ -1604,7 +1596,6 @@ bool HybridFilter::featureJacobian(
   std::vector<double> imageNoiseStd; // std noise in pixels
 
   std::shared_ptr<swift_vio::PointSharedData> pointDataPtr(new swift_vio::PointSharedData());
-  pointLandmark->setModelId(pointLandmarkOptions_.landmarkModelId);
   swift_vio::TriangulationStatus status = triangulateMapPoint(
       mp, obsInPixel, *pointLandmark, imageNoiseStd,
       pointDataPtr.get(), orderedCulledFrameIds, optimizationOptions_.useEpipolarConstraint);
@@ -2526,7 +2517,9 @@ void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
       mapPoint.setMeasurementFate(FeatureTrackStatus::kLeftOver);
       continue;
     }
-    swift_vio::PointLandmark landmark;
+    swift_vio::PointLandmark landmark(okvis::IdProvider::instance().newId(),
+                                      pointLandmarkOptions_.landmarkModelId,
+                                      landmarkParamizationPtr_.get());
     Eigen::MatrixXd H_oi;                          //(2n-3, dimH_o[1])
     Eigen::Matrix<double, Eigen::Dynamic, 1> r_oi; //(2n-3, 1)
     Eigen::MatrixXd R_oi;                          //(2n-3, 2n-3)
@@ -2731,15 +2724,17 @@ void HybridFilter::initializeLandmarksInFilter() {
         pit->second.setMeasurementFate(FeatureTrackStatus::kLeftOver);
         continue;
       }
-      swift_vio::PointLandmark pointLandmark;
+      swift_vio::PointLandmark pointLandmark(
+          pit->first, pointLandmarkOptions_.landmarkModelId,
+          landmarkParamizationPtr_.get());
       bool isValidJacobian =
           featureJacobian(pit->second, &pointLandmark, H_i, r_i, R_i, &H_fi);
       if (!isValidJacobian) {
-        pit->second.setMeasurementFate(FeatureTrackStatus::kComputingJacobiansFailed);
+        pit->second.setMeasurementFate(
+            FeatureTrackStatus::kComputingJacobiansFailed);
         continue;
       }
-      Eigen::Vector4d homogeneousPoint =
-          Eigen::Map<Eigen::Vector4d>(pointLandmark.data(), 4);
+
       // jhuai: We assume that H_fi has full column rank. That is, the landmark is well observed.
       vio::leftNullspaceAndColumnSpace(H_fi, &Q2, &Q1);
       z_o = Q2.transpose() * r_i;
@@ -2773,7 +2768,7 @@ void HybridFilter::initializeLandmarksInFilter() {
       pit->second.status.inState = true;
       pit->second.setMeasurementFate(FeatureTrackStatus::kSuccessful);
       ++numQualified;
-      landmarksToAdd.emplace_back(pit->first, homogeneousPoint, pointLandmarkOptions_.landmarkModelId, landmarkParamizationPtr_.get());
+      landmarksToAdd.emplace_back(pointLandmark);
 
       vz_1.push_back(Q1.transpose() * r_i);
       vz_o.push_back(z_o);

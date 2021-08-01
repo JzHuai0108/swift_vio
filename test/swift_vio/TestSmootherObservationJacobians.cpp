@@ -99,7 +99,7 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
       std::shared_ptr<::ceres::CostFunction> costFunctionPtr;
       std::shared_ptr<okvis::ceres::ErrorInterface> errorInterface;
       switch (cameraObservationModelId) {
-        case swift_vio::cameras::kChordalDistanceId: {
+        case okvis::ceres::ChordalDistanceBase::kModelId: {
           std::shared_ptr<okvis::ceres::ChordalDistance<swift_vio::DistortedPinholeCameraGeometry,
                                         swift_vio::ProjectionOptFXY_CXY,
                                         swift_vio::Extrinsic_p_CB>>
@@ -113,7 +113,7 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
           errorInterface = std::static_pointer_cast<okvis::ceres::ErrorInterface>(localCostFunctionPtr);
           break;
         }
-        case swift_vio::cameras::kReprojectionErrorWithPapId: {
+        case okvis::ceres::ReprojectionErrorWithPapBase::kModelId: {
           std::shared_ptr<okvis::ceres::ReprojectionErrorWithPap<swift_vio::DistortedPinholeCameraGeometry,
                                                  swift_vio::ProjectionOptFXY_CXY,
                                                  swift_vio::Extrinsic_p_CB>>
@@ -144,24 +144,24 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
 
 TEST(CeresErrorTerms, ReprojectionErrorWithPapNoiseFree) {
   setupPoseOptProblem(false, false, false,
-                      swift_vio::cameras::kReprojectionErrorWithPapId);
+                      okvis::ceres::ReprojectionErrorWithPapBase::kModelId);
 }
 
 TEST(CeresErrorTerms, ChordalDistanceNoiseFree) {
-  setupPoseOptProblem(false, false, false, swift_vio::cameras::kChordalDistanceId);
+  setupPoseOptProblem(false, false, false, okvis::ceres::ChordalDistanceBase::kModelId);
 }
 
 TEST(CeresErrorTerms, ChordalDistance_R_WC_NoiseFree) {
-  setupPoseOptProblem(false, false, false, swift_vio::cameras::kChordalDistanceId,
+  setupPoseOptProblem(false, false, false, okvis::ceres::ChordalDistanceBase::kModelId,
                       true);
 }
 
 TEST(CeresErrorTerms, ReprojectionErrorWithPapNoisy) {
   setupPoseOptProblem(true, true, true,
-                      swift_vio::cameras::kReprojectionErrorWithPapId);
+                      okvis::ceres::ReprojectionErrorWithPapBase::kModelId);
 }
 
 TEST(CeresErrorTerms, ChordalDistanceNoisy) {
   setupPoseOptProblem(true, true, true,
-                      swift_vio::cameras::kChordalDistanceId);
+                      okvis::ceres::ChordalDistanceBase::kModelId);
 }

@@ -716,6 +716,8 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
 
   std::shared_ptr<okvis::ceres::LocalParamizationAdditionalInterfaces> landmarkParamizationPtr_;
 
+  okvis::ceres::HomogeneousPointLocalParameterization homogeneousLandmarkParamization_;
+
 private:
   bool hasLandmarkParameterBlock(uint64_t landmarkId) const;
 

@@ -72,7 +72,7 @@ class MSCKF : public HybridFilter {
    * @brief measurementJacobianHPPMono
    * @obsolete legacy method to check measurementJacobian
    * in monocular homogeneous parameterization case.
-   * @param v4Xhomog
+   * @param homogeneousPoint
    * @param obs
    * @param observationIndex
    * @param pointData
@@ -83,7 +83,7 @@ class MSCKF : public HybridFilter {
    * @return
    */
 //  bool measurementJacobianHPPMono(
-//      const Eigen::Vector4d& v4Xhomog,
+//      const Eigen::Vector4d& homogeneousPoint,
 //      const Eigen::Vector2d& obs, int observationIndex,
 //      std::shared_ptr<const swift_vio::PointSharedData> pointData,
 //      Eigen::Matrix<double, 2, Eigen::Dynamic>* J_Xc,

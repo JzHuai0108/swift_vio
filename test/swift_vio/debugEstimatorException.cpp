@@ -15,7 +15,7 @@ void checkMSE(const Eigen::VectorXd &/*mse*/, const Eigen::VectorXd &/*desiredSt
               const std::vector<std::string> &/*dimensionLabels*/) {
 }
 
-void checkNEES(const Eigen::Vector3d &/*nees*/) {
+void checkNEES(const Eigen::VectorXd&/*nees*/) {
 }
 
 // invoke set_terminate as part of global constant initialization

@@ -15,7 +15,7 @@ void checkMSE(const Eigen::VectorXd &mse, const Eigen::VectorXd &desiredStdevs,
   }
 }
 
-void checkNEES(const Eigen::Vector3d &nees) {
+void checkNEES(const Eigen::VectorXd &nees) {
   EXPECT_LT(nees[0], 8) << "Position NEES";
   EXPECT_LT(nees[1], 5) << "Orientation NEES";
   EXPECT_LT(nees[2], 10) << "Pose NEES";

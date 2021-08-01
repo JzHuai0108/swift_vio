@@ -114,7 +114,11 @@ TriangulationStatus PointLandmark::initialize(
           pap.initializePosition(obsDirections, cam_states, anchorSeqIds);
       status.triangulationOk = status.triangulationOk &&
           pap.optimizePosition(obsDirections, cam_states, anchorSeqIds);
-      pap.copy(&parameters_);
+
+      std::vector<double> params;
+      pap.getParameters(&params);
+      setEstimate(params);
+
       status.chi2Small = true;
       status.flipped = false;
       status.raysParallel = false;
@@ -127,19 +131,17 @@ TriangulationStatus PointLandmark::initialize(
       }
       break;
   }
+
   swift_vio::Feature feature(measurements, cam_states);
   feature.initializePosition();
-  parameters_.reserve(4);
-  parameters_.insert(parameters_.end(), feature.position.data(),
-                     feature.position.data() + 3);
-  parameters_.push_back(1.0);
+  Eigen::Vector4d hp = feature.homogeneousPosition();
   if (modelId_ == InverseDepthParameterization::kModelId) {
-    double inverseDepth = 1.0 / parameters_[2];
-    parameters_[0] *= inverseDepth;
-    parameters_[1] *= inverseDepth;
-    parameters_[2] = 1.0;
-    parameters_[3] = inverseDepth;
+    double inverseDepth = 1.0 / hp[2];
+    hp *= inverseDepth;
+    hp[2] = 1.0;
   }
+  setEstimate(hp);
+
   TriangulationStatus status;
   status.triangulationOk = feature.is_initialized;
   status.chi2Small = feature.is_chi2_small;

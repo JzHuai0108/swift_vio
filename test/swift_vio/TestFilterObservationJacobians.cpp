@@ -135,6 +135,7 @@ class CameraMeasurementJacobianTest {
 
   okvis::cameras::NCameraSystem::DistortionType distortionId_;
   swift_vio::PointLandmarkOptions pointLandmarkOptions_;
+  std::shared_ptr<okvis::ceres::LocalParamizationAdditionalInterfaces> landmarkParameterizationPtr_;
 
   swift_vio::MSCKF estimator_;
   okvis::Time t0_; // start time.
@@ -156,6 +157,7 @@ void CameraMeasurementJacobianTest::initialize() {
   double imageDelay = 0.0;
   double trNoisy = 0.033;
   estimator_.setPointLandmarkOptions(pointLandmarkOptions_);
+  landmarkParameterizationPtr_ = swift_vio::createLandmarkLocalParameterization(pointLandmarkOptions_.landmarkModelId);
 
   if (distortionId_ == okvis::cameras::NCameraSystem::DistortionType::FOV) {
     cameraGeometry_.reset(
@@ -277,7 +279,6 @@ void CameraMeasurementJacobianTest::computeAndCheckJacobians() const {
   Eigen::Matrix<double, 2, 3> J_pfi;
   Eigen::Vector2d residual;
 
-  swift_vio::PointLandmark pointLandmark(pointLandmarkOptions_.landmarkModelId);
   std::shared_ptr<swift_vio::PointSharedData> pointDataPtr(
       new swift_vio::PointSharedData());
 
@@ -289,10 +290,12 @@ void CameraMeasurementJacobianTest::computeAndCheckJacobians() const {
   size_t numLandmarks = estimator_.getLandmarks(landmarkMap);
   EXPECT_EQ(numLandmarks, 1u);
   const okvis::MapPoint& mp = landmarkMap.begin()->second;
+  swift_vio::PointLandmark pointLandmark(mp.id,
+                                         pointLandmarkOptions_.landmarkModelId,
+                                         landmarkParameterizationPtr_.get());
   estimator_.triangulateMapPoint(mp, obsInPixel, pointLandmark, vRi,
                                   pointDataPtr.get(), nullptr, false);
 
-  Eigen::Vector4d homogeneousPoint = Eigen::Map<Eigen::Vector4d>(pointLandmark.data(), 4);
   pointDataPtr->computePoseAndVelocityForJacobians(true);
   size_t observationIndex = 0u;
   Eigen::IOFormat commaInitFmt(Eigen::StreamPrecision, 0, ", ", "\n", "", "",
@@ -301,9 +304,8 @@ void CameraMeasurementJacobianTest::computeAndCheckJacobians() const {
     uint64_t anchorId = estimator_.frameIdByAge(1);
     EXPECT_EQ(anchorId, pointDataPtr->anchorIds()[0].frameId_);
 
-    Eigen::Vector4d ab1rho_estimate = homogeneousPoint / homogeneousPoint[2];
     bool result = estimator_.measurementJacobian(
-        ab1rho_estimate, obsInPixel[observationIndex], observationIndex,
+        pointLandmark, obsInPixel[observationIndex], observationIndex,
         pointDataPtr, &J_x, &J_pfi, &residual);
 
 //    Eigen::Matrix<double, 2, Eigen::Dynamic> J_x_legacy(2,
@@ -347,7 +349,7 @@ void CameraMeasurementJacobianTest::computeAndCheckJacobians() const {
 
     Eigen::Matrix<double, 2, 3> J_pfi;
     bool result = estimator_.measurementJacobian(
-        homogeneousPoint, obsInPixel[observationIndex], observationIndex,
+        pointLandmark, obsInPixel[observationIndex], observationIndex,
         pointDataPtr, &J_x, &J_pfi, &residual);
     EXPECT_TRUE(result);
 //    Eigen::MatrixXd J_x_diff = J_x;

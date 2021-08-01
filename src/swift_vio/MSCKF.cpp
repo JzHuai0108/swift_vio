@@ -11,7 +11,8 @@
 #include <okvis/IdProvider.hpp>
 #include <okvis/MultiFrame.hpp>
 
-
+#include <swift_vio/CameraObservationModel.h>
+#include <swift_vio/ceres/EpipolarFactor.hpp>
 #include <swift_vio/ceres/EuclideanParamBlock.hpp>
 #include <swift_vio/FeatureTriangulation.hpp>
 #include <swift_vio/FilterHelper.hpp>
@@ -186,14 +187,14 @@ MSCKF::~MSCKF() {}
 
 
 //bool MSCKF::measurementJacobianHPPMono(
-//    const Eigen::Vector4d& v4Xhomog,
+//    const Eigen::Vector4d& homogeneousPoint,
 //    const Eigen::Vector2d& obs,
 //    int observationIndex,
 //    std::shared_ptr<const swift_vio::PointSharedData> pointDataPtr,
 //    Eigen::Matrix<double, 2, Eigen::Dynamic>* J_Xc,
 //    Eigen::Matrix<double, 2, 9>* J_XBj, Eigen::Matrix<double, 2, 3>* J_pfi,
 //    Eigen::Vector2d* residual) const {
-//  const Eigen::Vector3d v3Point = v4Xhomog.head<3>();
+//  const Eigen::Vector3d v3Point = homogeneousPoint.head<3>();
 //  // compute Jacobians
 //  Eigen::Vector2d imagePoint;  // projected pixel coordinates of the point
 //                               // ${z_u, z_v}$ in pixel units
@@ -224,7 +225,7 @@ MSCKF::~MSCKF() {}
 //  Eigen::Vector3d omega_Btij = pointDataPtr->omega_Btij(observationIndex);
 
 //  okvis::kinematics::Transformation T_CW = (T_WB * T_SC0).inverse();
-//  Eigen::Vector4d hp_C = T_CW * v4Xhomog;
+//  Eigen::Vector4d hp_C = T_CW * homogeneousPoint;
 //  Eigen::Vector3d pfiinC = hp_C.head<3>();
 //  okvis::cameras::CameraBase::ProjectionStatus status = tempCameraGeometry->project(
 //      pfiinC, &imagePoint, &dz_dpCtij, &intrinsicsJacobian);
@@ -244,7 +245,7 @@ MSCKF::~MSCKF() {}
 //      pointDataPtr->v_WBtij_ForJacobian(observationIndex);
 
 //  J_td = dz_dpCtij * T_SC0.C().transpose() *
-//         (okvis::kinematics::crossMx((T_WB_lin.inverse() * v4Xhomog).head<3>()) *
+//         (okvis::kinematics::crossMx((T_WB_lin.inverse() * homogeneousPoint).head<3>()) *
 //              omega_Btij -
 //          T_WB.C().transpose() * v_WBtij_lin);
 //  J_tr = J_td * kpN;
@@ -292,7 +293,7 @@ bool MSCKF::featureJacobianGeneric(
   // in which the marginalized observations should never occur.
   int featureVariableDimen = minimalDimOfAllCameraParams() +
                              kClonedStateMinimalDimen * (statesMap_.size() - 1);
-  int residualBlockDim = cameras::CameraObservationModelResidualDim(
+  int residualBlockDim = CameraObservationModel::residualDim(
         optimizationOptions_.cameraObservationModelId);
   // all observations for this feature point
   std::vector<Eigen::Vector2d, Eigen::aligned_allocator<Eigen::Vector2d>>
@@ -392,7 +393,7 @@ bool MSCKF::featureJacobianGeneric(
     Ri.block(sagax, sagax, residualBlockDim, residualBlockDim).setIdentity();
   }
 
-  if (optimizationOptions_.cameraObservationModelId != cameras::kEpipolarFactorId) {
+  if (optimizationOptions_.cameraObservationModelId != okvis::ceres::EpipolarFactorBase::kModelId) {
     int columnRankHf = status.raysParallel ? 2 : 3;
     // (rDim * n) x ((rDim * n)-columnRankHf), n==numValidObs
     Eigen::MatrixXd nullQ =
@@ -452,7 +453,7 @@ bool MSCKF::featureJacobian(
   if (pointLandmarkOptions_.landmarkModelId ==
           swift_vio::ParallaxAngleParameterization::kModelId ||
       optimizationOptions_.cameraObservationModelId !=
-          swift_vio::cameras::kReprojectionErrorId) {
+          okvis::ceres::ReprojectionError2dBase::kModelId) {
     return featureJacobianGeneric(mp, pointLandmark, H_oi, r_oi, R_oi, pH_fi,
                                   orderedCulledFrameIds);
   } else {
@@ -499,7 +500,9 @@ int MSCKF::computeStackedJacobianAndResidual(
       mapPoint.setMeasurementFate(FeatureTrackStatus::kLeftOver);
       continue;
     }
-    swift_vio::PointLandmark pointLandmark;
+    swift_vio::PointLandmark pointLandmark(
+        mapPoint.id, pointLandmarkOptions_.landmarkModelId,
+        landmarkParamizationPtr_.get());
     Eigen::MatrixXd H_oi;                           //(nObsDim, dimH_o[1])
     H_oi.resize(0, featureVariableDimen);
     Eigen::Matrix<double, Eigen::Dynamic, 1> r_oi;  //(nObsDim, 1)
@@ -603,17 +606,20 @@ void MSCKF::optimize(size_t /*numIter*/, size_t /*numThreads*/, bool verbose) {
       std::vector<uint64_t> frameIds;
       std::vector<double> vRi;  // std noise in pixels
 
-      swift_vio::PointLandmark pointLandmark(okvis::ceres::HomogeneousPointLocalParameterization::kModelId);
+      swift_vio::PointLandmark pointLandmark(
+          it->first,
+          okvis::ceres::HomogeneousPointLocalParameterization::kModelId,
+          &homogeneousLandmarkParamization_);
       swift_vio::PointSharedData psd;
       swift_vio::TriangulationStatus status =
           triangulateMapPoint(it->second, obsInPixel, pointLandmark, vRi,
                                &psd, nullptr, false);
       if (status.triangulationOk) {
         it->second.quality = 1.0;
-        Eigen::Map<Eigen::Vector4d> v4Xhomog(pointLandmark.data(), 4);
-        it->second.pointHomog = v4Xhomog;
+        Eigen::Vector4d homogeneousPoint = pointLandmark.estimate();
+        it->second.pointHomog = homogeneousPoint;
         if (!status.raysParallel && !status.flipped) {
-          Eigen::Vector4d hpA = T_CcW * v4Xhomog;
+          Eigen::Vector4d hpA = T_CcW * homogeneousPoint;
           slamStats_.addLandmarkDepth(hpA[2]);
         }
       } else {

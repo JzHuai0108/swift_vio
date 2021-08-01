@@ -1,8 +1,10 @@
 #include "SmootherJacobianUtilities.h"
 #include <gtest/gtest.h>
 
+#include <okvis/IdProvider.hpp>
 #include <swift_vio/ceres/ReprojectionErrorWithPap.hpp>
 #include <swift_vio/ceres/RsReprojectionError.hpp>
+#include <swift_vio/ceres/RSCameraReprojectionError.hpp>
 
 namespace swift_vio {
 const double NumericJacobianPAP::h = 1e-5;
@@ -171,13 +173,13 @@ void CameraObservationJacobianTest::createLandmarksAndObservations(
     }
 
     swift_vio::TriangulationStatus status;
-    std::shared_ptr<swift_vio::PointLandmark> pl;
+    std::shared_ptr<swift_vio::PointLandmark> pl(new swift_vio::PointLandmark(
+        okvis::IdProvider::instance().newId(), coo_.landmarkModelId,
+        landmarkParameterizationPtr_.get()));
     if (coo_.cameraObservationModelId ==
-            swift_vio::cameras::kChordalDistanceId ||
+            okvis::ceres::ChordalDistanceBase::kModelId ||
         coo_.cameraObservationModelId ==
-            swift_vio::cameras::kReprojectionErrorWithPapId) {
-      pl.reset(new swift_vio::PointLandmark(
-          swift_vio::ParallaxAngleParameterization::kModelId));
+            okvis::ceres::ReprojectionErrorWithPapBase::kModelId) {
       Eigen::AlignedVector<okvis::kinematics::Transformation> T_BCs{T_BC};
       std::vector<size_t> camIndices(true_T_WB_list.size(), 0u);
       Eigen::AlignedVector<okvis::kinematics::Transformation> T_WCa_list{
@@ -185,15 +187,11 @@ void CameraObservationJacobianTest::createLandmarksAndObservations(
       status = pl->initialize(true_T_WB_list, observationsxy1, T_BCs,
                               T_WCa_list, camIndices, anchorObsIndices);
     } else if (coo_.cameraObservationModelId ==
-               swift_vio::cameras::kRSCameraReprojectionErrorId) {
+               okvis::ceres::RSCameraReprojectionErrorBase::kModelId) {
       status.triangulationOk = true;
-      pl.reset(new swift_vio::PointLandmark(
-          swift_vio::InverseDepthParameterization::kModelId));
       pl->setEstimate(hpCm);
     } else if (coo_.cameraObservationModelId ==
-               swift_vio::cameras::kRsReprojectionErrorId) {
-      pl.reset(new swift_vio::PointLandmark(
-          okvis::ceres::HomogeneousPointLocalParameterization::kModelId));
+               okvis::ceres::RsReprojectionErrorBase::kModelId) {
       status.triangulationOk = true;
       pl->setEstimate(hpW);
     }
@@ -208,25 +206,9 @@ void CameraObservationJacobianTest::createLandmarksAndObservations(
 
 void CameraObservationJacobianTest::addLandmark(
     std::shared_ptr<swift_vio::PointLandmark> pl) {
-  if (pl->modelId() == swift_vio::ParallaxAngleParameterization::kModelId) {
-    problem_->AddParameterBlock(
-        pl->data(), swift_vio::ParallaxAngleParameterization::kGlobalDim);
-    problem_->SetParameterBlockConstant(pl->data());
-    problem_->SetParameterization(pl->data(), papLocalParameterization_.get());
-  } else if (pl->modelId() ==
-                 swift_vio::InverseDepthParameterization::kModelId) {
-    problem_->AddParameterBlock(pl->data(), swift_vio::InverseDepthParameterization::kGlobalDim);
-    problem_->SetParameterBlockConstant(pl->data());
-    problem_->SetParameterization(pl->data(),
-                                  inverseDepthLocalParameterization_.get());
-  } else if (pl->modelId() ==
-                 okvis::ceres::HomogeneousPointLocalParameterization::kModelId) {
-    problem_->AddParameterBlock(
-        pl->data(), okvis::ceres::HomogeneousPointParameterBlock::Dimension);
-    problem_->SetParameterBlockConstant(pl->data());
-    problem_->SetParameterization(pl->data(),
-                                  homogeneousPointLocalParameterization_.get());
-  }
+  problem_->AddParameterBlock(pl->data(), pl->size(),
+                              pl->localParameterizationPtr());
+  problem_->SetParameterBlockConstant(pl->data());
   visibleLandmarks_.push_back(pl);
 }
 
@@ -273,7 +255,7 @@ uint64_t CameraObservationJacobianTest::addImuAugmentedParameterBlocks(
   problem_->SetParameterBlockConstant(tsBlockPtr->parameters());
 
   std::shared_ptr<okvis::ceres::ParameterBlock> taBlockPtr;
-  if (coo_.cameraObservationModelId == swift_vio::cameras::kRSCameraReprojectionErrorId) {
+  if (coo_.cameraObservationModelId == okvis::ceres::RSCameraReprojectionErrorBase::kModelId) {
     Eigen::Matrix<double, 6, 1> scaleAndMisalignment;
     scaleAndMisalignment << 1, 1, 1, 0, 0, 0;
     taBlockPtr.reset(new okvis::ceres::EuclideanParamBlockSized<6>(
@@ -314,9 +296,8 @@ void CameraObservationJacobianTest::propagatePoseAndVelocityForMapPoint(
 void CameraObservationJacobianTest::addResidual(
     std::shared_ptr<::ceres::CostFunction> costFunctionPtr,
     int observationIndex, int landmarkIndex) {
-  if (coo_.cameraObservationModelId == swift_vio::cameras::kChordalDistanceId ||
-      coo_.cameraObservationModelId ==
-          swift_vio::cameras::kReprojectionErrorWithPapId) {
+  if (coo_.cameraObservationModelId == okvis::ceres::ChordalDistanceBase::kModelId ||
+      coo_.cameraObservationModelId == okvis::ceres::ReprojectionErrorWithPapBase::kModelId) {
     switch (observationIndex) {
     case 0: // main
       problem_->AddResidualBlock(
@@ -377,7 +358,7 @@ void CameraObservationJacobianTest::addResidual(
       break;
     }
   } else if (coo_.cameraObservationModelId ==
-             swift_vio::cameras::kRsReprojectionErrorId) {
+             okvis::ceres::RsReprojectionErrorBase::kModelId) {
     problem_->AddResidualBlock(
         costFunctionPtr.get(), NULL, poseBlocks_[observationIndex]->parameters(),
         visibleLandmarks_[landmarkIndex]->data(), extrinsicBlock_->parameters(),
@@ -387,7 +368,7 @@ void CameraObservationJacobianTest::addResidual(
         cameraParameterBlocks_[3]->parameters(),
         speedAndBiasBlocks_[observationIndex]->parameters());
   } else if (coo_.cameraObservationModelId ==
-             swift_vio::cameras::kRSCameraReprojectionErrorId) {
+             okvis::ceres::RSCameraReprojectionErrorBase::kModelId) {
     // TODO(jhuai): Binliang
 
   }
@@ -400,16 +381,16 @@ void CameraObservationJacobianTest::verifyJacobians(
     std::shared_ptr<swift_vio::PointSharedData> pointDataPtr,
     std::shared_ptr<DistortedPinholeCameraGeometry> cameraGeometry,
     const Eigen::Vector2d &imagePoint) const {
-  if (coo_.cameraObservationModelId == swift_vio::cameras::kChordalDistanceId ||
-      coo_.cameraObservationModelId == swift_vio::cameras::kReprojectionErrorWithPapId) {
+  if (coo_.cameraObservationModelId == okvis::ceres::ChordalDistanceBase::kModelId ||
+      coo_.cameraObservationModelId == okvis::ceres::ReprojectionErrorWithPapBase::kModelId) {
     verifyJacobiansPAP(costFunctionPtr, observationIndex, landmarkIndex,
                        pointDataPtr, cameraGeometry, imagePoint);
   } else if (coo_.cameraObservationModelId ==
-             swift_vio::cameras::kRsReprojectionErrorId) {
+             okvis::ceres::RsReprojectionErrorBase::kModelId) {
     verifyJacobiansHPP(costFunctionPtr, observationIndex, landmarkIndex,
                        pointDataPtr, cameraGeometry, imagePoint);
   } else if (coo_.cameraObservationModelId ==
-             swift_vio::cameras::kRSCameraReprojectionErrorId) {
+             okvis::ceres::RSCameraReprojectionErrorBase::kModelId) {
     verifyJacobiansAIDP(costFunctionPtr, observationIndex, landmarkIndex,
                         pointDataPtr, cameraGeometry, imagePoint);
   }
@@ -439,7 +420,7 @@ void CameraObservationJacobianTest::verifyJacobiansPAP(
       speedAndBiasBlocks_[0]->parameters(),
       speedAndBiasBlocks_[1]->parameters()};
 
-  const int krd = swift_vio::cameras::CameraObservationModelResidualDim(
+  const int krd = swift_vio::CameraObservationModel::residualDim(
       coo_.cameraObservationModelId);
   Eigen::VectorXd residuals(krd);
   Eigen::AlignedVector<Eigen::Matrix<double, -1, 7, Eigen::RowMajor>>
@@ -827,10 +808,10 @@ void CameraObservationJacobianTest::verifyJacobiansHPP(
                                residuals, &duv_deltaTWS_minimal_numeric, true);
   simul::computeNumericJacPose(*poseBlocks_[observationIndex], errorPtr.get(), parameters,
                                residuals, &duv_deltaTWS_numeric, false);
-  simul::computeNumericJacPoint(*visibleLandmarks_[landmarkIndex], *homogeneousPointLocalParameterization_,
+  simul::computeNumericJacPoint(*visibleLandmarks_[landmarkIndex], *landmarkParameterizationPtr_,
                                 errorPtr.get(), parameters, residuals,
                                 &duv_deltahpW_minimal_numeric, true);
-  simul::computeNumericJacPoint(*visibleLandmarks_[landmarkIndex], *homogeneousPointLocalParameterization_,
+  simul::computeNumericJacPoint(*visibleLandmarks_[landmarkIndex], *landmarkParameterizationPtr_,
                                 errorPtr.get(), parameters, residuals,
                                 &duv_deltahpW_numeric, false);
 

@@ -3,9 +3,9 @@
 
 #include <ceres/ceres.h>
 
-#include <swift_vio/CameraRig.hpp>
 #include <swift_vio/memory.h>
-
+#include <swift_vio/CameraRig.hpp>
+#include <swift_vio/CameraObservationModel.h>
 #include <swift_vio/ExtrinsicModels.hpp>
 #include <swift_vio/FrameTypedefs.hpp>
 #include <swift_vio/ParallaxAnglePoint.hpp>
@@ -38,13 +38,16 @@ class CameraObservationOptions {
 public:
   CameraObservationOptions()
       : perturbPose(false), rollingShutter(false), noisyKeypoint(false),
-        cameraObservationModelId(swift_vio::cameras::kChordalDistanceId),
-        projOptModelName("FXY_CXY"), extrinsicOptModelName("P_BC_Q_BC") {}
+        cameraObservationModelId(okvis::ceres::ChordalDistanceBase::kModelId),
+        projOptModelName("FXY_CXY"), extrinsicOptModelName("P_BC_Q_BC") {
+    landmarkModelId = CameraObservationModel::toLandmarkModel(cameraObservationModelId);
+  }
 
   bool perturbPose;
   bool rollingShutter;
   bool noisyKeypoint;
   int cameraObservationModelId;
+  int landmarkModelId;
 
   std::string projOptModelName;
   std::string extrinsicOptModelName;
@@ -66,9 +69,7 @@ class CameraObservationJacobianTest {
 public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   CameraObservationJacobianTest(CameraObservationOptions coo)
-      : coo_(coo), nextBlockIndex_(1u),
-        papLocalParameterization_(
-            new swift_vio::ParallaxAngleParameterization()) {
+      : coo_(coo), nextBlockIndex_(1u) {
     ::ceres::Problem::Options problemOptions;
     problemOptions.local_parameterization_ownership =
         ::ceres::Ownership::DO_NOT_TAKE_OWNERSHIP;
@@ -87,10 +88,8 @@ public:
     }
     poseLocalParameterization_.reset(
         new okvis::ceres::PoseLocalParameterization());
-    homogeneousPointLocalParameterization_.reset(
-          new okvis::ceres::HomogeneousPointLocalParameterization());
-    inverseDepthLocalParameterization_.reset(
-          new swift_vio::InverseDepthParameterization());
+
+    landmarkParameterizationPtr_ = swift_vio::createLandmarkLocalParameterization(coo_.landmarkModelId);
 
     costFunctions_.reserve(200);
   }
@@ -217,12 +216,11 @@ private:
 
   std::vector<std::shared_ptr<swift_vio::PointLandmark>> visibleLandmarks_;
 
-  std::shared_ptr<::ceres::LocalParameterization> papLocalParameterization_;
   std::shared_ptr<::ceres::LocalParameterization>
       extrinsicLocalParameterization_;
   std::shared_ptr<::ceres::LocalParameterization> poseLocalParameterization_;
-  std::shared_ptr<::ceres::LocalParameterization> homogeneousPointLocalParameterization_;
-  std::shared_ptr<::ceres::LocalParameterization> inverseDepthLocalParameterization_;
+  std::shared_ptr<okvis::ceres::LocalParamizationAdditionalInterfaces> landmarkParameterizationPtr_;
+
 };
 
 class NumericJacobianPAP {

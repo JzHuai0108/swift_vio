@@ -7,7 +7,6 @@
 #include <glog/logging.h>
 
 #include <swift_vio/ceres/ChordalDistance.hpp>
-#include <swift_vio/ceres/EpipolarFactor.hpp>
 
 #include <swift_vio/PointLandmark.hpp>
 #include <swift_vio/PointLandmarkModels.hpp>
@@ -69,7 +68,7 @@ HybridFilter::computeCameraObservationJacobians(
       std::static_pointer_cast<const CameraGeometry>(baseCameraGeometry);
 
   switch (optimizationOptions_.cameraObservationModelId) {
-    case swift_vio::cameras::kReprojectionErrorId: {
+    case okvis::ceres::ReprojectionError2dBase::kModelId: {
       typedef okvis::ceres::RsReprojectionError<
           CameraGeometry, ProjectionIntrinsicModel, ExtrinsicModel>
           RsReprojectionErrorModel;
@@ -160,7 +159,7 @@ HybridFilter::computeCameraObservationJacobians(
       *residual = -(*residual);
       break;
     }
-    case swift_vio::cameras::kChordalDistanceId: {
+    case okvis::ceres::ChordalDistanceBase::kModelId: {
       typedef okvis::ceres::ChordalDistance<CameraGeometry, ProjectionIntrinsicModel, ExtrinsicModel>
           CameraErrorModel;
       bool R_WCnmf = false;
@@ -310,7 +309,7 @@ HybridFilter::computeCameraObservationJacobians(
       *residual = -(*residual);
       break;
     }
-    case swift_vio::cameras::kReprojectionErrorWithPapId: {
+    case okvis::ceres::ReprojectionErrorWithPapBase::kModelId: {
         typedef okvis::ceres::ReprojectionErrorWithPap<
             CameraGeometry, ProjectionIntrinsicModel, ExtrinsicModel>
             CameraErrorModel;
@@ -460,8 +459,6 @@ HybridFilter::computeCameraObservationJacobians(
         *residual = -(*residual);
         break;
       }
-    case swift_vio::cameras::kTangentDistanceId:
-      break;
     default:
       MODEL_DOES_NOT_EXIST_EXCEPTION
       break;
