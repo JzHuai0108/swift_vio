@@ -430,4 +430,28 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
   metaStream << message.str() << std::endl;
   metaStream.close();
 }
+
+void VioSimTestSystem::checkTriangulation(const simul::TestSetting &testSetting,
+                                          const std::string &outputPath) {
+  // create sensors
+  // create noise measurements
+
+  // create estimator
+  // for each frame
+  // add true states
+  // estimator triangulate a landmark
+  // compare with the reference landmark
+}
+
+void VioSimTestSystem::checkFeatureJacobian(
+    const simul::TestSetting &testSetting, const std::string &outputPath) {
+  // create sensors
+  // create noise measurements
+
+  // create estimator
+  // for each frame
+  // add true states
+  // estimator compute measurement Jacobian
+  // compute measurement Jacobian with the generic approach
+}
 } // namespace simul

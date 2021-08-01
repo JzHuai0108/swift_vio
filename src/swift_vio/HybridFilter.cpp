@@ -1554,7 +1554,26 @@ bool HybridFilter::measurementJacobianAutoDiff(
     std::shared_ptr<const swift_vio::PointSharedData> /*pointDataPtr*/,
     Eigen::Matrix<double, 2, Eigen::Dynamic> */*J_x*/,
     Eigen::Matrix<double, 2, 3> */*J_pfi*/, Eigen::Vector2d */*residual*/) const {
-  // Refer to measurementJacobianGeneric to implement a costFunction for HPP and one for AIDP.
+  // Refer to measurementJacobianGeneric, http://ceres-solver.org/interfacing_with_autodiff.html,
+  // and http://ceres-solver.org/nnls_modeling.html?highlight=costfunctiontofunctor#costfunctiontofunctor
+  // to implement a costFunction for HPP and one for AIDP.
+  switch (pointLandmarkOptions_.landmarkModelId) {
+  case okvis::ceres::HomogeneousPointLocalParameterization::kModelId: {
+    // first use latest estimates to evaluate residuals
+
+    // second use linearization points to evaluate Jacobians
+
+    // RsReprojectionError operator(parameters, )
+    // AutoDiffCostFunction<RsReprojectionError, 2, T_BCi, dT_BCi, T_WBi, dT_WBi, v_WBi, bg, ba, p_W, X_c, X_imu>
+    // ceres::CostFunctionToFunctor(imuOdometry::propagation())
+    // ceres::CostFunctionToFunctor(camera::Projection())
+  } break;
+  case InverseDepthParameterization::kModelId: {
+
+  } break;
+  default:
+    OKVIS_ASSERT_FALSE(Exception, true, "Landmark model not supported!");
+  }
   // Both cost functions may rely on PointSharedData and can be tested as in TestSmootherObservationJacobians.
   // create ceres solver cost function for the anchored inverse depth parameterization
   // compute Jacobians for the cost function with auto diff
