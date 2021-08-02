@@ -65,7 +65,6 @@ void VioSimTestSystem::createSensorSystem(const TestSetting &testSetting) {
   initCameraNoiseParams(testSetting.visionParams.sigma_abs_position,
                         testSetting.visionParams.sigma_abs_orientation,
                         &refCameraNoiseParameters_);
-  // create initial camera system used by the estimator.
   if (testSetting.simDataDir.empty()) {
     simul::CameraSystemCreator csc(testSetting.visionParams.cameraModelId,
                                    testSetting.visionParams.cameraOrientationId,

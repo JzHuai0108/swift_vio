@@ -42,11 +42,7 @@
 void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
                          bool noisyKeypoint, int cameraObservationModelId) {
   // srand((unsigned int) time(0));
-  swift_vio::CameraObservationOptions coo;
-  coo.perturbPose = perturbPose;
-  coo.rollingShutter = rollingShutter;
-  coo.noisyKeypoint = noisyKeypoint;
-  coo.cameraObservationModelId = cameraObservationModelId;
+  swift_vio::CameraObservationOptions coo(cameraObservationModelId, perturbPose, rollingShutter, noisyKeypoint);
 
   swift_vio::CameraObservationJacobianTest jacTest(coo);
 

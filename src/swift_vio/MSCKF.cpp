@@ -313,7 +313,7 @@ bool MSCKF::featureJacobianGeneric(
   if (orderedCulledFrameIds) {
     pointDataPtr->removeExtraObservations(*orderedCulledFrameIds, &vRi);
   }
-  pointDataPtr->computePoseAndVelocityForJacobians(FLAGS_use_first_estimate);
+  pointDataPtr->computePoseAndVelocityForJacobians();
   pointDataPtr->computeSharedJacobians(optimizationOptions_.cameraObservationModelId);
   CHECK_NE(statesMap_.rbegin()->first, pointDataPtr->lastFrameId())
       << "The landmark should not be observed by the latest frame in MSCKF.";

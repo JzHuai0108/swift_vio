@@ -52,8 +52,7 @@ void decideAnchors(const std::vector<std::pair<uint64_t, size_t>>& frameIds,
                    int landmarkModelId, std::vector<AnchorFrameIdentifier>* anchorIds) {
   switch (landmarkModelId) {
     case swift_vio::ParallaxAngleParameterization::kModelId:
-      // TODO(jhuai): is there an efficient way to find the ray pair of max
-      // angle? For now, we greedily choose the head and tail observation.
+      // greedily choose the head and tail observation.
       anchorIds->emplace_back(frameIds.front().first, frameIds.front().second,
                               0u);
       [[fallthrough]];

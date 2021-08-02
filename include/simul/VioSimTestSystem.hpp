@@ -15,7 +15,7 @@ typedef std::function<void(const Eigen::VectorXd &mse,
                            const std::vector<std::string> &dimensionLabels)>
     CheckMseCallback;
 
-typedef std::function<void(const Eigen::Vector3d &nees)> CheckNeesCallback;
+typedef std::function<void(const Eigen::Matrix<double, 6, 1> &nees)> CheckNeesCallback;
 
 class VioSimTestSystem {
 public:

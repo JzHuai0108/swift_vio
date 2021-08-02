@@ -152,6 +152,10 @@ public:
     linearized_ = true;
   }
 
+  void setLinearizationPoint() {
+    linearized_ = true;
+  }
+
   void Plus(const double *Delta_Chi) {
     localParameterizationPtr_->Plus(parameters_.data(), Delta_Chi, parameters_.data());
     if (!linearized_) {

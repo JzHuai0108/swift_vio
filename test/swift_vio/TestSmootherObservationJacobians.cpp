@@ -19,12 +19,7 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
                          bool noisyKeypoint, int cameraObservationModelId,
                          bool R_WCnmf = false) {
   // srand((unsigned int) time(0));
-  swift_vio::CameraObservationOptions coo;
-  coo.perturbPose = perturbPose;
-  coo.rollingShutter = rollingShutter;
-  coo.noisyKeypoint = noisyKeypoint;
-  coo.cameraObservationModelId = cameraObservationModelId;
-
+  swift_vio::CameraObservationOptions coo(cameraObservationModelId, perturbPose, rollingShutter, noisyKeypoint);
   swift_vio::CameraObservationJacobianTest jacTest(coo);
 
   okvis::ImuParameters imuParameters;
@@ -90,8 +85,7 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
     std::vector<swift_vio::AnchorFrameIdentifier> anchorIds{{frameIds[0], 0, 0}, {frameIds[1], 0, 1}};
     pointDataPtr->setAnchors(anchorIds);
 
-    bool useFirstEstimate = true;
-    pointDataPtr->computePoseAndVelocityForJacobians(useFirstEstimate);
+    pointDataPtr->computePoseAndVelocityForJacobians();
     pointDataPtr->computeSharedJacobians(cameraObservationModelId);
 
     // add landmark observations (residuals) to the problem.

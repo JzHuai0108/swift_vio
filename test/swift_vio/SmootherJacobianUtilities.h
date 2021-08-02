@@ -36,17 +36,25 @@
 namespace swift_vio {
 class CameraObservationOptions {
 public:
-  CameraObservationOptions()
-      : perturbPose(false), rollingShutter(false), noisyKeypoint(false),
-        cameraObservationModelId(okvis::ceres::ChordalDistanceBase::kModelId),
+  CameraObservationOptions(int _observationModelId, bool _perturbPose,
+                           bool _rollingShutter, bool _noisyKeypoint)
+      : perturbPose(_perturbPose),
+        rollingShutter(_rollingShutter),
+        noisyKeypoint(_noisyKeypoint),
         projOptModelName("FXY_CXY"), extrinsicOptModelName("P_BC_Q_BC") {
-    landmarkModelId = CameraObservationModel::toLandmarkModel(cameraObservationModelId);
+    setObservationModelId(_observationModelId);
   }
 
+  void setObservationModelId(int modelId) {
+    cameraObservationModelId = modelId;
+    landmarkModelId = CameraObservationModel::toLandmarkModelId(cameraObservationModelId);
+  }
+
+  int cameraObservationModelId;
   bool perturbPose;
   bool rollingShutter;
   bool noisyKeypoint;
-  int cameraObservationModelId;
+
   int landmarkModelId;
 
   std::string projOptModelName;
@@ -68,7 +76,7 @@ static const Eigen::Matrix2d kSquareRootInformation =
 class CameraObservationJacobianTest {
 public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-  CameraObservationJacobianTest(CameraObservationOptions coo)
+  explicit CameraObservationJacobianTest(const CameraObservationOptions& coo)
       : coo_(coo), nextBlockIndex_(1u) {
     ::ceres::Problem::Options problemOptions;
     problemOptions.local_parameterization_ownership =
@@ -292,8 +300,8 @@ public:
       poseBlocks_.at(majIndex)->setEstimate(T_WB);
       positionAndVelocityLpList_[majIndex]->head<3>() = T_WB.r();
       pointDataPtr_->computePoseAndVelocityAtObservation();
-      bool useFirstEstimate = true;
-      pointDataPtr_->computePoseAndVelocityForJacobians(useFirstEstimate);
+
+      pointDataPtr_->computePoseAndVelocityForJacobians();
       int cameraObservationModelId = 2;
       pointDataPtr_->computeSharedJacobians(cameraObservationModelId);
       costFunctionPtr_->EvaluateWithMinimalJacobians(
@@ -304,7 +312,7 @@ public:
       poseBlocks_.at(majIndex)->setEstimate(ref_T_WB);
       positionAndVelocityLpList_[majIndex]->head<3>() = ref_T_WB.r();
       pointDataPtr_->computePoseAndVelocityAtObservation();
-      pointDataPtr_->computePoseAndVelocityForJacobians(useFirstEstimate);
+      pointDataPtr_->computePoseAndVelocityForJacobians();
       pointDataPtr_->computeSharedJacobians(cameraObservationModelId);
     }
     Eigen::Matrix<double, 6, 7, Eigen::RowMajor> jLift;
@@ -325,8 +333,8 @@ public:
       speedAndBiasBlocks_.at(majIndex)->setEstimate(speedAndBias);
       positionAndVelocityLpList_[majIndex]->tail<3>() = speedAndBias.head<3>();
       pointDataPtr_->computePoseAndVelocityAtObservation();
-      bool useFirstEstimate = true;
-      pointDataPtr_->computePoseAndVelocityForJacobians(useFirstEstimate);
+
+      pointDataPtr_->computePoseAndVelocityForJacobians();
       int cameraObservationModelId = 2;
       pointDataPtr_->computeSharedJacobians(cameraObservationModelId);
       costFunctionPtr_->EvaluateWithMinimalJacobians(
@@ -338,7 +346,7 @@ public:
       positionAndVelocityLpList_[majIndex]->tail<3>() =
           refSpeedAndBias.head<3>();
       pointDataPtr_->computePoseAndVelocityAtObservation();
-      pointDataPtr_->computePoseAndVelocityForJacobians(useFirstEstimate);
+      pointDataPtr_->computePoseAndVelocityForJacobians();
       pointDataPtr_->computeSharedJacobians(cameraObservationModelId);
     }
   }
@@ -510,8 +518,7 @@ public:
     double refReadoutTime = cameraParameterBlocks_[2]->parameters()[0];
     cameraParameterBlocks_[2]->parameters()[0] += h;
     pointDataPtr_->computePoseAndVelocityAtObservation();
-    bool useFirstEstimate = true;
-    pointDataPtr_->computePoseAndVelocityForJacobians(useFirstEstimate);
+    pointDataPtr_->computePoseAndVelocityForJacobians();
     int cameraObservationModelId = 2;
     pointDataPtr_->computeSharedJacobians(cameraObservationModelId);
     costFunctionPtr_->EvaluateWithMinimalJacobians(parameters_, residual.data(),
@@ -520,7 +527,7 @@ public:
     // reset
     cameraParameterBlocks_[2]->parameters()[0] = refReadoutTime;
     pointDataPtr_->computePoseAndVelocityAtObservation();
-    pointDataPtr_->computePoseAndVelocityForJacobians(useFirstEstimate);
+    pointDataPtr_->computePoseAndVelocityForJacobians();
     pointDataPtr_->computeSharedJacobians(cameraObservationModelId);
   }
 
@@ -530,8 +537,8 @@ public:
     double refCameraDelay = cameraParameterBlocks_[3]->parameters()[0];
     cameraParameterBlocks_[3]->parameters()[0] += h;
     pointDataPtr_->computePoseAndVelocityAtObservation();
-    bool useFirstEstimate = true;
-    pointDataPtr_->computePoseAndVelocityForJacobians(useFirstEstimate);
+
+    pointDataPtr_->computePoseAndVelocityForJacobians();
     int cameraObservationModelId = 2;
     pointDataPtr_->computeSharedJacobians(cameraObservationModelId);
     costFunctionPtr_->EvaluateWithMinimalJacobians(parameters_, residual.data(),
@@ -540,7 +547,7 @@ public:
     // reset
     cameraParameterBlocks_[3]->parameters()[0] = refCameraDelay;
     pointDataPtr_->computePoseAndVelocityAtObservation();
-    pointDataPtr_->computePoseAndVelocityForJacobians(useFirstEstimate);
+    pointDataPtr_->computePoseAndVelocityForJacobians();
     pointDataPtr_->computeSharedJacobians(cameraObservationModelId);
   }
 

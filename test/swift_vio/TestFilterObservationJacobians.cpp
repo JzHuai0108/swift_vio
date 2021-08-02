@@ -296,7 +296,7 @@ void CameraMeasurementJacobianTest::computeAndCheckJacobians() const {
   estimator_.triangulateMapPoint(mp, obsInPixel, pointLandmark, vRi,
                                   pointDataPtr.get(), nullptr, false);
 
-  pointDataPtr->computePoseAndVelocityForJacobians(true);
+  pointDataPtr->computePoseAndVelocityForJacobians();
   size_t observationIndex = 0u;
   Eigen::IOFormat commaInitFmt(Eigen::StreamPrecision, 0, ", ", "\n", "", "",
                                "", "");
