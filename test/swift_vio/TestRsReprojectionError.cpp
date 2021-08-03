@@ -60,11 +60,11 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
                                             imuMeasurements);
   jacTest.addNavStatesAndExtrinsic(cameraMotion, startEpoch, 0.3);
 
-  double tdAtCreation(0.0);  // camera time offset used in initializing the state time.
   double initialCameraTimeOffset(0.0);  // camera time offset's initial estimate.
   double cameraTimeOffset(0.0);  // true camera time offset.
+  jacTest.setImageTimes(cameraTimeOffset);
   jacTest.addImuAugmentedParameterBlocks(startEpoch);
-  jacTest.addImuInfo(imuMeasurements, imuParameters, tdAtCreation);
+  jacTest.addImuInfo(imuMeasurements, imuParameters);
 
   std::shared_ptr<swift_vio::DistortedPinholeCameraGeometry> cameraGeometry =
       std::static_pointer_cast<swift_vio::DistortedPinholeCameraGeometry>(
@@ -107,7 +107,7 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
               cameraGeometry, pointObservationList[i][j], swift_vio::kCovariance,
               imuMeasDequePtr,
               std::shared_ptr<const Eigen::Matrix<double, 6, 1>>(),
-              jacTest.stateEpoch(j), tdAtCreation, imuParameters.g));
+              jacTest.stateEpoch(j), jacTest.getImageTimestamp(j, 0), imuParameters.g));
       costFunctionPtr = std::static_pointer_cast<::ceres::CostFunction>(localCostFunctionPtr);
       errorInterface = std::static_pointer_cast<okvis::ceres::ErrorInterface>(localCostFunctionPtr);
       jacTest.addResidual(costFunctionPtr, j, i);

@@ -37,8 +37,9 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
   jacTest.addNavStatesAndExtrinsic(cameraMotion, startEpoch, 1.0);
 
   double cameraTimeOffset(0.0);
+  jacTest.setImageTimes(cameraTimeOffset);
   jacTest.addImuAugmentedParameterBlocks(startEpoch);
-  jacTest.addImuInfo(imuMeasurements, imuParameters, cameraTimeOffset);
+  jacTest.addImuInfo(imuMeasurements, imuParameters);
 
   std::shared_ptr<swift_vio::DistortedPinholeCameraGeometry> cameraGeometry =
       std::static_pointer_cast<swift_vio::DistortedPinholeCameraGeometry>(

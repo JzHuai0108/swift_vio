@@ -87,11 +87,12 @@ class ExtrinsicJacobianTest : public ::testing::Test {
 
   void checkJacobian(size_t mainCamExtModelId, size_t secondCamExtModelId, size_t mainCamExtDim) {
     {
-      std::vector<size_t> involvedCameraIndices{0u};
+      std::vector<size_t> involvedCameraIndices;
       Eigen::AlignedVector<Eigen::MatrixXd> dT_BCi_dExtrinsics;
       swift_vio::computeExtrinsicJacobians(
           T_BC_list_[0], T_BC_list_[0], mainCamExtModelId, mainCamExtModelId,
-          &dT_BCi_dExtrinsics, &involvedCameraIndices, kMainCameraIndex);
+          0u, kMainCameraIndex,
+          &dT_BCi_dExtrinsics, &involvedCameraIndices);
 
       EXPECT_EQ(involvedCameraIndices.size(), 1u);
       EXPECT_EQ(involvedCameraIndices[0], 0u);
@@ -107,11 +108,12 @@ class ExtrinsicJacobianTest : public ::testing::Test {
           << numeric_dT_dMainExt.leftCols(mainCamExtDim);
     }
     {
-      std::vector<size_t> involvedCameraIndices{1u};
+      std::vector<size_t> involvedCameraIndices;
       Eigen::AlignedVector<Eigen::MatrixXd> dT_BCi_dExtrinsics;
       swift_vio::computeExtrinsicJacobians(
           T_BC_list_[1], T_BC_list_[0], secondCamExtModelId, mainCamExtModelId,
-          &dT_BCi_dExtrinsics, &involvedCameraIndices, kMainCameraIndex);
+          1u, kMainCameraIndex,
+          &dT_BCi_dExtrinsics, &involvedCameraIndices);
 
       if (secondCamExtModelId == swift_vio::Extrinsic_p_C0C_q_C0C::kModelId) {
         EXPECT_EQ(involvedCameraIndices.size(), 2u);

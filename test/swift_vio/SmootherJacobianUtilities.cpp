@@ -214,13 +214,11 @@ void CameraObservationJacobianTest::addLandmark(
 
 void CameraObservationJacobianTest::addImuInfo(
     const okvis::ImuMeasurementDeque &entireImuList,
-    const okvis::ImuParameters &imuParameters, double cameraTimeOffset) {
+    const okvis::ImuParameters &imuParameters) {
   imuParameters_ = imuParameters;
   positionAndVelocityLin_.reserve(3);
   imuWindowList_.reserve(3);
-  tdAtCreationList_.reserve(3);
   for (int j = 0; j < 3; ++j) {
-    tdAtCreationList_.push_back(cameraTimeOffset);
     std::shared_ptr<Eigen::Matrix<double, 6, 1>> positionAndVelocity(
         new Eigen::Matrix<double, 6, 1>());
     positionAndVelocity->head<3>() = poseBlocks_.at(j)->estimate().r();

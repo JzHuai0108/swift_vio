@@ -34,11 +34,12 @@ public:
   void run(const simul::TestSetting &testSetting,
            const std::string &outputPath);
 
-  void checkTriangulation(const simul::TestSetting &testSetting,
-                          const std::string &outputPath);
+  void runNoiseFree(const simul::TestSetting &testSetting,
+                    const std::string &outputPath);
 
-  void checkFeatureJacobian(const simul::TestSetting &testSetting,
-                            const std::string &outputPath);
+  void checkMeasurementJacobian(int landmarkModelId);
+
+  void checkTriangulation(int landmarkModelId);
 
   void setCheckNeesCallback(const CheckNeesCallback& checkNeesCallback) {
     checkNeesCallback_ = checkNeesCallback;

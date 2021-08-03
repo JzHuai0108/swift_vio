@@ -125,8 +125,15 @@ public:
 
   inline okvis::Time getImageTimestamp(int observationIndex,
                                        int /*cameraIdx*/) const {
-    return stateEpochs_[observationIndex] -
-           okvis::Duration(tdAtCreationList_[observationIndex]);
+    return imageTimeList_[observationIndex];
+  }
+
+  inline void setImageTimes(double cameraTd) {
+    imageTimeList_.resize(stateEpochs_.size());
+    okvis::Duration timeOffset(cameraTd);
+    for (size_t j = 0u; j < stateEpochs_.size(); ++j) {
+      imageTimeList_[j] = stateEpochs_[j] - timeOffset;
+    }
   }
 
   okvis::Time stateEpoch(int frameIndex) const {
@@ -152,7 +159,7 @@ public:
   void addLandmark(std::shared_ptr<swift_vio::PointLandmark> pl);
 
   void addImuInfo(const okvis::ImuMeasurementDeque &entireImuList,
-                  const okvis::ImuParameters &imuParameters, double cameraTimeOffset);
+                  const okvis::ImuParameters &imuParameters);
 
   void propagatePoseAndVelocityForMapPoint(
       std::shared_ptr<swift_vio::PointSharedData> pointDataPtr) const;
@@ -202,7 +209,7 @@ private:
   std::vector<std::shared_ptr<Eigen::Matrix<double, 6, 1>>>
       positionAndVelocityLin_; // linearization points
   std::vector<std::shared_ptr<okvis::ImuMeasurementDeque>> imuWindowList_;
-  std::vector<double> tdAtCreationList_;  // time delay at creating a state + frame raw time by the camera = state time for the frame (per the IMU clock).
+  std::vector<okvis::Time> imageTimeList_;  // time delay at creating a state + frame raw time by the camera = state time for the frame (per the IMU clock).
 
   okvis::kinematics::Transformation initial_T_WB_;  // initial pose for the target frame to the estimator.
   okvis::kinematics::Transformation ref_T_WB_;  // true pose for the target frame.

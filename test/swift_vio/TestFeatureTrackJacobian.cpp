@@ -13,7 +13,7 @@
 
 #include <io_wrap/StreamHelper.hpp>
 #include <simul/VioSimTestSystem.hpp>
-
+#include <swift_vio/PointLandmarkModels.hpp>
 
 // TODO(jhuai): This test is broken.
 

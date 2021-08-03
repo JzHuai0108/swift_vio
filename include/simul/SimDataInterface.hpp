@@ -36,7 +36,7 @@ class SimDataInterface {
   okvis::ImuMeasurementDeque imuMeasurements_;
   okvis::ImuParameters imuParameters_;
 
-  // landmarks
+  // landmarks of coordinates in a world frame.
   std::vector<Eigen::Vector4d, Eigen::aligned_allocator<Eigen::Vector4d>>
       homogeneousPoints_;
   // Warn: To avoid conflicits with ids used in the backend estimator,
@@ -117,7 +117,16 @@ public:
     return homogeneousPoints_;
   }
 
-  const std::vector<uint64_t> &landmarkIds() { return lmIds_; }
+  const std::vector<uint64_t> &landmarkIds() const { return lmIds_; }
+
+  Eigen::Vector4d landmarkInWorld(uint64_t lmId) const {
+    std::vector<uint64_t>::const_iterator it = std::find(lmIds_.begin(), lmIds_.end(), lmId);
+    if (it == lmIds_.end()) {
+      return Eigen::Vector4d(0, 0, 0, 0);
+    } else {
+      return homogeneousPoints_[std::distance(lmIds_.begin(), it)];
+    }
+  }
 
   const okvis::ImuParameters& imuParameters() const {
     return imuParameters_;

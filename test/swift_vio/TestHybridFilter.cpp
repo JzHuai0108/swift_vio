@@ -555,3 +555,107 @@ TEST(MSCKFWithEpipolarConstraint, CircleFarPoints) {
   simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
   simSystem.run(testSetting, FLAGS_log_dir);
 }
+
+TEST(HybridFilter, triangulateMapPointAIDP) {
+  int cameraObservationModelId = 0;
+  int landmarkModelId = 1;
+  double landmarkRadius = 5;
+  simul::SimImuParameters imuParams(
+      FLAGS_sim_trajectory_label, false, false,
+      false, true,
+      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
+      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
+      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
+  simul::SimVisionParameters visionParams(
+      false, true, simul::SimCameraModelType::EUROC,
+      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_CB", "P_BC_Q_BC"},
+      FLAGS_fixCameraInternalParams, 2e-2, 1e-2, FLAGS_sim_camera_time_offset_sec,
+      FLAGS_sim_frame_readout_time_sec, false,
+      simul::LandmarkGridType::FourWalls, landmarkRadius);
+  simul::SimEstimatorParameters estimatorParams(
+      "HybridFilter", swift_vio::EstimatorAlgorithm::HybridFilter, 1,
+      cameraObservationModelId, landmarkModelId, false);
+  swift_vio::BackendParams backendParams;
+  simul::TestSetting testSetting(imuParams, visionParams,
+                                 estimatorParams, backendParams, "", true, false);
+  simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
+  simSystem.runNoiseFree(testSetting, FLAGS_log_dir);
+}
+
+TEST(HybridFilter, triangulateMapPointHPP) {
+  int cameraObservationModelId = 0;
+  int landmarkModelId = 0;
+  double landmarkRadius = 5;
+  simul::SimImuParameters imuParams(
+      FLAGS_sim_trajectory_label, false, false,
+      false, true,
+      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
+      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
+      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
+  simul::SimVisionParameters visionParams(
+      false, true, simul::SimCameraModelType::EUROC,
+      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_CB", "P_BC_Q_BC"},
+      FLAGS_fixCameraInternalParams, 2e-2, 1e-2, FLAGS_sim_camera_time_offset_sec,
+      FLAGS_sim_frame_readout_time_sec, false,
+      simul::LandmarkGridType::FourWalls, landmarkRadius);
+  simul::SimEstimatorParameters estimatorParams(
+      "HybridFilter", swift_vio::EstimatorAlgorithm::HybridFilter, 1,
+      cameraObservationModelId, landmarkModelId, false);
+  swift_vio::BackendParams backendParams;
+  simul::TestSetting testSetting(imuParams, visionParams,
+                                 estimatorParams, backendParams, "", true, false);
+  simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
+  simSystem.runNoiseFree(testSetting, FLAGS_log_dir);
+}
+
+TEST(HybridFilter, measurementJacobianAIDP) {
+  int cameraObservationModelId = 0;
+  int landmarkModelId = 1;
+  double landmarkRadius = 5;
+  simul::SimImuParameters imuParams(
+      FLAGS_sim_trajectory_label, false, false,
+      false, true,
+      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
+      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
+      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
+  simul::SimVisionParameters visionParams(
+      false, true, simul::SimCameraModelType::EUROC,
+      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_CB", "P_BC_Q_BC"},
+      FLAGS_fixCameraInternalParams, 2e-2, 1e-2, FLAGS_sim_camera_time_offset_sec,
+      FLAGS_sim_frame_readout_time_sec, false,
+      simul::LandmarkGridType::FourWalls, landmarkRadius);
+  simul::SimEstimatorParameters estimatorParams(
+      "HybridFilter", swift_vio::EstimatorAlgorithm::HybridFilter, 1,
+      cameraObservationModelId, landmarkModelId, false);
+  swift_vio::BackendParams backendParams;
+  simul::TestSetting testSetting(imuParams, visionParams,
+                                 estimatorParams, backendParams, "", false, true);
+  simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
+  simSystem.runNoiseFree(testSetting, FLAGS_log_dir);
+}
+
+TEST(HybridFilter, measurementJacobianHPP) {
+  int cameraObservationModelId = 0;
+  int landmarkModelId = 0;
+  double landmarkRadius = 5;
+  simul::SimImuParameters imuParams(
+      FLAGS_sim_trajectory_label, false, false,
+      false, true,
+      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
+      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
+      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
+  simul::SimVisionParameters visionParams(
+      false, true, simul::SimCameraModelType::EUROC,
+      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_CB", "P_BC_Q_BC"},
+      FLAGS_fixCameraInternalParams, 2e-2, 1e-2, FLAGS_sim_camera_time_offset_sec,
+      FLAGS_sim_frame_readout_time_sec, false,
+      simul::LandmarkGridType::FourWalls, landmarkRadius);
+  simul::SimEstimatorParameters estimatorParams(
+      "HybridFilter", swift_vio::EstimatorAlgorithm::HybridFilter, 1,
+      cameraObservationModelId, landmarkModelId, false);
+  swift_vio::BackendParams backendParams;
+  simul::TestSetting testSetting(imuParams, visionParams,
+                                 estimatorParams, backendParams, "", false, true);
+  simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
+  simSystem.runNoiseFree(testSetting, FLAGS_log_dir);
+}
