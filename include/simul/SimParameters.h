@@ -85,11 +85,11 @@ struct SimVisionParameters {
   bool addImageNoise;   ///< add noise to image measurements in pixels?
   bool useImageObservs; ///< use image observations in an estimator?
 
-  simul::SimCameraModelType cameraModelId;
-  simul::CameraOrientation cameraOrientationId;
-  std::string distortionType;
-  std::string projOptModelName;
-  std::string extrinsicModelName;
+  simul::SimCameraModelType cameraModelId;  // use the same camera model for all cameras.
+  simul::CameraOrientation cameraOrientationId;  // use the same orientation for all cameras.
+  std::string distortionType;  // use the same distortion model for all cameras.
+  std::string projOptModelName;  // use the same projection model for all cameras.
+  std::vector<std::string> extrinsicModelNames;  // use different extrinsic model for cameras.
 
   bool fixCameraInternalParams;
 
@@ -113,7 +113,7 @@ struct SimVisionParameters {
           simul::CameraOrientation::Forward,
       std::string _distortionType = "RadialTangentialDistortion",
       std::string _projOptModelName = "FIXED",
-      std::string _extrinsicModelName = "FIXED",
+      const std::vector<std::string>& _extrinsicModelNames = {"FIXED"},
       bool _fixCameraInternalParams = true, double _sigma_abs_position = 2e-2,
       double _sigma_abs_orientation = 1e-2, double _timeOffset = 0.0,
       double _readoutTime = 0.0, bool _noisyInitialSensorParams = false,
@@ -123,24 +123,33 @@ struct SimVisionParameters {
         cameraModelId(_cameraModelId),
         cameraOrientationId(_cameraOrientationId),
         distortionType(_distortionType), projOptModelName(_projOptModelName),
-        extrinsicModelName(_extrinsicModelName),
+        extrinsicModelNames(_extrinsicModelNames),
         fixCameraInternalParams(_fixCameraInternalParams),
         sigma_abs_position(_sigma_abs_position),
         sigma_abs_orientation(_sigma_abs_orientation), timeOffset(_timeOffset),
         readoutTime(_readoutTime),
         noisyInitialSensorParams(_noisyInitialSensorParams),
         gridType(_gridType), landmarkRadius(_landmarkRadius),
-        useTrueLandmarkPosition(_useTrueLandmarkPosition) {}
+        useTrueLandmarkPosition(_useTrueLandmarkPosition) {
+    for (auto &extrinsicModel : extrinsicModelNames) {
+      std::transform(extrinsicModel.begin(), extrinsicModel.end(),
+                     extrinsicModel.begin(),
+                     [](unsigned char c) { return std::toupper(c); });
+    }
+  }
 
   std::string toString() const {
     std::stringstream ss;
     ss << "addImageNoise " << addImageNoise << ", useImageObservs "
-       << useImageObservs << ", camera geometry type "
-       << static_cast<int>(cameraModelId) << ", camera orientation type "
-       << static_cast<int>(cameraOrientationId) << "\ndistortion type "
-       << distortionType << ", projOptModelName " << projOptModelName
-       << ", extrinsicModelName " << extrinsicModelName
-       << "\nfixCameraInternalParams " << fixCameraInternalParams
+       << useImageObservs << ", numCameras " << extrinsicModelNames.size()
+       << ", camera geometry type "  << static_cast<int>(cameraModelId)
+       << ", camera orientation type "  << static_cast<int>(cameraOrientationId)
+       << "\ndistortion type " << distortionType << ", projOptModelName " << projOptModelName
+       << ", extrinsicModelNames ";
+    for (const auto& extrinsicModel : extrinsicModelNames) {
+      ss << extrinsicModel << " ";
+    }
+    ss << "\nfixCameraInternalParams " << fixCameraInternalParams
        << ", timeOffset " << timeOffset << ", readoutTime " << readoutTime
        << ", noisyInitialSensorParams " << noisyInitialSensorParams
        << "\nlandmark grid type " << static_cast<int>(gridType)
@@ -191,6 +200,8 @@ struct TestSetting {
   SimEstimatorParameters estimatorParams;
   swift_vio::BackendParams backendParams;
   std::string simDataDir; // external input in maplab csv format.
+  bool checkTriangulation;
+  bool checkMeasurementJacobian;
 
   TestSetting() {}
 
@@ -198,19 +209,21 @@ struct TestSetting {
               const SimVisionParameters &_visionParams,
               const SimEstimatorParameters &_estimatorParams,
               const swift_vio::BackendParams &_backendParams,
-              const std::string _simDataDir)
+              const std::string _simDataDir = "",
+              bool _checkTriangulation = false,
+              bool _checkMeasurementJacobian = false)
       : imuParams(_imuParams), visionParams(_visionParams),
-        estimatorParams(_estimatorParams),
-        backendParams(_backendParams),
-        simDataDir(_simDataDir) {
-  }
+        estimatorParams(_estimatorParams), backendParams(_backendParams),
+        simDataDir(_simDataDir), checkTriangulation(_checkTriangulation),
+        checkMeasurementJacobian(_checkMeasurementJacobian) {}
 
   std::string toString() const {
     std::stringstream ss;
     ss << imuParams.toString() << "\n"
        << visionParams.toString() << "\n"
-       << estimatorParams.toString() << "\nExternal input dir "
-       << simDataDir;
+       << estimatorParams.toString();
+    if (!simDataDir.empty())
+      ss << "\nExternal input dir " << simDataDir;
     return ss.str();
   }
 };

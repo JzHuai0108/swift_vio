@@ -42,11 +42,7 @@
 void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
                          bool noisyKeypoint, int cameraObservationModelId) {
   // srand((unsigned int) time(0));
-  swift_vio::CameraObservationOptions coo;
-  coo.perturbPose = perturbPose;
-  coo.rollingShutter = rollingShutter;
-  coo.noisyKeypoint = noisyKeypoint;
-  coo.cameraObservationModelId = cameraObservationModelId;
+  swift_vio::CameraObservationOptions coo(cameraObservationModelId, perturbPose, rollingShutter, noisyKeypoint);
 
   swift_vio::CameraObservationJacobianTest jacTest(coo);
 
@@ -66,11 +62,11 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
   jacTest.addNavStatesAndExtrinsic(cameraMotion, startEpoch, 0.3);
   //jacTest.addNavStatesAndExtrinsich(cameraMotion, startEpoch, 0.3);
 
-  double tdAtCreation(0.0);  // camera time offset used in initializing the state time.
   double initialCameraTimeOffset(0.0);  // camera time offset's initial estimate.
   double cameraTimeOffset(0.0);  // true camera time offset.
+  jacTest.setImageTimes(cameraTimeOffset);
   jacTest.addImuAugmentedParameterBlocks(startEpoch);
-  jacTest.addImuInfo(imuMeasurements, imuParameters, tdAtCreation);
+  jacTest.addImuInfo(imuMeasurements, imuParameters);
 
   std::shared_ptr<swift_vio::DistortedPinholeCameraGeometry> cameraGeometry =
       std::static_pointer_cast<swift_vio::DistortedPinholeCameraGeometry>(
@@ -119,7 +115,7 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
                     cameraGeometry, pointObservationList[i][j], swift_vio::kCovariance,
                     imuMeasDequePtr,
                     std::shared_ptr<const Eigen::Matrix<double, 6, 1>>(),
-                    jacTest.stateEpoch(j), tdAtCreation, imuParameters.g));
+              jacTest.stateEpoch(j), jacTest.getImageTimestamp(j, 0), imuParameters.g));
         costFunctionPtr = std::static_pointer_cast<::ceres::CostFunction>(localCostFunctionPtr);
         errorInterface = std::static_pointer_cast<okvis::ceres::ErrorInterface>(localCostFunctionPtr);
         jacTest.addResidual(costFunctionPtr, j, i);
@@ -165,22 +161,18 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
 
 
 TEST(CeresErrorTerms, RsReprojectionErrorNoiseFree) {
-  LOG(INFO)<< "1";
-  setupPoseOptProblem(false, false, false, swift_vio::cameras::kRsReprojectionErrorId);
+  setupPoseOptProblem(false, false, false, okvis::ceres::RsReprojectionErrorBase::kModelId);
 }
 
 TEST(CeresErrorTerms, RsReprojectionErrorNoisy) {
-  LOG(INFO)<< "2";
-  setupPoseOptProblem(true, true, true, swift_vio::cameras::kRsReprojectionErrorId);
+  setupPoseOptProblem(true, true, true, okvis::ceres::RsReprojectionErrorBase::kModelId);
 }
 
 
 TEST(CeresErrorTerms, RSCameraReprojectionErrorNoiseFree) {
-  LOG(INFO)<< "3";
-  setupPoseOptProblem(false, false, false, swift_vio::cameras::kRSCameraReprojectionErrorId);
+  setupPoseOptProblem(false, false, false, okvis::ceres::RSCameraReprojectionErrorBase::kModelId);
 }
 
 TEST(CeresErrorTerms, RSCameraReprojectionErrorNoisy) {
-  LOG(INFO)<< "4";
-  setupPoseOptProblem(true, true, true, swift_vio::cameras::kRSCameraReprojectionErrorId);
+  setupPoseOptProblem(true, true, true, okvis::ceres::RSCameraReprojectionErrorBase::kModelId);
 }/**/

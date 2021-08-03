@@ -14,14 +14,14 @@
 
 using namespace std;
 
-class Trump
+class MatWrap
 {
 public:
-    Trump(cv::Mat initValue, int i=0):myse3(initValue.clone()), id(i)
+    MatWrap(cv::Mat initValue, int i=0):myse3(initValue.clone()), id(i)
     {
-        cout<<"Trump() "<<i<<endl;
+        cout<<"MatWrap() "<<i<<endl;
     }
-    Trump(const Trump & rhs): myse3(rhs.myse3), id(rhs.id){cout<<"Trump(const Trump) "<<id<<endl;}
+    MatWrap(const MatWrap & rhs): myse3(rhs.myse3), id(rhs.id){cout<<"MatWrap(const MatWrap) "<<id<<endl;}
     cv::Mat myse3;
     int id;
 };
@@ -74,12 +74,12 @@ TEST(OpenCV, Mat)
     cv::eigen2cv(em, matTemp2);
     //    cout<<"cv float mat:"<<endl<<matTemp2<<endl;
     cout<< matTemp.type() << " "<< matTemp2.type()<<endl;
-    Trump trump(matTemp);
-    cv::eigen2cv(em, trump.myse3);
+    MatWrap matWrap(matTemp);
+    cv::eigen2cv(em, matWrap.myse3);
 
-    cout<<"cv mat in class:"<<endl<<trump.myse3<<endl;
+    cout<<"cv mat in class:"<<endl<<matWrap.myse3<<endl;
     Eigen::Matrix4f se3f;
-    cv::cv2eigen(trump.myse3, se3f);
+    cv::cv2eigen(matWrap.myse3, se3f);
     cout<<"eigen mat f:"<<endl<<se3f<<endl;
   
     cv::Mat Tcw= cv::Mat::eye(4,4,CV_32F);

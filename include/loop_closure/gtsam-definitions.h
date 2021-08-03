@@ -27,6 +27,8 @@
 
 namespace swift_vio {
 struct LoopClosureFactor {
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
   LoopClosureFactor(const FrameId& ref_key,
                     const FrameId& cur_key,
                     const gtsam::Pose3& ref_Pose_cur,

@@ -19,7 +19,7 @@ TEST(Player, removeTrailingSlash) {
 }
 
 TEST(Player, VioDatasetPlayer) {
-  okvis::MockVioInterface mvi;
+  std::shared_ptr<okvis::VioInterface> mvi(new okvis::MockVioInterface());
   okvis::VioParameters parameters;
 
   swift_vio::InputData input;
@@ -44,7 +44,7 @@ TEST(Player, VioDatasetPlayer) {
 
   //  ros::NodeHandle nh("player_node");
   ros::Time::init();
-  swift_vio::Player player(&mvi, parameters);
+  swift_vio::Player player(mvi, parameters);
   std::thread playerThread(&swift_vio::Player::Run, std::ref(player));
   playerThread.join();
 

@@ -5,6 +5,7 @@
 #include <io_wrap/StreamHelper.hpp>
 
 #include <okvis/assert_macros.hpp>
+#include <okvis/CameraModelSwitch.hpp>
 #include <okvis/ceres/PoseError.hpp>
 #include <okvis/ceres/PoseLocalParameterization.hpp>
 #include <okvis/ceres/PoseParameterBlock.hpp>
@@ -16,13 +17,17 @@
 #include <okvis/triangulation/stereo_triangulation.hpp>
 
 #include <swift_vio/ceres/CameraTimeParamBlock.hpp>
-#include <swift_vio/EpipolarJacobian.hpp>
-#include <swift_vio/FrameTypedefs.hpp>
+#include <swift_vio/ceres/ChordalDistance.hpp>
 #include <swift_vio/ceres/EuclideanParamBlock.hpp>
-#include <swift_vio/ExtrinsicModels.hpp>
-
+#include <swift_vio/ceres/ReprojectionErrorWithPap.hpp>
+#include <swift_vio/ceres/RSCameraReprojectionError.hpp>
+#include <swift_vio/ceres/RsReprojectionError.hpp>
+#include <swift_vio/EpipolarJacobian.hpp>
 #include <swift_vio/EkfUpdater.h>
+#include <swift_vio/ExtrinsicModels.hpp>
 #include <swift_vio/FilterHelper.hpp>
+#include <swift_vio/FrameTypedefs.hpp>
+
 #include <swift_vio/IoUtil.hpp>
 #include <swift_vio/MultipleTransformPointJacobian.hpp>
 #include <swift_vio/imu/ImuOdometry.h>
@@ -31,6 +36,7 @@
 #include <swift_vio/PointLandmarkModels.hpp>
 #include <swift_vio/PointSharedData.hpp>
 #include <swift_vio/RelativeMotionJacobian.hpp>
+#include <swift_vio/imu/SimpleImuPropagationJacobian.hpp>
 #include <swift_vio/TwoViewPair.hpp>
 #include <swift_vio/memory.h>
 
@@ -41,7 +47,7 @@ DEFINE_bool(use_RK4, false,
             "rule for integrating IMU data and computing"
             " Jacobians");
 DEFINE_bool(use_first_estimate, true,
-            "use first estimate jacobians to compute covariance?");
+            "use first estimates to compute covariance?");
 
 DEFINE_double(image_noise_cov_multiplier, 5.0,
               "Enlarge the image observation noise covariance by this "
@@ -59,7 +65,7 @@ namespace swift_vio {
 // Constructor if a ceres map is already available.
 HybridFilter::HybridFilter(std::shared_ptr<okvis::ceres::Map> mapPtr)
     : okvis::Estimator(mapPtr),
-      triangulateTimer("3.1.1.1 triangulateAMapPoint", true),
+      triangulateTimer("3.1.1.1 triangulateMapPoint", true),
       computeHTimer("3.1.1 featureJacobian", true),
       updateLandmarksTimer("3.1.5 updateLandmarks", true),
       mTrackLengthAccumulator(100, 0u),
@@ -69,7 +75,7 @@ HybridFilter::HybridFilter(std::shared_ptr<okvis::ceres::Map> mapPtr)
 // The default constructor.
 HybridFilter::HybridFilter()
     : okvis::Estimator(),
-      triangulateTimer("3.1.1.1 triangulateAMapPoint", true),
+      triangulateTimer("3.1.1.1 triangulateMapPoint", true),
       computeHTimer("3.1.1 featureJacobian", true),
       updateLandmarksTimer("3.1.5 updateLandmarks", true),
       mTrackLengthAccumulator(100, 0u),
@@ -78,6 +84,11 @@ HybridFilter::HybridFilter()
 
 HybridFilter::~HybridFilter() {
   LOG(INFO) << "Destructing HybridFilter";
+}
+
+void HybridFilter::setPointLandmarkOptions(const swift_vio::PointLandmarkOptions& plOptions) {
+  pointLandmarkOptions_ = plOptions;
+  landmarkParamizationPtr_ = createLandmarkLocalParameterization(pointLandmarkOptions_.landmarkModelId);
 }
 
 void HybridFilter::addImuAugmentedStates(const okvis::Time stateTime,
@@ -350,32 +361,14 @@ bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
                       "time. Is temporal_imu_data_overlap too small?";
     }
     ImuErrorModel<double> iem(speedAndBias.tail<6>(), imuAugmentedParams);
-    if (FLAGS_use_first_estimate) {
-      /// use latest estimate to propagate pose, speed and bias, and first
-      /// estimate to propagate covariance and Jacobian
-      std::shared_ptr<const Eigen::Matrix<double, 6, 1>> lP =
-          statesMap_.rbegin()->second.linearizationPoint;
-      Eigen::Vector3d v_WS = speedAndBias.head<3>();
-      numUsedImuMeasurements = ImuOdometry::propagation(
-          imuMeasurements, imuParametersVec_.at(0), T_WS, v_WS, iem, startTime,
-          propagationTargetTime, &Pkm1, &F_tot, lP.get());
-      speedAndBias.head<3>() = v_WS;
-    } else {
-      /// use latest estimate to propagate pose, speed and bias, and covariance
-      if (FLAGS_use_RK4) {
-        // Method 1 RK4 is slightly more accurate but 4 times slower.
-        numUsedImuMeasurements = ImuOdometry::propagation_RungeKutta(
-            imuMeasurements, imuParametersVec_.at(0), T_WS, speedAndBias, iem,
-            startTime, propagationTargetTime, &Pkm1, &F_tot);
-      } else {
-        // Method 2 adapts okvis imuError::propagation() and is much faster than RK4.
-        Eigen::Vector3d v_WS = speedAndBias.head<3>();
-        numUsedImuMeasurements = ImuOdometry::propagation(
-            imuMeasurements, imuParametersVec_.at(0), T_WS, v_WS, iem,
-            startTime, propagationTargetTime, &Pkm1, &F_tot);
-        speedAndBias.head<3>() = v_WS;
-      }
-    }
+
+    Eigen::Vector3d v_WS = speedAndBias.head<3>();
+    numUsedImuMeasurements = ImuOdometry::propagation(
+        imuMeasurements, imuParametersVec_.at(0), T_WS, v_WS, iem, startTime,
+        propagationTargetTime, &Pkm1, &F_tot,
+        statesMap_.rbegin()->second.positionVelocityLin.get());
+    speedAndBias.head<3>() = v_WS;
+
     if (numUsedImuMeasurements < 2) {
       LOG(WARNING) << "numUsedImuMeasurements " << numUsedImuMeasurements
                    << " is too small. correctedStateTime " << correctedStateTime
@@ -404,7 +397,7 @@ bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
   }
 
   // create a states object:
-  States states(asKeyframe, multiFrame->id(), correctedStateTime, tdEstimate.toSec());
+  States states(asKeyframe, multiFrame->id(), correctedStateTime);
 
   // check if id was used before
   OKVIS_ASSERT_TRUE_DBG(Exception,
@@ -417,9 +410,9 @@ bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
                                            correctedStateTime));
   states.global.at(GlobalStates::T_WS).exists = true;
   states.global.at(GlobalStates::T_WS).id = states.id;
-  // set first estimates
-  states.linearizationPoint.reset(new Eigen::Matrix<double, 6, 1>());
-  (*states.linearizationPoint) << T_WS.r(), speedAndBias.head<3>();
+
+  states.positionVelocityLin.reset(new Eigen::Matrix<double, 6, 1>());
+  (*states.positionVelocityLin) << T_WS.r(), speedAndBias.head<3>();
   auto imuMeasCover = inertialMeasForStates_.findWindow(correctedStateTime, half_window_);
   states.imuReadingWindow.reset(new okvis::ImuMeasurementDeque(imuMeasCover));
   if (statesMap_.empty()) {
@@ -776,7 +769,9 @@ int HybridFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t numImuF
       continue;
     }
 
-    swift_vio::PointLandmark landmark;
+    swift_vio::PointLandmark landmark(okvis::IdProvider::instance().newId(),
+                                      pointLandmarkOptions_.landmarkModelId,
+                                      landmarkParamizationPtr_.get());
     Eigen::MatrixXd H_oi;                           //(nObsDim, dimH_o[1])
     Eigen::Matrix<double, Eigen::Dynamic, 1> r_oi;  //(nObsDim, 1)
     Eigen::MatrixXd R_oi;                           //(nObsDim, nObsDim)
@@ -1005,11 +1000,9 @@ void HybridFilter::changeAnchors(
       okvis::kinematics::Transformation T_WCj = T_WBj * T_BCj;
 
       uint64_t toFind = mapPoint.id;
-      Eigen::AlignedDeque<
-          okvis::ceres::HomogeneousPointParameterBlock>::iterator landmarkIter =
-          std::find_if(
-              orderedLandmarks_.begin(), orderedLandmarks_.end(),
-              [toFind](const okvis::ceres::HomogeneousPointParameterBlock &x) {
+      std::deque<PointLandmark>::iterator landmarkIter =
+          std::find_if(orderedLandmarks_.begin(), orderedLandmarks_.end(),
+              [toFind](const PointLandmark &x) {
                 return x.id() == toFind;
               });
       OKVIS_ASSERT_TRUE(Exception, landmarkIter != orderedLandmarks_.end(),
@@ -1024,44 +1017,39 @@ void HybridFilter::changeAnchors(
       landmarkIter->setEstimate(rhoxpCj / rhoxpCj[2]);
 
       // compute Jacobians.
-      Eigen::Vector4d hPointFej = ab1rho;
-      swift_vio::MultipleTransformPointJacobian mtpjFej;
-      Eigen::AlignedVector<okvis::kinematics::Transformation> transformList{
-          T_BCj, T_WBj, T_WBa, T_BCa};
-
+      Eigen::Vector4d hPointLin = landmarkIter->getLinearizationPoint();
+      swift_vio::MultipleTransformPointJacobian mtpj;
       std::vector<int> exponentList{-1, -1, 1, 1};
-      Eigen::AlignedVector<okvis::kinematics::Transformation> transformFejList;
-      transformFejList.reserve(4);
-      transformFejList.push_back(T_BCj);
-      if (FLAGS_use_first_estimate) {
-        std::shared_ptr<const Eigen::Matrix<double, 6, 1>> positionVelocityPtr =
-            statesMap_.at(mapPoint.anchorStateId).linearizationPoint;
-        std::shared_ptr<const Eigen::Matrix<double, 6, 1>>
-            newAnchorPositionVelocityPtr =
-                statesMap_.at(newAnchorFrameId).linearizationPoint;
-        transformFejList.emplace_back(newAnchorPositionVelocityPtr->head<3>(),
-                                      T_WBj.q());
-        transformFejList.emplace_back(positionVelocityPtr->head<3>(),
-                                      T_WBa.q());
-        // TODO(jhuai): Does hPoint need to be blurred?
-        okvis::kinematics::Transformation T_WBa_fej = transformFejList.back();
-        hPointFej = (T_WBa_fej * T_BCa).inverse() * (T_WBa * T_BCa) * ab1rho;
-        hPointFej = hPointFej / hPointFej[2];
-      } else {
-        transformFejList.push_back(T_WBj);
-        transformFejList.push_back(T_WBa);
-      }
-      transformFejList.push_back(T_BCa);
+      Eigen::AlignedVector<okvis::kinematics::Transformation> transformLinList;
+      transformLinList.reserve(4);
+      transformLinList.push_back(T_BCj);
 
-      mtpjFej.initialize(transformFejList, exponentList, hPointFej);
-      Eigen::Vector4d rhoxpCjFej = mtpjFej.evaluate();
+      std::shared_ptr<const Eigen::Matrix<double, 6, 1>> positionVelocityPtr =
+          statesMap_.at(mapPoint.anchorStateId).positionVelocityLin;
+      std::shared_ptr<const Eigen::Matrix<double, 6, 1>>
+          newAnchorPositionVelocityPtr =
+              statesMap_.at(newAnchorFrameId).positionVelocityLin;
+      transformLinList.emplace_back(newAnchorPositionVelocityPtr->head<3>(),
+                                    T_WBj.q());
+      transformLinList.emplace_back(positionVelocityPtr->head<3>(),
+                                    T_WBa.q());
+
+      // Empirically this hallucination improves pose NEES.
+      okvis::kinematics::Transformation T_WBa_lin = transformLinList.back();
+      hPointLin = (T_WBa_lin * T_BCa).inverse() * (T_WBa * T_BCa) * ab1rho;
+      hPointLin = hPointLin / hPointLin[2];
+
+      transformLinList.push_back(T_BCa);
+
+      mtpj.initialize(transformLinList, exponentList, hPointLin);
+      Eigen::Vector4d rhoxpCjLin = mtpj.evaluate();
 
       Eigen::Matrix<double, 3, 4> dnewParams_drhoxpCj;
-      double inverseZ = 1.0 / rhoxpCjFej[2];
+      double inverseZ = 1.0 / rhoxpCjLin[2];
       double inverseZ2 = inverseZ * inverseZ;
-      dnewParams_drhoxpCj << inverseZ, 0, -rhoxpCjFej[0] * inverseZ2, 0,
-          0, inverseZ, -rhoxpCjFej[1] * inverseZ2, 0,
-          0, 0, -rhoxpCjFej[3] * inverseZ2, inverseZ;
+      dnewParams_drhoxpCj << inverseZ, 0, -rhoxpCjLin[0] * inverseZ2, 0,
+          0, inverseZ, -rhoxpCjLin[1] * inverseZ2, 0,
+          0, 0, -rhoxpCjLin[3] * inverseZ2, inverseZ;
 
       size_t startRowC = statesMap_[newAnchorFrameId]
                              .global.at(GlobalStates::T_WS)
@@ -1090,16 +1078,16 @@ void HybridFilter::changeAnchors(
         // Extrinsic Jacobians.
         if (!fixCameraExtrinsicParams_[camIndices[ja]]) {
           Eigen::Matrix<double, 4, 6> dpoint_dT_BC =
-              mtpjFej.dp_dT(mtpjExtrinsicIndices[ja]);
+              mtpj.dp_dT(mtpjExtrinsicIndices[ja]);
           std::vector<size_t> involvedCameraIndices;
-          involvedCameraIndices.reserve(2);
-          involvedCameraIndices.push_back(camIndices[ja]);
           Eigen::AlignedVector<Eigen::MatrixXd> dT_BC_dExtrinsics;
           int extrinsicModelId =
               cameraRig_.getExtrinsicOptMode(camIndices[ja]);
           computeExtrinsicJacobians(T_BC_list[ja], T_BC0, extrinsicModelId,
-                                    mainExtrinsicModelId, &dT_BC_dExtrinsics,
-                                    &involvedCameraIndices, kMainCameraIndex);
+                                    mainExtrinsicModelId, 
+                                    camIndices[ja], kMainCameraIndex,
+                                    &dT_BC_dExtrinsics,
+                                    &involvedCameraIndices);
           size_t camParamIdx = 0u;
           for (auto idx : involvedCameraIndices) {
             size_t extrinsicStartIndex = intraStartIndexOfCameraParams(idx);
@@ -1112,11 +1100,11 @@ void HybridFilter::changeAnchors(
         }
 
         // Jacobians relative to nav states
-        Eigen::Matrix<double, 4, 6> dpoint_dT_WBt_fej =
-            mtpjFej.dp_dT(mtpjPoseIndices[ja]);
+        Eigen::Matrix<double, 4, 6> dpoint_dT_WBt =
+            mtpj.dp_dT(mtpjPoseIndices[ja]);
         size_t navStateIndex = startIndices[ja] - startIndexCameraParams;
         startIndexToMinDim.emplace_back(gravityDimInCov + navStateIndex, 6u);
-        dpoint_dX.emplace_back(dpoint_dT_WBt_fej);
+        dpoint_dX.emplace_back(dpoint_dT_WBt);
       }
 
       // Accumulate Jacobians relative to nav states and camera extrinsics.
@@ -1132,14 +1120,12 @@ void HybridFilter::changeAnchors(
       // Jacobian relative to landmark parameters.
       size_t covPtId = std::distance(orderedLandmarks_.begin(), landmarkIter);
       vCovPtId.push_back(covPtId);
-      Eigen::Matrix<double, 4, 3> dhPoint_dparams;
-      dhPoint_dparams.setZero();
-      dhPoint_dparams(0, 0) = 1;
-      dhPoint_dparams(1, 1) = 1;
-      dhPoint_dparams(3, 2) = 1;
+
+      Eigen::Matrix<double, 4, 3, Eigen::RowMajor> dhp_dparams;
+      InverseDepthParameterization::plusJacobian(nullptr, dhp_dparams.data());
 
       reparamJacobian.block<3, 3>(0, numNavImuCamPoseStates + 3 * covPtId) =
-          dnewParams_drhoxpCj * mtpjFej.dp_dpoint() * dhPoint_dparams;
+          dnewParams_drhoxpCj * mtpj.dp_dpoint() * dhp_dparams;
       reparamJacobianList.push_back(reparamJacobian);
 
       mapPoint.anchorStateId = newAnchorFrameId;
@@ -1211,7 +1197,7 @@ bool HybridFilter::applyMarginalizationStrategy(okvis::MapPointVector& removedLa
 bool HybridFilter::removeLandmarkParameterBlock(uint64_t landmarkId) {
   auto idPos = std::find_if(
       orderedLandmarks_.begin(), orderedLandmarks_.end(),
-      [landmarkId](const okvis::ceres::HomogeneousPointParameterBlock &x) {
+      [landmarkId](const PointLandmark &x) {
         return x.id() == landmarkId;
       });
   bool miss = (idPos == orderedLandmarks_.end());
@@ -1226,7 +1212,7 @@ bool HybridFilter::removeLandmarkParameterBlock(uint64_t landmarkId) {
 bool HybridFilter::hasLandmarkParameterBlock(uint64_t landmarkId) const {
   auto idPos = std::find_if(
       orderedLandmarks_.begin(), orderedLandmarks_.end(),
-      [landmarkId](const okvis::ceres::HomogeneousPointParameterBlock &x) {
+      [landmarkId](const PointLandmark &x) {
         return x.id() == landmarkId;
       });
   return idPos != orderedLandmarks_.end();
@@ -1248,7 +1234,7 @@ void HybridFilter::decimateCovarianceForLandmarks(const std::vector<uint64_t>& t
     uint64_t toFind = *it;
     auto idPos = std::find_if(
         orderedLandmarks_.begin(), orderedLandmarks_.end(),
-        [toFind](const okvis::ceres::HomogeneousPointParameterBlock &x) {
+        [toFind](const PointLandmark &x) {
           return x.id() == toFind;
         });
     OKVIS_ASSERT_TRUE(Exception, idPos != orderedLandmarks_.end(),
@@ -1347,7 +1333,7 @@ void HybridFilter::updateSensorRigs() {
 }
 
 bool HybridFilter::measurementJacobian(
-    const Eigen::Vector4d& homogeneousPoint,
+    const PointLandmark& homogeneousPoint,
     const Eigen::Vector2d& obs,
     size_t observationIndex,
     std::shared_ptr<const swift_vio::PointSharedData> pointDataPtr,
@@ -1356,8 +1342,8 @@ bool HybridFilter::measurementJacobian(
   // compute Jacobians for a measurement in current image j of feature i \f$f_i\f$.
   // C_{t(i,j)} is the camera frame at the observation epoch t(i,j).
   // B_{t(i,j)} is the body frame at the observation epoch t(i,j).
-  // B_j is the body frame at the state epoch t_j associated with image j.
-  // B_{t(i,a)} is the body frame at the epoch of observation in the anchor frame.
+  // B_j is the body frame at the state epoch t_j associated with the NFrame of image j.
+  // B_a is the body frame at the state epoch t_a associated with the anchor NFrame.
 
   Eigen::Vector2d imagePoint;  // projected pixel coordinates of the point
                                // \f${z_u, z_v}\f$ in pixel units
@@ -1373,38 +1359,45 @@ bool HybridFilter::measurementJacobian(
   okvis::kinematics::Transformation T_BC0 =
       cameraRig_.getCameraExtrinsic(kMainCameraIndex);
   const size_t gravityDimInCov = imuParametersVec_.at(0).estimateGravityDirection ? 2u : 0u;
+
+  // transformation chain applied to the homogeneous point from left to right.
   Eigen::AlignedVector<okvis::kinematics::Transformation> transformList;
   std::vector<int> exponentList;
   transformList.reserve(4);
   exponentList.reserve(4);
-  // transformations from left to right.
   transformList.push_back(T_BCj);
   exponentList.push_back(-1);
-  Eigen::AlignedVector<okvis::kinematics::Transformation> transformFejList = transformList;
-  transformFejList.reserve(4);
-  okvis::kinematics::Transformation T_WBtj_fej =
+
+  // linearization points for transforms.
+  Eigen::AlignedVector<okvis::kinematics::Transformation> transformLinList = transformList;
+  transformLinList.reserve(4);
+  okvis::kinematics::Transformation T_WBtj_lin =
       pointDataPtr->T_WBtij_ForJacobian(observationIndex);
-  transformFejList.push_back(T_WBtj_fej);
+  transformLinList.push_back(T_WBtj_lin);
   transformList.push_back(T_WBtj);
   exponentList.push_back(-1);
 
   std::vector<size_t> camIndices{camIdx};
-  std::vector<size_t> mtpjExtrinsicIndices{0u};
-  std::vector<size_t> mtpjPoseIndices{1u};
+  std::vector<size_t> mtpjExtrinsicIndices{0u};  // indices of extrinsics in the transformation chain.
+  std::vector<size_t> mtpjPoseIndices{1u};  // indices of poses in the transformation chain.
+  // extrinsics in the transformation chain from left to right.
   Eigen::AlignedVector<okvis::kinematics::Transformation> T_BC_list{T_BCj};
   int extrinsicModelId = cameraRig_.getExtrinsicOptMode(camIdx);
   std::vector<int> extrinsicModelIdList{extrinsicModelId};
 
   std::vector<size_t> observationIndices{observationIndex};
   uint64_t poseId = pointDataPtr->frameId(observationIndex);
+  // frames involved in the transformation chain from left to right.
   std::vector<uint64_t> frameIndices{poseId};
+  // state poses involved in the transformation chain from left to right.
   Eigen::AlignedVector<okvis::kinematics::Transformation> T_WBt_list{T_WBtj};
 
-  Eigen::Matrix<double, 4, 3> dhPoint_dparams; // dHomogeneousPoint_dParameters.
-  dhPoint_dparams.setZero();
+  Eigen::Matrix<double, 4, 3, Eigen::RowMajor> dhp_dparams;
+  homogeneousPoint.ComputeJacobian(dhp_dparams.data());
 
+  // TODO(jhuai): write measurementJacobian separately for HPP and AIDP.
   okvis::kinematics::Transformation T_CtjX; // X is W or \f$C_{t(a)}\f$.
-  Eigen::Vector4d homogeneousPointFej;
+  Eigen::Vector4d homogeneousPointLin = homogeneousPoint.getLinearizationPoint();
   if (pointLandmarkOptions_.landmarkModelId ==
       swift_vio::InverseDepthParameterization::kModelId) {
     size_t anchorCamIdx = pointDataPtr->anchorIds()[0].cameraIndex_;
@@ -1413,20 +1406,19 @@ bool HybridFilter::measurementJacobian(
 
     okvis::kinematics::Transformation T_WBta;
     size_t anchorObservationIndex = pointDataPtr->anchorIds()[0].observationIndex_;
-    okvis::kinematics::Transformation T_WBta_fej;
+    okvis::kinematics::Transformation T_WBta_lin;
 
     T_WBta = pointDataPtr->T_WB_mainAnchorStateEpoch();
-    T_WBta_fej = pointDataPtr->T_WB_mainAnchorStateEpochForJacobian(
-          FLAGS_use_first_estimate);
+    T_WBta_lin = pointDataPtr->T_WB_mainAnchorStateEpochForJacobian();
 
     okvis::kinematics::Transformation T_WCta = T_WBta * T_BCa;
     T_CtjX = (T_WBtj * T_BCj).inverse() * T_WCta;
 
-    transformFejList.push_back(T_WBta_fej);
+    transformLinList.push_back(T_WBta_lin);
     transformList.push_back(T_WBta);
     exponentList.push_back(1);
 
-    transformFejList.push_back(T_BCa);
+    transformLinList.push_back(T_BCa);
     transformList.push_back(T_BCa);
     exponentList.push_back(1);
 
@@ -1440,42 +1432,26 @@ bool HybridFilter::measurementJacobian(
     observationIndices.push_back(anchorObservationIndex);
     frameIndices.push_back(pointDataPtr->anchorIds()[0].frameId_);
     T_WBt_list.push_back(T_WBta);
-
-    // TODO(jhuai): Does hPoint need to be blurred?
-    homogeneousPointFej = (T_WBta_fej * T_BCa).inverse() * T_WCta * homogeneousPoint;
-    homogeneousPointFej /= homogeneousPointFej[2];
-
-    dhPoint_dparams(0, 0) = 1;
-    dhPoint_dparams(1, 1) = 1;
-    dhPoint_dparams(3, 2) = 1;
   } else {
     T_CtjX = (T_WBtj * T_BCj).inverse();
-
-    homogeneousPointFej = homogeneousPoint;
-
-    dhPoint_dparams(0, 0) = 1;
-    dhPoint_dparams(1, 1) = 1;
-    dhPoint_dparams(2, 2) = 1;
   }
 
   std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry =
       cameraRig_.getCameraGeometry(camIdx);
-  Eigen::Vector3d rhoxpCtj = (T_CtjX * homogeneousPoint).head<3>();
+  Eigen::Vector3d rhoxpCtj = (T_CtjX * homogeneousPoint.estimate()).head<3>();
   okvis::cameras::CameraBase::ProjectionStatus status = cameraGeometry->project(
       rhoxpCtj, &imagePoint, &dz_drhoxpCtj, &intrinsicsJacobian);
   *residual = obs - imagePoint;
   if (status != okvis::cameras::CameraBase::ProjectionStatus::Successful) {
     return false;
   } else if (!optimizationOptions_.useMahalanobisGating) {
-    // some heuristics to defend outliers is used, e.g., ignore correspondences
-    // of too large discrepancy between prediction and measurement
     if (std::fabs((*residual)[0]) > optimizationOptions_.maxProjectionErrorTol ||
         std::fabs((*residual)[1]) > optimizationOptions_.maxProjectionErrorTol) {
       return false;
     }
   }
 
-  swift_vio::MultipleTransformPointJacobian mtpjFej(transformFejList, exponentList, homogeneousPointFej);
+  swift_vio::MultipleTransformPointJacobian mtpj(transformLinList, exponentList, homogeneousPointLin);
   std::vector<std::pair<size_t, size_t>> startIndexToMinDim;  // start index of sub Jacobians within J_x and its columns.
   Eigen::AlignedVector<Eigen::MatrixXd> dpoint_dX; // drhoxpCtj_dParameters
   // compute drhoxpCtj_dParameters
@@ -1485,14 +1461,12 @@ bool HybridFilter::measurementJacobian(
     int mainExtrinsicModelId =
         cameraRig_.getExtrinsicOptMode(kMainCameraIndex);
     if (!fixCameraExtrinsicParams_[camIndices[ja]]) {
-      Eigen::Matrix<double, 4, 6> dpoint_dT_BC = mtpjFej.dp_dT(mtpjExtrinsicIndices[ja]);
+      Eigen::Matrix<double, 4, 6> dpoint_dT_BC = mtpj.dp_dT(mtpjExtrinsicIndices[ja]);
       std::vector<size_t> involvedCameraIndices;
-      involvedCameraIndices.reserve(2);
-      involvedCameraIndices.push_back(camIndices[ja]);
       Eigen::AlignedVector<Eigen::MatrixXd> dT_BC_dExtrinsics;
       computeExtrinsicJacobians(T_BC_list[ja], T_BC0, extrinsicModelIdList[ja],
-                               mainExtrinsicModelId, &dT_BC_dExtrinsics,
-                               &involvedCameraIndices, kMainCameraIndex);
+                                mainExtrinsicModelId, camIndices[ja], kMainCameraIndex,
+                                &dT_BC_dExtrinsics, &involvedCameraIndices);
       size_t camParamIdx = 0u;
       for (auto idx : involvedCameraIndices) {
         size_t extrinsicStartIndex = intraStartIndexOfCameraParams(idx);
@@ -1504,7 +1478,7 @@ bool HybridFilter::measurementJacobian(
     }
 
     // Jacobians relative to nav states
-    Eigen::Matrix<double, 4, 6> dpoint_dT_WBt_fej = mtpjFej.dp_dT(mtpjPoseIndices[ja]);
+    Eigen::Matrix<double, 4, 6> dpoint_dT_WBt = mtpj.dp_dT(mtpjPoseIndices[ja]);
     auto stateIter = statesMap_.find(frameIndices[ja]);
     int orderInCov = stateIter->second.global.at(GlobalStates::T_WS).startIndexInCov;
     size_t relativeNavStateIndex = orderInCov - startIndexCameraParams;
@@ -1514,11 +1488,11 @@ bool HybridFilter::measurementJacobian(
     if (ja == 1u) {
       // Because the anchor frame is at the known state epoch, the Jacobians of its
       // pose relative to time and velocity are zero.
-      dpoint_dX.emplace_back(dpoint_dT_WBt_fej);
+      dpoint_dX.emplace_back(dpoint_dT_WBt);
     } else {
       Eigen::Matrix3d Phi_pq_tij_tj = pointDataPtr->Phi_pq_feature(observationIndices[ja]);
-      dpoint_dT_WBt_fej.rightCols(3) += dpoint_dT_WBt_fej.leftCols(3) * Phi_pq_tij_tj;
-      dpoint_dX.emplace_back(dpoint_dT_WBt_fej);
+      dpoint_dT_WBt.rightCols(3) += dpoint_dT_WBt.leftCols(3) * Phi_pq_tij_tj;
+      dpoint_dX.emplace_back(dpoint_dT_WBt);
       Eigen::Vector3d v_WBt =
           pointDataPtr->v_WBtij_ForJacobian(observationIndices[ja]);
       Eigen::Matrix<double, 6, 1> dT_WBt_dt;
@@ -1534,12 +1508,12 @@ bool HybridFilter::measurementJacobian(
       size_t cameraDelayIntraIndex =
           intraStartIndexOfCameraParams(camIndices[ja], okvis::Estimator::CameraSensorStates::TD);
       startIndexToMinDim.emplace_back(gravityDimInCov + cameraDelayIntraIndex, 2u);
-      dpoint_dX.emplace_back(dpoint_dT_WBt_fej * dT_WBt_dt * dt_dtdtr.transpose());
+      dpoint_dX.emplace_back(dpoint_dT_WBt * dT_WBt_dt * dt_dtdtr.transpose());
 
       double featureDelay =
           pointDataPtr->normalizedFeatureTime(observationIndices[ja]);
       startIndexToMinDim.emplace_back(gravityDimInCov + relativeNavStateIndex + 6u, 3u);
-      dpoint_dX.emplace_back(dpoint_dT_WBt_fej.leftCols(3) * featureDelay);
+      dpoint_dX.emplace_back(dpoint_dT_WBt.leftCols(3) * featureDelay);
 
       if (gravityDimInCov > 0u) {
         Eigen::Matrix<double, 6, 2> dT_WBt_dunitgW;
@@ -1549,7 +1523,7 @@ bool HybridFilter::measurementJacobian(
                 imuParametersVec_.at(0).g);
         //      dT_WBt_dunitgW.bottomRows<3>().setZero();
         startIndexToMinDim.emplace_back(0u, gravityDimInCov);
-        dpoint_dX.emplace_back(dpoint_dT_WBt_fej.leftCols(3) *
+        dpoint_dX.emplace_back(dpoint_dT_WBt.leftCols(3) *
                                dT_WBt_dunitgW.topRows<3>());
       }
     }
@@ -1565,7 +1539,7 @@ bool HybridFilter::measurementJacobian(
   // Jacobian relative to camera parameters.
   if (!fixCameraIntrinsicParams_[camIdx]) {
     int projOptModelId = cameraRig_.getProjectionOptMode(camIdx);
-    ProjectionOptKneadIntrinsicJacobian(projOptModelId, &intrinsicsJacobian);
+    ProjectionOptMinimalIntrinsicJacobian(projOptModelId, &intrinsicsJacobian);
     size_t startIndex =
         gravityDimInCov +
         intraStartIndexOfCameraParams(
@@ -1574,8 +1548,564 @@ bool HybridFilter::measurementJacobian(
         intrinsicsJacobian;
   }
   // Jacobian relative to landmark parameters.
-  (*J_pfi) = dz_drhoxpCtj * mtpjFej.dp_dpoint().topRows<3>() * dhPoint_dparams;
+  (*J_pfi) = dz_drhoxpCtj * mtpj.dp_dpoint().topRows<3>() * dhp_dparams;
   return true;
+}
+
+swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
+     const PointLandmark& pointLandmark, const Eigen::Vector2d &obs,
+    size_t observationIndex,
+    std::shared_ptr<const swift_vio::PointSharedData> pointDataPtr,
+    Eigen::MatrixXd *J_X,
+    Eigen::Matrix<double, -1, 3> *J_pfi, Eigen::VectorXd *residual) const {
+  // Refer to http://ceres-solver.org/interfacing_with_autodiff.html,
+  // and http://ceres-solver.org/nnls_modeling.html?highlight=costfunctiontofunctor#costfunctiontofunctor
+  // RsReprojectionError operator(parameters, )
+  // AutoDiffCostFunction<RsReprojectionError, 2, T_BCi, dT_BCi, T_WBi, dT_WBi, v_WBi, bg, ba, p_W, X_c, X_imu>
+  // ceres::CostFunctionToFunctor(imuOdometry::propagation())
+  // ceres::CostFunctionToFunctor(camera::Projection())
+
+  size_t camIdx = pointDataPtr->cameraIndex(observationIndex);
+  okvis::cameras::NCameraSystem::DistortionType distortionType =
+      cameraRig_.getDistortionType(camIdx);
+  int projOptModelId = cameraRig_.getProjectionOptMode(camIdx);
+  int extrinsicModelId = cameraRig_.getExtrinsicOptMode(camIdx);
+  int mainCameraExtrinsicModelId = cameraRig_.getExtrinsicOptMode(kMainCameraIndex);
+
+  swift_vio::MeasurementJacobianStatus status =
+      swift_vio::MeasurementJacobianStatus::GeneralProjectionFailed;
+  Eigen::Matrix2d obsCov = Eigen::Matrix2d::Identity();
+  std::shared_ptr<const okvis::cameras::CameraBase> baseCameraGeometry =
+      cameraRig_.getCameraGeometry(camIdx);
+
+  std::shared_ptr<okvis::ceres::ErrorInterface> observationError;
+  std::shared_ptr<const okvis::ceres::ParameterBlock> poseParamBlockPtr =
+      pointDataPtr->poseParameterBlockPtr(observationIndex);
+  std::shared_ptr<const okvis::ceres::ParameterBlock> sbParamBlockPtr =
+      pointDataPtr->speedAndBiasParameterBlockPtr(observationIndex);
+  uint64_t poseId = pointDataPtr->frameId(observationIndex);
+
+  auto statesIter = statesMap_.find(poseId);
+  const okvis::Estimator::States& stateInQuestion = statesIter->second;
+  uint64_t extrinsicBlockId =
+      stateInQuestion.sensors.at(okvis::Estimator::SensorStates::Camera)
+          .at(camIdx)
+          .at(okvis::Estimator::CameraSensorStates::T_XCi)
+          .id;
+  std::shared_ptr<const okvis::ceres::ParameterBlock> extrinsicParamBlockPtr =
+      mapPtr_->parameterBlockPtr(extrinsicBlockId);
+  okvis::kinematics::Transformation T_BCi = std::static_pointer_cast<
+      const okvis::ceres::PoseParameterBlock>(extrinsicParamBlockPtr)->estimate();
+
+  uint64_t mainCameraExtrinsicBlockId =
+      stateInQuestion.sensors.at(okvis::Estimator::SensorStates::Camera)
+          .at(kMainCameraIndex)
+          .at(okvis::Estimator::CameraSensorStates::T_XCi)
+          .id;
+  std::shared_ptr<const okvis::ceres::ParameterBlock> mainCameraExtrinsicParamBlockPtr =
+      mapPtr_->parameterBlockPtr(mainCameraExtrinsicBlockId);
+  okvis::kinematics::Transformation T_BC0 = std::static_pointer_cast<
+      const okvis::ceres::PoseParameterBlock>(mainCameraExtrinsicParamBlockPtr)->estimate();
+
+  uint64_t intrinsicId =
+      stateInQuestion.sensors.at(okvis::Estimator::SensorStates::Camera)
+          .at(camIdx)
+          .at(okvis::Estimator::CameraSensorStates::Intrinsics)
+          .id;
+  std::shared_ptr<const okvis::ceres::ParameterBlock> projectionParamBlockPtr =
+      mapPtr_->parameterBlockPtr(intrinsicId);
+
+  uint64_t distortionId =
+      stateInQuestion.sensors.at(okvis::Estimator::SensorStates::Camera)
+          .at(camIdx)
+          .at(okvis::Estimator::CameraSensorStates::Distortion)
+          .id;
+  std::shared_ptr<const okvis::ceres::ParameterBlock> distortionParamBlockPtr =
+      mapPtr_->parameterBlockPtr(distortionId);
+
+  std::shared_ptr<const okvis::ceres::ParameterBlock> tdParamBlockPtr =
+      pointDataPtr->cameraTimeDelayParameterBlockPtr(camIdx);
+  std::shared_ptr<const okvis::ceres::ParameterBlock> trParamBlockPtr =
+      pointDataPtr->frameReadoutTimeParameterBlockPtr(camIdx);
+
+  switch (optimizationOptions_.cameraObservationModelId) {
+    case okvis::ceres::RsReprojectionErrorBase::kModelId: {
+      // create cost function.
+      std::shared_ptr<const okvis::ImuMeasurementDeque> imuMeasDequePtr =
+          stateInQuestion.imuReadingWindow;
+      CHECK_GT(imuMeasDequePtr->size(), 0u)
+          << "The IMU measurement does not exist";
+      std::shared_ptr<const Eigen::Matrix<double, 6, 1>> posVelLin =
+          stateInQuestion.positionVelocityLin;
+      okvis::Time stateEpoch = stateInQuestion.timestamp;
+      okvis::Time imageTime = pointDataPtr->imageTime(observationIndex);
+      double gravity = pointDataPtr->gravityNorm();
+      int distortionDim;
+      switch (distortionType) {
+#define DISTORTION_MODEL_CASE(CameraGeometry)                                  \
+  {                                                                            \
+    std::shared_ptr<const CameraGeometry> argCameraGeometry =                  \
+        std::static_pointer_cast<const CameraGeometry>(baseCameraGeometry);    \
+    observationError.reset(                                                    \
+        new okvis::ceres::RsReprojectionError<                                 \
+            CameraGeometry, ProjectionOptFXY_CXY, Extrinsic_p_BC_q_BC>(        \
+            argCameraGeometry, obs, obsCov, imuMeasDequePtr, posVelLin,        \
+            stateEpoch, imageTime, gravity));                                  \
+    distortionDim = CameraGeometry::distortion_t::NumDistortionIntrinsics;     \
+  }
+
+        DISTORTION_MODEL_NO_NODISTORTION_SWITCH_CASES
+
+#undef DISTORTION_MODEL_CASE
+      }
+
+      // TODO(jhuai): Refactor the factors with projection and distortion intrinsics in one parameter block.
+      // compute residual with the latest estimate
+      double const* parameters[] = {poseParamBlockPtr->parameters(),
+                                          pointLandmark.data(),
+                                          extrinsicParamBlockPtr->parameters(),
+                                          projectionParamBlockPtr->parameters(),
+                                          distortionParamBlockPtr->parameters(),
+                                          trParamBlockPtr->parameters(),
+                                          tdParamBlockPtr->parameters(),
+                                          sbParamBlockPtr->parameters()};
+      bool resEvaluateOk = observationError->EvaluateWithMinimalJacobians(
+          parameters, residual->data(), nullptr, nullptr);
+      
+      // compute Jacobians with the specified linearization points.
+      Eigen::Map<const Eigen::Quaterniond> q_WB(poseParamBlockPtr->parameters() + 3);
+      okvis::kinematics::Transformation T_WB_lin(posVelLin->head<3>(), q_WB);
+      parameters[0] = T_WB_lin.parameterPtr();
+      Eigen::Map<const Eigen::Matrix<double, 9, 1>> latestSpeedAndBias(sbParamBlockPtr->parameters());
+      okvis::SpeedAndBiases speedAndBiasLin = latestSpeedAndBias;
+      parameters[7] = speedAndBiasLin.data();
+
+      Eigen::Matrix<double, 2, 7, Eigen::RowMajor> duv_deltaTWS;
+      Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_deltaTWS_minimal;
+      Eigen::Matrix<double, 2, 4, Eigen::RowMajor> duv_deltahpW;
+      Eigen::Matrix<double, 2, 3, Eigen::RowMajor> duv_deltahpW_minimal;
+      Eigen::Matrix<double, 2, 7, Eigen::RowMajor> duv_dT_BC;
+      Eigen::Matrix<double, 2, Extrinsic_p_BC_q_BC::kNumParams, Eigen::RowMajor>
+          duv_dT_BC_minimal;
+      Eigen::Matrix<double, 2, ProjectionOptFXY_CXY::kNumParams, Eigen::RowMajor>
+          duv_proj_intrinsic;
+      Eigen::Matrix<double, 2, -1, Eigen::RowMajor> duv_distortion(2, distortionDim);
+      Eigen::Matrix<double, 2, 1> duv_tr;
+      Eigen::Matrix<double, 2, ProjectionOptFXY_CXY::kNumParams, Eigen::RowMajor>
+          duv_proj_intrinsic_minimal;
+      Eigen::Matrix<double, 2, -1, Eigen::RowMajor> duv_distortion_minimal(2, distortionDim);
+      Eigen::Matrix<double, 2, 1> duv_tr_minimal;
+      Eigen::Matrix<double, 2, 1> duv_td;
+      Eigen::Matrix<double, 2, 1> duv_td_minimal;
+      Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_sb;
+      Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_sb_minimal;
+      double* jacobians[] = {duv_deltaTWS.data(),   duv_deltahpW.data(),
+                             duv_dT_BC.data(), duv_proj_intrinsic.data(),
+                             duv_distortion.data(), duv_tr.data(),
+                             duv_td.data(),         duv_sb.data()};
+      double* jacobiansMinimal[] = {
+          duv_deltaTWS_minimal.data(),   duv_deltahpW_minimal.data(),
+          duv_dT_BC_minimal.data(), duv_proj_intrinsic_minimal.data(),
+          duv_distortion_minimal.data(), duv_tr_minimal.data(),
+          duv_td_minimal.data(),         duv_sb_minimal.data()};
+      bool jacEvaluateOk = observationError->EvaluateWithMinimalJacobians(
+          parameters, residual->data(), jacobians, jacobiansMinimal);
+      if (resEvaluateOk && jacEvaluateOk) {
+        status = swift_vio::MeasurementJacobianStatus::Successful;
+      }
+
+      // project to minimal extrinsic and intrinsic Jacobians
+      Eigen::AlignedVector<Eigen::MatrixXd> dT_BCi_dExtrinsics;
+      std::vector<size_t> involvedCameraIndices;
+      computeExtrinsicJacobians(
+          T_BCi, T_BC0, extrinsicModelId, mainCameraExtrinsicModelId, camIdx,
+          kMainCameraIndex, &dT_BCi_dExtrinsics, &involvedCameraIndices);
+
+      Eigen::Matrix<double, 2, -1> duv_dExtrinsici_minimal;
+      Eigen::Matrix<double, 2, -1> duv_dExtrinsic0_minimal;
+      duv_dExtrinsici_minimal = duv_dT_BC_minimal * dT_BCi_dExtrinsics[0];
+      duv_dExtrinsic0_minimal = duv_dT_BC_minimal * dT_BCi_dExtrinsics[1];
+
+      Eigen::Matrix<double, 2, -1> duv_proj_intrinsic_minimal_col = duv_proj_intrinsic_minimal;
+      ProjectionOptMinimalIntrinsicJacobian(projOptModelId, &duv_proj_intrinsic_minimal_col);
+
+      // find indices in the covariance matrix for these Jacobian blocks
+      // gravity if needed
+      // camera extrinsics
+      // camera intrinsics including distortion for the target camera
+      // camera time offsets and readout times
+      // nav state for the target camera
+      // nav state for the host camera if needed.
+
+      size_t cameraParamStartIndex = startIndexOfCameraParamsFast(kMainCameraIndex);
+      int cameraParamsDim = cameraParamsMinimalDimFast(camIdx);
+      J_X->setZero();
+      if (fixCameraExtrinsicParams_[camIdx]) {
+        if (fixCameraIntrinsicParams_[camIdx]) {
+          J_X->topLeftCorner(2, cameraParamsDim) << duv_td_minimal,
+              duv_tr_minimal;
+        } else {
+          J_X->topLeftCorner(2, cameraParamsDim) << duv_proj_intrinsic_minimal_col,
+              duv_distortion_minimal, duv_td_minimal, duv_tr_minimal;
+        }
+      } else {
+        if (fixCameraIntrinsicParams_[camIdx]) {
+          J_X->topLeftCorner(2, cameraParamsDim) << duv_dExtrinsici_minimal,
+              duv_td_minimal, duv_tr_minimal;
+        } else {
+          J_X->topLeftCorner(2, cameraParamsDim) << duv_dExtrinsici_minimal,
+              duv_proj_intrinsic_minimal_col, duv_distortion_minimal,
+              duv_td_minimal, duv_tr_minimal;
+        }
+      }
+
+      // assemble the whole Jacobian with blocks
+      size_t orderInCov = stateInQuestion.global.at(GlobalStates::T_WS).startIndexInCov;
+      J_X->block<2, kClonedStateMinimalDimen>(
+          0,
+          orderInCov - cameraParamStartIndex)
+          << duv_deltaTWS_minimal,
+          duv_sb_minimal.topLeftCorner<2, 3>();
+      *J_pfi = duv_deltahpW.topLeftCorner<2, 3>();
+      *residual = -(*residual);
+      break;
+    }
+
+    case okvis::ceres::ChordalDistanceBase::kModelId: {
+      // create cost function.
+        bool R_WCnmf = false;
+        int distortionDim;
+        switch (distortionType) {
+  #define DISTORTION_MODEL_CASE(CameraGeometry)                                  \
+    {                                                                            \
+      std::shared_ptr<const CameraGeometry> argCameraGeometry =                  \
+          std::static_pointer_cast<const CameraGeometry>(baseCameraGeometry);    \
+      observationError.reset(                                                    \
+          new okvis::ceres::ChordalDistance<                                 \
+              CameraGeometry, ProjectionOptFXY_CXY, Extrinsic_p_BC_q_BC>(        \
+              argCameraGeometry, obs, obsCov, observationIndex, pointDataPtr, R_WCnmf));             \
+      distortionDim = CameraGeometry::distortion_t::NumDistortionIntrinsics;     \
+    }
+
+          DISTORTION_MODEL_NO_NODISTORTION_SWITCH_CASES
+
+  #undef DISTORTION_MODEL_CASE
+        }
+
+      std::vector<int> anchorObservationIndices =
+          pointDataPtr->anchorObservationIds();
+      std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
+          anchorPoseBlockPtrs;
+      anchorPoseBlockPtrs.reserve(2);
+      std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
+          anchorSpeedAndBiasBlockPtrs;
+      anchorSpeedAndBiasBlockPtrs.reserve(2);
+      for (auto anchorObsId : anchorObservationIndices) {
+        anchorPoseBlockPtrs.push_back(
+            pointDataPtr->poseParameterBlockPtr(anchorObsId));
+        anchorSpeedAndBiasBlockPtrs.push_back(
+            pointDataPtr->speedAndBiasParameterBlockPtr(anchorObsId));
+      }
+
+      double const* const parameters[] = {
+          poseParamBlockPtr->parameters(),
+          anchorPoseBlockPtrs[0]->parameters(),
+          anchorPoseBlockPtrs[1]->parameters(),
+          pointLandmark.data(),
+          extrinsicParamBlockPtr->parameters(),
+          projectionParamBlockPtr->parameters(),
+          distortionParamBlockPtr->parameters(),
+          trParamBlockPtr->parameters(),
+          tdParamBlockPtr->parameters(),
+          sbParamBlockPtr->parameters(),
+          anchorSpeedAndBiasBlockPtrs[0]->parameters(),
+          anchorSpeedAndBiasBlockPtrs[1]->parameters()};
+
+      const int krd = okvis::ceres::ChordalDistanceBase::kNumResiduals;
+      const int kPoseNumber = 3;
+      // The elements are de_dTWBj, de_dTWBmi, de_dTWBai.
+      std::vector<Eigen::Matrix<double, krd, 7, Eigen::RowMajor>,
+                  Eigen::aligned_allocator<
+                      Eigen::Matrix<double, krd, 7, Eigen::RowMajor>>>
+          de_dTWB(kPoseNumber);
+      std::vector<Eigen::Matrix<double, krd, 6, Eigen::RowMajor>,
+                  Eigen::aligned_allocator<
+                      Eigen::Matrix<double, krd, 6, Eigen::RowMajor>>>
+          de_dTWB_minimal(kPoseNumber);
+      std::vector<Eigen::Matrix<double, krd, 9, Eigen::RowMajor>,
+                  Eigen::aligned_allocator<
+                      Eigen::Matrix<double, krd, 9, Eigen::RowMajor>>>
+          de_dSpeedAndBias(kPoseNumber);
+      std::vector<Eigen::Matrix<double, krd, 9, Eigen::RowMajor>,
+                  Eigen::aligned_allocator<
+                      Eigen::Matrix<double, krd, 9, Eigen::RowMajor>>>
+          de_dSpeedAndBias_minimal(kPoseNumber);
+
+      Eigen::Matrix<double, krd, 4, Eigen::RowMajor>
+          de_dPoint;
+      Eigen::Matrix<double, krd, 3, Eigen::RowMajor>
+          de_dPoint_minimal;
+      Eigen::Matrix<double, krd, Extrinsic_p_BC_q_BC::kGlobalDim, Eigen::RowMajor>
+          de_dExtrinsic;
+      Eigen::Matrix<double, krd, Extrinsic_p_BC_q_BC::kNumParams, Eigen::RowMajor>
+          de_dExtrinsic_minimal;
+
+      Eigen::Matrix<double, krd, ProjectionOptFXY_CXY::kNumParams,
+          Eigen::RowMajor> de_dproj_intrinsic;
+      Eigen::Matrix<double, krd, ProjectionOptFXY_CXY::kNumParams,
+                    Eigen::RowMajor> de_dproj_intrinsic_minimal;
+      Eigen::Matrix<double, krd, -1, Eigen::RowMajor> de_ddistortion(krd, distortionDim);
+      Eigen::Matrix<double, krd, -1, Eigen::RowMajor> de_ddistortion_minimal(krd, distortionDim);
+      Eigen::Matrix<double, krd, 1> de_dtr;
+      Eigen::Matrix<double, krd, 1> de_dtr_minimal;
+      Eigen::Matrix<double, krd, 1> de_dtd;
+      Eigen::Matrix<double, krd, 1> de_dtd_minimal;
+
+      double* jacobians[] = {de_dTWB[0].data(),
+                             de_dTWB[1].data(),
+                             de_dTWB[2].data(),
+                             de_dPoint.data(),
+                             de_dExtrinsic.data(),
+                             de_dproj_intrinsic.data(),
+                             de_ddistortion.data(),
+                             de_dtr.data(),
+                             de_dtd.data(),
+                             de_dSpeedAndBias[0].data(),
+                             de_dSpeedAndBias[1].data(),
+                             de_dSpeedAndBias[2].data()};
+      double* jacobiansMinimal[] = {de_dTWB_minimal[0].data(),
+                                    de_dTWB_minimal[1].data(),
+                                    de_dTWB_minimal[2].data(),
+                                    de_dPoint_minimal.data(),
+                                    de_dExtrinsic_minimal.data(),
+                                    de_dproj_intrinsic_minimal.data(),
+                                    de_ddistortion_minimal.data(),
+                                    de_dtr_minimal.data(),
+                                    de_dtd_minimal.data(),
+                                    de_dSpeedAndBias_minimal[0].data(),
+                                    de_dSpeedAndBias_minimal[1].data(),
+                                    de_dSpeedAndBias_minimal[2].data()};
+      bool evaluateOk = observationError->EvaluateWithMinimalJacobians(
+          parameters, residual->data(), jacobians, jacobiansMinimal);
+      const std::vector<AnchorFrameIdentifier>& anchorIds = pointDataPtr->anchorIds();
+      if (evaluateOk) {
+        status = swift_vio::MeasurementJacobianStatus::Successful;
+      } else {
+        if (anchorIds[0].frameId_ == poseId) {
+          status = swift_vio::MeasurementJacobianStatus::MainAnchorProjectionFailed;
+        } else if (anchorIds[1].frameId_ == poseId) {
+          status =
+              swift_vio::MeasurementJacobianStatus::AssociateAnchorProjectionFailed;
+        }
+      }
+      int cameraParamsDim = cameraParamsMinimalDimen(camIdx);
+      J_X->setZero();
+      if (fixCameraExtrinsicParams_[camIdx]) {
+        if (fixCameraIntrinsicParams_[camIdx]) {
+          J_X->topLeftCorner(krd, cameraParamsDim) << de_dtd_minimal,
+              de_dtr_minimal;
+        } else {
+          J_X->topLeftCorner(krd, cameraParamsDim)
+              << de_dproj_intrinsic_minimal,
+              de_ddistortion_minimal, de_dtd_minimal, de_dtr_minimal;
+        }
+      } else {
+        if (fixCameraIntrinsicParams_[camIdx]) {
+          J_X->topLeftCorner(krd, cameraParamsDim) << de_dExtrinsic_minimal,
+              de_dtd_minimal, de_dtr_minimal;
+        } else {
+          J_X->topLeftCorner(krd, cameraParamsDim) << de_dExtrinsic_minimal,
+              de_dproj_intrinsic_minimal, de_ddistortion_minimal,
+              de_dtd_minimal, de_dtr_minimal;
+        }
+      }
+
+      size_t cameraParamStartIndex = startIndexOfCameraParamsFast(kMainCameraIndex);
+      std::vector<uint64_t> jmaFrameIds{poseId, anchorIds[0].frameId_, anchorIds[1].frameId_};
+      for (int f = 0; f < 3; ++f) {
+        uint64_t frameId = jmaFrameIds[f];
+        auto smIter = statesMap_.find(frameId);
+        size_t orderInCov = smIter->second.global.at(GlobalStates::T_WS).startIndexInCov;
+        J_X->block<krd, kClonedStateMinimalDimen>(
+            0, orderInCov - cameraParamStartIndex)
+            << de_dTWB_minimal[f],
+            de_dSpeedAndBias_minimal[f].template topLeftCorner<krd, 3>();
+      }
+
+      *J_pfi = de_dPoint_minimal;
+      *residual = -(*residual);
+      break;
+    }
+
+    case okvis::ceres::ReprojectionErrorWithPapBase::kModelId: {
+        int distortionDim;
+        switch (distortionType) {
+  #define DISTORTION_MODEL_CASE(CameraGeometry)                                  \
+    {                                                                            \
+      std::shared_ptr<const CameraGeometry> argCameraGeometry =                  \
+          std::static_pointer_cast<const CameraGeometry>(baseCameraGeometry);    \
+      observationError.reset(                                                    \
+          new okvis::ceres::ReprojectionErrorWithPap<                                 \
+              CameraGeometry, ProjectionOptFXY_CXY, Extrinsic_p_BC_q_BC>(        \
+              argCameraGeometry, obs, obsCov, observationIndex, pointDataPtr));             \
+      distortionDim = CameraGeometry::distortion_t::NumDistortionIntrinsics;     \
+    }
+
+          DISTORTION_MODEL_NO_NODISTORTION_SWITCH_CASES
+
+  #undef DISTORTION_MODEL_CASE
+        }
+
+        std::vector<int> anchorObservationIndices =
+            pointDataPtr->anchorObservationIds();
+        std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
+            anchorPoseBlockPtrs;
+        anchorPoseBlockPtrs.reserve(2);
+        std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
+            anchorSpeedAndBiasBlockPtrs;
+        anchorSpeedAndBiasBlockPtrs.reserve(2);
+        for (auto anchorObsId : anchorObservationIndices) {
+          anchorPoseBlockPtrs.push_back(
+              pointDataPtr->poseParameterBlockPtr(anchorObsId));
+          anchorSpeedAndBiasBlockPtrs.push_back(
+              pointDataPtr->speedAndBiasParameterBlockPtr(anchorObsId));
+        }
+
+        double const* const parameters[] = {
+            poseParamBlockPtr->parameters(),
+            anchorPoseBlockPtrs[0]->parameters(),
+            anchorPoseBlockPtrs[1]->parameters(),
+            pointLandmark.data(),
+            extrinsicParamBlockPtr->parameters(),
+            projectionParamBlockPtr->parameters(),
+            distortionParamBlockPtr->parameters(),
+            trParamBlockPtr->parameters(),
+            tdParamBlockPtr->parameters(),
+            sbParamBlockPtr->parameters(),
+            anchorSpeedAndBiasBlockPtrs[0]->parameters(),
+            anchorSpeedAndBiasBlockPtrs[1]->parameters()};
+
+        const int krd = okvis::ceres::ReprojectionErrorWithPapBase::kNumResiduals;
+        const int kPoseNumber = 3;
+        // The elements are de_dTWBj, de_dTWBmi, de_dTWBai.
+        std::vector<Eigen::Matrix<double, krd, 7, Eigen::RowMajor>,
+                    Eigen::aligned_allocator<
+                        Eigen::Matrix<double, krd, 7, Eigen::RowMajor>>>
+            de_dTWB(kPoseNumber);
+        std::vector<Eigen::Matrix<double, krd, 6, Eigen::RowMajor>,
+                    Eigen::aligned_allocator<
+                        Eigen::Matrix<double, krd, 6, Eigen::RowMajor>>>
+            de_dTWB_minimal(kPoseNumber);
+        std::vector<Eigen::Matrix<double, krd, 9, Eigen::RowMajor>,
+                    Eigen::aligned_allocator<
+                        Eigen::Matrix<double, krd, 9, Eigen::RowMajor>>>
+            de_dSpeedAndBias(kPoseNumber);
+        std::vector<Eigen::Matrix<double, krd, 9, Eigen::RowMajor>,
+                    Eigen::aligned_allocator<
+                        Eigen::Matrix<double, krd, 9, Eigen::RowMajor>>>
+            de_dSpeedAndBias_minimal(kPoseNumber);
+
+        Eigen::Matrix<double, krd, 4, Eigen::RowMajor>
+            de_dPoint;
+        Eigen::Matrix<double, krd, 3, Eigen::RowMajor>
+            de_dPoint_minimal;
+        Eigen::Matrix<double, krd, Extrinsic_p_BC_q_BC::kGlobalDim, Eigen::RowMajor>
+            de_dExtrinsic;
+        Eigen::Matrix<double, krd, Extrinsic_p_BC_q_BC::kNumParams, Eigen::RowMajor>
+            de_dExtrinsic_minimal;
+
+        Eigen::Matrix<double, krd, ProjectionOptFXY_CXY::kNumParams,
+                      Eigen::RowMajor> de_dproj_intrinsic;
+        Eigen::Matrix<double, krd, ProjectionOptFXY_CXY::kNumParams,
+                      Eigen::RowMajor>
+            de_dproj_intrinsic_minimal;
+        Eigen::Matrix<double, krd, -1, Eigen::RowMajor> de_ddistortion(krd, distortionDim);
+        Eigen::Matrix<double, krd, -1, Eigen::RowMajor> de_ddistortion_minimal(krd, distortionDim);
+        Eigen::Matrix<double, krd, 1> de_dtr;
+        Eigen::Matrix<double, krd, 1> de_dtr_minimal;
+        Eigen::Matrix<double, krd, 1> de_dtd;
+        Eigen::Matrix<double, krd, 1> de_dtd_minimal;
+
+        double* jacobians[] = {de_dTWB[0].data(),
+                               de_dTWB[1].data(),
+                               de_dTWB[2].data(),
+                               de_dPoint.data(),
+                               de_dExtrinsic.data(),
+                               de_dproj_intrinsic.data(),
+                               de_ddistortion.data(),
+                               de_dtr.data(),
+                               de_dtd.data(),
+                               de_dSpeedAndBias[0].data(),
+                               de_dSpeedAndBias[1].data(),
+                               de_dSpeedAndBias[2].data()};
+        double* jacobiansMinimal[] = {de_dTWB_minimal[0].data(),
+                                      de_dTWB_minimal[1].data(),
+                                      de_dTWB_minimal[2].data(),
+                                      de_dPoint_minimal.data(),
+                                      de_dExtrinsic_minimal.data(),
+                                      de_dproj_intrinsic_minimal.data(),
+                                      de_ddistortion_minimal.data(),
+                                      de_dtr_minimal.data(),
+                                      de_dtd_minimal.data(),
+                                      de_dSpeedAndBias_minimal[0].data(),
+                                      de_dSpeedAndBias_minimal[1].data(),
+                                      de_dSpeedAndBias_minimal[2].data()};
+        bool evaluateOk = observationError->EvaluateWithMinimalJacobians(
+            parameters, residual->data(), jacobians, jacobiansMinimal);
+        const std::vector<AnchorFrameIdentifier>& anchorIds = pointDataPtr->anchorIds();
+        if (evaluateOk) {
+          status = swift_vio::MeasurementJacobianStatus::Successful;
+        } else {
+          if (anchorIds[0].frameId_ == poseId) {
+            status = swift_vio::MeasurementJacobianStatus::MainAnchorProjectionFailed;
+          } else if (anchorIds[1].frameId_ == poseId) {
+            status =
+                swift_vio::MeasurementJacobianStatus::AssociateAnchorProjectionFailed;
+          }
+        }
+        int cameraParamsDim = cameraParamsMinimalDimen();
+        J_X->setZero();
+        if (fixCameraExtrinsicParams_[camIdx]) {
+          if (fixCameraIntrinsicParams_[camIdx]) {
+            J_X->topLeftCorner(krd, cameraParamsDim) << de_dtd_minimal,
+                de_dtr_minimal;
+          } else {
+            J_X->topLeftCorner(krd, cameraParamsDim)
+                << de_dproj_intrinsic_minimal,
+                de_ddistortion_minimal, de_dtd_minimal, de_dtr_minimal;
+          }
+        } else {
+          if (fixCameraIntrinsicParams_[camIdx]) {
+            J_X->topLeftCorner(krd, cameraParamsDim) << de_dExtrinsic_minimal,
+                de_dtd_minimal, de_dtr_minimal;
+          } else {
+            J_X->topLeftCorner(krd, cameraParamsDim) << de_dExtrinsic_minimal,
+                de_dproj_intrinsic_minimal, de_ddistortion_minimal,
+                de_dtd_minimal, de_dtr_minimal;
+          }
+        }
+
+        size_t cameraParamStartIndex = startIndexOfCameraParamsFast(kMainCameraIndex);
+        std::vector<uint64_t> jmaFrameIds{poseId, anchorIds[0].frameId_, anchorIds[1].frameId_};
+        for (int f = 0; f < 3; ++f) {
+          uint64_t frameId = jmaFrameIds[f];
+          auto smIter = statesMap_.find(frameId);
+          size_t orderInCov = smIter->second.global.at(GlobalStates::T_WS).startIndexInCov;
+          J_X->block<krd, kClonedStateMinimalDimen>(
+              0, orderInCov - cameraParamStartIndex)
+              << de_dTWB_minimal[f],
+              de_dSpeedAndBias_minimal[f].template topLeftCorner<krd, 3>();
+        }
+
+        *J_pfi = de_dPoint_minimal;
+        *residual = -(*residual);
+        break;
+      }
+    default:
+      MODEL_DOES_NOT_EXIST_EXCEPTION
+      break;
+  }
+  return status;
 }
 
 bool HybridFilter::featureJacobian(
@@ -1588,8 +2118,7 @@ bool HybridFilter::featureJacobian(
   std::vector<double> imageNoiseStd; // std noise in pixels
 
   std::shared_ptr<swift_vio::PointSharedData> pointDataPtr(new swift_vio::PointSharedData());
-  pointLandmark->setModelId(pointLandmarkOptions_.landmarkModelId);
-  swift_vio::TriangulationStatus status = triangulateAMapPoint(
+  swift_vio::TriangulationStatus status = triangulateMapPoint(
       mp, obsInPixel, *pointLandmark, imageNoiseStd,
       pointDataPtr.get(), orderedCulledFrameIds, optimizationOptions_.useEpipolarConstraint);
   if (!status.triangulationOk) {
@@ -1614,7 +2143,7 @@ bool HybridFilter::featureJacobian(
   } else {
     featureVariableDimen += 9;
   }
-  pointDataPtr->computePoseAndVelocityForJacobians(FLAGS_use_first_estimate);
+  pointDataPtr->computePoseAndVelocityForJacobians();
   pointDataPtr->computeSharedJacobians(optimizationOptions_.cameraObservationModelId);
 
   size_t numObservations = pointDataPtr->numObservations();
@@ -1622,9 +2151,6 @@ bool HybridFilter::featureJacobian(
   Eigen::AlignedVector<Eigen::Matrix<double, 2, 1>> vri;  // residuals for feature i
   vJ_pfi.reserve(numObservations);
   vri.reserve(numObservations);
-
-  Eigen::Vector4d homogeneousPoint =
-      Eigen::Map<Eigen::Vector4d>(pointLandmark->data(), 4);
 
   // containers of the above Jacobians for all observations of a mappoint
   Eigen::AlignedVector<Eigen::Matrix<double, 2, Eigen::Dynamic>> vJ_X;
@@ -1639,7 +2165,7 @@ bool HybridFilter::featureJacobian(
     Eigen::Matrix<double, 2, 3> J_pfi;
     Eigen::Vector2d residual;
     bool validJacobian = measurementJacobian(
-        homogeneousPoint, obsInPixel[observationIndex],
+        *pointLandmark, obsInPixel[observationIndex],
         observationIndex, pointDataPtr, &J_x, &J_pfi, &residual);
     if (!validJacobian) {
         ++observationIter;
@@ -1700,7 +2226,7 @@ bool HybridFilter::featureJacobian(
 }
 
 bool HybridFilter::slamFeatureJacobian(const okvis::MapPoint &mp,
-                                       Eigen::Vector4d homoPointRep,
+                                       const PointLandmark &homoPointRep,
                                        Eigen::MatrixXd &H_x,
                                        Eigen::Matrix<double, -1, 1> &r_i,
                                        Eigen::MatrixXd &R_i,
@@ -1816,7 +2342,7 @@ bool HybridFilter::slamFeatureJacobian(const okvis::MapPoint &mp,
   int featureVariableDimen = gravityDimInCov + minimalDimOfAllCameraParams() +
                              kClonedStateMinimalDimen * statesMap_.size();
 
-  pointDataPtr->computePoseAndVelocityForJacobians(FLAGS_use_first_estimate);
+  pointDataPtr->computePoseAndVelocityForJacobians();
   pointDataPtr->computeSharedJacobians(optimizationOptions_.cameraObservationModelId);
 
   auto observationIter = pointDataPtr->begin();
@@ -1825,29 +2351,11 @@ bool HybridFilter::slamFeatureJacobian(const okvis::MapPoint &mp,
 
   if (pointLandmarkOptions_.landmarkModelId ==
       swift_vio::InverseDepthParameterization::kModelId) {
-    if (homoPointRep[2] < 1e-6) {
-      LOG(WARNING) << "Negative depth in anchor camera frame point: "
-                   << homoPointRep.transpose();
-      computeHTimer.stop();
-      return false;
-    }
-    //[\alpha = X/Z, \beta= Y/Z, 1, \rho=1/Z] in anchor camera frame.
-    homoPointRep /= homoPointRep[2];
-
     // skip the anchor frame observation.
     ++observationIter;
     imageNoiseIter += 2;
     ++observationIndex;
-  } else {
-    if (homoPointRep[3] < 1e-6) {
-      LOG(WARNING) << "Point at infinity in world frame: "
-                   << homoPointRep.transpose();
-      computeHTimer.stop();
-      return false;
-    }
-    homoPointRep /= homoPointRep[3];  //[X, Y, Z, 1] in world frame.
-  }
-
+  } // else pass
   size_t numObservations = pointDataPtr->numObservations();
   // compute Jacobians for all observations in the current frame.
   Eigen::AlignedVector<Eigen::Matrix<double, 2, Eigen::Dynamic>> vJ_X;
@@ -1858,14 +2366,13 @@ bool HybridFilter::slamFeatureJacobian(const okvis::MapPoint &mp,
   vri.reserve(numObservations);
 
   size_t numValidObs = 0u;
-
   for (; observationIndex < numObservations; ++observationIndex) {
     Eigen::Matrix<double, 2, Eigen::Dynamic> J_x(2, featureVariableDimen);
     Eigen::Matrix<double, 2, 3> J_pfi;
     Eigen::Vector2d residual;
     // TODO(jhuai): A point in the state vector and expressed in the world frame should
     // use its first estimate in computing Jacobians for consistency.
-    // The first estimate is not needed for anchored inverse depth parameterization.
+    // An earlier linearization point is not needed for anchored inverse depth parameterization.
     bool validJacobian = measurementJacobian(
         homoPointRep, obsInPixel[observationIndex],
         observationIndex, pointDataPtr, &J_x, &J_pfi, &residual);
@@ -2010,15 +2517,17 @@ void HybridFilter::updateCameraSensorStates(const States& stateInQuestion,
               mapPtr_->parameterBlockPtr(extrinsicId));
 
       okvis::kinematics::Transformation T_XC = extrinsicParamBlockPtr->estimate();
-      Eigen::Vector3d t_XC;
-      Eigen::Quaterniond q_XC;
       int extrinsicOptModelId = cameraRig_.getExtrinsicOptMode(camIdx);
       int minExtrinsicDim = cameraRig_.getMinimalExtrinsicDimen(camIdx);
-      ExtrinsicModelUpdateState(extrinsicOptModelId, T_XC.r(), T_XC.q(),
-                                deltaX.segment(camParamIndex, minExtrinsicDim),
-                                &t_XC, &q_XC);
-      extrinsicParamBlockPtr->setEstimate(
-          okvis::kinematics::Transformation(t_XC, q_XC));
+//      Eigen::Vector3d t_XC;
+//      Eigen::Quaterniond q_XC;
+//      ExtrinsicModelUpdateState(extrinsicOptModelId, T_XC.r(), T_XC.q(),
+//                                deltaX.segment(camParamIndex, minExtrinsicDim),
+//                                &t_XC, &q_XC);
+
+      ExtrinsicModelOplus(extrinsicOptModelId, deltaX.data() + camParamIndex, &T_XC);
+
+      extrinsicParamBlockPtr->setEstimate(T_XC);
       camParamIndex += minExtrinsicDim;
     }
 
@@ -2335,13 +2844,8 @@ void HybridFilter::updateStates(
       std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
           mapPtr_->parameterBlockPtr(stateId));
   okvis::kinematics::Transformation T_WS = poseParamBlockPtr->estimate();
-  // In effect this amounts to PoseParameterBlock::plus().
-  Eigen::Vector3d deltaAlpha = deltaX.segment<3>(3);
-  Eigen::Quaterniond deltaq =
-      okvis::kinematics::expAndTheta(deltaAlpha);
-  T_WS = okvis::kinematics::Transformation(
-      T_WS.r() + deltaX.head<3>(),
-      deltaq * T_WS.q());
+  swift_vio::PoseLocalParameterizationSimplified::oplus(
+      T_WS.parameterPtr(), deltaX.data(), T_WS.parameterMutablePtr());
   poseParamBlockPtr->setEstimate(T_WS);
 
   // update imu sensor states
@@ -2382,16 +2886,14 @@ void HybridFilter::updateStates(
 
   for (auto iter = statesMap_.begin(); iter != finalIter; ++iter, ++jack) {
     stateId = iter->first;
-    size_t qStart = startIndexOfClonedStatesFast() + 3 + kClonedStateMinimalDimen * jack;
+    size_t pOffset = startIndexOfClonedStatesFast() + kClonedStateMinimalDimen * jack;
 
     poseParamBlockPtr = std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
         mapPtr_->parameterBlockPtr(stateId));
     T_WS = poseParamBlockPtr->estimate();
-    deltaAlpha = deltaX.segment<3>(qStart);
-    deltaq = okvis::kinematics::expAndTheta(deltaAlpha);
-    T_WS = okvis::kinematics::Transformation(
-        T_WS.r() + deltaX.segment<3>(qStart - 3),
-        deltaq * T_WS.q());
+    swift_vio::PoseLocalParameterizationSimplified::oplus(
+        T_WS.parameterPtr(), deltaX.data() + pOffset,
+        T_WS.parameterMutablePtr());
     poseParamBlockPtr->setEstimate(T_WS);
 
     SBId = iter->second.sensors.at(SensorStates::Imu)
@@ -2402,8 +2904,28 @@ void HybridFilter::updateStates(
         std::static_pointer_cast<okvis::ceres::SpeedAndBiasParameterBlock>(
             mapPtr_->parameterBlockPtr(SBId));
     sb = sbParamBlockPtr->estimate();
-    sb.head<3>() += deltaX.segment<3>(qStart + 3);
+    sb.head<3>() += deltaX.segment<3>(pOffset + 6);
     sbParamBlockPtr->setEstimate(sb);
+  }
+
+  if (!FLAGS_use_first_estimate) {
+    for (auto iter = statesMap_.begin(); iter != statesMap_.end(); ++iter) {
+      std::shared_ptr<okvis::ceres::PoseParameterBlock> poseParamBlockPtr =
+          std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
+              mapPtr_->parameterBlockPtr(iter->first));
+      iter->second.positionVelocityLin->head<3>() =
+          poseParamBlockPtr->estimate().r();
+      uint64_t SBId = iter->second.sensors.at(SensorStates::Imu)
+                          .at(imuIdx)
+                          .at(ImuSensorStates::SpeedAndBias)
+                          .id;
+      std::shared_ptr<okvis::ceres::SpeedAndBiasParameterBlock>
+          sbParamBlockPtr = std::static_pointer_cast<
+              okvis::ceres::SpeedAndBiasParameterBlock>(
+              mapPtr_->parameterBlockPtr(SBId));
+      iter->second.positionVelocityLin->tail<3>() =
+          sbParamBlockPtr->estimate().head<3>();
+    }
   }
 
   // update feature states, correction is  \delta[\alpha, \beta, \rho], stored
@@ -2412,20 +2934,22 @@ void HybridFilter::updateStates(
   size_t lkStart = startIndexOfClonedStatesFast() + kClonedStateMinimalDimen * statesMap_.size();
   size_t aStart = lkStart - 3;  // a dummy initialization.
   for (auto iter = orderedLandmarks_.begin(), iterEnd = orderedLandmarks_.end();
-       iter != iterEnd; ++iter, ++numberLandmarks) {
-    Eigen::Vector4d homogeneousPoint = iter->estimate();
+       iter != iterEnd; ++iter, ++numberLandmarks) {    
     aStart = lkStart + 3 * numberLandmarks;
-    homogeneousPoint[0] += deltaX[aStart];
-    homogeneousPoint[1] += deltaX[aStart + 1];
-    switch (pointLandmarkOptions_.landmarkModelId) {
-    case swift_vio::InverseDepthParameterization::kModelId:
-      homogeneousPoint[3] += deltaX[aStart + 2];
-      break;
-    default:
-      homogeneousPoint[2] += deltaX[aStart + 2];
-      break;
-    }
-    iter->setEstimate(homogeneousPoint);
+    iter->Plus(deltaX.data() + aStart);
+
+//    Eigen::Vector4d homogeneousPoint = iter->estimate();
+//    homogeneousPoint[0] += deltaX[aStart];
+//    homogeneousPoint[1] += deltaX[aStart + 1];
+//    switch (pointLandmarkOptions_.landmarkModelId) {
+//    case swift_vio::InverseDepthParameterization::kModelId:
+//      homogeneousPoint[3] += deltaX[aStart + 2];
+//      break;
+//    default:
+//      homogeneousPoint[2] += deltaX[aStart + 2];
+//      break;
+//    }
+//    iter->setEstimate(homogeneousPoint);
   }
   OKVIS_ASSERT_EQ_DBG(Exception, aStart + 3, (size_t)deltaX.rows(),
                       "deltaX size not equal to what's' expected.");
@@ -2528,7 +3052,9 @@ void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
       mapPoint.setMeasurementFate(FeatureTrackStatus::kLeftOver);
       continue;
     }
-    swift_vio::PointLandmark landmark;
+    swift_vio::PointLandmark landmark(okvis::IdProvider::instance().newId(),
+                                      pointLandmarkOptions_.landmarkModelId,
+                                      landmarkParamizationPtr_.get());
     Eigen::MatrixXd H_oi;                          //(2n-3, dimH_o[1])
     Eigen::Matrix<double, Eigen::Dynamic, 1> r_oi; //(2n-3, 1)
     Eigen::MatrixXd R_oi;                          //(2n-3, 2n-3)
@@ -2567,15 +3093,14 @@ void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
     uint64_t hpbid = mapPoint.id;
     auto idPos = std::find_if(
         orderedLandmarks_.begin(), orderedLandmarks_.end(),
-        [hpbid](const okvis::ceres::HomogeneousPointParameterBlock &x) {
+        [hpbid](const PointLandmark &x) {
           return x.id() == hpbid;
         });
     OKVIS_ASSERT_TRUE(Exception, idPos != orderedLandmarks_.end(),
                       "The tracked landmark " << hpbid << " is not in the state vector.");
     size_t covPtId = std::distance(orderedLandmarks_.begin(), idPos);
-    Eigen::Vector4d homoPointRep = idPos->estimate();
 
-    bool isValidJacobian = slamFeatureJacobian(mapPoint, homoPointRep, H_x, r_i, R_i, subH_f);
+    bool isValidJacobian = slamFeatureJacobian(mapPoint, *idPos, H_x, r_i, R_i, subH_f);
     if (!isValidJacobian) {
       mapPoint.setMeasurementFate(
           FeatureTrackStatus::kComputingJacobiansFailed);
@@ -2672,7 +3197,7 @@ void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
       uint64_t toFind = it->first;
       auto landmarkIter = std::find_if(
           orderedLandmarks_.begin(), orderedLandmarks_.end(),
-          [toFind](const okvis::ceres::HomogeneousPointParameterBlock &x) {
+          [toFind](const PointLandmark &x) {
             return x.id() == toFind;
           });
       if (it->second.anchorStateId == 0u) {
@@ -2725,7 +3250,7 @@ void HybridFilter::initializeLandmarksInFilter() {
 
   int capacity = pointLandmarkOptions_.maxInStateLandmarks - (int)(orderedLandmarks_.size());
   int numQualified = 0;
-  Eigen::AlignedVector<okvis::ceres::HomogeneousPointParameterBlock> landmarksToAdd;
+  std::vector<PointLandmark> landmarksToAdd;
   landmarksToAdd.reserve(16);
   for (okvis::PointMap::iterator pit = landmarksMap_.begin();
        pit != landmarksMap_.end(); ++pit) {
@@ -2734,15 +3259,17 @@ void HybridFilter::initializeLandmarksInFilter() {
         pit->second.setMeasurementFate(FeatureTrackStatus::kLeftOver);
         continue;
       }
-      swift_vio::PointLandmark pointLandmark;
+      swift_vio::PointLandmark pointLandmark(
+          pit->first, pointLandmarkOptions_.landmarkModelId,
+          landmarkParamizationPtr_.get());
       bool isValidJacobian =
           featureJacobian(pit->second, &pointLandmark, H_i, r_i, R_i, &H_fi);
       if (!isValidJacobian) {
-        pit->second.setMeasurementFate(FeatureTrackStatus::kComputingJacobiansFailed);
+        pit->second.setMeasurementFate(
+            FeatureTrackStatus::kComputingJacobiansFailed);
         continue;
       }
-      Eigen::Vector4d homogeneousPoint =
-          Eigen::Map<Eigen::Vector4d>(pointLandmark.data(), 4);
+
       // jhuai: We assume that H_fi has full column rank. That is, the landmark is well observed.
       vio::leftNullspaceAndColumnSpace(H_fi, &Q2, &Q1);
       z_o = Q2.transpose() * r_i;
@@ -2776,7 +3303,7 @@ void HybridFilter::initializeLandmarksInFilter() {
       pit->second.status.inState = true;
       pit->second.setMeasurementFate(FeatureTrackStatus::kSuccessful);
       ++numQualified;
-      landmarksToAdd.emplace_back(homogeneousPoint, pit->first);
+      landmarksToAdd.emplace_back(pointLandmark);
 
       vz_1.push_back(Q1.transpose() * r_i);
       vz_o.push_back(z_o);
@@ -2843,28 +3370,8 @@ void HybridFilter::initializeLandmarksInFilter() {
     updateCovarianceTimer.stop();
 
     Eigen::Matrix<double, Eigen::Dynamic, 1> deltaLandmarks = invH_2 * z_1;
-    // TODO(jhuai): use polymorphism for variables.
-    switch (pointLandmarkOptions_.landmarkModelId) {
-      case swift_vio::InverseDepthParameterization::kModelId:
-        for (size_t j = 0u; j < nNewFeatures; ++j) {
-          Eigen::Vector4d ab1rho = landmarksToAdd[j].estimate();
-          ab1rho[0] += deltaLandmarks[j * 3];
-          ab1rho[1] += deltaLandmarks[j * 3 + 1];
-          ab1rho[3] += deltaLandmarks[j * 3 + 2];
-          landmarksToAdd[j].setEstimate(ab1rho);
-        }
-        break;
-      case okvis::ceres::HomogeneousPointLocalParameterization::kModelId:
-        for (size_t j = 0u; j < nNewFeatures; ++j) {
-            Eigen::Vector4d pointW = landmarksToAdd[j].estimate();
-            pointW[0] += deltaLandmarks[j * 3];
-            pointW[1] += deltaLandmarks[j * 3 + 1];
-            pointW[2] += deltaLandmarks[j * 3 + 2];
-            landmarksToAdd[j].setEstimate(pointW);
-        }
-        break;
-      default:
-        break;
+    for (size_t j = 0u; j < nNewFeatures; ++j) {
+      landmarksToAdd[j].Plus(deltaLandmarks.data() + j * 3);
     }
 
     orderedLandmarks_.insert(orderedLandmarks_.end(), landmarksToAdd.begin(),
@@ -2906,6 +3413,14 @@ void HybridFilter::initializeLandmarksInFilter() {
     updateCovarianceTimer.start();
     updater.updateCovariance(&covariance_);
     updateCovarianceTimer.stop();
+
+    if (pointLandmarkOptions_.landmarkModelId ==
+            okvis::ceres::HomogeneousPointLocalParameterization::kModelId &&
+        FLAGS_use_first_estimate) {
+      for (size_t j = 0u; j < nNewFeatures; ++j) {
+        landmarksToAdd[j].setLinearizationPoint();
+      }
+    }
   }
   updateLandmarksTimer.stop();
 }
@@ -3030,7 +3545,7 @@ void HybridFilter::propagatePoseAndVelocityForMapPoint(
     auto statesIter = statesMap_.find(frameId);
     pointDataPtr->setImuInfo(observationIndex, statesIter->second.timestamp,
                              statesIter->second.imuReadingWindow,
-                             statesIter->second.linearizationPoint);
+                             statesIter->second.positionVelocityLin);
 
     std::shared_ptr<okvis::ceres::ParameterBlock> parameterBlockPtr;
     const int imuIdx = 0;
@@ -3058,7 +3573,7 @@ void HybridFilter::propagatePoseAndVelocityForMapPoint(
   pointDataPtr->computePoseAndVelocityAtObservation();
 }
 
-swift_vio::TriangulationStatus HybridFilter::triangulateAMapPoint(
+swift_vio::TriangulationStatus HybridFilter::triangulateMapPoint(
     const okvis::MapPoint& mp,
     std::vector<Eigen::Vector2d, Eigen::aligned_allocator<Eigen::Vector2d>>&
         obsInPixel,
@@ -3654,9 +4169,9 @@ bool HybridFilter::EpipolarMeasurement::measurementJacobian(
   // compute the head and tail pose, velocity, Jacobians, and covariance
   std::vector<okvis::kinematics::Transformation,
               Eigen::aligned_allocator<okvis::kinematics::Transformation>>
-      T_WBtij, T_WBtij_fej;  // lp is short for linearization point
+      T_WBtij, T_WBtij_lin;
   std::vector<Eigen::Vector3d, Eigen::aligned_allocator<Eigen::Vector3d>>
-      v_WBtij_fej;
+      v_WBtij_lin;
   std::vector<Eigen::Vector3d, Eigen::aligned_allocator<Eigen::Vector3d>>
       omega_WBtij;
   double dtij_dtr[2];
@@ -3666,30 +4181,30 @@ bool HybridFilter::EpipolarMeasurement::measurementJacobian(
     featureDelay[j] = pointDataPtr->normalizedFeatureTime(observationIndexPair[j]);
     T_WBtij.emplace_back(pointDataPtr->T_WBtij(observationIndexPair[j]));
     omega_WBtij.emplace_back(pointDataPtr->omega_Btij(observationIndexPair[j]));
-    T_WBtij_fej.emplace_back(pointDataPtr->T_WBtij_ForJacobian(observationIndexPair[j]));
-    v_WBtij_fej.emplace_back(pointDataPtr->v_WBtij_ForJacobian(observationIndexPair[j]));
+    T_WBtij_lin.emplace_back(pointDataPtr->T_WBtij_ForJacobian(observationIndexPair[j]));
+    v_WBtij_lin.emplace_back(pointDataPtr->v_WBtij_ForJacobian(observationIndexPair[j]));
   }
 
   // compute residual
   okvis::kinematics::Transformation T_BC0 = filter_.cameraRig_.getCameraExtrinsic(camIdx_);
   okvis::kinematics::Transformation T_Ctij_Ctik =
       (T_WBtij[0] * T_BC0).inverse() * (T_WBtij[1] * T_BC0);
-  okvis::kinematics::Transformation T_Ctij_Ctik_fej =
-      (T_WBtij_fej[0] * T_BC0).inverse() * (T_WBtij_fej[1] * T_BC0);
+  okvis::kinematics::Transformation T_Ctij_Ctik_lin =
+      (T_WBtij_lin[0] * T_BC0).inverse() * (T_WBtij_lin[1] * T_BC0);
   EpipolarJacobian epj(T_Ctij_Ctik.C(), T_Ctij_Ctik.r(), obsDirection2[0],
                        obsDirection2[1]);
   *residual = -epj.evaluate();  // observation is 0
 
   // compute Jacobians for camera parameters
-  EpipolarJacobian epj_lp(T_Ctij_Ctik_fej.C(), T_Ctij_Ctik_fej.r(),
+  EpipolarJacobian epj_lin(T_Ctij_Ctik_lin.C(), T_Ctij_Ctik_lin.r(),
                           obsDirection2[0], obsDirection2[1]);
   Eigen::Matrix<double, 1, 3> de_dfj[2];
-  epj_lp.de_dfj(&de_dfj[0]);
-  epj_lp.de_dfk(&de_dfj[1]);
+  epj_lin.de_dfj(&de_dfj[0]);
+  epj_lin.de_dfk(&de_dfj[1]);
   Eigen::Matrix<double, 1, 3> de_dtheta_Ctij_Ctik, de_dt_Ctij_Ctik;
-  epj_lp.de_dtheta_CjCk(&de_dtheta_Ctij_Ctik);
-  epj_lp.de_dt_CjCk(&de_dt_Ctij_Ctik);
-  RelativeMotionJacobian rmj_lp(T_BC0, T_WBtij_fej[0], T_WBtij_fej[1]);
+  epj_lin.de_dtheta_CjCk(&de_dtheta_Ctij_Ctik);
+  epj_lin.de_dt_CjCk(&de_dt_Ctij_Ctik);
+  RelativeMotionJacobian rmj_lin(T_BC0, T_WBtij_lin[0], T_WBtij_lin[1]);
   Eigen::Matrix<double, 3, 3> dtheta_dtheta_BC;
   Eigen::Matrix<double, 3, 3> dp_dtheta_BC;
   Eigen::Matrix<double, 3, 3> dp_dt_BC;
@@ -3698,14 +4213,14 @@ bool HybridFilter::EpipolarMeasurement::measurementJacobian(
   Eigen::Matrix<double, 1, Eigen::Dynamic> de_dExtrinsic;
   switch (extrinsicModelId_) {
     case Extrinsic_p_CB::kModelId:
-      rmj_lp.dp_dt_CB(&dp_dt_CB);
+      rmj_lin.dp_dt_CB(&dp_dt_CB);
       de_dExtrinsic = de_dt_Ctij_Ctik * dp_dt_CB;
       break;
     case Extrinsic_p_BC_q_BC::kModelId:
     default:
-      rmj_lp.dtheta_dtheta_BC(&dtheta_dtheta_BC);
-      rmj_lp.dp_dtheta_BC(&dp_dtheta_BC);
-      rmj_lp.dp_dt_BC(&dp_dt_BC);
+      rmj_lin.dtheta_dtheta_BC(&dtheta_dtheta_BC);
+      rmj_lin.dp_dtheta_BC(&dp_dtheta_BC);
+      rmj_lin.dp_dt_BC(&dp_dt_BC);
       de_dExtrinsic.resize(1, 6);
       de_dExtrinsic.head<3>() = de_dt_Ctij_Ctik * dp_dt_BC;
       de_dExtrinsic.tail<3>() = de_dt_Ctij_Ctik * dp_dtheta_BC +
@@ -3720,20 +4235,20 @@ bool HybridFilter::EpipolarMeasurement::measurementJacobian(
   Eigen::Matrix<double, 3, 3> dp_dt_GBtij[2];
   Eigen::Matrix<double, 3, 3> dp_dtheta_GBtij[2];
 
-  rmj_lp.dtheta_dtheta_GBj(&dtheta_dtheta_GBtij[0]);
-  rmj_lp.dtheta_dtheta_GBk(&dtheta_dtheta_GBtij[1]);
+  rmj_lin.dtheta_dtheta_GBj(&dtheta_dtheta_GBtij[0]);
+  rmj_lin.dtheta_dtheta_GBk(&dtheta_dtheta_GBtij[1]);
 
-  rmj_lp.dp_dtheta_GBj(&dp_dtheta_GBtij[0]);
-  rmj_lp.dp_dtheta_GBk(&dp_dtheta_GBtij[1]);
+  rmj_lin.dp_dtheta_GBj(&dp_dtheta_GBtij[0]);
+  rmj_lin.dp_dtheta_GBk(&dp_dtheta_GBtij[1]);
 
-  rmj_lp.dp_dt_GBj(&dp_dt_GBtij[0]);
-  rmj_lp.dp_dt_GBk(&dp_dt_GBtij[1]);
+  rmj_lin.dp_dt_GBj(&dp_dt_GBtij[0]);
+  rmj_lin.dp_dt_GBk(&dp_dt_GBtij[1]);
 
   Eigen::Matrix<double, 3, 1> dtheta_GBtij_dtij[2];
   Eigen::Matrix<double, 3, 1> dt_GBtij_dtij[2];
   for (int j = 0; j < 2; ++j) {
-    dtheta_GBtij_dtij[j] = T_WBtij_fej[j].C() * omega_WBtij[j];
-    dt_GBtij_dtij[j] = v_WBtij_fej[j];
+    dtheta_GBtij_dtij[j] = T_WBtij_lin[j].C() * omega_WBtij[j];
+    dt_GBtij_dtij[j] = v_WBtij_lin[j];
   }
 
   double de_dtj[2];
@@ -3857,7 +4372,7 @@ bool HybridFilter::featureJacobianEpipolar(
   }
 
   propagatePoseAndVelocityForMapPoint(pointDataPtr.get());
-  pointDataPtr->computePoseAndVelocityForJacobians(FLAGS_use_first_estimate);
+  pointDataPtr->computePoseAndVelocityForJacobians();
   pointDataPtr->computeSharedJacobians(optimizationOptions_.cameraObservationModelId);
 
   // enlarge cov of the head obs to counteract the noise reduction
@@ -3968,41 +4483,44 @@ void computeExtrinsicJacobians(
     const okvis::kinematics::Transformation& T_BC0,
     int cameraExtrinsicModelId,
     int mainCameraExtrinsicModelId,
+    size_t camiIndex, size_t cam0Index,
     Eigen::AlignedVector<Eigen::MatrixXd>* dT_BCi_dExtrinsics,
-    std::vector<size_t>* involvedCameraIndices,
-    size_t mainCameraIndex) {
+    std::vector<size_t>* involvedCameraIndices) {
   dT_BCi_dExtrinsics->reserve(2);
+  involvedCameraIndices->clear();
+  involvedCameraIndices->reserve(2);
+  involvedCameraIndices->push_back(camiIndex);
   switch (cameraExtrinsicModelId) {
     case Extrinsic_p_CB::kModelId: {
       Eigen::Matrix<double, 6, Extrinsic_p_CB::kNumParams> dT_BC_dExtrinsic;
-      Extrinsic_p_CB::dT_BC_dExtrinsic(T_BCi.C(), &dT_BC_dExtrinsic);
+      Extrinsic_p_CB::dT_BC_dExtrinsic(T_BCi, nullptr, &dT_BC_dExtrinsic);
       dT_BCi_dExtrinsics->push_back(dT_BC_dExtrinsic);
     } break;
     case Extrinsic_p_BC_q_BC::kModelId: {
       Eigen::Matrix<double, 6, Extrinsic_p_BC_q_BC::kNumParams>
           dT_BC_dExtrinsic;
-      Extrinsic_p_BC_q_BC::dT_BC_dExtrinsic(&dT_BC_dExtrinsic);
+      Extrinsic_p_BC_q_BC::dT_BC_dExtrinsic(T_BCi, nullptr, &dT_BC_dExtrinsic);
       dT_BCi_dExtrinsics->push_back(dT_BC_dExtrinsic);
     } break;
     case Extrinsic_p_C0C_q_C0C::kModelId: {
-      involvedCameraIndices->push_back(mainCameraIndex);
+      involvedCameraIndices->push_back(cam0Index);
       Eigen::Matrix<double, 6, Extrinsic_p_C0C_q_C0C::kNumParams> dT_BC_dT_C0Ci;
       Eigen::Matrix<double, 6, Extrinsic_p_C0C_q_C0C::kNumParams> dT_BC_dT_BC0;
-      Extrinsic_p_C0C_q_C0C::dT_BC_dExtrinsic(T_BCi, T_BC0, &dT_BC_dT_C0Ci,
-                                              &dT_BC_dT_BC0);
+      Extrinsic_p_C0C_q_C0C::dT_BC_dExtrinsic(T_BCi, &T_BC0, &dT_BC_dT_C0Ci);
+      Extrinsic_p_C0C_q_C0C::dT_BC_dT_BC0(T_BCi, &T_BC0, &dT_BC_dT_BC0);
       dT_BCi_dExtrinsics->push_back(dT_BC_dT_C0Ci);
 
       switch (mainCameraExtrinsicModelId) {
         case Extrinsic_p_CB::kModelId: {
           Eigen::Matrix<double, 6, Extrinsic_p_CB::kNumParams>
               dT_BC0_dExtrinsic;
-          Extrinsic_p_CB::dT_BC_dExtrinsic(T_BC0.C(), &dT_BC0_dExtrinsic);
+          Extrinsic_p_CB::dT_BC_dExtrinsic(T_BC0, nullptr, &dT_BC0_dExtrinsic);
           dT_BCi_dExtrinsics->push_back(dT_BC_dT_BC0 * dT_BC0_dExtrinsic);
         } break;
         case Extrinsic_p_BC_q_BC::kModelId: {
           Eigen::Matrix<double, 6, Extrinsic_p_BC_q_BC::kNumParams>
               dT_BC0_dExtrinsic;
-          Extrinsic_p_BC_q_BC::dT_BC_dExtrinsic(&dT_BC0_dExtrinsic);
+          Extrinsic_p_BC_q_BC::dT_BC_dExtrinsic(T_BC0, nullptr, &dT_BC0_dExtrinsic);
           dT_BCi_dExtrinsics->push_back(dT_BC_dT_BC0 * dT_BC0_dExtrinsic);
         } break;
         default:

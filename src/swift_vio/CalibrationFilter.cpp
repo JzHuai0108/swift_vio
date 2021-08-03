@@ -14,6 +14,7 @@ CalibrationFilter::CalibrationFilter(std::shared_ptr<okvis::ceres::Map> mapPtr)
 // The default constructor.
 CalibrationFilter::CalibrationFilter()
     : HybridFilter() {
+  landmarkParamizationPtr_.reset(new okvis::ceres::HomogeneousPointLocalParameterization());
 }
 
 CalibrationFilter::~CalibrationFilter() {
@@ -78,8 +79,13 @@ void CalibrationFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
 
     Eigen::MatrixXd subH_f;
 
-    Eigen::Vector4d homoPointRep = mapPoint.pointHomog;
-    bool isValidJacobian = slamFeatureJacobian(mapPoint, homoPointRep, H_x, r_i, R_i, subH_f);
+    PointLandmark pointLandmark(
+        mapPoint.id,
+        okvis::ceres::HomogeneousPointLocalParameterization::kModelId,
+        landmarkParamizationPtr_.get());
+    pointLandmark.setEstimate(mapPoint.pointHomog);
+
+    bool isValidJacobian = slamFeatureJacobian(mapPoint, pointLandmark, H_x, r_i, R_i, subH_f);
     if (!isValidJacobian) {
       mapPoint.setMeasurementFate(
           FeatureTrackStatus::kComputingJacobiansFailed);

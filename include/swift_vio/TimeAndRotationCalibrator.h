@@ -82,6 +82,8 @@ int computeCovariance(
  */
 class TimeAndRotationCalibrator {
 public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
   enum CalibrationStatus {
     Unknown = 0,
     InsufficientData,

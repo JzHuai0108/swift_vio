@@ -89,6 +89,8 @@ struct CovPropConfig {
                               // if false, add noise to them, therefore,
   // set true if testing a method that does not support Tg Ts Ta model
  public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
   CovPropConfig(bool nominalPose, bool nominalTgTsTa)
       : g(9.81),
         sigma_g_c(5e-2),

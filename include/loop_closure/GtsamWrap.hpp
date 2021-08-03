@@ -198,6 +198,7 @@ class GtsamWrap {
  */
 class StackedProjectionFactorDynamic {
  public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   typedef double Scalar;
   enum {
     NUM_RESIDUALS = Eigen::Dynamic,

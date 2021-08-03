@@ -1,3 +1,9 @@
+/**
+ * @file debugEstimatorException.cpp
+ * @brief This file allows debugging exceptions in the simulated frontend and backend estimators.
+ * @author Jianzhu Huai
+ */
+
 #include <gtest/gtest.h>
 
 #include <simul/gflags.hpp>
@@ -9,7 +15,7 @@ void checkMSE(const Eigen::VectorXd &/*mse*/, const Eigen::VectorXd &/*desiredSt
               const std::vector<std::string> &/*dimensionLabels*/) {
 }
 
-void checkNEES(const Eigen::Vector3d &/*nees*/) {
+void checkNEES(const Eigen::Matrix<double, 6, 1>&/*nees*/) {
 }
 
 // invoke set_terminate as part of global constant initialization
@@ -17,8 +23,6 @@ static const bool SET_TERMINATE = std::set_terminate(customized_terminate);
 
 }  // namespace
 
-
-//TEST(MSCKF, TrajectoryLabel) {
 int main(int argc, char ** argv) {
   google::ParseCommandLineFlags(&argc, &argv, true);
   google::InitGoogleLogging(argv[0]);
@@ -27,7 +31,7 @@ int main(int argc, char ** argv) {
   FLAGS_stderrthreshold = 0; // INFO: 0, WARNING: 1, ERROR: 2, FATAL: 3
   FLAGS_colorlogtostderr = 1;
 
-  LOG(INFO) << "Debugging HybridFilter";
+  LOG(INFO) << "To debug SWIFT VIO in simulation, remember to #define DEBUG_EXCEPTION.";
   struct sigaction sigact;
 
   sigact.sa_sigaction = crit_err_hdlr;
@@ -49,10 +53,10 @@ int main(int argc, char ** argv) {
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
       FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
   simul::SimVisionParameters visionParams(
-      true, true, simul::SimCameraModelType::TUMVI512,
+      true, true, simul::SimCameraModelType::EUROC,
       simul::CameraOrientation::Forward,
-      FLAGS_sim_distortion_type, "FXY_CXY", "P_CB",
-      FLAGS_fixCameraInternalParams, 2e-2, 0.0,
+      FLAGS_sim_distortion_type, "FXY_CXY", {"P_CB", "P_BC_Q_BC"},
+      FLAGS_fixCameraInternalParams, 2e-2, 1e-2,
       FLAGS_sim_camera_time_offset_sec, FLAGS_sim_frame_readout_time_sec,
       FLAGS_noisyInitialSensorParams, simul::LandmarkGridType::FourWalls,
       landmarkRadius);
@@ -64,5 +68,6 @@ int main(int argc, char ** argv) {
                                  estimatorParams, backendParams, FLAGS_sim_real_data_dir);
   simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
   simSystem.run(testSetting, FLAGS_log_dir);
+
   exit(EXIT_SUCCESS);
 }

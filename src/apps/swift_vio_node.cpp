@@ -16,26 +16,26 @@
 #pragma GCC diagnostic ignored "-Wnon-virtual-dtor"
 #include <ros/ros.h>
 #pragma GCC diagnostic pop
-#include <image_transport/image_transport.h>
 #include "sensor_msgs/Imu.h"
+#include <image_transport/image_transport.h>
 
 #include <glog/logging.h>
 
 #include <okvis/ThreadedKFVio.hpp>
 
+#include "VioSystemWrap.hpp"
 #include <io_wrap/CommonGflags.hpp>
 #include <io_wrap/Player.hpp>
 #include <io_wrap/RosParametersReader.hpp>
 #include <io_wrap/Subscriber.hpp>
 #include <loop_closure/LoopClosureDetectorParams.h>
 #include <swift_vio/VioFactoryMethods.hpp>
-#include "VioSystemWrap.hpp"
 
 int main(int argc, char **argv) {
-  google::ParseCommandLineFlags(&argc, &argv, true);  // true to strip gflags
+  google::ParseCommandLineFlags(&argc, &argv, true); // true to strip gflags
   google::InitGoogleLogging(argv[0]);
   FLAGS_logtostderr = 1;
-  FLAGS_stderrthreshold = 0;  // INFO: 0, WARNING: 1, ERROR: 2, FATAL: 3
+  FLAGS_stderrthreshold = 0; // INFO: 0, WARNING: 1, ERROR: 2, FATAL: 3
   FLAGS_colorlogtostderr = 1;
 
   const std::string nodeName = "swift_vio_node";
@@ -46,8 +46,7 @@ int main(int argc, char **argv) {
   if (argc >= 2) {
     configFilename = argv[1];
   } else {
-    LOG(ERROR) << "Usage:" << argv[0]
-               << " <config yml> [extra gflags]";
+    LOG(ERROR) << "Usage:" << argv[0] << " <config yml> [extra gflags]";
     return 1;
   }
 
@@ -63,15 +62,13 @@ int main(int argc, char **argv) {
   swift_vio::BackendParams backendParams;
   backendParams.parseYAML(configFilename);
   std::shared_ptr<okvis::ceres::Map> mapPtr(new okvis::ceres::Map());
-  std::shared_ptr<okvis::Estimator> estimator =
-      swift_vio::createBackend(parameters.optimization.algorithm,
-                           backendParams, mapPtr);
+  std::shared_ptr<okvis::Estimator> estimator = swift_vio::createBackend(
+      parameters.optimization.algorithm, backendParams, mapPtr);
   std::shared_ptr<okvis::Frontend> frontend = swift_vio::createFrontend(
-      parameters.nCameraSystem.numCameras(),
-      parameters.frontendOptions,
+      parameters.nCameraSystem.numCameras(), parameters.frontendOptions,
       parameters.optimization.algorithm);
   std::shared_ptr<swift_vio::LoopClosureDetectorParams> lcParams(
-        new swift_vio::LoopClosureDetectorParams());
+      new swift_vio::LoopClosureDetectorParams());
   std::string lcdConfigFilename = FLAGS_lcd_params_yaml;
   if (lcdConfigFilename.empty()) {
     LOG(WARNING) << "Default parameters for loop closure will be used as no "
@@ -89,42 +86,40 @@ int main(int argc, char **argv) {
   }
   std::shared_ptr<swift_vio::LoopClosureMethod> loopClosureMethod =
       swift_vio::createLoopClosureMethod(lcParams);
-  okvis::ThreadedKFVio vioSystem(parameters, estimator, frontend,
-                                       loopClosureMethod);
-
+  std::shared_ptr<okvis::VioInterface> vioSystem(new okvis::ThreadedKFVio(
+      parameters, estimator, frontend, loopClosureMethod));
 
   swift_vio::VioSystemWrap::registerCallbacks(
-      FLAGS_output_dir, parameters, &vioSystem, &publisher,
-      &pgoPublisher);
+      FLAGS_output_dir, parameters, vioSystem, &publisher, &pgoPublisher);
 
   // player to grab messages directly from files on a hard drive.
   std::shared_ptr<swift_vio::Player> pPlayer;
   std::shared_ptr<std::thread> ptPlayer;
   if (FLAGS_load_input_option == 0) {
-    swift_vio::Subscriber subscriber(nh, &vioSystem,
-                                 vio_parameters_reader);
+    swift_vio::Subscriber subscriber(nh, vioSystem, vio_parameters_reader);
     ros::Rate rate(parameters.sensors_information.cameraRate);
     while (ros::ok()) {
       ros::spinOnce();
-      vioSystem.display();
+      vioSystem->display();
       rate.sleep();
     }
   } else {
-    pPlayer.reset(new swift_vio::Player(&vioSystem, parameters));
-    ptPlayer.reset(new std::thread(&swift_vio::Player::Run, std::ref(*pPlayer)));
+    pPlayer.reset(new swift_vio::Player(vioSystem, parameters));
+    ptPlayer.reset(
+        new std::thread(&swift_vio::Player::Run, std::ref(*pPlayer)));
 
     ros::Rate rate(parameters.sensors_information.cameraRate);
     while (!pPlayer->mbFinished) {
-      vioSystem.display();
+      vioSystem->display();
       rate.sleep();
     }
     ptPlayer->join();
     std::this_thread::sleep_for(
-        std::chrono::seconds(5));  // in case the optimizer lags
+        std::chrono::seconds(5)); // in case the optimizer lags
   }
 
-  std::string filename =
-      swift_vio::removeTrailingSlash(FLAGS_output_dir) + "/feature_statistics.txt";
-  vioSystem.saveStatistics(filename);
+  std::string filename = swift_vio::removeTrailingSlash(FLAGS_output_dir) +
+                         "/feature_statistics.txt";
+  vioSystem->saveStatistics(filename);
   return 0;
 }

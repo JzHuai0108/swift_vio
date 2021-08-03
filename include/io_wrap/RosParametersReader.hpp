@@ -75,6 +75,7 @@ namespace swift_vio {
  */
 class RosParametersReader : public okvis::VioParametersReader {
  public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   OKVIS_DEFINE_EXCEPTION(Exception, std::runtime_error)
 
   /// \brief The default constructor.

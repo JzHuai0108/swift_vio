@@ -6,7 +6,7 @@
 namespace swift_vio {
 void VioSystemWrap::registerCallbacks(
     const std::string& output_dir, const okvis::VioParameters& parameters,
-    okvis::ThreadedKFVio* vioSystem, StreamPublisher* publisher,
+    std::shared_ptr<okvis::VioInterface> vioSystem, StreamPublisher* publisher,
     PgoPublisher* pgoPublisher) {
   std::string path = removeTrailingSlash(output_dir);
 

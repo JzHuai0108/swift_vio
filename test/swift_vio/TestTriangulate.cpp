@@ -88,11 +88,11 @@ TEST(Triangulate, AllMethods) {
     std::vector<Eigen::Vector3d,
            Eigen::aligned_allocator<Eigen::Matrix<double, 3, 1>>>
         res(num_methods);
-    Eigen::Vector4d v4Xhomog = swift_vio::triangulateHomogeneousDLT(obs, vse3CFromW);
-    if (fabs(v4Xhomog[3]) < 1e-9)
+    Eigen::Vector4d homogeneousPoint = swift_vio::triangulateHomogeneousDLT(obs, vse3CFromW);
+    if (fabs(homogeneousPoint[3]) < 1e-9)
       res[0] = Eigen::Vector3d(0, 0, -1000);
     else
-      res[0] = v4Xhomog.head<3>() / v4Xhomog[3];
+      res[0] = homogeneousPoint.head<3>() / homogeneousPoint[3];
     res[1] = swift_vio::triangulate2View_midpoint(vV2ImPlane, vse3CFromW);
     res[2] = swift_vio::triangulate_midpoint(vV2ImPlane, vse3CFromW);
 

@@ -167,6 +167,10 @@ struct Feature {
    */
   bool initializePosition();
 
+  Eigen::Vector4d homogeneousPosition() {
+    return Eigen::Vector4d(position[0], position[1], position[2], 1.0);
+  }
+
   inline static void setMaxDepth(double maxDepth);
 
   // An unique identifier for the feature.

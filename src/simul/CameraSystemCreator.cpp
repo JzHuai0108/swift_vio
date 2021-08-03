@@ -8,13 +8,13 @@
 
 #include <glog/logging.h>
 #include <opencv2/core/eigen.hpp>
+#include <swift_vio/memory.h>
 
 namespace simul {
 
 const std::map<SimCameraModelType, CameraProjectionIntrinsics> CameraSystemCreator::cameraModels_ = CameraSystemCreator::initCameraModels();
 
-Eigen::Matrix<double, 4, 4> create_T_BC(CameraOrientation orientationId,
-                                        int /*camIdx*/) {
+okvis::kinematics::Transformation create_T_BC(CameraOrientation orientationId, int camIdx) {
   Eigen::Matrix<double, 4, 4> matT_SC0;
   switch (orientationId) {
     case CameraOrientation::Backward: // Backward motion: The camera faces backward when the device goes straight forward.
@@ -43,149 +43,153 @@ Eigen::Matrix<double, 4, 4> create_T_BC(CameraOrientation orientationId,
                  0, 0, 0, 1;
       break;
   }
-  return matT_SC0;
+  Eigen::AlignedVector<okvis::kinematics::Transformation> T_C0C(4, okvis::kinematics::Transformation::Identity());
+  T_C0C[1].set(Eigen::Vector3d(0.2, 0, 0), T_C0C[1].q());
+  T_C0C[2].set(Eigen::Vector3d(0.2, 0.2, 0), T_C0C[2].q());
+  T_C0C[3].set(Eigen::Vector3d(0.0, 0.2, 0), T_C0C[3].q());
+  return okvis::kinematics::Transformation(matT_SC0) * T_C0C[camIdx];
 }
 
 std::shared_ptr<okvis::cameras::NCameraSystem> createNoisyCameraSystem(
     std::shared_ptr<const okvis::cameras::NCameraSystem> cameraSystem,
-    const okvis::ExtrinsicsEstimationParameters &cameraNoiseParams, const std::string extrinsicModel) {
-  Eigen::Matrix<double, 4, 1> fcNoise = vio::Sample::gaussian(1, 4);
-  fcNoise.head<2>() *= cameraNoiseParams.sigma_focal_length;
-  fcNoise.tail<2>() *= cameraNoiseParams.sigma_principal_point;
-  Eigen::Matrix<double, 4, 1> kpNoise = vio::Sample::gaussian(1, 4);
-  for (int jack = 0; jack < 4; ++jack) {
-    kpNoise[jack] =
-        std::fabs(kpNoise[jack]) * cameraNoiseParams.sigma_distortion[jack];
-  }
-
-  const size_t camIdx = 0u;
-  std::shared_ptr<const okvis::kinematics::Transformation> ref_T_SC = cameraSystem->T_SC(camIdx);
-
-  std::shared_ptr<okvis::kinematics::Transformation> T_SC_noisy;
-  std::string upperExtrinsicModel = extrinsicModel;
-  std::transform(upperExtrinsicModel.begin(), upperExtrinsicModel.end(),
-                 upperExtrinsicModel.begin(),
-                 [](unsigned char c) { return std::toupper(c); });
-  if (upperExtrinsicModel.compare("P_BC_Q_BC") == 0) {
-    Eigen::Matrix<double, 6, 1> delta;
-    for (int jack = 0; jack < 3; ++jack) {
-      delta[jack] =
-          vio::gauss_rand(0, cameraNoiseParams.sigma_absolute_translation);
-    }
-    for (int jack = 3; jack < 6; ++jack) {
-      delta[jack] =
-          vio::gauss_rand(0, cameraNoiseParams.sigma_absolute_orientation);
-    }
-    okvis::kinematics::Transformation T_SC(*ref_T_SC);
-    T_SC.oplus(delta);
-    T_SC_noisy.reset(new okvis::kinematics::Transformation(T_SC));
-  } else if (upperExtrinsicModel.compare("P_CB") == 0) {
-    Eigen::Vector3d p_CBNoise;
-    for (int jack = 0; jack < 3; ++jack) {
-      p_CBNoise[jack] =
-          vio::gauss_rand(0, cameraNoiseParams.sigma_absolute_translation);
-    }
-
-    T_SC_noisy.reset(new okvis::kinematics::Transformation(
-        ref_T_SC->r() - ref_T_SC->C() * p_CBNoise, ref_T_SC->q()));
-
-  } else {
-    LOG(ERROR) << "We do not support creating noisy " << extrinsicModel << "!";
-  }
-
-  std::shared_ptr<const okvis::cameras::CameraBase> refCameraGeometry =
-      cameraSystem->cameraGeometry(camIdx);
-  Eigen::VectorXd projDistortIntrinsics;
-  refCameraGeometry->getIntrinsics(projDistortIntrinsics);
-  std::shared_ptr<okvis::cameras::CameraBase> cameraGeometry;
-  switch (cameraSystem->distortionType(camIdx)) {
-  case okvis::cameras::NCameraSystem::FOV:
-    cameraGeometry.reset(
-        new okvis::cameras::PinholeCamera<okvis::cameras::FovDistortion>(
-            refCameraGeometry->imageWidth(), refCameraGeometry->imageHeight(),
-            projDistortIntrinsics[0] + fcNoise[0],
-            projDistortIntrinsics[1] + fcNoise[1],
-            projDistortIntrinsics[2] + fcNoise[2],
-            projDistortIntrinsics[3] + fcNoise[3],
-            okvis::cameras::FovDistortion(projDistortIntrinsics[4] +
-                                          kpNoise[0]),
-            vio::gauss_rand(refCameraGeometry->imageDelay(),
-                            cameraNoiseParams.sigma_td),
-            std::fabs(vio::gauss_rand(refCameraGeometry->readoutTime(),
-                                      cameraNoiseParams.sigma_tr))));
-    break;
-
-  case okvis::cameras::NCameraSystem::Equidistant:
-    cameraGeometry.reset(new okvis::cameras::PinholeCamera<
-                         okvis::cameras::EquidistantDistortion>(
-        refCameraGeometry->imageWidth(), refCameraGeometry->imageHeight(),
-        projDistortIntrinsics[0] + fcNoise[0],
-        projDistortIntrinsics[1] + fcNoise[1],
-        projDistortIntrinsics[2] + fcNoise[2],
-        projDistortIntrinsics[3] + fcNoise[3],
-        okvis::cameras::EquidistantDistortion(
-            projDistortIntrinsics[4] + kpNoise[0],
-            projDistortIntrinsics[5] + kpNoise[1],
-            projDistortIntrinsics[6] + kpNoise[2],
-            projDistortIntrinsics[7] + kpNoise[3]),
-        vio::gauss_rand(refCameraGeometry->imageDelay(),
-                        cameraNoiseParams.sigma_td),
-        std::fabs(vio::gauss_rand(refCameraGeometry->readoutTime(),
-                                  cameraNoiseParams.sigma_tr))));
-    break;
-  case okvis::cameras::NCameraSystem::NoDistortion:
-    cameraGeometry.reset(
-        new okvis::cameras::PinholeCamera<okvis::cameras::NoDistortion>(
-            refCameraGeometry->imageWidth(), refCameraGeometry->imageHeight(),
-            projDistortIntrinsics[0] + fcNoise[0],
-            projDistortIntrinsics[1] + fcNoise[1],
-            projDistortIntrinsics[2] + fcNoise[2],
-            projDistortIntrinsics[3] + fcNoise[3],
-            okvis::cameras::NoDistortion(),
-            vio::gauss_rand(refCameraGeometry->imageDelay(),
-                            cameraNoiseParams.sigma_td),
-            std::fabs(vio::gauss_rand(refCameraGeometry->readoutTime(),
-                                      cameraNoiseParams.sigma_tr))));
-    break;
-  case okvis::cameras::NCameraSystem::EUCM:
-    cameraGeometry.reset(new okvis::cameras::EUCM(
-        refCameraGeometry->imageWidth(), refCameraGeometry->imageHeight(),
-        projDistortIntrinsics[0] + fcNoise[0],
-        projDistortIntrinsics[1] + fcNoise[1],
-        projDistortIntrinsics[2] + fcNoise[2],
-        projDistortIntrinsics[3] + fcNoise[3],
-        projDistortIntrinsics[4] + kpNoise[0],
-        projDistortIntrinsics[5] + kpNoise[1],
-        vio::gauss_rand(refCameraGeometry->imageDelay(),
-                        cameraNoiseParams.sigma_td),
-        std::fabs(vio::gauss_rand(refCameraGeometry->readoutTime(),
-                                  cameraNoiseParams.sigma_tr))));
-    break;
-  case okvis::cameras::NCameraSystem::RadialTangential:
-  default:
-    cameraGeometry.reset(new okvis::cameras::PinholeCamera<
-                         okvis::cameras::RadialTangentialDistortion>(
-        refCameraGeometry->imageWidth(), refCameraGeometry->imageHeight(),
-        projDistortIntrinsics[0] + fcNoise[0],
-        projDistortIntrinsics[1] + fcNoise[1],
-        projDistortIntrinsics[2] + fcNoise[2],
-        projDistortIntrinsics[3] + fcNoise[3],
-        okvis::cameras::RadialTangentialDistortion(
-            projDistortIntrinsics[4] + kpNoise[0],
-            projDistortIntrinsics[5] + kpNoise[1],
-            projDistortIntrinsics[6] + kpNoise[2],
-            projDistortIntrinsics[7] + kpNoise[3]),
-        vio::gauss_rand(refCameraGeometry->imageDelay(),
-                        cameraNoiseParams.sigma_td),
-        std::fabs(vio::gauss_rand(refCameraGeometry->readoutTime(),
-                                  cameraNoiseParams.sigma_tr))));
-    break;
-  }
+    const okvis::ExtrinsicsEstimationParameters &cameraNoiseParams,
+    const std::vector<std::string>& extrinsicModels) {
   std::shared_ptr<okvis::cameras::NCameraSystem> noisyCameraSystem(
-      new okvis::cameras::NCameraSystem);
-  noisyCameraSystem->addCamera(
-      T_SC_noisy, cameraGeometry, cameraSystem->distortionType(camIdx),
-      cameraSystem->projOptRep(camIdx), cameraSystem->extrinsicOptRep(camIdx));
+      new okvis::cameras::NCameraSystem());
+  for (size_t camIdx = 0u; camIdx < cameraSystem->numCameras(); ++camIdx) {
+    std::shared_ptr<const okvis::kinematics::Transformation> ref_T_SC =
+        cameraSystem->T_SC(camIdx);
+    std::shared_ptr<okvis::kinematics::Transformation> T_SC_noisy;
+
+    if (extrinsicModels[camIdx].compare("P_BC_Q_BC") == 0) {
+      Eigen::Matrix<double, 6, 1> delta;
+      for (int jack = 0; jack < 3; ++jack) {
+        delta[jack] =
+            vio::gauss_rand(0, cameraNoiseParams.sigma_absolute_translation);
+      }
+      for (int jack = 3; jack < 6; ++jack) {
+        delta[jack] =
+            vio::gauss_rand(0, cameraNoiseParams.sigma_absolute_orientation);
+      }
+      okvis::kinematics::Transformation T_SC(*ref_T_SC);
+      T_SC.oplus(delta);
+      T_SC_noisy.reset(new okvis::kinematics::Transformation(T_SC));
+    } else if (extrinsicModels[camIdx].compare("P_CB") == 0) {
+      Eigen::Vector3d p_CBNoise;
+      for (int jack = 0; jack < 3; ++jack) {
+        p_CBNoise[jack] =
+            vio::gauss_rand(0, cameraNoiseParams.sigma_absolute_translation);
+      }
+      T_SC_noisy.reset(new okvis::kinematics::Transformation(
+          ref_T_SC->r() - ref_T_SC->C() * p_CBNoise, ref_T_SC->q()));
+
+    } else {
+      LOG(ERROR) << "We do not support creating noisy " << extrinsicModels[camIdx]
+                 << "!";
+    }
+
+    std::shared_ptr<const okvis::cameras::CameraBase> refCameraGeometry =
+        cameraSystem->cameraGeometry(camIdx);
+    Eigen::VectorXd projDistortIntrinsics;
+    refCameraGeometry->getIntrinsics(projDistortIntrinsics);
+    std::shared_ptr<okvis::cameras::CameraBase> cameraGeometry;
+
+    Eigen::Matrix<double, 4, 1> fcNoise = vio::Sample::gaussian(1, 4);
+    fcNoise.head<2>() *= cameraNoiseParams.sigma_focal_length;
+    fcNoise.tail<2>() *= cameraNoiseParams.sigma_principal_point;
+    Eigen::Matrix<double, 4, 1> kpNoise = vio::Sample::gaussian(1, 4);
+    for (int jack = 0; jack < 4; ++jack) {
+      kpNoise[jack] =
+          std::fabs(kpNoise[jack]) * cameraNoiseParams.sigma_distortion[jack];
+    }
+    switch (cameraSystem->distortionType(camIdx)) {
+    case okvis::cameras::NCameraSystem::FOV:
+      cameraGeometry.reset(
+          new okvis::cameras::PinholeCamera<okvis::cameras::FovDistortion>(
+              refCameraGeometry->imageWidth(), refCameraGeometry->imageHeight(),
+              projDistortIntrinsics[0] + fcNoise[0],
+              projDistortIntrinsics[1] + fcNoise[1],
+              projDistortIntrinsics[2] + fcNoise[2],
+              projDistortIntrinsics[3] + fcNoise[3],
+              okvis::cameras::FovDistortion(projDistortIntrinsics[4] +
+                                            kpNoise[0]),
+              vio::gauss_rand(refCameraGeometry->imageDelay(),
+                              cameraNoiseParams.sigma_td),
+              std::fabs(vio::gauss_rand(refCameraGeometry->readoutTime(),
+                                        cameraNoiseParams.sigma_tr))));
+      break;
+
+    case okvis::cameras::NCameraSystem::Equidistant:
+      cameraGeometry.reset(new okvis::cameras::PinholeCamera<
+                           okvis::cameras::EquidistantDistortion>(
+          refCameraGeometry->imageWidth(), refCameraGeometry->imageHeight(),
+          projDistortIntrinsics[0] + fcNoise[0],
+          projDistortIntrinsics[1] + fcNoise[1],
+          projDistortIntrinsics[2] + fcNoise[2],
+          projDistortIntrinsics[3] + fcNoise[3],
+          okvis::cameras::EquidistantDistortion(
+              projDistortIntrinsics[4] + kpNoise[0],
+              projDistortIntrinsics[5] + kpNoise[1],
+              projDistortIntrinsics[6] + kpNoise[2],
+              projDistortIntrinsics[7] + kpNoise[3]),
+          vio::gauss_rand(refCameraGeometry->imageDelay(),
+                          cameraNoiseParams.sigma_td),
+          std::fabs(vio::gauss_rand(refCameraGeometry->readoutTime(),
+                                    cameraNoiseParams.sigma_tr))));
+      break;
+    case okvis::cameras::NCameraSystem::NoDistortion:
+      cameraGeometry.reset(
+          new okvis::cameras::PinholeCamera<okvis::cameras::NoDistortion>(
+              refCameraGeometry->imageWidth(), refCameraGeometry->imageHeight(),
+              projDistortIntrinsics[0] + fcNoise[0],
+              projDistortIntrinsics[1] + fcNoise[1],
+              projDistortIntrinsics[2] + fcNoise[2],
+              projDistortIntrinsics[3] + fcNoise[3],
+              okvis::cameras::NoDistortion(),
+              vio::gauss_rand(refCameraGeometry->imageDelay(),
+                              cameraNoiseParams.sigma_td),
+              std::fabs(vio::gauss_rand(refCameraGeometry->readoutTime(),
+                                        cameraNoiseParams.sigma_tr))));
+      break;
+    case okvis::cameras::NCameraSystem::EUCM:
+      cameraGeometry.reset(new okvis::cameras::EUCM(
+          refCameraGeometry->imageWidth(), refCameraGeometry->imageHeight(),
+          projDistortIntrinsics[0] + fcNoise[0],
+          projDistortIntrinsics[1] + fcNoise[1],
+          projDistortIntrinsics[2] + fcNoise[2],
+          projDistortIntrinsics[3] + fcNoise[3],
+          projDistortIntrinsics[4] + kpNoise[0],
+          projDistortIntrinsics[5] + kpNoise[1],
+          vio::gauss_rand(refCameraGeometry->imageDelay(),
+                          cameraNoiseParams.sigma_td),
+          std::fabs(vio::gauss_rand(refCameraGeometry->readoutTime(),
+                                    cameraNoiseParams.sigma_tr))));
+      break;
+    case okvis::cameras::NCameraSystem::RadialTangential:
+    default:
+      cameraGeometry.reset(new okvis::cameras::PinholeCamera<
+                           okvis::cameras::RadialTangentialDistortion>(
+          refCameraGeometry->imageWidth(), refCameraGeometry->imageHeight(),
+          projDistortIntrinsics[0] + fcNoise[0],
+          projDistortIntrinsics[1] + fcNoise[1],
+          projDistortIntrinsics[2] + fcNoise[2],
+          projDistortIntrinsics[3] + fcNoise[3],
+          okvis::cameras::RadialTangentialDistortion(
+              projDistortIntrinsics[4] + kpNoise[0],
+              projDistortIntrinsics[5] + kpNoise[1],
+              projDistortIntrinsics[6] + kpNoise[2],
+              projDistortIntrinsics[7] + kpNoise[3]),
+          vio::gauss_rand(refCameraGeometry->imageDelay(),
+                          cameraNoiseParams.sigma_td),
+          std::fabs(vio::gauss_rand(refCameraGeometry->readoutTime(),
+                                    cameraNoiseParams.sigma_tr))));
+      break;
+    }
+    noisyCameraSystem->addCamera(T_SC_noisy, cameraGeometry,
+                                 cameraSystem->distortionType(camIdx),
+                                 cameraSystem->projOptRep(camIdx),
+                                 cameraSystem->extrinsicOptRep(camIdx));
+  }
   return noisyCameraSystem;
 }
 
@@ -212,7 +216,7 @@ loadCameraSystemYaml(const std::string &camImuChainYaml) {
             << numCameras;
 
   std::shared_ptr<okvis::cameras::NCameraSystem> cameraSystem(
-      new okvis::cameras::NCameraSystem);
+      new okvis::cameras::NCameraSystem());
   for (camIdx = 0; camIdx < numCameras; ++camIdx) {
     const cv::FileNode &camNode = file["cam" + std::to_string(camIdx)];
 
@@ -386,30 +390,30 @@ loadCameraSystemYaml(const std::string &camImuChainYaml) {
 CameraSystemCreator::CameraSystemCreator(SimCameraModelType cameraModelId,
                     CameraOrientation cameraOrientationId,
                     const std::string projIntrinsicRep,
-                    const std::string extrinsicRep, double td, double tr)
+                    double td, double tr)
     : cameraModelId_(cameraModelId),
       cameraOrientationId_(cameraOrientationId),
       projIntrinsicRep_(projIntrinsicRep),
-      extrinsicRep_(extrinsicRep),
       timeOffset_(td),
       readoutTime_(tr) {}
 
-std::shared_ptr<okvis::cameras::CameraBase>
-CameraSystemCreator::createNominalCameraSystem(
+void CameraSystemCreator::createNominalCameraSystem(
+    std::shared_ptr<okvis::cameras::NCameraSystem> *cameraSystem,
     okvis::cameras::NCameraSystem::DistortionType distortionType,
-    std::shared_ptr<okvis::cameras::NCameraSystem> *cameraSystem) {
-  Eigen::Matrix<double, 4, 4> matT_SC0 =
-      create_T_BC(cameraOrientationId_, camIdx_);
-  std::shared_ptr<okvis::kinematics::Transformation> T_SC_0(
-      new okvis::kinematics::Transformation(matT_SC0));
+    const std::vector<std::string>& extrinsicModels) {
+  size_t numCameras = extrinsicModels.size();
+  cameraSystem->reset(new okvis::cameras::NCameraSystem());
+  for (size_t i = 0; i < numCameras; ++i) {
+    std::shared_ptr<okvis::kinematics::Transformation> T_SC(
+        new okvis::kinematics::Transformation(
+            create_T_BC(cameraOrientationId_, i)));
 
-  std::shared_ptr<okvis::cameras::CameraBase> cameraGeometry0 =
-      createCameraGeometry(cameraModelId_, distortionType);
-  cameraSystem->reset(new okvis::cameras::NCameraSystem);
-  (*cameraSystem)
-      ->addCamera(T_SC_0, cameraGeometry0, distortionType, projIntrinsicRep_,
-                  extrinsicRep_);
-  return cameraGeometry0;
+    std::shared_ptr<okvis::cameras::CameraBase> cameraGeometry =
+        createCameraGeometry(cameraModelId_, distortionType);
+    (*cameraSystem)
+        ->addCamera(T_SC, cameraGeometry, distortionType, projIntrinsicRep_,
+                    extrinsicModels[i]);
+  }
 }
 
 std::shared_ptr<okvis::cameras::CameraBase>

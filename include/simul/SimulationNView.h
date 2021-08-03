@@ -411,6 +411,8 @@ class SimulationTwoView : public SimulationNView {
 
 class SimulationNViewSphere : public SimulationNView {
 public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
   SimulationNViewSphere(double rayNoiseSigma = 0.01) : SimulationNView(6) {
     // Set the real feature at the origin of the world frame.
     truePoint_ = Eigen::Vector4d(0.5, 0.0, 0.0, 1.0);
@@ -469,6 +471,8 @@ public:
  */
 class SimulationNViewStatic : public SimulationNView {
  public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
   SimulationNViewStatic(bool addSidewaysView, bool addObsNoise) : SimulationNView(6) {
     truePoint_ = Eigen::Vector4d(0.2, 0.5, 1.5, 1.0);
     int nviews = addSidewaysView ? 5 : 6;

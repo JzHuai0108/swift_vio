@@ -149,7 +149,7 @@ void SimulationFrontend::printNumFeatureDistribution(std::ofstream& /*stream*/) 
 //  featureTracker_.printNumFeatureDistribution(stream);
 }
 
-// TODO(jhuai): make it work with multiple cameras.
+
 template <class CAMERA_GEOMETRY_T>
 int SimulationFrontend::addMatchToEstimator(
     okvis::Estimator& estimator, std::shared_ptr<okvis::MultiFrame> prevFrames,
@@ -258,7 +258,6 @@ int SimulationFrontend::addMatchToEstimator(
   return trackedFeatures;
 }
 
-// TODO(jhuai): make it work with multiple camera images.
 int SimulationFrontend::matchToFrame(
     const std::vector<std::vector<int>>& previousKeypointIndices,
     const std::vector<std::vector<int>>& currentKeypointIndices,

@@ -66,14 +66,12 @@ TEST(EpipolarFactor, Jacobians) {
   simul::SimCameraModelType cameraModelId = simul::SimCameraModelType::EUROC;
   simul::CameraOrientation cameraOrientationId = simul::CameraOrientation::Forward;
   simul::CameraSystemCreator csc(cameraModelId, cameraOrientationId,
-                                 projOptModelName, extrinsicModelName, vio::gauss_rand(0, sigma_td),
-                                 0.0);
+                                 projOptModelName, vio::gauss_rand(0, sigma_td), 0.0);
 
   // reference camera system
   std::shared_ptr<okvis::cameras::NCameraSystem> cameraSystem0;
-  std::shared_ptr<okvis::cameras::CameraBase> cameraGeometry0 =
-      csc.createNominalCameraSystem(
-          okvis::cameras::NCameraSystem::DistortionType::RadialTangential, &cameraSystem0);
+  csc.createNominalCameraSystem(&cameraSystem0,  okvis::cameras::NCameraSystem::DistortionType::RadialTangential, {extrinsicModelName});
+  std::shared_ptr<okvis::cameras::CameraBase> cameraGeometry0 = cameraSystem0->cameraGeometryMutable(0);
 
   // create the camera visible landmarks, compute their observations in two
   // views
@@ -126,7 +124,6 @@ TEST(EpipolarFactor, Jacobians) {
         DistortedPinholeCameraGeometry::distortion_t::NumDistortionIntrinsics;
     const int projIntrinsicDim = swift_vio::ProjectionOptFXY_CXY::kNumParams;
     const Eigen::Matrix2d covariance = Eigen::Matrix2d::Identity() / 0.36;
-    const double tdAtCreation = 0.0;
 
     std::vector<Eigen::Vector2d, Eigen::aligned_allocator<Eigen::Vector2d>>
         measurement12;
@@ -141,8 +138,6 @@ TEST(EpipolarFactor, Jacobians) {
     std::vector<std::shared_ptr<const okvis::ImuMeasurementDeque>> imuMeasCanopy;
     imuMeasCanopy.emplace_back(new okvis::ImuMeasurementDeque(imuMeasurements));
     imuMeasCanopy.emplace_back(new okvis::ImuMeasurementDeque(imuMeasurements));
-
-    std::vector<double> tdAtCreation2{tdAtCreation, tdAtCreation};
 
     std::vector<okvis::ceres::SpeedAndBias,
                 Eigen::aligned_allocator<okvis::ceres::SpeedAndBias>>
@@ -159,7 +154,7 @@ TEST(EpipolarFactor, Jacobians) {
                                          swift_vio::Extrinsic_p_BC_q_BC,
                                          swift_vio::ProjectionOptFXY_CXY>(
             cameraGeometryArg, j + 100, measurement12, covariance12,
-            imuMeasCanopy, twoTimes, tdAtCreation2, sb2, imuParameters.g);
+            imuMeasCanopy, twoTimes, twoTimes, sb2, imuParameters.g);
 
     // add parameter blocks
     uint64_t id = 1u;

@@ -121,6 +121,8 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
   }
   ///@}
 
+  void setPointLandmarkOptions(const swift_vio::PointLandmarkOptions& plOptions) final;
+
   uint64_t mergeTwoLandmarks(uint64_t lmIdA, uint64_t lmIdB) override;
 
   /**
@@ -165,7 +167,7 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
   void propagatePoseAndVelocityForMapPoint(swift_vio::PointSharedData* pointDataPtr) const;
 
   /**
-   * @brief triangulateAMapPoint initialize a landmark with proper
+   * @brief triangulateMapPoint initialize a landmark with proper
    * parameterization. If not PAP, then it does not support rays which arise
    * from static mode, pure rotation, or points at infinity. Assume the same
    * camera model for all observations, and rolling shutter effect is not
@@ -192,7 +194,7 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
    * function due to bad back projection.
    * @return true if triangulation successful
    */
-  swift_vio::TriangulationStatus triangulateAMapPoint(
+  swift_vio::TriangulationStatus triangulateMapPoint(
       const okvis::MapPoint &mp,
       std::vector<Eigen::Vector2d, Eigen::aligned_allocator<Eigen::Vector2d>>
           &obsInPixel,
@@ -223,11 +225,29 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
    * @return true if Jacobians are computed successfully.
    */
   bool measurementJacobian(
-      const Eigen::Vector4d& homogeneousPoint,
+      const PointLandmark& homogeneousPoint,
       const Eigen::Vector2d& obs, size_t observationIndex,
       std::shared_ptr<const swift_vio::PointSharedData> pointDataPtr,
       Eigen::Matrix<double, 2, Eigen::Dynamic>* J_x,
       Eigen::Matrix<double, 2, 3>* J_pfi, Eigen::Vector2d* residual) const;
+
+  /**
+   * @brief test measurementJacobian with auto diff on a ceres solver cost function.
+   * @param pointLandmark
+   * @param obs
+   * @param observationIndex
+   * @param pointDataPtr
+   * @param J_x
+   * @param J_pfi
+   * @param residual
+   * @return
+   */
+  swift_vio::MeasurementJacobianStatus measurementJacobianAutoDiff(
+      const PointLandmark& pointLandmark, const Eigen::Vector2d &obs,
+      size_t observationIndex,
+      std::shared_ptr<const swift_vio::PointSharedData> pointDataPtr,
+      Eigen::Matrix<double, -1, Eigen::Dynamic> *J_x,
+      Eigen::Matrix<double, -1, 3> *J_pfi, Eigen::VectorXd *residual) const;
 
   /**
    * @brief slamFeatureJacobian, compute the residual and Jacobians for a SLAM
@@ -244,7 +264,7 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
    * @return true if succeeded in computing the residual and Jacobians.
    */
   bool slamFeatureJacobian(const okvis::MapPoint &mp,
-                           Eigen::Vector4d homoPointRep,
+                           const PointLandmark &homoPointRep,
                            Eigen::MatrixXd &H_x,
                            Eigen::Matrix<double, -1, 1> &r_i,
                            Eigen::MatrixXd &R_i,
@@ -665,18 +685,6 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
       Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> *Ri,
       RetrieveObsSeqType seqType) const;
 
-  template <class CameraGeometry, class ProjectionIntrinsicModel,
-  class ExtrinsicModel, class PointLandmarkModel, class ImuModel>
-  swift_vio::MeasurementJacobianStatus computeCameraObservationJacobians(
-      const swift_vio::PointLandmark& pointLandmark,
-      std::shared_ptr<const okvis::cameras::CameraBase> baseCameraGeometry,
-      const Eigen::Vector2d& obs,
-      const Eigen::Matrix2d& obsCov, int observationIndex,
-      std::shared_ptr<const swift_vio::PointSharedData> pointDataPtr,
-      Eigen::MatrixXd* J_X, Eigen::Matrix<double, Eigen::Dynamic, 3>* J_pfi,
-      Eigen::Matrix<double, Eigen::Dynamic, 2>* J_n,
-      Eigen::VectorXd* residual) const;
-
   mutable okvis::timing::Timer triangulateTimer;
   mutable okvis::timing::Timer computeHTimer;
   okvis::timing::Timer updateLandmarksTimer;
@@ -695,6 +703,10 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
   // see Sun 2017 Robust stereo appendix D
   size_t minCulledFrames_;
 
+  std::shared_ptr<okvis::ceres::LocalParamizationAdditionalInterfaces> landmarkParamizationPtr_;
+
+  okvis::ceres::HomogeneousPointLocalParameterization homogeneousLandmarkParamization_;
+
 private:
   bool hasLandmarkParameterBlock(uint64_t landmarkId) const;
 
@@ -703,29 +715,32 @@ private:
   void decimateCovarianceForLandmarks(const std::vector<uint64_t>& toRemoveLmIds);
 
   // landmark parameters estimated by the filter, ordered according to the covariance matrix.
-  Eigen::AlignedDeque<okvis::ceres::HomogeneousPointParameterBlock> orderedLandmarks_;
+  std::deque<PointLandmark> orderedLandmarks_;
+
 };
 
+
 /**
- * @brief compute the Jacobians of T_BC relative to extrinsic parameters.
+ * @brief compute the Jacobians of T_BCi relative to extrinsic parameters.
  * Perturbation in T_BC is defined by kinematics::oplus.
  * Perturbation in extrinsic parameters are defined by extrinsic models.
  * @param T_BCi Transform from i camera frame to body frame.
  * @param T_BC0 Transform from main camera frame to body frame.
- * @param cameraExtrinsicModelId
- * @param mainCameraExtrinsicModelId
- * @param[out] dT_BCi_dExtrinsics list of Jacobians for T_BC.
- * @param[in, out] involvedCameraIndices observation camera index, and main camera index if T_C0Ci extrinsic model is used.
- * @pre involvedCameraIndices has exactly one camera index for i camera frame.
+ * @param camiExtrinsicModelId
+ * @param cam0ExtrinsicModelId
+ * @param camiIndex
+ * @param cam0Index
+ * @param dT_BCi_dExtrinsics list of Jacobians for T_BCi.
+ * @param camIndices Indices of cameras in the camera rig. For these cameras, 
+ * the Jacobians relative to their extrinsics are computed.
  */
 void computeExtrinsicJacobians(
     const okvis::kinematics::Transformation& T_BCi,
     const okvis::kinematics::Transformation& T_BC0,
-    int cameraExtrinsicModelId, int mainCameraExtrinsicModelId,
+    int camiExtrinsicModelId, int cam0ExtrinsicModelId,
+    size_t camiIndex, size_t cam0Index,
     Eigen::AlignedVector<Eigen::MatrixXd>* dT_BCi_dExtrinsics,
-    std::vector<size_t>* involvedCameraIndices,
-    size_t mainCameraIndex);
+    std::vector<size_t>* camIndices);
 
 }  // namespace swift_vio
-#include <swift_vio/implementation/HybridFilter.hpp>
 #endif  // INCLUDE_OKVIS_HYBRID_FILTER_HPP_

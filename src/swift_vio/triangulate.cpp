@@ -73,12 +73,12 @@ Eigen::Vector4d triangulateHomogeneousDLT(
     isValid = false;
   else
     isValid = true;
-  Eigen::Vector4d v4Xhomog = svdM.matrixV().col(3);
-  if (std::fabs(v4Xhomog[3]) < 1e-6)
+  Eigen::Vector4d homogeneousPoint = svdM.matrixV().col(3);
+  if (std::fabs(homogeneousPoint[3]) < 1e-6)
     isParallel = true;
   else
     isParallel = false;
-  return v4Xhomog;
+  return homogeneousPoint;
 }
 
 // based on Hartley's decription in "Triangulation"
@@ -284,6 +284,8 @@ void triangulate_refine(
 
 class ReprojectionErrorJ : public ceres::SizedCostFunction<2, 3> {
  public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
   ReprojectionErrorJ(Sophus::SE3Group<double> _Tw2c,
                      Eigen::Matrix<double, 2, 1> _observed)
       : Tw2c(_Tw2c), observed(_observed) {}
@@ -312,7 +314,6 @@ class ReprojectionErrorJ : public ceres::SizedCostFunction<2, 3> {
     return true;
   }
 
-  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   Sophus::SE3Group<double> Tw2c;
   Eigen::Matrix<double, 2, 1> observed;
 };

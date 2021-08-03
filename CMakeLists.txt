@@ -18,14 +18,15 @@ if(NOT DO_TIMING)
   message(STATUS "Deactivating timers.")
 endif()
 
-if(APPLE)
-  # The clang compiler (on osx) is somehow much more strict
-  # than the compilers on ubuntu and so this does not seem
-  # possible on OSX just yet.
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=native -Wall -std=c++11 -fPIC")
-else()
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=native -Wall -std=c++11 -fPIC")
+if(NOT CXX_MARCH)
+  set(CXX_MARCH native)
 endif()
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall")
 
 # https://github.com/StableCoder/cmake-scripts.git
 include(./cmake/sanitizers.cmake)
@@ -198,7 +199,7 @@ LIST(APPEND SOURCEFILES
     src/swift_vio/MotionAndStructureStats.cpp
     src/swift_vio/MSCKF.cpp
     src/swift_vio/PointLandmark.cpp
-
+    src/swift_vio/SerialKFVio.cpp
     src/swift_vio/StatAccumulator.cpp
     src/swift_vio/TFVIO.cpp
     src/swift_vio/triangulate.cpp
@@ -291,8 +292,6 @@ target_link_libraries(swift_vio_node_synchronous ${PROJECT_NAME})
 
 add_executable(time_rotation_calibrator src/apps/time_rotation_calibrator.cpp src/swift_vio/TimeAndRotationCalibrator.cpp)
 target_link_libraries(time_rotation_calibrator okvis_util okvis_time okvis_timing okvis_common okvis_kinematics okvis_ceres)
-
-add_executable(debugException test/customized_terminate.cpp test/std/debugException.cpp)
 
 add_executable(debugEstimatorException test/customized_terminate.cpp test/swift_vio/debugEstimatorException.cpp)
 target_link_libraries(debugEstimatorException ${PROJECT_NAME})

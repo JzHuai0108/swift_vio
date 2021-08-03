@@ -26,6 +26,8 @@ typedef std::vector<StatePointerAndEstimate,
 
 class BaseFilter {
 public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
   BaseFilter();
 
   virtual ~BaseFilter();

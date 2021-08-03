@@ -151,7 +151,6 @@ class TorusTrajectory : public CircularSinusoidalTrajectory {
 
 // Yarn ball
 class SphereTrajectory : public CircularSinusoidalTrajectory {
- protected:
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   SphereTrajectory(double _rxy = 37.0/19, double _maxThetaZ = 0.2 * M_PI);

@@ -21,7 +21,7 @@ public:
         cout<<"MyPose() "<<i<<endl;
     }
     MyPose(const MyPose & rhs): myse3(rhs.myse3), id(rhs.id){cout<<"MyPose(const MyPose) "<<id<<endl;}
-    Mat myse3;
+    cv::Mat myse3;
     int id;
 };
 class Frame

@@ -15,7 +15,7 @@ typedef std::function<void(const Eigen::VectorXd &mse,
                            const std::vector<std::string> &dimensionLabels)>
     CheckMseCallback;
 
-typedef std::function<void(const Eigen::Vector3d &nees)> CheckNeesCallback;
+typedef std::function<void(const Eigen::Matrix<double, 6, 1> &nees)> CheckNeesCallback;
 
 class VioSimTestSystem {
 public:
@@ -33,6 +33,13 @@ public:
 
   void run(const simul::TestSetting &testSetting,
            const std::string &outputPath);
+
+  void runNoiseFree(const simul::TestSetting &testSetting,
+                    const std::string &outputPath);
+
+  void checkMeasurementJacobian(int landmarkModelId);
+
+  void checkTriangulation(int landmarkModelId);
 
   void setCheckNeesCallback(const CheckNeesCallback& checkNeesCallback) {
     checkNeesCallback_ = checkNeesCallback;
