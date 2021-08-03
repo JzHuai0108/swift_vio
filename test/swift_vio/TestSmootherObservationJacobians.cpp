@@ -138,7 +138,6 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
 }  // namespace
 
 TEST(CeresErrorTerms, ReprojectionErrorWithPapNoiseFree) {
-   LOG(INFO)<< "1";
   setupPoseOptProblem(false, false, false,
                       okvis::ceres::ReprojectionErrorWithPapBase::kModelId);
 }
@@ -153,13 +152,11 @@ TEST(CeresErrorTerms, ChordalDistance_R_WC_NoiseFree) {
 }
 
 TEST(CeresErrorTerms, ReprojectionErrorWithPapNoisy) {
-  LOG(INFO)<< "3";
   setupPoseOptProblem(true, true, true,
                       okvis::ceres::ReprojectionErrorWithPapBase::kModelId);
 }
 
 TEST(CeresErrorTerms, ChordalDistanceNoisy) {
-  LOG(INFO)<< "4";
   setupPoseOptProblem(true, true, true,
                       okvis::ceres::ChordalDistanceBase::kModelId);
 }

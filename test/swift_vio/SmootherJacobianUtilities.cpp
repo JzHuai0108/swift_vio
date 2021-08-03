@@ -84,7 +84,7 @@ uint64_t CameraObservationJacobianTest::addNavStatesAndExtrinsic(
       extrinsicBlockh_ = extrinsicsParameterBlockh;
       problem_->SetParameterBlockConstant(extrinsicsParameterBlockh->parameters());
   }
-return nextBlockIndex_;
+  return nextBlockIndex_;
 }
 
 
@@ -278,7 +278,6 @@ void CameraObservationJacobianTest::addLandmark(
     std::shared_ptr<swift_vio::PointLandmark> pl) {
   problem_->AddParameterBlock(pl->data(), pl->size(),
                               pl->localParameterizationPtr());
-  {
   problem_->SetParameterBlockConstant(pl->data());
   visibleLandmarks_.push_back(pl);
 }
@@ -477,8 +476,7 @@ void CameraObservationJacobianTest::verifyJacobians(
                        pointDataPtr, cameraGeometry, imagePoint);
   } else if (coo_.cameraObservationModelId ==
              okvis::ceres::RSCameraReprojectionErrorBase::kModelId) {
-      if (observationIndex>hostIndex)
-      {
+      if (observationIndex>hostIndex){
           verifyJacobiansAIDP(costFunctionPtr, observationIndex, landmarkIndex,
                               pointDataPtr, cameraGeometry, imagePoint, hostIndex);
       }
@@ -1194,10 +1192,8 @@ void CameraObservationJacobianTest::solveAndCheck() {
                     .norm(),
             1e-2)
       << "quaternions not close enough";
-
   EXPECT_LT((ref_T_WB_.r() - poseBlocks_[2]->estimate().r()).norm(), 1e-1)
       << "translation not close enough";
-
 }
 
 void NumericJacobianPAP::computeNumericJacobianForPoint(
