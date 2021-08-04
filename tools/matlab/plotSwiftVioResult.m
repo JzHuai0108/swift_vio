@@ -49,8 +49,11 @@ if gt_file
     starter =1;
     assocIndex = zeros(size(data,1), 1);
     for i=1:size(data,1)
-        index = find(abs(gt(starter:end,1) - data(i,1))<2.5e-2);
+        index = find(abs(gt(starter:end,1) - data(i,1))<5e-2);
         [~, uniqIndex] = min(abs(gt(starter+ index -1,1) - data(i,1)));
+        if isempty(uniqIndex)
+            disp('Empty correspondence between gt and est traj. Try to enlarge the time tolerance.');
+        end
         assocIndex(i,1)= index(uniqIndex)+starter-1;
         starter = index(uniqIndex) + starter-1;
     end
