@@ -97,7 +97,7 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
           new okvis::ImuMeasurementDeque(imuMeasurements));
 
       if (coo.cameraObservationModelId ==
-          swift_vio::cameras::kRsReprojectionErrorId){
+          okvis::ceres::RsReprojectionErrorBase::kModelId){
         std::shared_ptr<::ceres::CostFunction> costFunctionPtr;
         std::shared_ptr<okvis::ceres::ErrorInterface> errorInterface;
         std::shared_ptr<okvis::ceres::RsReprojectionError<
@@ -121,7 +121,7 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
         }
       }
       else if (coo.cameraObservationModelId ==
-               swift_vio::cameras::kRSCameraReprojectionErrorId){
+               okvis::ceres::RSCameraReprojectionErrorBase::kModelId){
         std::shared_ptr<::ceres::CostFunction> costFunctionPtr;
         std::shared_ptr<okvis::ceres::ErrorInterface> errorInterface;
 

@@ -430,7 +430,7 @@ class SlidingWindowSmoother : public okvis::Estimator {
    */
   SlidingWindowSmoother(const BackendParams& backendParams,
                         std::shared_ptr<okvis::ceres::Map> mapPtr) : Estimator(mapPtr) {}
-}
+};
 }  // namespace swift_vio
 #endif // #ifdef HAVE_GTSAM
 #endif /* INCLUDE_GTSAM_SLIDING_WINDOW_SMOOTHER_HPP_ */

@@ -73,7 +73,7 @@ uint64_t CameraObservationJacobianTest::addNavStatesAndExtrinsic(
   problem_->SetParameterBlockConstant(extrinsicsParameterBlock->parameters());
 
  if (coo_.cameraObservationModelId ==
-      swift_vio::cameras::kRSCameraReprojectionErrorId)
+               okvis::ceres::RSCameraReprojectionErrorBase::kModelId)
   {
       std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicsParameterBlockh(
           new okvis::ceres::PoseParameterBlock(T_BC, nextBlockIndex_++,
@@ -92,7 +92,7 @@ uint64_t CameraObservationJacobianTest::addCameraParameterBlocks(
     const Eigen::VectorXd &intrinsicParams, okvis::Time startEpoch, double tr,
     double timeOffset) {
     if (coo_.cameraObservationModelId ==
-        swift_vio::cameras::kRSCameraReprojectionErrorId)
+               okvis::ceres::RSCameraReprojectionErrorBase::kModelId)
     {
         int projOptModelId = swift_vio::ProjectionOptNameToId(coo_.projOptModelName);
         Eigen::VectorXd projIntrinsics;
