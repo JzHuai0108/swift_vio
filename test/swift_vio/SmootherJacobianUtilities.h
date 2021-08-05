@@ -165,21 +165,21 @@ public:
       std::shared_ptr<swift_vio::PointSharedData> pointDataPtr) const;
 
   void addResidual(std::shared_ptr<::ceres::CostFunction> costFunctionPtr,
-                   int observationIndex, int landmarkIndex);
+                   int observationIndex, int landmarkIndex, int hostIndex  = 0);
 
   void verifyJacobians(
       std::shared_ptr<const okvis::ceres::ErrorInterface> costFunctionPtr,
       int observationIndex, int landmarkIndex,
       std::shared_ptr<swift_vio::PointSharedData> pointDataPtr,
       std::shared_ptr<DistortedPinholeCameraGeometry> cameraGeometry,
-      const Eigen::Vector2d &imagePoint) const;
+      const Eigen::Vector2d &imagePoint, int hostIndex  = 0) const;
 
   void verifyJacobiansAIDP(
       std::shared_ptr<const okvis::ceres::ErrorInterface> costFunctionPtr,
       int observationIndex, int landmarkIndex,
       std::shared_ptr<swift_vio::PointSharedData> pointDataPtr,
       std::shared_ptr<DistortedPinholeCameraGeometry> cameraGeometry,
-      const Eigen::Vector2d &imagePoint) const;
+      const Eigen::Vector2d &imagePoint, int hostIndex  = 0) const;
 
   void verifyJacobiansHPP(
       std::shared_ptr<const okvis::ceres::ErrorInterface> costFunctionPtr,
@@ -222,9 +222,15 @@ private:
 
   /// camera parameters
   std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicBlock_;
+  std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicBlockh_;
   // projection intrinsics, distortion, readout time, time offset
   std::vector<std::shared_ptr<okvis::ceres::ParameterBlock>>
       cameraParameterBlocks_;
+
+  //T_g,T_s,T_a
+  std::shared_ptr<okvis::ceres::ParameterBlock> TgParameterBlocks_;
+  std::shared_ptr<okvis::ceres::ParameterBlock> TsParameterBlocks_;
+  std::shared_ptr<okvis::ceres::ParameterBlock> TaParameterBlocks_;
 
   std::shared_ptr<::ceres::Problem> problem_;
   uint64_t nextBlockIndex_;

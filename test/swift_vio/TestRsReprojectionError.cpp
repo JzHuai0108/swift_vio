@@ -96,25 +96,49 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
       std::shared_ptr<okvis::ImuMeasurementDeque> imuMeasDequePtr(
           new okvis::ImuMeasurementDeque(imuMeasurements));
 
-      std::shared_ptr<::ceres::CostFunction> costFunctionPtr;
-      std::shared_ptr<okvis::ceres::ErrorInterface> errorInterface;
-      std::shared_ptr<okvis::ceres::RsReprojectionError<
-          swift_vio::DistortedPinholeCameraGeometry,
-          swift_vio::ProjectionOptFXY_CXY, swift_vio::Extrinsic_p_BC_q_BC>> localCostFunctionPtr(
-          new okvis::ceres::RsReprojectionError<
-              swift_vio::DistortedPinholeCameraGeometry,
-              swift_vio::ProjectionOptFXY_CXY, swift_vio::Extrinsic_p_BC_q_BC>(
-              cameraGeometry, pointObservationList[i][j], swift_vio::kCovariance,
-              imuMeasDequePtr,
-              std::shared_ptr<const Eigen::Matrix<double, 6, 1>>(),
+      if (coo.cameraObservationModelId ==
+          okvis::ceres::RsReprojectionErrorBase::kModelId){
+        std::shared_ptr<::ceres::CostFunction> costFunctionPtr;
+        std::shared_ptr<okvis::ceres::ErrorInterface> errorInterface;
+        std::shared_ptr<okvis::ceres::RsReprojectionError<
+            swift_vio::DistortedPinholeCameraGeometry,
+            swift_vio::ProjectionOptFXY_CXY, swift_vio::Extrinsic_p_BC_q_BC>>
+            localCostFunctionPtr(
+                new okvis::ceres::RsReprojectionError<
+                    swift_vio::DistortedPinholeCameraGeometry,
+                    swift_vio::ProjectionOptFXY_CXY, swift_vio::Extrinsic_p_BC_q_BC>(
+                    cameraGeometry, pointObservationList[i][j], swift_vio::kCovariance,
+                    imuMeasDequePtr,
+                    std::shared_ptr<const Eigen::Matrix<double, 6, 1>>(),
               jacTest.stateEpoch(j), jacTest.getImageTimestamp(j, 0), imuParameters.g));
-      costFunctionPtr = std::static_pointer_cast<::ceres::CostFunction>(localCostFunctionPtr);
-      errorInterface = std::static_pointer_cast<okvis::ceres::ErrorInterface>(localCostFunctionPtr);
-      jacTest.addResidual(costFunctionPtr, j, i);
-      std::shared_ptr<swift_vio::PointSharedData> pointDataPtr;
-      if (i % 20 == 0 && j == 2) {
-        jacTest.verifyJacobians(errorInterface, j, i, pointDataPtr,
-                                cameraGeometry, pointObservationList[i][j]);
+        costFunctionPtr = std::static_pointer_cast<::ceres::CostFunction>(localCostFunctionPtr);
+        errorInterface = std::static_pointer_cast<okvis::ceres::ErrorInterface>(localCostFunctionPtr);
+        jacTest.addResidual(costFunctionPtr, j, i);
+        std::shared_ptr<swift_vio::PointSharedData> pointDataPtr;
+        if (i % 20 == 0 && j == 2){
+          jacTest.verifyJacobians(errorInterface, j, i, pointDataPtr,
+                                  cameraGeometry, pointObservationList[i][j]);
+        }
+      }
+      else if (coo.cameraObservationModelId ==
+               okvis::ceres::RSCameraReprojectionErrorBase::kModelId){
+        std::shared_ptr<::ceres::CostFunction> costFunctionPtr;
+        std::shared_ptr<okvis::ceres::ErrorInterface> errorInterface;
+
+        std::shared_ptr<okvis::ceres::RSCameraReprojectionError<
+            swift_vio::DistortedPinholeCameraGeometry>>
+            localCostFunctionPtr(
+                new okvis::ceres::RSCameraReprojectionError<swift_vio::DistortedPinholeCameraGeometry>(
+                    pointObservationList[i][j], swift_vio::kCovariance, cameraGeometry,
+                    imuMeasDequePtr, imuParameters,
+                    jacTest.stateEpoch(j),jacTest.getImageTimestamp(j, 0)));
+        costFunctionPtr = std::static_pointer_cast<::ceres::CostFunction>(localCostFunctionPtr);
+        errorInterface = std::static_pointer_cast<okvis::ceres::ErrorInterface>(localCostFunctionPtr);
+        jacTest.addResidual(costFunctionPtr, j, i);
+        std::shared_ptr<swift_vio::PointSharedData> pointDataPtr;
+        if (i % 20 == 0 && j == 2){
+          jacTest.verifyJacobians(errorInterface, j, i, pointDataPtr, cameraGeometry, pointObservationList[i][j]);
+        }
       }
     }
   }
