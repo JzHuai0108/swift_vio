@@ -569,7 +569,7 @@ TEST(HybridFilter, triangulateMapPointAIDP) {
   simul::SimVisionParameters visionParams(
       false, true, simul::SimCameraModelType::EUROC,
       simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_CB", "P_BC_Q_BC"},
-      FLAGS_fixCameraInternalParams, 2e-2, 1e-2, FLAGS_sim_camera_time_offset_sec,
+      true, 0.0, 0.0, FLAGS_sim_camera_time_offset_sec,
       FLAGS_sim_frame_readout_time_sec, false,
       simul::LandmarkGridType::FourWalls, landmarkRadius);
   simul::SimEstimatorParameters estimatorParams(
@@ -595,7 +595,7 @@ TEST(HybridFilter, triangulateMapPointHPP) {
   simul::SimVisionParameters visionParams(
       false, true, simul::SimCameraModelType::EUROC,
       simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_CB", "P_BC_Q_BC"},
-      FLAGS_fixCameraInternalParams, 2e-2, 1e-2, FLAGS_sim_camera_time_offset_sec,
+      true, 0.0, 0.0, FLAGS_sim_camera_time_offset_sec,
       FLAGS_sim_frame_readout_time_sec, false,
       simul::LandmarkGridType::FourWalls, landmarkRadius);
   simul::SimEstimatorParameters estimatorParams(

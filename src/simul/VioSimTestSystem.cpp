@@ -440,41 +440,70 @@ void VioSimTestSystem::checkTriangulation(int landmarkModelId) {
       landmarkParameterizationPtr =
           swift_vio::createLandmarkLocalParameterization(
               landmarkModelId);
-  std::shared_ptr<swift_vio::PointSharedData> pointDataPtr(
-      new swift_vio::PointSharedData());
-  std::vector<Eigen::Vector2d,
-              Eigen::aligned_allocator<Eigen::Vector2d>>
-      obsInPixel;
-  std::vector<double> imageNoiseStd2List; // std noise in pixels
+
   okvis::PointMap landmarkMap;
   estimator_->getLandmarks(landmarkMap);
-  const okvis::MapPoint &mp = landmarkMap.begin()->second;
-  swift_vio::PointLandmark pointLandmark(
-      mp.id, landmarkModelId,
-      landmarkParameterizationPtr.get());
-  std::vector<uint64_t> selectedObservations;
-  selectedObservations.reserve(mp.observations.size());
-  for (auto obs : mp.observations) {
-    selectedObservations.emplace_back(obs.first.frameId);
-  }
+
   std::shared_ptr<swift_vio::HybridFilter> filter =
       std::static_pointer_cast<swift_vio::HybridFilter>(estimator_);
-  filter->triangulateMapPoint(
-      mp, obsInPixel, pointLandmark, imageNoiseStd2List,
-      pointDataPtr.get(), &selectedObservations, false);
 
-  // compare with the reference position
-  Eigen::Vector4d hpW = simData_->landmarkInWorld(mp.id);
-  Eigen::Vector4d hpEst = pointLandmark.estimate();
-  if (landmarkModelId == swift_vio::InverseDepthParameterization::kModelId) {
-    hpEst /= hpEst[2];
-  }
-  if ((hpEst - hpW).lpNorm<Eigen::Infinity>() > 1e-6) {
-    LOG(WARNING) << "Poor triangulation: ref " << hpW.transpose()
-                 << " est " << hpEst.transpose();
+  std::random_device rd;  //Will be used to obtain a seed for the random number engine
+  std::mt19937 gen(rd()); //Standard mersenne_twister_engine seeded with rd()
+  std::uniform_real_distribution<> dis(0.0, 1.0);
+
+  for (auto iter = landmarkMap.begin(); iter != landmarkMap.end(); ++iter) {
+    if (dis(gen) < 0.9) {
+      continue;
+    }
+    std::shared_ptr<swift_vio::PointSharedData> pointDataPtr(
+        new swift_vio::PointSharedData());
+    std::vector<Eigen::Vector2d,
+                Eigen::aligned_allocator<Eigen::Vector2d>>
+        obsInPixel;
+    std::vector<double> imageNoiseStd2List; // std noise in pixels
+
+    const okvis::MapPoint &mp = iter->second;
+    swift_vio::PointLandmark pointLandmark(
+        mp.id, landmarkModelId,
+        landmarkParameterizationPtr.get());
+    std::vector<uint64_t> selectedObservations;
+    selectedObservations.reserve(mp.observations.size());
+    for (auto obs : mp.observations) {
+      selectedObservations.emplace_back(obs.first.frameId);
+    }
+    swift_vio::TriangulationStatus status = filter->triangulateMapPoint(
+        mp, obsInPixel, pointLandmark, imageNoiseStd2List,
+        pointDataPtr.get(), &selectedObservations, false);
+    Eigen::Vector4d hpW = simData_->landmarkInWorld(mp.id);
+    if (!status.triangulationOk) {
+      LOG(WARNING) << "Failed triangulation for ref " << hpW.transpose();
+      continue;
+    }
+    // compare with the reference position
+    Eigen::Vector4d hpEst = pointLandmark.estimate();
+    Eigen::Vector4d hpWEst;
+    if (landmarkModelId == swift_vio::InverseDepthParameterization::kModelId) {
+      // anchor id is the last frame and last camera
+      const std::vector<swift_vio::AnchorFrameIdentifier>& anchorIds = pointDataPtr->anchorIds();
+      uint64_t anchorFrameId = anchorIds[0].frameId_;
+      size_t anchorCameraId = anchorIds[0].cameraIndex_;
+      okvis::kinematics::Transformation T_WBa;
+      estimator_->get_T_WS(anchorFrameId, T_WBa);
+      okvis::kinematics::Transformation T_BCa = *(refCameraSystem_->T_SC(anchorCameraId));
+      hpEst /= hpEst[3];
+      hpWEst = T_WBa * T_BCa * hpEst;
+    } else {
+      hpWEst = hpEst;
+    }
+    if ((hpWEst - hpW).lpNorm<Eigen::Infinity>() > 1e-4) {
+      LOG(WARNING) << "Poor triangulation: ref " << hpW.transpose()
+                   << " est " << hpEst.transpose() << " diff " << (hpW - hpEst).transpose();
+    } else {
+      LOG(INFO) << "Good triangulation: ref " << hpW.transpose()
+                   << " est " << hpEst.transpose() << " diff " << (hpW - hpEst).transpose();
+    }
   }
 }
-
 
 void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
   std::shared_ptr<
@@ -490,52 +519,64 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
   std::vector<double> imageNoiseStd2List; // std noise in pixels
   okvis::PointMap landmarkMap;
   estimator_->getLandmarks(landmarkMap);
-  const okvis::MapPoint &mp = landmarkMap.begin()->second;
-  swift_vio::PointLandmark pointLandmark(
-      mp.id, landmarkModelId,
-      landmarkParameterizationPtr.get());
-  std::vector<uint64_t> selectedObservations;
-  selectedObservations.reserve(mp.observations.size());
-  for (auto obs : mp.observations) {
-    selectedObservations.emplace_back(obs.first.frameId);
-  }
+
   std::shared_ptr<swift_vio::HybridFilter> filter =
       std::static_pointer_cast<swift_vio::HybridFilter>(estimator_);
-  auto status = filter->triangulateMapPoint(
-      mp, obsInPixel, pointLandmark, imageNoiseStd2List,
-      pointDataPtr.get(), &selectedObservations, false);
 
-  if (!status.triangulationOk) {
-    LOG(INFO) << "Failed to triangulate the checked landmark!";
-    return;
-  }
+  std::random_device rd;  //Will be used to obtain a seed for the random number engine
+  std::mt19937 gen(rd()); //Standard mersenne_twister_engine seeded with rd()
+  std::uniform_real_distribution<> dis(0.0, 1.0);
 
-  pointDataPtr->removeExtraObservations(selectedObservations, &imageNoiseStd2List);
+  for (auto iter = landmarkMap.begin(); iter != landmarkMap.end(); ++iter) {
+    if (dis(gen) < 0.9) {
+      continue;
+    }
+    const okvis::MapPoint &mp = iter->second;
+    swift_vio::PointLandmark pointLandmark(
+        mp.id, landmarkModelId,
+        landmarkParameterizationPtr.get());
+    std::vector<uint64_t> selectedObservations;
+    selectedObservations.reserve(mp.observations.size());
+    for (auto obs : mp.observations) {
+      selectedObservations.emplace_back(obs.first.frameId);
+    }
 
-  pointDataPtr->computePoseAndVelocityForJacobians();
+    auto status = filter->triangulateMapPoint(
+        mp, obsInPixel, pointLandmark, imageNoiseStd2List,
+        pointDataPtr.get(), &selectedObservations, false);
 
-  int stateMapSize = estimator_->statesMapSize();
-  int featureVariableDim =
-      estimator_->cameraParamsMinimalDimen() +
-      filter->kClonedStateMinimalDimen * stateMapSize;
+    if (!status.triangulationOk) {
+      LOG(INFO) << "Failed to triangulate the checked landmark!";
+      return;
+    }
 
-  Eigen::Matrix<double, 2, Eigen::Dynamic> J_x(2, featureVariableDim);
-  Eigen::Matrix<double, 2, 3> J_pfi;
-  Eigen::Vector2d residual;
-  size_t observationIndex = 0u;
-  bool result = filter->measurementJacobian(
-        pointLandmark, obsInPixel[observationIndex], observationIndex,
-        pointDataPtr, &J_x, &J_pfi, &residual);
+    pointDataPtr->removeExtraObservations(selectedObservations, &imageNoiseStd2List);
 
-  Eigen::Matrix<double, -1, Eigen::Dynamic> J_x_auto(2, featureVariableDim);
-  Eigen::Matrix<double, -1, 3> J_pfi_auto(2, 3);
-  Eigen::VectorXd residualAuto(2, 1);
-  swift_vio::MeasurementJacobianStatus jacStatus = filter->measurementJacobianAutoDiff(
-        pointLandmark, obsInPixel[observationIndex], observationIndex,
-        pointDataPtr, &J_x_auto, &J_pfi_auto, &residualAuto);
-  bool resultRef = jacStatus == swift_vio::MeasurementJacobianStatus::Successful;
-  if (result != resultRef) {
-    LOG(WARNING) << "Different measurement Jacobian results.";
+    pointDataPtr->computePoseAndVelocityForJacobians();
+
+    int stateMapSize = estimator_->statesMapSize();
+    int featureVariableDim =
+        estimator_->cameraParamsMinimalDimen() +
+        filter->kClonedStateMinimalDimen * stateMapSize;
+
+    Eigen::Matrix<double, 2, Eigen::Dynamic> J_x(2, featureVariableDim);
+    Eigen::Matrix<double, 2, 3> J_pfi;
+    Eigen::Vector2d residual;
+    size_t observationIndex = 0u;
+    bool result = filter->measurementJacobian(
+          pointLandmark, obsInPixel[observationIndex], observationIndex,
+          pointDataPtr, &J_x, &J_pfi, &residual);
+
+    Eigen::Matrix<double, -1, Eigen::Dynamic> J_x_auto(2, featureVariableDim);
+    Eigen::Matrix<double, -1, 3> J_pfi_auto(2, 3);
+    Eigen::VectorXd residualAuto(2, 1);
+    swift_vio::MeasurementJacobianStatus jacStatus = filter->measurementJacobianAutoDiff(
+          pointLandmark, obsInPixel[observationIndex], observationIndex,
+          pointDataPtr, &J_x_auto, &J_pfi_auto, &residualAuto);
+    bool resultRef = jacStatus == swift_vio::MeasurementJacobianStatus::Successful;
+    if (result != resultRef) {
+      LOG(WARNING) << "Different measurement Jacobian results.";
+    }
   }
 }
 
@@ -574,10 +615,6 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
 
     std::string cameraFile = outputPath + "/cameraSystem.txt";
     saveCameraParameters(refCameraSystem_, cameraFile);
-
-    std::random_device rd;  //Will be used to obtain a seed for the random number engine
-    std::mt19937 gen(rd()); //Standard mersenne_twister_engine seeded with rd()
-    std::uniform_real_distribution<> dis(0.0, 1.0);
 
     for (int run = 0; run < testSetting.estimatorParams.numRuns; ++run) {
       filterTimer.start();
@@ -681,7 +718,7 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
                 *estimator_, keypointIndices, mf, &asKeyframe);
             estimator_->setKeyframe(mf->id(), asKeyframe);
 
-            if (frameCount > 5 && dis(gen) < 0.05) {
+            if (frameCount > 3) {
               if (testSetting.checkTriangulation) {
                 checkTriangulation(testSetting.estimatorParams.landmarkModelId);
               }
@@ -691,12 +728,12 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
             }
           }
 
-          size_t maxIterations = 10u;
-          size_t numThreads = 2u;
-          estimator_->optimize(maxIterations, numThreads, false);
+//          size_t maxIterations = 10u;
+//          size_t numThreads = 2u;
+//          estimator_->optimize(maxIterations, numThreads, false);
 
-          okvis::MapPointVector removedLandmarks;
-          estimator_->applyMarginalizationStrategy(removedLandmarks);
+//          okvis::MapPointVector removedLandmarks;
+//          estimator_->applyMarginalizationStrategy(removedLandmarks);
           estimator_->printStatesAndStdevs(debugStream);
           debugStream << std::endl;
 
@@ -713,6 +750,9 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
             runSuccessful = false;
           }
 
+          if (frameCount > 15) {
+             break;
+          }
         } while (simData_->nextNFrame());
 
         Eigen::VectorXd desiredStdevs;
