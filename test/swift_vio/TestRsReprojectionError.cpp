@@ -46,9 +46,9 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
 
   swift_vio::CameraObservationJacobianTest jacTest(coo);
 
-  okvis::ImuParameters imuParameters;
-  double imuFreq = imuParameters.rate;
-  Eigen::Vector3d ginw(0, 0, -imuParameters.g);
+  std::shared_ptr<okvis::ImuParameters> imuParameters(new okvis::ImuParameters());
+  double imuFreq = imuParameters->rate;
+  Eigen::Vector3d ginw = imuParameters->gravity();
   std::shared_ptr<simul::CircularSinusoidalTrajectory> cameraMotion(
       new simul::WavyCircle(imuFreq, ginw));
   okvis::ImuMeasurementDeque imuMeasurements;
@@ -64,7 +64,7 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
   double cameraTimeOffset(0.0);  // true camera time offset.
   jacTest.setImageTimes(cameraTimeOffset);
   jacTest.addImuAugmentedParameterBlocks(startEpoch);
-  jacTest.addImuInfo(imuMeasurements, imuParameters);
+  jacTest.addImuInfo(imuMeasurements, *imuParameters);
 
   std::shared_ptr<swift_vio::DistortedPinholeCameraGeometry> cameraGeometry =
       std::static_pointer_cast<swift_vio::DistortedPinholeCameraGeometry>(
@@ -86,9 +86,8 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
   Eigen::AlignedVector<Eigen::AlignedVector<Eigen::Vector2d>> pointObservationList;
   jacTest.createLandmarksAndObservations(cameraGeometry, &visibleLandmarks, &pointObservationList, numberTrials);
 
-  std::cout << "created " << visibleLandmarks.size()
-            << " visible points and add respective reprojection error terms... "
-            << std::endl;
+  LOG(INFO) << "created " << visibleLandmarks.size()
+            << " visible points and add respective reprojection error terms... ";
 
   for (size_t i = 0u; i < visibleLandmarks.size(); ++i) {
     jacTest.addLandmark(visibleLandmarks[i]);
@@ -110,7 +109,7 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
                     cameraGeometry, pointObservationList[i][j], swift_vio::kCovariance,
                     imuMeasDequePtr,
                     std::shared_ptr<const Eigen::Matrix<double, 6, 1>>(),
-              jacTest.stateEpoch(j), jacTest.getImageTimestamp(j, 0), imuParameters.g));
+              jacTest.stateEpoch(j), jacTest.getImageTimestamp(j, 0), imuParameters->g));
         costFunctionPtr = std::static_pointer_cast<::ceres::CostFunction>(localCostFunctionPtr);
         errorInterface = std::static_pointer_cast<okvis::ceres::ErrorInterface>(localCostFunctionPtr);
         jacTest.addResidual(costFunctionPtr, j, i);
@@ -142,7 +141,7 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
       }
     }
   }
-  std::cout << "Successfully constructed ceres solver pose optimization problem." << std::endl;
+  LOG(INFO) << "Successfully constructed ceres solver pose optimization problem.";
 
   jacTest.solveAndCheck();
 }
