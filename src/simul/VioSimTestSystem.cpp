@@ -11,6 +11,7 @@
 
 #include <simul/CameraSystemCreator.hpp>
 #include <simul/gflags.hpp>
+#include <simul/numeric_ceres_residual_Jacobian.hpp>
 
 #undef DEBUG_EXCEPTION  // debug exception with customized_terminate().
 
@@ -495,12 +496,12 @@ void VioSimTestSystem::checkTriangulation(int landmarkModelId) {
     } else {
       hpWEst = hpEst;
     }
-    if ((hpWEst - hpW).lpNorm<Eigen::Infinity>() > 1e-4) {
+    if ((hpWEst - hpW).lpNorm<Eigen::Infinity>() > 5e-4) {
       LOG(WARNING) << "Poor triangulation: ref " << hpW.transpose()
-                   << " est " << hpEst.transpose() << " diff " << (hpW - hpEst).transpose();
+                   << " est " << hpWEst.transpose() << " diff " << (hpW - hpWEst).transpose();
     } else {
       LOG(INFO) << "Good triangulation: ref " << hpW.transpose()
-                   << " est " << hpEst.transpose() << " diff " << (hpW - hpEst).transpose();
+                   << " est " << hpWEst.transpose() << " diff " << (hpW - hpWEst).transpose();
     }
   }
 }
@@ -511,12 +512,7 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
       landmarkParameterizationPtr =
           swift_vio::createLandmarkLocalParameterization(
               landmarkModelId);
-  std::shared_ptr<swift_vio::PointSharedData> pointDataPtr(
-      new swift_vio::PointSharedData());
-  std::vector<Eigen::Vector2d,
-              Eigen::aligned_allocator<Eigen::Vector2d>>
-      obsInPixel;
-  std::vector<double> imageNoiseStd2List; // std noise in pixels
+
   okvis::PointMap landmarkMap;
   estimator_->getLandmarks(landmarkMap);
 
@@ -531,6 +527,14 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
     if (dis(gen) < 0.9) {
       continue;
     }
+
+    std::shared_ptr<swift_vio::PointSharedData> pointDataPtr(
+        new swift_vio::PointSharedData());
+    std::vector<Eigen::Vector2d,
+                Eigen::aligned_allocator<Eigen::Vector2d>>
+        obsInPixel;
+    std::vector<double> imageNoiseStd2List; // std noise in pixels
+
     const okvis::MapPoint &mp = iter->second;
     swift_vio::PointLandmark pointLandmark(
         mp.id, landmarkModelId,
@@ -556,13 +560,13 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
 
     int stateMapSize = estimator_->statesMapSize();
     int featureVariableDim =
-        estimator_->cameraParamsMinimalDimen() +
+        filter->minimalDimOfAllCameraParams() +
         filter->kClonedStateMinimalDimen * stateMapSize;
 
     Eigen::Matrix<double, 2, Eigen::Dynamic> J_x(2, featureVariableDim);
     Eigen::Matrix<double, 2, 3> J_pfi;
     Eigen::Vector2d residual;
-    size_t observationIndex = 0u;
+    size_t observationIndex = 1u;
     bool result = filter->measurementJacobian(
           pointLandmark, obsInPixel[observationIndex], observationIndex,
           pointDataPtr, &J_x, &J_pfi, &residual);
@@ -577,6 +581,26 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
     if (result != resultRef) {
       LOG(WARNING) << "Different measurement Jacobian results.";
     }
+
+    ARE_MATRICES_CLOSE_IN_VALUE(residualAuto, residual, 1e-6);
+
+    ARE_MATRICES_CLOSE_IN_VALUE(J_pfi_auto, J_pfi, 1e-6);
+
+    ARE_MATRICES_CLOSE_IN_VALUE(J_x_auto, J_x, 1e-6);
+
+    /* T_WBt */
+    /* hp_Ch */
+    /* T_WBh */
+    /* T_BCt */
+    /* T_BCh */
+    // GEOMETRY_TYPE::NumIntrinsics
+    /* frame readout time */
+    /* camera time offset */
+    /* speed, bg_i and ba_i */
+    /* T_gi */
+    /* T_si */
+    /* T_ai */
+
   }
 }
 
@@ -698,7 +722,7 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
             speedAndBias.tail<3>() = refImuParams.a0;
             estimator_->setSpeedAndBias(latestPoseId, 0u, speedAndBias);
             Eigen::Matrix<double, 6, 1> posVel;
-            posVel << T_WS_ref.r(), speedAndBias.head<3>();
+            posVel << T_WS_ref.r() + Eigen::Vector3d::Random() * 0.1, speedAndBias.head<3>() + Eigen::Vector3d::Random() * 0.1;
             estimator_->setPositionVelocityLin(latestPoseId, posVel);
           }
 

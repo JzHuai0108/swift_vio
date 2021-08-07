@@ -2,6 +2,8 @@
 
 #include <simul/gflags.hpp>
 #include <simul/VioSimTestSystem.hpp>
+#include <swift_vio/ceres/RsReprojectionError.hpp>
+#include <swift_vio/ceres/RSCameraReprojectionError.hpp>
 
 DECLARE_string(log_dir); // FLAGS_log_dir can be passed in commandline as --log_dir=/some/log/dir
 
@@ -557,7 +559,7 @@ TEST(MSCKFWithEpipolarConstraint, CircleFarPoints) {
 }
 
 TEST(HybridFilter, triangulateMapPointAIDP) {
-  int cameraObservationModelId = 0;
+  int cameraObservationModelId = okvis::ceres::RSCameraReprojectionErrorBase::kModelId;
   int landmarkModelId = 1;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
@@ -583,7 +585,7 @@ TEST(HybridFilter, triangulateMapPointAIDP) {
 }
 
 TEST(HybridFilter, triangulateMapPointHPP) {
-  int cameraObservationModelId = 0;
+  int cameraObservationModelId = okvis::ceres::RSCameraReprojectionErrorBase::kModelId;
   int landmarkModelId = 0;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
@@ -609,7 +611,7 @@ TEST(HybridFilter, triangulateMapPointHPP) {
 }
 
 TEST(HybridFilter, measurementJacobianAIDP) {
-  int cameraObservationModelId = 0;
+  int cameraObservationModelId = okvis::ceres::RSCameraReprojectionErrorBase::kModelId;
   int landmarkModelId = 1;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
@@ -635,7 +637,7 @@ TEST(HybridFilter, measurementJacobianAIDP) {
 }
 
 TEST(HybridFilter, measurementJacobianHPP) {
-  int cameraObservationModelId = 0;
+  int cameraObservationModelId = okvis::ceres::RsReprojectionErrorBase::kModelId;
   int landmarkModelId = 0;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
