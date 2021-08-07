@@ -1,6 +1,6 @@
 /**
  * @file debugEstimatorException.cpp
- * @brief This file allows debugging exceptions in the simulated frontend and backend estimators.
+ * @brief This file allows debugging erratic exceptions in the simulated frontend and backend estimators.
  * @author Jianzhu Huai
  */
 
