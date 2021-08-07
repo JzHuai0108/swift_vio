@@ -190,7 +190,7 @@ int MSCKF::computeStackedJacobianAndResidual(
   // compute and stack Jacobians and Residuals for landmarks observed no more
   int numMarginalizedLandmarks = 0;
   int culledPoints[2] = {0};
-  const size_t gravityDimInCov = imuParametersVec_.at(0).estimateGravityDirection ? 2u : 0u;
+  const size_t gravityDimInCov = imuParametersVec_.at(0)->estimateGravityDirection ? 2u : 0u;
   int featureVariableDimen = gravityDimInCov + minimalDimOfAllCameraParams() +
       kClonedStateMinimalDimen * (statesMap_.size() - 1);
   int dimH_o[2] = {0, featureVariableDimen};

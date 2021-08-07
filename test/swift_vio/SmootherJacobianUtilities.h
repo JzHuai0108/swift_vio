@@ -159,7 +159,7 @@ public:
   void addLandmark(std::shared_ptr<swift_vio::PointLandmark> pl);
 
   void addImuInfo(const okvis::ImuMeasurementDeque &entireImuList,
-                  const okvis::ImuParameters &imuParameters);
+                  std::shared_ptr<const okvis::ImuParameters> imuParameters);
 
   void propagatePoseAndVelocityForMapPoint(
       std::shared_ptr<swift_vio::PointSharedData> pointDataPtr) const;
@@ -216,7 +216,7 @@ private:
 
   std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
       imuAugmentedBlocks_;
-  okvis::ImuParameters imuParameters_;
+  std::shared_ptr<const okvis::ImuParameters> imuParameters_;
 
   std::vector<std::shared_ptr<::ceres::CostFunction>> costFunctions_;
 

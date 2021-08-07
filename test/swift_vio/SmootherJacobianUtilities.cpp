@@ -284,7 +284,7 @@ void CameraObservationJacobianTest::addLandmark(
 
 void CameraObservationJacobianTest::addImuInfo(
     const okvis::ImuMeasurementDeque &entireImuList,
-    const okvis::ImuParameters &imuParameters) {
+    std::shared_ptr<const okvis::ImuParameters> imuParameters) {
   imuParameters_ = imuParameters;
   positionAndVelocityLin_.reserve(3);
   imuWindowList_.reserve(3);
@@ -357,7 +357,7 @@ void CameraObservationJacobianTest::propagatePoseAndVelocityForMapPoint(
                                            {cameraParameterBlocks_[2]});
 
   pointDataPtr->setImuAugmentedParameterPtrs(imuAugmentedBlocks_,
-                                             &imuParameters_);
+                                             imuParameters_);
   pointDataPtr->computePoseAndVelocityAtObservation();
 }
 

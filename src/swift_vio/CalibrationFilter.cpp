@@ -41,7 +41,7 @@ void CalibrationFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
       "Inconsistent rows of covariance matrix and number of states");
 
   int numCamParamPoseVariables =
-      (imuParametersVec_.at(0).estimateGravityDirection ? 2u : 0u) +
+      (imuParametersVec_.at(0)->estimateGravityDirection ? 2u : 0u) +
       minimalDimOfAllCameraParams() +
       kClonedStateMinimalDimen * statesMap_.size();
 

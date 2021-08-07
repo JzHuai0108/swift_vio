@@ -70,8 +70,8 @@ void RiSlidingWindowSmoother::addInitialPriorFactors() {
 
   // Add initial bias priors.
   Eigen::Matrix<double, 6, 1> prior_biasSigmas;
-  prior_biasSigmas.head<3>().setConstant(imuParametersVec_.at(0).sigma_ba);
-  prior_biasSigmas.tail<3>().setConstant(imuParametersVec_.at(0).sigma_bg);
+  prior_biasSigmas.head<3>().setConstant(imuParametersVec_.at(0)->sigma_ba);
+  prior_biasSigmas.tail<3>().setConstant(imuParametersVec_.at(0)->sigma_bg);
   gtsam::SharedNoiseModel imu_bias_prior_noise =
       gtsam::noiseModel::Diagonal::Sigmas(prior_biasSigmas);
   Eigen::Vector3d bg = vel_bias.segment<3>(3);
@@ -121,7 +121,7 @@ void RiSlidingWindowSmoother::addImuFactor() {
       speedAndBias.tail<3>(), speedAndBias.segment<3>(3));
 
   gtsam::RiPreintegratedImuMeasurements ripim(
-      imuMeasurements, imuParametersVec_.at(0u), t_start, t_end);
+      imuMeasurements, *imuParametersVec_.at(0u), t_start, t_end);
   ripim.redoPreintegration(extendedPosei, biasi);
   uint64_t from_id = penultimateElementIter->first;
   uint64_t to_id = lastElementIter->first;

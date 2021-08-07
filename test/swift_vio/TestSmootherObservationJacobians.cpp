@@ -22,9 +22,9 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
   swift_vio::CameraObservationOptions coo(cameraObservationModelId, perturbPose, rollingShutter, noisyKeypoint);
   swift_vio::CameraObservationJacobianTest jacTest(coo);
 
-  okvis::ImuParameters imuParameters;
-  double imuFreq = imuParameters.rate;
-  Eigen::Vector3d ginw(0, 0, -imuParameters.g);
+  std::shared_ptr<okvis::ImuParameters> imuParameters(new okvis::ImuParameters());
+  double imuFreq = imuParameters->rate;
+  Eigen::Vector3d ginw = imuParameters->gravity();
   okvis::Time startEpoch(1.0);
   okvis::Time endEpoch(3.0);
   std::shared_ptr<simul::CircularSinusoidalTrajectory> cameraMotion(

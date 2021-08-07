@@ -429,7 +429,7 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
    * @return
    */
   inline size_t cameraParamPoseAndLandmarkMinimalDimen() const {
-    return (imuParametersVec_.at(0).estimateGravityDirection ? 2u : 0u) +
+    return (imuParametersVec_.at(0)->estimateGravityDirection ? 2u : 0u) +
            minimalDimOfAllCameraParams() +
            kClonedStateMinimalDimen * statesMap_.size() +
            3 * orderedLandmarks_.size();
@@ -437,7 +437,7 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
 
   inline size_t startIndexOfClonedStates() const {
     size_t dim = swift_vio::ode::kNavErrorStateDim + imuRig_.getImuParamsMinimalDim(0);
-    dim += (imuParametersVec_.at(0).estimateGravityDirection ? 2u : 0u);
+    dim += (imuParametersVec_.at(0)->estimateGravityDirection ? 2u : 0u);
     for (size_t j = 0; j < cameraRig_.numberCameras(); ++j) {
       dim += cameraParamsMinimalDimen(j);
     }
@@ -460,7 +460,7 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
 
   inline size_t startIndexOfCameraParams(size_t camIdx = 0u) const {
     size_t dim = swift_vio::ode::kNavErrorStateDim + imuRig_.getImuParamsMinimalDim(0);
-    dim += (imuParametersVec_.at(0).estimateGravityDirection ? 2u : 0u);
+    dim += (imuParametersVec_.at(0)->estimateGravityDirection ? 2u : 0u);
     for (size_t i = 0u; i < camIdx; ++i) {
       dim += cameraParamsMinimalDimen(i);
     }
@@ -518,7 +518,7 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
   inline size_t navStateAndImuParamsGravityMinDim(size_t imuIdx = 0u) const {
     return swift_vio::ode::kNavErrorStateDim +
            imuRig_.getImuParamsMinimalDim(imuIdx) +
-           (imuParametersVec_.at(imuIdx).estimateGravityDirection ? 2u : 0u);
+           (imuParametersVec_.at(imuIdx)->estimateGravityDirection ? 2u : 0u);
   }
 
   // error state: \delta p, \alpha for q, \delta v

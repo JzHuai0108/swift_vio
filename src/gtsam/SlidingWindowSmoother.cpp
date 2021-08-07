@@ -239,8 +239,8 @@ void SlidingWindowSmoother::addInitialPriorFactors() {
 
   // Add initial bias priors:
   Eigen::Matrix<double, 6, 1> prior_biasSigmas;
-  prior_biasSigmas.head<3>().setConstant(imuParametersVec_.at(0).sigma_ba);
-  prior_biasSigmas.tail<3>().setConstant(imuParametersVec_.at(0).sigma_bg);
+  prior_biasSigmas.head<3>().setConstant(imuParametersVec_.at(0)->sigma_ba);
+  prior_biasSigmas.tail<3>().setConstant(imuParametersVec_.at(0)->sigma_bg);
   gtsam::SharedNoiseModel imu_bias_prior_noise =
       gtsam::noiseModel::Diagonal::Sigmas(prior_biasSigmas);
   Eigen::Vector3d bg = vel_bias.segment<3>(3);
@@ -423,8 +423,8 @@ bool SlidingWindowSmoother::addStates(
     }
     speedAndBias.setZero();
     speedAndBias.head<3>() = initialNavState_.v_WS;
-    speedAndBias.segment<3>(3) = imuParametersVec_.at(0).g0;
-    speedAndBias.tail<3>() = imuParametersVec_.at(0).a0;
+    speedAndBias.segment<3>(3) = imuParametersVec_.at(0)->g0;
+    speedAndBias.tail<3>() = imuParametersVec_.at(0)->a0;
   } else {
     // get the previous states
     uint64_t T_WS_id = statesMap_.rbegin()->second.id;
@@ -445,7 +445,7 @@ bool SlidingWindowSmoother::addStates(
 
     // propagate pose and speedAndBias
     int numUsedImuMeasurements = okvis::ceres::ImuError::propagation(
-        imuMeasurements, imuParametersVec_.at(0), T_WS, speedAndBias,
+        imuMeasurements, *imuParametersVec_.at(0), T_WS, speedAndBias,
         statesMap_.rbegin()->second.timestamp, newStateTime);
     OKVIS_ASSERT_TRUE_DBG(Exception, numUsedImuMeasurements > 1,
                           "propagation failed");
