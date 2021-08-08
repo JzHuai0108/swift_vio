@@ -566,7 +566,7 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
     Eigen::Matrix<double, 2, Eigen::Dynamic> J_x(2, featureVariableDim);
     Eigen::Matrix<double, 2, 3> J_pfi;
     Eigen::Vector2d residual;
-    size_t observationIndex = 1u;
+    size_t observationIndex = std::rand() % 2;
     bool result = filter->measurementJacobian(
           pointLandmark, obsInPixel[observationIndex], observationIndex,
           pointDataPtr, &J_x, &J_pfi, &residual);
@@ -581,26 +581,17 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
     if (result != resultRef) {
       LOG(WARNING) << "Different measurement Jacobian results.";
     }
+    const auto& anchorIds = pointDataPtr->anchorIds();
+    if (anchorIds.size()) {
+      LOG(INFO) << "Camera index: target " << pointDataPtr->cameraIndex(observationIndex)
+                << " host " << anchorIds[0].cameraIndex_;
+    }
 
     ARE_MATRICES_CLOSE_IN_VALUE(residualAuto, residual, 1e-6);
 
     ARE_MATRICES_CLOSE_IN_VALUE(J_pfi_auto, J_pfi, 1e-6);
 
     ARE_MATRICES_CLOSE_IN_VALUE(J_x_auto, J_x, 1e-6);
-
-    /* T_WBt */
-    /* hp_Ch */
-    /* T_WBh */
-    /* T_BCt */
-    /* T_BCh */
-    // GEOMETRY_TYPE::NumIntrinsics
-    /* frame readout time */
-    /* camera time offset */
-    /* speed, bg_i and ba_i */
-    /* T_gi */
-    /* T_si */
-    /* T_ai */
-
   }
 }
 
@@ -722,7 +713,13 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
             speedAndBias.tail<3>() = refImuParams.a0;
             estimator_->setSpeedAndBias(latestPoseId, 0u, speedAndBias);
             Eigen::Matrix<double, 6, 1> posVel;
-            posVel << T_WS_ref.r() + Eigen::Vector3d::Random() * 0.1, speedAndBias.head<3>() + Eigen::Vector3d::Random() * 0.1;
+            bool ditherPosVelLin = false;
+            if (ditherPosVelLin) {
+              posVel << T_WS_ref.r() + Eigen::Vector3d::Random() * 0.1,
+                  speedAndBias.head<3>() + Eigen::Vector3d::Random() * 0.1;
+            } else {
+              posVel << T_WS_ref.r(), speedAndBias.head<3>();
+            }
             estimator_->setPositionVelocityLin(latestPoseId, posVel);
           }
 

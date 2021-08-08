@@ -437,7 +437,6 @@ void CameraObservationJacobianTest::addResidual(
         speedAndBiasBlocks_[observationIndex]->parameters());
   } else if (coo_.cameraObservationModelId ==
              okvis::ceres::RSCameraReprojectionErrorBase::kModelId) {
-    // TODO(jhuai): Binliang
     if (observationIndex>hostIndex)
     {
         problem_->AddResidualBlock(
@@ -955,13 +954,11 @@ void CameraObservationJacobianTest::verifyJacobiansHPP(
 void CameraObservationJacobianTest::verifyJacobiansAIDP(
     std::shared_ptr<const okvis::ceres::ErrorInterface> errorPtr,
     int observationIndex, int landmarkIndex, 
-    std::shared_ptr<swift_vio::PointSharedData> pointDataPtr,
-    std::shared_ptr<DistortedPinholeCameraGeometry> cameraGeometry,
-    const Eigen::Vector2d & imagePoint, int hostIndex) const {
-    // TODO(jhuai): binliang
+    std::shared_ptr<swift_vio::PointSharedData> /*pointDataPtr*/,
+    std::shared_ptr<DistortedPinholeCameraGeometry> /*cameraGeometry*/,
+    const Eigen::Vector2d &/*imagePoint*/, int hostIndex) const {
     // compare Jacobians obtained by analytic diff and auto diff.
-
-        double const *const parameters[] = {
+    double const *const parameters[] = {
         poseBlocks_[observationIndex]->parameters(),
         visibleLandmarks_[landmarkIndex]->data(),
         poseBlocks_[hostIndex]->parameters(),
@@ -969,12 +966,12 @@ void CameraObservationJacobianTest::verifyJacobiansAIDP(
         extrinsicBlockh_->parameters(),
         cameraParameterBlocks_[0]->parameters(),
         cameraParameterBlocks_[1]->parameters(),
-        cameraParameterBlocks_[2]->parameters(),   
+        cameraParameterBlocks_[2]->parameters(),
         speedAndBiasBlocks_[observationIndex]->parameters(),
         TgParameterBlocks_->parameters(),
         TsParameterBlocks_->parameters(),
-        TaParameterBlocks_->parameters()};   
-    
+        TaParameterBlocks_->parameters()};
+
     Eigen::Vector2d residuals;
     Eigen::Vector2d residuals_auto;
 
