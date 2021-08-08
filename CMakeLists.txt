@@ -328,7 +328,6 @@ list(APPEND TEST_SRC_FILES
     test/swift_vio/TestOkvisTime.cpp
     test/swift_vio/TestPointLandmark.cpp
     test/swift_vio/TestPointLandmarkSimulationRS.cpp
-    test/swift_vio/TestFilterObservationJacobians.cpp
     test/swift_vio/TestQuaternionFromSmallAngle.cpp
     test/swift_vio/TestRelativeMotionJacobian.cpp
     test/swift_vio/TestRsReprojectionError.cpp

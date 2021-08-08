@@ -484,28 +484,6 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
   }
 
   /**
-   * @brief intraStartIndexOfCameraParams
-   * @warning call this no earlier than first call of addStates().
-   * @param camIdx
-   * @return
-   */
-  inline size_t intraStartIndexOfCameraParams(
-      size_t camIdx,
-      CameraSensorStates camParamBlockName = okvis::Estimator::CameraSensorStates::T_XCi) const {
-    size_t totalInclusiveDim = statesMap_.rbegin()
-                                   ->second.sensors.at(SensorStates::Camera)
-                                   .at(camIdx)
-                                   .at(camParamBlockName)
-                                   .startIndexInCov;
-    size_t totalExclusiveDim = statesMap_.rbegin()
-                                   ->second.sensors.at(SensorStates::Camera)
-                                   .at(0u)
-                                   .at(okvis::Estimator::CameraSensorStates::T_XCi)
-                                   .startIndexInCov;
-    return totalInclusiveDim - totalExclusiveDim;
-  }
-
-  /**
    * @brief navStateAndImuParamsMinimalDim.
    * @warning assume only one IMU is used.
    * @param imuIdx

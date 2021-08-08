@@ -967,7 +967,12 @@ void HybridFilter::changeAnchors(
   std::vector<size_t> vCovPtId; // id in covariance of point features to be
                                 // reparameterized, 0 for the first landmark.
   vCovPtId.reserve(10);
-  const size_t gravityDimInCov = imuParametersVec_.at(0)->estimateGravityDirection ? 2u : 0u;
+
+  int mainExtrinsicModelId =
+      cameraRig_.getExtrinsicOptMode(kMainCameraIndex);
+  okvis::kinematics::Transformation T_BC0 =
+      cameraRig_.getCameraExtrinsic(kMainCameraIndex);
+
   for (auto landmark : orderedLandmarks_) {
     okvis::MapPoint &mapPoint = landmarksMap_.at(landmark.id());
     uint64_t newAnchorFrameId =
@@ -1065,15 +1070,9 @@ void HybridFilter::changeAnchors(
       std::vector<size_t> mtpjPoseIndices{1u, 2u};
       std::vector<size_t> startIndices{startRowC, startRowA};
 
-      okvis::kinematics::Transformation T_BC0 =
-          cameraRig_.getCameraExtrinsic(kMainCameraIndex);
       std::vector<std::pair<size_t, size_t>> startIndexToMinDim;
       Eigen::AlignedVector<Eigen::MatrixXd> dpoint_dX; // drhoxpCtj_dParameters
 
-      size_t startIndexCameraParams =
-          startIndexOfCameraParams(kMainCameraIndex);
-      int mainExtrinsicModelId =
-          cameraRig_.getExtrinsicOptMode(kMainCameraIndex);
       for (size_t ja = 0; ja < camIndices.size(); ++ja) {
         // Extrinsic Jacobians.
         if (!fixCameraExtrinsicParams_[camIndices[ja]]) {
@@ -1090,9 +1089,9 @@ void HybridFilter::changeAnchors(
                                     &involvedCameraIndices);
           size_t camParamIdx = 0u;
           for (auto idx : involvedCameraIndices) {
-            size_t extrinsicStartIndex = intraStartIndexOfCameraParams(idx);
+            size_t extrinsicStartIndex = startIndexOfCameraParamsFast(idx);
             size_t extrinsicDim = cameraRig_.getMinimalExtrinsicDimen(idx);
-            startIndexToMinDim.emplace_back(gravityDimInCov + extrinsicStartIndex, extrinsicDim);
+            startIndexToMinDim.emplace_back(extrinsicStartIndex, extrinsicDim);
             dpoint_dX.emplace_back(dpoint_dT_BC *
                                    dT_BC_dExtrinsics[camParamIdx]);
             ++camParamIdx;
@@ -1102,8 +1101,7 @@ void HybridFilter::changeAnchors(
         // Jacobians relative to nav states
         Eigen::Matrix<double, 4, 6> dpoint_dT_WBt =
             mtpj.dp_dT(mtpjPoseIndices[ja]);
-        size_t navStateIndex = startIndices[ja] - startIndexCameraParams;
-        startIndexToMinDim.emplace_back(gravityDimInCov + navStateIndex, 6u);
+        startIndexToMinDim.emplace_back(startIndices[ja], 6u);
         dpoint_dX.emplace_back(dpoint_dT_WBt);
       }
 
@@ -1111,7 +1109,7 @@ void HybridFilter::changeAnchors(
       reparamJacobian.setZero();
       size_t iterIndex = 0u;
       for (auto &startAndLen : startIndexToMinDim) {
-        reparamJacobian.block(0, startAndLen.first + startIndexCameraParams, 3, startAndLen.second) +=
+        reparamJacobian.block(0, startAndLen.first, 3, startAndLen.second) +=
             dnewParams_drhoxpCj.leftCols<3>() *
             dpoint_dX[iterIndex].topRows<3>();
         ++iterIndex;
@@ -1345,8 +1343,6 @@ bool HybridFilter::measurementJacobian(
   // B_j is the body frame at the state epoch t_j associated with the NFrame of image j.
   // B_a is the body frame at the state epoch t_a associated with the anchor NFrame.
 
-  Eigen::Vector2d imagePoint;  // projected pixel coordinates of the point
-                               // \f${z_u, z_v}\f$ in pixel units
   Eigen::Matrix2Xd
       intrinsicsJacobian;  // \f$\frac{\partial [z_u, z_v]^T}{\partial(intrinsics)}\f$
   Eigen::Matrix<double, 2, 3>
@@ -1358,8 +1354,8 @@ bool HybridFilter::measurementJacobian(
   okvis::kinematics::Transformation T_WBtj = pointDataPtr->T_WBtij(observationIndex);
   okvis::kinematics::Transformation T_BC0 =
       cameraRig_.getCameraExtrinsic(kMainCameraIndex);
-  const size_t gravityDimInCov = imuParametersVec_.at(0)->estimateGravityDirection ? 2u : 0u;
 
+  // Entities for computing Jacobians.
   // transformation chain applied to the homogeneous point from left to right.
   Eigen::AlignedVector<okvis::kinematics::Transformation> transformList;
   std::vector<int> exponentList;
@@ -1368,24 +1364,20 @@ bool HybridFilter::measurementJacobian(
   transformList.push_back(T_BCj);
   exponentList.push_back(-1);
 
-  // linearization points for transforms.
-  Eigen::AlignedVector<okvis::kinematics::Transformation> transformLinList = transformList;
-  transformLinList.reserve(4);
   okvis::kinematics::Transformation T_WBtj_lin =
       pointDataPtr->T_WBtij_ForJacobian(observationIndex);
-  transformLinList.push_back(T_WBtj_lin);
-  transformList.push_back(T_WBtj);
+  transformList.push_back(T_WBtj_lin);
   exponentList.push_back(-1);
 
-  std::vector<size_t> camIndices{camIdx};
+  std::vector<size_t> camIndices{camIdx};  // indices of cameras in the transformation chain.
   std::vector<size_t> mtpjExtrinsicIndices{0u};  // indices of extrinsics in the transformation chain.
   std::vector<size_t> mtpjPoseIndices{1u};  // indices of poses in the transformation chain.
   // extrinsics in the transformation chain from left to right.
   Eigen::AlignedVector<okvis::kinematics::Transformation> T_BC_list{T_BCj};
   int extrinsicModelId = cameraRig_.getExtrinsicOptMode(camIdx);
   std::vector<int> extrinsicModelIdList{extrinsicModelId};
-
   std::vector<size_t> observationIndices{observationIndex};
+
   uint64_t poseId = pointDataPtr->frameId(observationIndex);
   // frames involved in the transformation chain from left to right.
   std::vector<uint64_t> frameIndices{poseId};
@@ -1395,9 +1387,8 @@ bool HybridFilter::measurementJacobian(
   Eigen::Matrix<double, 4, 3, Eigen::RowMajor> dhp_dparams;
   homogeneousPoint.ComputeJacobian(dhp_dparams.data());
 
-  // TODO(jhuai): write measurementJacobian separately for HPP and AIDP.
-  okvis::kinematics::Transformation T_CtjX; // X is W or \f$C_{t(a)}\f$.
-  Eigen::Vector4d homogeneousPointLin = homogeneousPoint.getLinearizationPoint();
+  okvis::kinematics::Transformation T_CtjX; // X is W for HPP or \f$C_{t(a)}\f$ for AIDP.
+
   if (pointLandmarkOptions_.landmarkModelId ==
       swift_vio::InverseDepthParameterization::kModelId) {
     size_t anchorCamIdx = pointDataPtr->anchorIds()[0].cameraIndex_;
@@ -1414,11 +1405,9 @@ bool HybridFilter::measurementJacobian(
     okvis::kinematics::Transformation T_WCta = T_WBta * T_BCa;
     T_CtjX = (T_WBtj * T_BCj).inverse() * T_WCta;
 
-    transformLinList.push_back(T_WBta_lin);
-    transformList.push_back(T_WBta);
+    transformList.push_back(T_WBta_lin);
     exponentList.push_back(1);
 
-    transformLinList.push_back(T_BCa);
     transformList.push_back(T_BCa);
     exponentList.push_back(1);
 
@@ -1431,7 +1420,7 @@ bool HybridFilter::measurementJacobian(
     extrinsicModelIdList.push_back(anchorExtrinsicModelId);
     observationIndices.push_back(anchorObservationIndex);
     frameIndices.push_back(pointDataPtr->anchorIds()[0].frameId_);
-    T_WBt_list.push_back(T_WBta);
+    T_WBt_list.push_back(T_WBta_lin);
   } else {
     T_CtjX = (T_WBtj * T_BCj).inverse();
   }
@@ -1451,11 +1440,14 @@ bool HybridFilter::measurementJacobian(
     }
   }
 
-  swift_vio::MultipleTransformPointJacobian mtpj(transformLinList, exponentList, homogeneousPointLin);
-  std::vector<std::pair<size_t, size_t>> startIndexToMinDim;  // start index of sub Jacobians within J_x and its columns.
+  std::vector<std::pair<size_t, size_t>> startIndexToMinDim;  // start index of sub Jacobians of J_x relative to the covariance matrix and their number of columns.
   Eigen::AlignedVector<Eigen::MatrixXd> dpoint_dX; // drhoxpCtj_dParameters
   // compute drhoxpCtj_dParameters
-  size_t startIndexCameraParams = startIndexOfCameraParams(kMainCameraIndex);
+  size_t gravityDimInCov =
+      imuParametersVec_.at(0)->estimateGravityDirection ? 2u : 0u;
+  size_t cameraParamStartIndex =
+      startIndexOfCameraParamsFast(kMainCameraIndex);
+  size_t intactDim = cameraParamStartIndex - gravityDimInCov;
   for (size_t ja = 0; ja < camIndices.size(); ++ja) { // observing camera and/or anchor camera.
     // Extrinsic Jacobians.
     int mainExtrinsicModelId =
@@ -1469,9 +1461,9 @@ bool HybridFilter::measurementJacobian(
                                 &dT_BC_dExtrinsics, &involvedCameraIndices);
       size_t camParamIdx = 0u;
       for (auto idx : involvedCameraIndices) {
-        size_t extrinsicStartIndex = intraStartIndexOfCameraParams(idx);
+        size_t extrinsicStartIndex = startIndexOfCameraParamsFast(idx);
         size_t extrinsicDim = cameraRig_.getMinimalExtrinsicDimen(idx);
-        startIndexToMinDim.emplace_back(gravityDimInCov + extrinsicStartIndex, extrinsicDim);
+        startIndexToMinDim.emplace_back(extrinsicStartIndex, extrinsicDim);
         dpoint_dX.emplace_back(dpoint_dT_BC * dT_BC_dExtrinsics[camParamIdx]);
         ++camParamIdx;
       }
@@ -1480,9 +1472,8 @@ bool HybridFilter::measurementJacobian(
     // Jacobians relative to nav states
     Eigen::Matrix<double, 4, 6> dpoint_dT_WBt = mtpj.dp_dT(mtpjPoseIndices[ja]);
     auto stateIter = statesMap_.find(frameIndices[ja]);
-    int orderInCov = stateIter->second.global.at(GlobalStates::T_WS).startIndexInCov;
-    size_t relativeNavStateIndex = orderInCov - startIndexCameraParams;
-    startIndexToMinDim.emplace_back(gravityDimInCov + relativeNavStateIndex, 6u);
+    int navStateIndex = stateIter->second.global.at(GlobalStates::T_WS).startIndexInCov;
+    startIndexToMinDim.emplace_back(navStateIndex, 6u);
 
     // Jacobians relative to time parameters, velocity, and gravity.
     if (ja == 1u) {
@@ -1505,14 +1496,14 @@ bool HybridFilter::measurementJacobian(
 
       Eigen::Vector2d dt_dtdtr(1, 1);
       dt_dtdtr[1] = pointDataPtr->normalizedRow(observationIndices[ja]);
-      size_t cameraDelayIntraIndex =
-          intraStartIndexOfCameraParams(camIndices[ja], okvis::Estimator::CameraSensorStates::TD);
-      startIndexToMinDim.emplace_back(gravityDimInCov + cameraDelayIntraIndex, 2u);
+      size_t cameraDelayIndex =
+          startIndexOfCameraParamsFast(camIndices[ja], okvis::Estimator::CameraSensorStates::TD);
+      startIndexToMinDim.emplace_back(cameraDelayIndex, 2u);
       dpoint_dX.emplace_back(dpoint_dT_WBt * dT_WBt_dt * dt_dtdtr.transpose());
 
       double featureDelay =
           pointDataPtr->normalizedFeatureTime(observationIndices[ja]);
-      startIndexToMinDim.emplace_back(gravityDimInCov + relativeNavStateIndex + 6u, 3u);
+      startIndexToMinDim.emplace_back(navStateIndex + 6u, 3u);
       dpoint_dX.emplace_back(dpoint_dT_WBt.leftCols(3) * featureDelay);
 
       if (gravityDimInCov > 0u) {
@@ -1521,8 +1512,7 @@ bool HybridFilter::measurementJacobian(
             swift_vio::SimpleImuPropagationJacobian::dp_dunitgW(
                 featureDelay, imuParametersVec_.at(0)->gravityDirection(),
                 imuParametersVec_.at(0)->g);
-        //      dT_WBt_dunitgW.bottomRows<3>().setZero();
-        startIndexToMinDim.emplace_back(0u, gravityDimInCov);
+        startIndexToMinDim.emplace_back(intactDim, gravityDimInCov);
         dpoint_dX.emplace_back(dpoint_dT_WBt.leftCols(3) *
                                dT_WBt_dunitgW.topRows<3>());
       }
@@ -1532,7 +1522,7 @@ bool HybridFilter::measurementJacobian(
   J_x->setZero();
   size_t iterIndex = 0u;
   for (auto& startAndLen : startIndexToMinDim) {
-    J_x->block(0, startAndLen.first, 2, startAndLen.second) +=
+    J_x->block(0, startAndLen.first - intactDim, 2, startAndLen.second) +=
         dz_drhoxpCtj * dpoint_dX[iterIndex].topRows<3>();
     ++iterIndex;
   }
@@ -1541,9 +1531,9 @@ bool HybridFilter::measurementJacobian(
     int projOptModelId = cameraRig_.getProjectionOptMode(camIdx);
     ProjectionOptMinimalIntrinsicJacobian(projOptModelId, &intrinsicsJacobian);
     size_t startIndex =
-        gravityDimInCov +
-        intraStartIndexOfCameraParams(
-            camIdx, okvis::Estimator::CameraSensorStates::Intrinsics);
+        startIndexOfCameraParamsFast(
+            camIdx, okvis::Estimator::CameraSensorStates::Intrinsics) -
+        intactDim;
     J_x->block(0, startIndex, 2, intrinsicsJacobian.cols()) =
         intrinsicsJacobian;
   }
