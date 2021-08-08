@@ -127,7 +127,7 @@ void VioSimTestSystem::createEstimator(const TestSetting &testSetting) {
   }
 
   initialImuParameters_ = refImuParameters_;
-  if (testSetting.imuParams.noisyInitialSensorParams) {
+  if (testSetting.imuParams.noisyInitialSensorParams && testSetting.imuParams.imuModel == "BG_BA_TG_TS_TA") {
     initialImuParameters_.Tg0 =
         refImuParameters_.Tg0 +
         vio::Sample::gaussian(refImuParameters_.sigma_TGElement, 9);

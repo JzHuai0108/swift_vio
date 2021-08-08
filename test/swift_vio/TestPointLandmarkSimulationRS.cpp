@@ -36,16 +36,15 @@ class PointLandmarkSimulationRSTest : public ::testing::Test {
       csc.createNominalCameraSystem(
           &cameraSystem,
           okvis::cameras::NCameraSystem::DistortionType::RadialTangential,
-          {"P_CB"});
+          {"P_BC_Q_BC", "P_BC_Q_BC"});
       cameraSystem = simul::createNoisyCameraSystem(
-          cameraSystem, extrinsicsEstimationParameters, {"P_CB"});
+          cameraSystem, extrinsicsEstimationParameters, {"P_BC_Q_BC", "P_BC_Q_BC"});
     } else {
       csc.createNominalCameraSystem(
           &cameraSystem,
           okvis::cameras::NCameraSystem::DistortionType::RadialTangential,
-          {"P_CB"});
+          {"P_BC_Q_BC", "P_BC_Q_BC"});
     }
-    cameraGeometry0 = cameraSystem->cameraGeometry(0);
 
     mf->resetCameraSystemAndFrames(*cameraSystem);
     mf->setTimestamp(0u, mf->timestamp());
@@ -55,14 +54,18 @@ class PointLandmarkSimulationRSTest : public ::testing::Test {
     homogeneousPoints.reserve(totalLandmarks);
     Eigen::AlignedVector<Eigen::Vector2d> imagePoints;
     imagePoints.reserve(totalLandmarks);
+
+    size_t checkCameraIndex = 1u;
+    cameraGeometry = cameraSystem->cameraGeometry(checkCameraIndex);
+
     for (size_t j = 0; j < totalLandmarks; ++j) {
       // backproject to get the landmark position
-      Eigen::Vector2d imagePoint = cameraGeometry0->createRandomImagePoint();
+      Eigen::Vector2d imagePoint = cameraGeometry->createRandomImagePoint();
       if (centerRow) {
-        imagePoint[1] = cameraGeometry0->imageHeight() * 0.5;
+        imagePoint[1] = cameraGeometry->imageHeight() * 0.5;
       }
       Eigen::Vector4d xy11;
-      cameraGeometry0->backProjectHomogeneous(imagePoint, &xy11);
+      cameraGeometry->backProjectHomogeneous(imagePoint, &xy11);
       Eigen::Vector4d pCt = xy11;
       int max = 10;
       int min = 1;
@@ -72,8 +75,8 @@ class PointLandmarkSimulationRSTest : public ::testing::Test {
       okvis::kinematics::Transformation T_WBt = cst->computeGlobalPose(
           centralRowEpoch +
           okvis::Duration(
-              (imagePoint[1] / cameraGeometry0->imageHeight() - 0.5) * tr));
-      Eigen::Vector4d pW = T_WBt * *cameraSystem->T_SC(0) * pCt;
+              (imagePoint[1] / cameraGeometry->imageHeight() - 0.5) * tr));
+      Eigen::Vector4d pW = T_WBt * *cameraSystem->T_SC(checkCameraIndex) * pCt;
       homogeneousPoints.push_back(pW);
       imagePoints.push_back(imagePoint);
     }
@@ -90,7 +93,7 @@ class PointLandmarkSimulationRSTest : public ::testing::Test {
     EXPECT_EQ(keypointIndices[0].size(), totalLandmarks);
     for (size_t j = 0; j < totalLandmarks; ++j) {
       Eigen::Vector2d keypoint;
-      mf->getKeypoint(0u, j, keypoint);
+      mf->getKeypoint(checkCameraIndex, j, keypoint);
       EXPECT_LT((keypoint - imagePoints[j]).lpNorm<Eigen::Infinity>(), eps)
           << "rs projection " << keypoint.transpose() << " true point " << imagePoints[j].transpose();
     }
@@ -102,7 +105,7 @@ class PointLandmarkSimulationRSTest : public ::testing::Test {
   std::shared_ptr<simul::CircularSinusoidalTrajectory> cst;
   double td;
   double tr;
-  std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry0;
+  std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry;
   std::shared_ptr<okvis::cameras::NCameraSystem> cameraSystem;
   okvis::Time centralRowEpoch;
   std::shared_ptr<okvis::MultiFrame> mf;
