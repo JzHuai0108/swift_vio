@@ -109,7 +109,7 @@ class CameraSystemCreator {
      models[SimCameraModelType::EUROC88] =
          CameraProjectionIntrinsics(752, 480, 460, 460, 376, 240); // diagonal FOV 88 deg.
      models[SimCameraModelType::EUROC] =
-         CameraProjectionIntrinsics(752, 480, 350, 350, 376, 240); // diagonal FOV 103 deg.
+         CameraProjectionIntrinsics(752, 480, 350, 360, 378, 238); // diagonal FOV 103 deg.
      return models;
    }
 

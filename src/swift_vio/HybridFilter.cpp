@@ -1428,12 +1428,34 @@ bool HybridFilter::measurementJacobian(
   std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry =
       cameraRig_.getCameraGeometry(camIdx);
   Eigen::Vector3d rhoxpCtj = (T_CtjX * homogeneousPoint.estimate()).head<3>();
-  okvis::cameras::CameraBase::ProjectionStatus status = cameraGeometry->project(
-      rhoxpCtj, &imagePoint, &dz_drhoxpCtj, &intrinsicsJacobian);
-  *residual = obs - imagePoint;
-  if (status != okvis::cameras::CameraBase::ProjectionStatus::Successful) {
+
+  Eigen::Vector4d homogeneousPointLin =
+      homogeneousPoint.getLinearizationPoint();
+  swift_vio::MultipleTransformPointJacobian mtpj(transformList, exponentList,
+                                                 homogeneousPointLin);
+  Eigen::Vector3d rhoxpCtjLin = mtpj.evaluate().head<3>();
+  okvis::cameras::CameraBase::ProjectionStatus residualStatus;
+  okvis::cameras::CameraBase::ProjectionStatus projectionJacStatus;
+  constexpr bool mixProjectionJac = true;
+
+  Eigen::Vector2d imagePoint;
+  if (mixProjectionJac) {
+    residualStatus = cameraGeometry->project(
+        rhoxpCtj, &imagePoint, &dz_drhoxpCtj, &intrinsicsJacobian);
+    *residual = obs - imagePoint;
+    projectionJacStatus = residualStatus;
+  } else {
+    residualStatus = cameraGeometry->project(rhoxpCtj, &imagePoint);
+    *residual = obs - imagePoint;
+    projectionJacStatus = cameraGeometry->project(
+        rhoxpCtjLin, &imagePoint, &dz_drhoxpCtj, &intrinsicsJacobian);
+  }
+  if (residualStatus != okvis::cameras::CameraBase::ProjectionStatus::Successful ||
+      projectionJacStatus != okvis::cameras::CameraBase::ProjectionStatus::Successful) {
     return false;
-  } else if (!optimizationOptions_.useMahalanobisGating) {
+  }
+
+  if (!optimizationOptions_.useMahalanobisGating) {
     if (std::fabs((*residual)[0]) > optimizationOptions_.maxProjectionErrorTol ||
         std::fabs((*residual)[1]) > optimizationOptions_.maxProjectionErrorTol) {
       return false;

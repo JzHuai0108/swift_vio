@@ -15,7 +15,7 @@ namespace simul {
 const std::map<SimCameraModelType, CameraProjectionIntrinsics> CameraSystemCreator::cameraModels_ = CameraSystemCreator::initCameraModels();
 
 okvis::kinematics::Transformation create_T_BC(CameraOrientation orientationId, int camIdx) {
-  Eigen::Matrix<double, 4, 4> matT_SC0;
+  Eigen::Matrix4d matT_SC0;
   switch (orientationId) {
     case CameraOrientation::Backward: // Backward motion: The camera faces backward when the device goes straight forward.
       matT_SC0 << 0, 0, -1, 0,
@@ -43,11 +43,26 @@ okvis::kinematics::Transformation create_T_BC(CameraOrientation orientationId, i
                  0, 0, 0, 1;
       break;
   }
+
+  okvis::kinematics::Transformation T_SC0(matT_SC0);
+  T_SC0 = okvis::kinematics::Transformation(
+              Eigen::Vector3d(0.2, 0.0, 0.0),
+              Eigen::Quaterniond(Eigen::AngleAxisd(5 * M_PI / 180,
+                                                   Eigen::Vector3d(1, 1, 1)))) *
+          T_SC0;
+
   Eigen::AlignedVector<okvis::kinematics::Transformation> T_C0C(4, okvis::kinematics::Transformation::Identity());
-  T_C0C[1].set(Eigen::Vector3d(0.2, 0, 0), T_C0C[1].q());
-  T_C0C[2].set(Eigen::Vector3d(0.2, 0.2, 0), T_C0C[2].q());
-  T_C0C[3].set(Eigen::Vector3d(0.0, 0.2, 0), T_C0C[3].q());
-  return okvis::kinematics::Transformation(matT_SC0) * T_C0C[camIdx];
+
+  // TODO(jhuai): Frame readout times converged poorly in the below setup with a small relative tilt,
+  // but converged well with a large relative rotation or no relative rotation.
+//  T_C0C[1].set(Eigen::Vector3d(0.2, 0.0, 0.0), okvis::kinematics::randomRotation(5 * M_PI / 180) * T_C0C[0].q());
+  T_C0C[1].set(Eigen::Vector3d(0.2, 0.0, 0.0),
+               Eigen::Quaterniond(Eigen::AngleAxisd(90 * M_PI / 180,
+                                                    Eigen::Vector3d(0, 1, 0))) *
+                   T_C0C[0].q());
+  T_C0C[2].set(Eigen::Vector3d(0.2, 0.2, 0), okvis::kinematics::randomRotation(5 * M_PI / 180) * T_C0C[0].q());
+  T_C0C[3].set(Eigen::Vector3d(0.0, 0.2, 0), okvis::kinematics::randomRotation(5 * M_PI / 180) * T_C0C[0].q());
+  return T_SC0 * T_C0C[camIdx];
 }
 
 std::shared_ptr<okvis::cameras::NCameraSystem> createNoisyCameraSystem(
