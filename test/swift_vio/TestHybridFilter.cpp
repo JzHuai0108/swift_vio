@@ -140,31 +140,6 @@ TEST(HybridFilter, TrajectoryLabel) {
   simSystem.run(testSetting, FLAGS_log_dir);
 }
 
-TEST(CalibrationFilter, TrajectoryLabel) {
-  int cameraObservationModelId = 0;
-  int landmarkModelId = 0;
-  double landmarkRadius = 5;
-  ASSERT_TRUE(!FLAGS_sim_real_data_dir.empty()) << "CalibrationFilter must be tested with simulated calibration data!";
-  simul::SimImuParameters imuParams(
-      "None", false, FLAGS_noisyInitialSpeedAndBiases, false, true,
-      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
-      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
-      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA");
-  simul::SimVisionParameters visionParams(
-      false, true, simul::SimCameraModelType::EUROC,
-      simul::CameraOrientation::Forward, "RadialTangentialDistortion", "FXY_CXY", {"P_BC_Q_BC"},
-      false, 2e-2, 1e-2, 0.0, 0.0, FLAGS_noisyInitialSensorParams,
-      simul::LandmarkGridType::FourWalls, landmarkRadius, true);
-  simul::SimEstimatorParameters estimatorParams(
-      "CalibrationFilter", swift_vio::EstimatorAlgorithm::CalibrationFilter, FLAGS_num_runs,
-      cameraObservationModelId, landmarkModelId, false);
-  swift_vio::BackendParams backendParams;
-  simul::TestSetting testSetting(imuParams, visionParams,
-                                 estimatorParams, backendParams, FLAGS_sim_real_data_dir);
-  simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
-  simSystem.run(testSetting, FLAGS_log_dir);
-}
-
 TEST(MSCKFMono, TrajectoryLabel) {
   int cameraObservationModelId = 0;
   int landmarkModelId = FLAGS_sim_landmark_model;

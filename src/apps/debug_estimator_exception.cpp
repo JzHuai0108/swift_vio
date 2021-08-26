@@ -1,5 +1,5 @@
 /**
- * @file debugEstimatorException.cpp
+ * @file debug_estimator_exception.cpp
  * @brief This file allows debugging erratic exceptions in the simulated frontend and backend estimators.
  * @author Jianzhu Huai
  */
@@ -8,7 +8,7 @@
 
 #include <simul/gflags.hpp>
 #include <simul/VioSimTestSystem.hpp>
-#include "../customized_terminate.hpp"
+#include <swift_vio/customized_terminate.hpp>
 
 namespace {
 void checkMSE(const Eigen::VectorXd &/*mse*/, const Eigen::VectorXd &/*desiredStdevs*/,
