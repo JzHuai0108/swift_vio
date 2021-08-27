@@ -343,7 +343,7 @@ void SlidingWindowSmoother::addCameraExtrinsicFactor() {
   auto lastElementIter = statesMap_.rbegin(); // aka to node
   auto penultimateElementIter = lastElementIter; // aka from node
   ++penultimateElementIter;
-  for (size_t i = 0; i < extrinsicsEstimationParametersVec_.size(); ++i) {
+  for (size_t i = 0; i < cameraNoiseParametersVec_.size(); ++i) {
     if (penultimateElementIter->second.sensors.at(SensorStates::Camera)
             .at(i)
             .at(okvis::Estimator::CameraSensorStates::T_XCi)
@@ -357,10 +357,10 @@ void SlidingWindowSmoother::addCameraExtrinsicFactor() {
                    penultimateElementIter->second.timestamp)
                       .toSec();
       double translationSigmaC =
-          extrinsicsEstimationParametersVec_.at(i).sigma_c_relative_translation;
+          cameraNoiseParametersVec_.at(i).sigma_c_relative_translation;
       double translationVariance = translationSigmaC * translationSigmaC * dt;
       double rotationSigmaC =
-          extrinsicsEstimationParametersVec_.at(i).sigma_c_relative_orientation;
+          cameraNoiseParametersVec_.at(i).sigma_c_relative_orientation;
       double rotationVariance = rotationSigmaC * rotationSigmaC * dt;
 
       Eigen::Matrix<double, 6, 1> variances;
@@ -492,13 +492,13 @@ bool SlidingWindowSmoother::addStates(
 
   // initialize new sensor states
   // cameras:
-  for (size_t i = 0; i < extrinsicsEstimationParametersVec_.size(); ++i) {
+  for (size_t i = 0; i < cameraNoiseParametersVec_.size(); ++i) {
     okvis::Estimator::SpecificSensorStatesContainer cameraInfos(2);
     cameraInfos.at(okvis::Estimator::CameraSensorStates::T_XCi).exists = true;
     cameraInfos.at(okvis::Estimator::CameraSensorStates::Intrinsics).exists = false;
-    if (((extrinsicsEstimationParametersVec_.at(i)
+    if (((cameraNoiseParametersVec_.at(i)
               .sigma_c_relative_translation < 1e-12) ||
-         (extrinsicsEstimationParametersVec_.at(i)
+         (cameraNoiseParametersVec_.at(i)
               .sigma_c_relative_orientation < 1e-12)) &&
         (statesMap_.size() > 1)) {
       // use the same block...
@@ -704,7 +704,7 @@ bool SlidingWindowSmoother::applyMarginalizationStrategy(okvis::MapPointVector& 
   }
 
   // remove unneeded extrinsic parameter blocks.
-  for (size_t i = 0; i < extrinsicsEstimationParametersVec_.size(); ++i) {
+  for (size_t i = 0; i < cameraNoiseParametersVec_.size(); ++i) {
     std::map<uint64_t, States>::iterator iter = statesMap_.begin();
     std::map<uint64_t, States>::iterator nextIter = ++iter;
     std::map<uint64_t, States>::iterator lastIter = statesMap_.end();

@@ -125,7 +125,7 @@ void addLandmarkNoise(
 
 void initCameraNoiseParams(
     double sigma_abs_position, double sigma_abs_orientation,
-    okvis::ExtrinsicsEstimationParameters *cameraNoiseParams) {
+    okvis::CameraNoiseParameters *cameraNoiseParams) {
   cameraNoiseParams->sigma_absolute_translation = sigma_abs_position;
   cameraNoiseParams->sigma_absolute_orientation = sigma_abs_orientation;
   cameraNoiseParams->sigma_c_relative_translation = 0;

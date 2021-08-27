@@ -56,8 +56,8 @@ private:
   std::shared_ptr<okvis::cameras::NCameraSystem> initialCameraSystem_;   // camera system used for initilizing the estimator.
   std::shared_ptr<okvis::cameras::NCameraSystem> estimatedCameraSystem_; // camera system estimated by the estimator.
 
-  okvis::ExtrinsicsEstimationParameters refCameraNoiseParameters_;       // camera noise parameters for simulation
-  okvis::ExtrinsicsEstimationParameters initialCameraNoiseParameters_;   // camera noise parameters to initialize the estimator.
+  okvis::CameraNoiseParameters refCameraNoiseParameters_;       // camera noise parameters for simulation
+  okvis::CameraNoiseParameters initialCameraNoiseParameters_;   // camera noise parameters to initialize the estimator.
 
   okvis::ImuParameters refImuParameters_;                                // IMU parameters for simulation
   okvis::ImuParameters initialImuParameters_;                            // IMU parameters to initialize the estimator.

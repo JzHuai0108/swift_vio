@@ -38,7 +38,7 @@ void addLandmarkNoise(
 
 void initCameraNoiseParams(
     double sigma_abs_position, double sigma_abs_orientation,
-    okvis::ExtrinsicsEstimationParameters *cameraNoiseParams);
+    okvis::CameraNoiseParameters *cameraNoiseParams);
 
 } // namespace simul
 #endif // LANDMARKGRID_H

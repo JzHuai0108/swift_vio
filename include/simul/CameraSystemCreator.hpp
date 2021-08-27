@@ -47,7 +47,7 @@ okvis::kinematics::Transformation create_T_BC(CameraOrientation orientationId,
  */
 std::shared_ptr<okvis::cameras::NCameraSystem> createNoisyCameraSystem(
     std::shared_ptr<const okvis::cameras::NCameraSystem> cameraSystem,
-    const okvis::ExtrinsicsEstimationParameters &cameraNoiseParams,
+    const okvis::CameraNoiseParameters &cameraNoiseParams,
     const std::vector<std::string>& extrinsicModels);
 
 /**

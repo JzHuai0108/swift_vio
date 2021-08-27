@@ -428,7 +428,7 @@ bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
                       "Only one IMU is supported.");
   // initialize new sensor states
   // cameras:
-  for (size_t i = 0; i < extrinsicsEstimationParametersVec_.size(); ++i) {
+  for (size_t i = 0; i < cameraNoiseParametersVec_.size(); ++i) {
     okvis::Estimator::SpecificSensorStatesContainer cameraInfos(5);
     cameraInfos.at(okvis::Estimator::CameraSensorStates::T_XCi).exists = true;
     cameraInfos.at(okvis::Estimator::CameraSensorStates::Intrinsics).exists = true;
@@ -606,9 +606,9 @@ void HybridFilter::initCameraParamCovariance(int camIdx) {
   if (!fixCameraExtrinsicParams_[camIdx]) {
     covExtrinsic =
         ExtrinsicModelInitCov(cameraRig_.getExtrinsicOptMode(camIdx),
-                              extrinsicsEstimationParametersVec_.at(camIdx)
+                              cameraNoiseParametersVec_.at(camIdx)
                                   .sigma_absolute_translation,
-                              extrinsicsEstimationParametersVec_.at(camIdx)
+                              cameraNoiseParametersVec_.at(camIdx)
                                   .sigma_absolute_orientation);
     covariance_.block(camParamIndex, camParamIndex, minExtrinsicDim,
                       minExtrinsicDim) = covExtrinsic;
@@ -618,13 +618,13 @@ void HybridFilter::initCameraParamCovariance(int camIdx) {
   if (!fixCameraIntrinsicParams_[camIdx]) {
     covProjIntrinsics = ProjectionModelGetInitCov(
         cameraRig_.getProjectionOptMode(camIdx),
-        extrinsicsEstimationParametersVec_.at(camIdx).sigma_focal_length,
-        extrinsicsEstimationParametersVec_.at(camIdx).sigma_principal_point);
+        cameraNoiseParametersVec_.at(camIdx).sigma_focal_length,
+        cameraNoiseParametersVec_.at(camIdx).sigma_principal_point);
 
     covDistortion = Eigen::MatrixXd::Identity(distortionDim, distortionDim);
     for (int jack = 0; jack < distortionDim; ++jack)
       covDistortion(jack, jack) *= std::pow(
-          extrinsicsEstimationParametersVec_.at(camIdx).sigma_distortion[jack],
+          cameraNoiseParametersVec_.at(camIdx).sigma_distortion[jack],
           2);
 
     covariance_.block(camParamIndex, camParamIndex, minProjectionDim,
@@ -641,9 +641,9 @@ void HybridFilter::initCameraParamCovariance(int camIdx) {
   cameraInfos.at(okvis::Estimator::CameraSensorStates::TR).startIndexInCov = camParamIndex + 1;
   covTDTR = Eigen::Matrix2d::Identity();
   covTDTR(0, 0) *=
-      std::pow(extrinsicsEstimationParametersVec_.at(camIdx).sigma_td, 2);
+      std::pow(cameraNoiseParametersVec_.at(camIdx).sigma_td, 2);
   covTDTR(1, 1) *=
-      std::pow(extrinsicsEstimationParametersVec_.at(camIdx).sigma_tr, 2);
+      std::pow(cameraNoiseParametersVec_.at(camIdx).sigma_tr, 2);
   covariance_.block<2, 2>(camParamIndex, camParamIndex) = covTDTR;
 }
 
@@ -4180,7 +4180,7 @@ Eigen::VectorXd HybridFilter::getDesiredCameraParamStdevs() const {
   Eigen::VectorXd desiredCameraParamStdevs;
   desiredCameraParamStdevs.resize(minimalDimOfAllCameraParams());
   int index = 0;
-  size_t numCameras = extrinsicsEstimationParametersVec_.size();
+  size_t numCameras = cameraNoiseParametersVec_.size();
   for (size_t j = 0u; j < numCameras; ++j) {
     if (!fixCameraExtrinsicParams_[j]) {
       Eigen::VectorXd camExtrinsicStdevs;
@@ -4217,7 +4217,7 @@ Eigen::VectorXd HybridFilter::getDesiredCameraParamStdevs() const {
 
 std::vector<std::string> HybridFilter::getCameraParamLabels(bool minimal) const {
   std::vector<std::string> cameraParamLabels;
-  size_t numCameras = extrinsicsEstimationParametersVec_.size();
+  size_t numCameras = cameraNoiseParametersVec_.size();
   for (size_t j = 0u; j < numCameras; ++j) {
     if (!fixCameraExtrinsicParams_[j]) {
       std::vector<std::string> camExtrinsicLabels;
