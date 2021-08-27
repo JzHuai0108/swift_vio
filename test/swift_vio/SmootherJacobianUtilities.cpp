@@ -259,7 +259,7 @@ void CameraObservationJacobianTest::createLandmarksAndObservations(
     } else if (coo_.cameraObservationModelId ==
                okvis::ceres::RSCameraReprojectionErrorBase::kModelId) {
       status.triangulationOk = true;
-      pl->setEstimate(hpCm);
+      pl->setEstimate(hpCm / hpCm[2]);
     } else if (coo_.cameraObservationModelId ==
                okvis::ceres::RsReprojectionErrorBase::kModelId) {
       status.triangulationOk = true;
