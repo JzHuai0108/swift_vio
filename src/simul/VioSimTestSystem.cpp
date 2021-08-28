@@ -159,11 +159,7 @@ void VioSimTestSystem::createEstimator(const TestSetting &testSetting) {
   optimOptions.computeOkvisNees = testSetting.estimatorParams.computeOkvisNees;
   optimOptions.numKeyframes = 5;
   optimOptions.numImuFrames = 3;
-  if (testSetting.simDataDir.empty()) {
-    optimOptions.useMahalanobisGating = FLAGS_simUseMahalanobis;
-  } else {
-    optimOptions.useMahalanobisGating = false;
-  }
+  optimOptions.useMahalanobisGating = FLAGS_simUseMahalanobis;
   estimator_->setOptimizationOptions(optimOptions);
 
   swift_vio::PointLandmarkOptions plOptions;

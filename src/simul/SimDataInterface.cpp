@@ -346,7 +346,7 @@ void SimFromRealData::navStateAtStart(swift_vio::InitialNavState* initialStateAn
   initialStateAndCov->v_WS = ref_v_WS_list_.front();
   initialStateAndCov->std_p_WS = Eigen::Vector3d(0.1, 0.1, 0.1);
   initialStateAndCov->std_q_WS = Eigen::Vector3d(3 * M_PI / 180, 3 * M_PI / 180, M_PI / 180);
-  initialStateAndCov->std_v_WS = Eigen::Vector3d(0.2, 0.2, 0.2);
+  initialStateAndCov->std_v_WS = Eigen::Vector3d(0.1, 0.1, 0.1);
   initialStateAndCov->initializeToCustomPose = true;
   if (initialStateAndCov->v_WS.lpNorm<Eigen::Infinity>() > 0.1)
     initialStateAndCov->startInMotion = true;

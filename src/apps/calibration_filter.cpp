@@ -36,21 +36,27 @@ int main(int argc, char **argv) {
 
   if (argc < 2) {
     std::cout << "Usage:" << argv[0]
-              << " maplab_csv_dir\nThe folder maplab_csv_dir is where landmark "
+              << " maplab_csv_dir [--other gflag parameters]\nThe folder "
+                 "maplab_csv_dir is where landmark "
                  "observations, IMU data, landmarks, and initial trajectory "
                  "are stored in maplab csv format.\n";
     return 1;
   }
   std::string csvdir = argv[1];
 
-  // TODO(jhuai): These parameters for IMU and camera are mostly not used by the calibration filter.
+  // We do not add noises because the input data already contain noises.
+  bool addImuNoise = false;
+  bool addImageNoise = false;
+  bool fixImuIntrinsicParameters = true; // We currently do not support estimating IMU intrinsic parameters.
+  // TODO(jhuai): These parameters for IMU and camera are mostly irrelevant to the calibration filter.
   simul::SimImuParameters imuParams(
-      "None", false, FLAGS_noisyInitialSpeedAndBiases, false, true,
+      "None", addImuNoise, false, false, fixImuIntrinsicParameters,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
       FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA");
+
   simul::SimVisionParameters visionParams(
-      false, true, simul::SimCameraModelType::EUROC,
+      addImageNoise, true, simul::SimCameraModelType::EUROC,
       simul::CameraOrientation::Forward, "RadialTangentialDistortion", "FXY_CXY", {"P_BC_Q_BC"},
       false, 2e-2, 1e-2, 0.0, 0.0, FLAGS_noisyInitialSensorParams,
       simul::LandmarkGridType::FourWalls, landmarkRadius, true);
