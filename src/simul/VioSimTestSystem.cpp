@@ -94,16 +94,10 @@ void VioSimTestSystem::createEstimator(const TestSetting &testSetting) {
   simData_->navStateAtStart(&refNavState_);
 
   initialNavState_ = refNavState_;
-  if (testSetting.imuParams.noisyInitialSpeedAndBiases) {
+  if (testSetting.imuParams.noisyInitialSpeed) {
     initialNavState_.v_WS =
         refNavState_.v_WS +
         vio::Sample::gaussian(1, 3).cwiseProduct(refNavState_.std_v_WS);
-    initialImuParameters_.a0 =
-        refImuParameters_.a0 +
-        vio::Sample::gaussian(refImuParameters_.sigma_ba, 3);
-    initialImuParameters_.g0 =
-        refImuParameters_.g0 +
-        vio::Sample::gaussian(refImuParameters_.sigma_bg, 3);
   }
 
   if (testSetting.visionParams.noisyInitialSensorParams) {

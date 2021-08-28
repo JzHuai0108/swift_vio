@@ -47,7 +47,7 @@ int main(int argc, char ** argv) {
   int landmarkModelId = FLAGS_sim_landmark_model;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
-      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeedAndBiases,
+      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
       FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,

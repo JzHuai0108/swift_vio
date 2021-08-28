@@ -29,7 +29,7 @@ void loadImuYaml(const std::string &imuYaml,
                  okvis::ImuParameters *imuParameters, Eigen::Vector3d *g_W) {
   cv::FileStorage file(imuYaml, cv::FileStorage::READ);
   OKVIS_ASSERT_TRUE(std::runtime_error, file.isOpened(),
-                    "Could not open config file: " << imuYaml);
+                    "Could not open IMU config yaml: " << imuYaml);
 
   imuParameters->sigma_a_c = file["accelerometer_noise_density"];
   imuParameters->sigma_aw_c = file["accelerometer_random_walk"];
@@ -200,19 +200,9 @@ SimFromRealData::SimFromRealData(const std::string &dataDir, const okvis::ImuPar
     ++index;
   }
 
-  // Transform entities in the world frame used by the real data to
-  // a new world frame with z along negative gravity.
   std::string imuYaml = dataDir + "/imu.yaml";
   loadImuYaml(imuYaml, &imuParameters_, &g_oldW_);
-//  Eigen::Quaterniond q_newW_oldW;
-//  swift_vio::alignZ(-g_oldW_, &q_newW_oldW);
-//  T_newW_oldW_ = okvis::kinematics::Transformation(Eigen::Vector3d::Zero(), q_newW_oldW);
-//  for (auto& T_WS : ref_T_WS_list_) {
-//    T_WS = T_newW_oldW_ * T_WS;
-//  }
-//  for (auto &v_W : ref_v_WS_list_) {
-//    v_W = q_newW_oldW._transformVector(v_W);
-//  }
+
   if ((g_oldW_ - Eigen::Vector3d(0, 0, -9.80665)).norm() > 1.0) {
     imuParameters_.estimateGravityDirection = true;
     LOG(INFO) << "Estimate gravity direction because of unconventional gravity vector " << g_oldW_.transpose();

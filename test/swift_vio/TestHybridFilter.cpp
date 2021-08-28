@@ -38,7 +38,7 @@ TEST(DeadreckoningM, TrajectoryLabel) {
   int landmarkModelId = 0;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
-      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeedAndBiases,
+      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
       FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c, FLAGS_sim_imu_noise_factor,
@@ -65,7 +65,7 @@ TEST(DeadreckoningO, TrajectoryLabel) {
   int landmarkModelId = 0;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
-      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeedAndBiases,
+      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
       FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
@@ -93,7 +93,7 @@ TEST(HybridFilterMono, TrajectoryLabel) {
   int landmarkModelId = FLAGS_sim_landmark_model;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
-      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeedAndBiases,
+      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
       FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
@@ -119,7 +119,7 @@ TEST(HybridFilter, TrajectoryLabel) {
   int landmarkModelId = FLAGS_sim_landmark_model;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
-      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeedAndBiases,
+      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
       FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
@@ -145,7 +145,7 @@ TEST(MSCKFMono, TrajectoryLabel) {
   int landmarkModelId = FLAGS_sim_landmark_model;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
-      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeedAndBiases,
+      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
       FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
@@ -171,7 +171,7 @@ TEST(MSCKF, TrajectoryLabel) {
   int landmarkModelId = FLAGS_sim_landmark_model;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
-      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeedAndBiases,
+      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
       FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
@@ -197,7 +197,7 @@ TEST(MSCKF, HuaiThesis) {
   int landmarkModelId = FLAGS_sim_landmark_model;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
-      "Ball", true, FLAGS_noisyInitialSpeedAndBiases,
+      "Ball", true, FLAGS_noisyInitialSpeed,
       FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
@@ -223,7 +223,7 @@ TEST(MSCKF, CircleFarPoints) {
   int landmarkModelId = FLAGS_sim_landmark_model;
   double landmarkRadius = 50;
   simul::SimImuParameters imuParams(
-      "Circle", true, FLAGS_noisyInitialSpeedAndBiases,
+      "Circle", true, FLAGS_noisyInitialSpeed,
       FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
@@ -250,7 +250,7 @@ TEST(OKVIS, TrajectoryLabel) {
   int landmarkModelId = 0;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
-      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeedAndBiases,
+      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
       FLAGS_noisyInitialSensorParams, true,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
@@ -276,7 +276,7 @@ TEST(SlidingWindowSmoother, TrajectoryLabel) {
   int landmarkModelId = 0;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
-      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeedAndBiases,
+      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
       FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
@@ -302,7 +302,7 @@ TEST(RiSlidingWindowSmoother, TrajectoryLabel) {
   int landmarkModelId = 0;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
-      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeedAndBiases,
+      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
       FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
@@ -329,7 +329,7 @@ TEST(TFVIO, TrajectoryLabel) {
   int landmarkModelId = 0;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
-      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeedAndBiases,
+      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
       FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
@@ -355,7 +355,7 @@ TEST(MSCKFWithEuclidean, TrajectoryLabel) {
   int landmarkModelId = 0;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
-      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeedAndBiases,
+      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
       FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
@@ -381,7 +381,7 @@ TEST(MSCKFWithPAP, TrajectoryLabel) {
   int landmarkModelId = 2;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
-      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeedAndBiases,
+      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
       FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
@@ -407,7 +407,7 @@ TEST(MSCKFWithReprojectionErrorPAP, TrajectoryLabel) {
   int landmarkModelId = 2;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
-      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeedAndBiases,
+      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
       FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
@@ -433,7 +433,7 @@ TEST(MSCKFWithPAP, SquircleBackward) {
   int landmarkModelId = 2;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
-      "Squircle", true, FLAGS_noisyInitialSpeedAndBiases,
+      "Squircle", true, FLAGS_noisyInitialSpeed,
       FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
@@ -459,7 +459,7 @@ TEST(MSCKFWithPAP, SquircleSideways) {
   int landmarkModelId = 2;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
-      "Squircle", true, FLAGS_noisyInitialSpeedAndBiases,
+      "Squircle", true, FLAGS_noisyInitialSpeed,
       FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
@@ -485,7 +485,7 @@ TEST(MSCKFWithEpipolarConstraint, TrajectoryLabel) {
   int landmarkModelId = FLAGS_sim_landmark_model;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
-      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeedAndBiases,
+      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
       FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
@@ -511,7 +511,7 @@ TEST(MSCKFWithEpipolarConstraint, CircleFarPoints) {
   int landmarkModelId = FLAGS_sim_landmark_model;
   double landmarkRadius = 50;
   simul::SimImuParameters imuParams(
-      "Circle", true, FLAGS_noisyInitialSpeedAndBiases,
+      "Circle", true, FLAGS_noisyInitialSpeed,
       FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,

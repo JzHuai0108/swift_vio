@@ -13,7 +13,7 @@ struct SimImuParameters {
   SimulatedTrajectoryType trajectoryId;
   bool addImuNoise;                ///< add noise to IMU readings?
 
-  bool noisyInitialSpeedAndBiases; ///< add noise to the prior position,
+  bool noisyInitialSpeed; ///< add noise to the prior position,
                                    ///< quaternion, velocity, bias in gyro,
                                    ///< bias in accelerometer?
   bool noisyInitialSensorParams; ///< add system error to IMU on scale and
@@ -44,7 +44,7 @@ struct SimImuParameters {
 
   SimImuParameters(std::string _trajLabel = "WavyCircle",
                    bool _addImuNoise = true,
-                   bool _noisyInitialSpeedAndBiases = true,
+                   bool _noisyInitialSpeed = true,
                    bool _noisyInitialSensorParams = false,
                    bool _fixImuIntrinsicParams = true,
                    double _bg_std = 5e-3, double _ba_std = 2e-2,
@@ -58,7 +58,7 @@ struct SimImuParameters {
       : trajLabel(_trajLabel),
         trajectoryId(simul::trajectoryLabelToId.find(trajLabel)->second),
         addImuNoise(_addImuNoise),
-        noisyInitialSpeedAndBiases(_noisyInitialSpeedAndBiases),
+        noisyInitialSpeed(_noisyInitialSpeed),
         noisyInitialSensorParams(_noisyInitialSensorParams),
         fixImuIntrinsicParams(_fixImuIntrinsicParams),
         bg_std(_bg_std), ba_std(_ba_std), Tg_std(_Tg_std), Ts_std(_Ts_std),
@@ -71,7 +71,7 @@ struct SimImuParameters {
   std::string toString() const {
     std::stringstream ss;
     ss << "Trajectory label " << trajLabel << " addImuNoise " << addImuNoise
-       << "\nnoisyInitialSpeedAndBiases " << noisyInitialSpeedAndBiases
+       << "\nnoisyInitialSpeed " << noisyInitialSpeed
        << " noisyInitialSensorParams " << noisyInitialSensorParams
        << "\nfixImuIntrinsicParams " << fixImuIntrinsicParams
        << " sim_ga_noise_factor " << sim_ga_noise_factor

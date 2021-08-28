@@ -8,7 +8,7 @@ DECLARE_bool(fixCameraInternalParams);
 
 DECLARE_bool(fixImuIntrinsicParams);
 
-DECLARE_bool(noisyInitialSpeedAndBiases);
+DECLARE_bool(noisyInitialSpeed);
 
 DECLARE_bool(noisyInitialSensorParams);
 

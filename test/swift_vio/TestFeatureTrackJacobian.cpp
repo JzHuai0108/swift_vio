@@ -119,7 +119,7 @@ public:
 
   void SetUp() {
     bool addImuNoise = true;
-    bool noisyInitialSpeedAndBiases = true;
+    bool noisyInitialSpeed = true;
     bool useEpipolarConstraint = false;
     double noise_factor = 1.0;
     simul::SimCameraModelType cameraModelId = simul::SimCameraModelType::EUROC;
@@ -131,7 +131,7 @@ public:
     swift_vio::EstimatorAlgorithm algorithm = swift_vio::EstimatorAlgorithm::MSCKF;
 
     simul::SimImuParameters imuParams(
-        "Torus", addImuNoise, noisyInitialSpeedAndBiases, false, true, 5e-3,
+        "Torus", addImuNoise, noisyInitialSpeed, false, true, 5e-3,
         2e-2, 5e-3, 1e-3, 5e-3, 1.2e-3, 2e-5, 8e-3, 5.5e-5, noise_factor,
         noise_factor);
     simul::SimVisionParameters visionParams(

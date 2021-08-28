@@ -24,7 +24,7 @@ TEST(EpipolarFactor, Jacobians) {
   srand((unsigned int)time(0));
   bool rollingShutter = true;
   // create two view geometry poses, imu meas, from a simulation trajectory
-  bool noisyInitialSpeedAndBiases = false;
+  bool noisyInitialSpeed = false;
   bool noisyInitialSensorParams = false;
   bool addImageNoise = true;
   double bg_std = 5e-3;
@@ -37,7 +37,7 @@ TEST(EpipolarFactor, Jacobians) {
   okvis::ImuParameters imuParameters;
   imuParameters.model_type = "BG_BA";
   simul::SimImuParameters simImuParameters(
-      "Squircle", false, noisyInitialSpeedAndBiases, noisyInitialSensorParams,
+      "Squircle", false, noisyInitialSpeed, noisyInitialSensorParams,
       fixImuIntrinsicParams, bg_std, ba_std, Tg_std, Ts_std, Ta_std);
 
   simul::initImuNoiseParams(simImuParameters, &imuParameters);

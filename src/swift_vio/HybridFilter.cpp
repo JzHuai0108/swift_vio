@@ -300,6 +300,8 @@ bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
       initialNavState_.updatePose(T_WS, correctedStateTime);
     }
 
+    speedAndBias.head<3>() = initialNavState_.v_WS;
+
     okvis::ImuMeasurement biases;
     // Initialize biases to zero when the platform starts in motion.
     if (initialNavState_.startInMotion) {
@@ -309,8 +311,7 @@ bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
       Eigen::Vector3d gravityB = T_WS.C().transpose() * imuParametersVec_.at(0)->gravity();
       swift_vio::initBiasesFromStaticImu(imuMeasurements, gravityB, &biases);
     }
-    speedAndBias.setZero();
-    speedAndBias.head<3>() = initialNavState_.v_WS;
+
     speedAndBias.segment<3>(3) = biases.measurement.gyroscopes;
     speedAndBias.tail<3>() = biases.measurement.accelerometers;
   } else {

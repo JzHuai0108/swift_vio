@@ -12,9 +12,8 @@ DEFINE_bool(fixImuIntrinsicParams, true,
             " Otherwise, these parameters will be estimated by the filter.");
 
 DEFINE_bool(
-    noisyInitialSpeedAndBiases, true,
-    "add noise to the initial value of velocity, gyro bias, accelerometer "
-    "bias which is used to initialize an estimator.");
+    noisyInitialSpeed, true,
+    "add noise to the initial value of velocity which is used to initialize an estimator.");
 
 DEFINE_bool(noisyInitialSensorParams, false,
             "add noise to the initial value of sensor parameters, including "
