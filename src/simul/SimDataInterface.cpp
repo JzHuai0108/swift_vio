@@ -72,11 +72,7 @@ void SimDataInterface::resetImuBiases(const okvis::ImuParameters &imuParameters,
                                  simParameters.sim_ga_bias_noise_factor,
                                  inertialStream.get());
   } else {
-    refBiases_ = imuMeasurements_;
-    for (size_t i = 0; i < imuMeasurements_.size(); ++i) {
-      refBiases_[i].measurement.gyroscopes.setZero();
-      refBiases_[i].measurement.accelerometers.setZero();
-    }
+    refBiases_ = originalBiases_;
   }
 }
 
@@ -191,14 +187,19 @@ SimFromRealData::SimFromRealData(const std::string &dataDir, const okvis::ImuPar
   const auto &vertices = vimap_.vertices();
   ref_T_WS_list_.reserve(vertices.size());
   ref_v_WS_list_.reserve(vertices.size());
+  originalBiases_.clear();
   index = 0;
   for (const auto &vertex : vertices) {
     if (index >= FLAGS_sim_start_index) {
       ref_T_WS_list_.emplace_back(vertex.p_WS_, vertex.q_WS_);
       ref_v_WS_list_.emplace_back(vertex.v_WS_);
+      originalBiases_.emplace_back(
+          okvis::Time(vertex.time_ns / secToNanos, vertex.time_ns % secToNanos),
+          okvis::ImuSensorReadings(vertex.gyroBias_, vertex.accelBias_));
     }
     ++index;
   }
+  refBiases_ = originalBiases_;
 
   std::string imuYaml = dataDir + "/imu.yaml";
   loadImuYaml(imuYaml, &imuParameters_, &g_oldW_);
@@ -369,6 +370,12 @@ CurveData::CurveData(SimulatedTrajectoryType trajectoryType,
   trajectory_->getTrueVelocities(times_, ref_v_WS_list_);
   trajectory_->getTrueInertialMeasurements(
       startTime_ - okvis::Duration(1), finishTime_ + okvis::Duration(1), imuMeasurements_);
+  originalBiases_ = imuMeasurements_;
+  for (size_t i = 0; i < imuMeasurements_.size(); ++i) {
+    originalBiases_[i].measurement.gyroscopes.setZero();
+    originalBiases_[i].measurement.accelerometers.setZero();
+  }
+  refBiases_ = originalBiases_;
 }
 
 void CurveData::initializeLandmarkGrid(LandmarkGridType gridType,

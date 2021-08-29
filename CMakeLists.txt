@@ -202,6 +202,7 @@ LIST(APPEND SOURCEFILES
     src/swift_vio/TFVIO.cpp
     src/swift_vio/triangulate.cpp
     src/swift_vio/TwoViewPair.cpp
+    src/swift_vio/ViBundleAdjustment.cpp
     src/swift_vio/VioEvaluationCallback.cpp
     src/swift_vio/VioFactoryMethods.cpp
 

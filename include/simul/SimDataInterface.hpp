@@ -30,7 +30,10 @@ class SimDataInterface {
   std::vector<okvis::Time> times_;
   Eigen::AlignedVector<okvis::kinematics::Transformation> ref_T_WS_list_;
   Eigen::AlignedVector<Eigen::Vector3d> ref_v_WS_list_;
-  okvis::ImuMeasurementDeque refBiases_;
+
+  okvis::ImuMeasurementDeque originalBiases_; // biases for the original data.
+
+  okvis::ImuMeasurementDeque refBiases_; // newly simulated biases.
 
   // imu meas. covering at least [start, finish].
   okvis::ImuMeasurementDeque imuMeasurements_;
@@ -86,9 +89,9 @@ public:
   /**
    * @brief reset and simulate IMU biases again.
    */
-  void resetImuBiases(const okvis::ImuParameters &imuParameters,
-                      const SimImuParameters &simParameters,
-                      const std::string &imuLogFile);
+  virtual void resetImuBiases(const okvis::ImuParameters &imuParameters,
+                              const SimImuParameters &simParameters,
+                              const std::string &imuLogFile);
 
   void saveRefMotion(const std::string &truthFile);
 
@@ -108,6 +111,11 @@ public:
 
   okvis::ImuSensorReadings currentBiases() const;
 
+  /**
+   * @brief imuMeasurementsSinceLastNFrame
+   * @return IMU measurement since the last NFrame's time - delta until current NFrame's time + delta.
+   * So it has overlap with previous IMU segment.
+   */
   okvis::ImuMeasurementDeque imuMeasurementsSinceLastNFrame() const {
     return latestImuMeasurements_;
   }
