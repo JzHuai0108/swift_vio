@@ -6,8 +6,13 @@
 #include <okvis/ceres/LocalParamizationAdditionalInterfaces.hpp>
 #include <okvis/ceres/ParameterBlock.hpp>
 #include <okvis/Parameters.hpp>
+#include <okvis/cameras/EquidistantDistortion.hpp>
 
 #include <simul/SimDataInterface.hpp>
+#include <simul/SimParameters.h>
+
+#include <swift_vio/ProjParamOptModels.hpp>
+#include <swift_vio/InitialNavState.hpp>
 
 namespace swift_vio {
 struct StateInfo {
@@ -19,6 +24,19 @@ struct StateInfo {
   StateInfo(okvis::Time stateTime, uint64_t vid, uint64_t sbId, std::shared_ptr<const okvis::ImuMeasurementDeque> imuSegment) :
     time(stateTime), vertexId(vid), speedAndBiasId(sbId), imuMeasCanopy(imuSegment) {
   }
+};
+
+struct CameraBlockInfo {
+  uint64_t TBCId;
+  uint64_t IntrinsicsId;
+  // uint64_t projintId;
+  // uint64_t distintId;
+  uint64_t trId;
+  uint64_t tdId;  
+
+  CameraBlockInfo(uint64_t TBCId, uint64_t IntrinsicsId, uint64_t trId, uint64_t tdId) : 
+    TBCId(TBCId), IntrinsicsId(IntrinsicsId), trId(trId),tdId(tdId){
+    }
 };
 
 /**
@@ -36,9 +54,37 @@ struct StateInfo {
  * epochs (maybe not coincident to the vertices)
  *
  * Among these variables,
- * landmarks are known constants,
- * camera parameters, and IMU intrinsic parameters are unknown constants,
+ * 
+ * Poses T_WBt
+ * velocities v_WBt
+ * biases bg_t
+ * ba_t 
+ * landmarks are known constants, Li
+ * 
+ * camera parameters,  Xci = {T_BC, td, tr, pi}
+ * pi proj and dist intrinsics are knonw constants.
+ * and IMU intrinsic parameters are unknown constants,
+ * Tg = eye(3) Ts = zero(3, 3) Ta = eye(3)
+ * [1, 0, 0, 0, 1, 0, 0,0, 0]
+ * 
+ * gravity vector
+ * gW
+ * W: calibration target XYZ
+ * 
  * poses, velocites and IMU biases are time varying variables.
+ * 
+ * Factors
+ * one Prior(T_WB0) not necessary.
+ * cov 1e-2, 1e-2, 1e-2, 1e-2, 1e-2, 1e-2
+ * 
+ * 
+ * multiple camera observations
+ * e = z - h(T_WBt, Li, Xci, gravityW, Tg Ts Ta)
+ * covariance = Matrix2d
+ * 
+ * multiple IMU errors
+ * e = e(T_WBi , v_WBi, bgi, bai, T_WBj, v_WBj, bgj, baj, gravityW, z_imu, imuInfo);
+ * 
  */
 class ViBundleAdjustment {
 public:
@@ -116,6 +162,15 @@ public:
    */
   void saveResults(const std::string& outputdir);
 
+  /**
+   * @brief saveImuParameters, saveCameraParameters,saveRefMotion,saveGravityDirection
+   * @param outputdir
+   */
+  void saveSpeedAndBias(const std::string ImuFile);
+  void saveCameraParameters(const std::string cameraFile);
+  void saveRefMotion(const std::string &truthFile);
+  void saveGravityDirection(const std::string gdFile) ;
+
 private:
 
   std::shared_ptr<simul::SimDataInterface> data_;
@@ -138,7 +193,25 @@ private:
   // hold the cost function pointers lest they are released.
   std::vector<std::shared_ptr<::ceres::CostFunction>> costFunctions_;
 
+  //by bl
+  std::vector<uint64_t> vertexIdContainer;
+   std::vector<CameraBlockInfo> CameraBlockIdContainer;
+  std::vector<uint64_t> landmarkIdContainer;
+  uint64_t gravityDirectionBlockId_;
+
+  swift_vio::InitialNavState initialNavState_;
 };
+
+typedef okvis::cameras::PinholeCamera<okvis::cameras::EquidistantDistortion>
+    DistortedPinholeCameraGeometry;
+static const int kDistortionDim =
+    DistortedPinholeCameraGeometry::distortion_t::NumDistortionIntrinsics;
+static const int kProjIntrinsicDim =
+    swift_vio::ProjectionOptFXY_CXY::kNumParams;
+
+static const Eigen::Matrix2d kCovariance = Eigen::Matrix2d::Identity() / 0.36;
 
 } // namespace swift_vio
 #endif // SWIFT_VIO_VI_BUNDLE_ADJUSTMENT_H
+
+
