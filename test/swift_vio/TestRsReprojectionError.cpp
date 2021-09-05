@@ -3,14 +3,17 @@
 
 #include <ceres/ceres.h>
 
+#include <swift_vio/ExtrinsicModels.hpp>
+#include <swift_vio/ProjParamOptModels.hpp>
 #include <swift_vio/ceres/CameraTimeParamBlock.hpp>
 #include <swift_vio/ceres/EuclideanParamBlock.hpp>
 #include <swift_vio/ceres/EuclideanParamBlockSized.hpp>
-#include <swift_vio/ExtrinsicModels.hpp>
-#include <swift_vio/ProjParamOptModels.hpp>
-#include <swift_vio/ceres/RsReprojectionError.hpp>
 #include <swift_vio/ceres/RSCameraReprojectionError.hpp>
+#include <swift_vio/ceres/RsReprojectionError.hpp>
 
+#include <okvis/FrameTypedefs.hpp>
+#include <okvis/Parameters.hpp>
+#include <okvis/Time.hpp>
 #include <okvis/assert_macros.hpp>
 #include <okvis/cameras/EquidistantDistortion.hpp>
 #include <okvis/cameras/PinholeCamera.hpp>
@@ -22,14 +25,11 @@
 #include <okvis/ceres/ReprojectionError.hpp>
 #include <okvis/ceres/SpeedAndBiasParameterBlock.hpp>
 #include <okvis/kinematics/Transformation.hpp>
-#include <okvis/FrameTypedefs.hpp>
-#include <okvis/Parameters.hpp>
-#include <okvis/Time.hpp>
 
+#include "SmootherJacobianUtilities.h"
+#include <simul/PointLandmarkSimulationRS.hpp>
 #include <simul/curves.h>
 #include <simul/numeric_ceres_residual_Jacobian.hpp>
-#include <simul/PointLandmarkSimulationRS.hpp>
-#include "SmootherJacobianUtilities.h"
 
 // When readout time, tr is non zero, analytic, numeric and automatic Jacobians
 // of the rolling shutter reprojection factor are roughly the same.
@@ -42,13 +42,18 @@
 void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
                          bool noisyKeypoint, int cameraObservationModelId) {
   // srand((unsigned int) time(0));
-  swift_vio::CameraObservationOptions coo(cameraObservationModelId, perturbPose, rollingShutter, noisyKeypoint);
+  swift_vio::CameraObservationOptions coo(cameraObservationModelId, perturbPose,
+                                          rollingShutter, noisyKeypoint);
 
   swift_vio::CameraObservationJacobianTest jacTest(coo);
 
-  std::shared_ptr<okvis::ImuParameters> imuParameters(new okvis::ImuParameters());
+  std::shared_ptr<okvis::ImuParameters> imuParameters(
+      new okvis::ImuParameters());
   double imuFreq = imuParameters->rate;
   Eigen::Vector3d ginw = imuParameters->gravity();
+
+  jacTest.setImuParameters(imuParameters);
+
   std::shared_ptr<simul::CircularSinusoidalTrajectory> cameraMotion(
       new simul::WavyCircle(imuFreq, ginw));
   okvis::ImuMeasurementDeque imuMeasurements;
@@ -60,11 +65,11 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
                                             imuMeasurements);
   jacTest.addNavStatesAndExtrinsic(cameraMotion, startEpoch, 0.3);
 
-  double initialCameraTimeOffset(0.0);  // camera time offset's initial estimate.
-  double cameraTimeOffset(0.0);  // true camera time offset.
+  double initialCameraTimeOffset(0.0); // camera time offset's initial estimate.
+  double cameraTimeOffset(0.0);        // true camera time offset.
   jacTest.setImageTimes(cameraTimeOffset);
   jacTest.addImuAugmentedParameterBlocks(startEpoch);
-  jacTest.addImuInfo(imuMeasurements, imuParameters);
+  jacTest.addImuData(imuMeasurements);
 
   std::shared_ptr<swift_vio::DistortedPinholeCameraGeometry> cameraGeometry =
       std::static_pointer_cast<swift_vio::DistortedPinholeCameraGeometry>(
@@ -78,16 +83,20 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
   }
   cameraGeometry->setReadoutTime(tr);
   cameraGeometry->setImageDelay(cameraTimeOffset);
-  jacTest.addCameraParameterBlocks(intrinsicParams, startEpoch, tr, initialCameraTimeOffset);
+  jacTest.addCameraParameterBlocks(intrinsicParams, startEpoch, tr,
+                                   initialCameraTimeOffset);
 
   // get some random points
   const size_t numberTrials = 200;
   std::vector<std::shared_ptr<swift_vio::PointLandmark>> visibleLandmarks;
-  Eigen::AlignedVector<Eigen::AlignedVector<Eigen::Vector2d>> pointObservationList;
-  jacTest.createLandmarksAndObservations(cameraGeometry, &visibleLandmarks, &pointObservationList, numberTrials);
+  Eigen::AlignedVector<Eigen::AlignedVector<Eigen::Vector2d>>
+      pointObservationList;
+  jacTest.createLandmarksAndObservations(cameraGeometry, &visibleLandmarks,
+                                         &pointObservationList, numberTrials);
 
-  LOG(INFO) << "created " << visibleLandmarks.size()
-            << " visible points and add respective reprojection error terms... ";
+  LOG(INFO)
+      << "created " << visibleLandmarks.size()
+      << " visible points and add respective reprojection error terms... ";
 
   for (size_t i = 0u; i < visibleLandmarks.size(); ++i) {
     jacTest.addLandmark(visibleLandmarks[i]);
@@ -96,68 +105,75 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
           new okvis::ImuMeasurementDeque(imuMeasurements));
 
       if (coo.cameraObservationModelId ==
-          okvis::ceres::RsReprojectionErrorBase::kModelId){
+          okvis::ceres::RsReprojectionErrorBase::kModelId) {
         std::shared_ptr<::ceres::CostFunction> costFunctionPtr;
         std::shared_ptr<okvis::ceres::ErrorInterface> errorInterface;
         std::shared_ptr<okvis::ceres::RsReprojectionError<
-            swift_vio::DistortedPinholeCameraGeometry,
-            swift_vio::ProjectionOptFXY_CXY, swift_vio::Extrinsic_p_BC_q_BC>>
-            localCostFunctionPtr(
-                new okvis::ceres::RsReprojectionError<
-                    swift_vio::DistortedPinholeCameraGeometry,
-                    swift_vio::ProjectionOptFXY_CXY, swift_vio::Extrinsic_p_BC_q_BC>(
-                    cameraGeometry, pointObservationList[i][j], swift_vio::kCovariance,
-                    imuMeasDequePtr,
-                    std::shared_ptr<const Eigen::Matrix<double, 6, 1>>(),
-              jacTest.stateEpoch(j), jacTest.getImageTimestamp(j, 0), imuParameters->g));
-        costFunctionPtr = std::static_pointer_cast<::ceres::CostFunction>(localCostFunctionPtr);
-        errorInterface = std::static_pointer_cast<okvis::ceres::ErrorInterface>(localCostFunctionPtr);
+            swift_vio::DistortedPinholeCameraGeometry>>
+            localCostFunctionPtr(new okvis::ceres::RsReprojectionError<
+                                 swift_vio::DistortedPinholeCameraGeometry>(
+                cameraGeometry, pointObservationList[i][j],
+                swift_vio::kCovariance, imuMeasDequePtr,
+                std::shared_ptr<const Eigen::Matrix<double, 6, 1>>(),
+                jacTest.stateEpoch(j), jacTest.getImageTimestamp(j, 0),
+                imuParameters->g));
+        costFunctionPtr = std::static_pointer_cast<::ceres::CostFunction>(
+            localCostFunctionPtr);
+        errorInterface = std::static_pointer_cast<okvis::ceres::ErrorInterface>(
+            localCostFunctionPtr);
         jacTest.addResidual(costFunctionPtr, j, i);
         std::shared_ptr<swift_vio::PointSharedData> pointDataPtr;
-        if (i % 20 == 0 && j == 2){
+        if (i % 20 == 0 && j == 2) {
           jacTest.verifyJacobians(errorInterface, j, i, pointDataPtr,
                                   cameraGeometry, pointObservationList[i][j]);
         }
-      }
-      else if (coo.cameraObservationModelId ==
-               okvis::ceres::RSCameraReprojectionErrorBase::kModelId){
+      } else if (coo.cameraObservationModelId ==
+                 okvis::ceres::RSCameraReprojectionErrorBase::kModelId) {
         std::shared_ptr<::ceres::CostFunction> costFunctionPtr;
         std::shared_ptr<okvis::ceres::ErrorInterface> errorInterface;
 
         std::shared_ptr<okvis::ceres::RSCameraReprojectionError<
             swift_vio::DistortedPinholeCameraGeometry>>
-            localCostFunctionPtr(
-                new okvis::ceres::RSCameraReprojectionError<swift_vio::DistortedPinholeCameraGeometry>(
-                    pointObservationList[i][j], swift_vio::kCovariance, cameraGeometry,
-                    imuMeasDequePtr, imuParameters,
-                    jacTest.stateEpoch(j),jacTest.getImageTimestamp(j, 0)));
-        costFunctionPtr = std::static_pointer_cast<::ceres::CostFunction>(localCostFunctionPtr);
-        errorInterface = std::static_pointer_cast<okvis::ceres::ErrorInterface>(localCostFunctionPtr);
+            localCostFunctionPtr(new okvis::ceres::RSCameraReprojectionError<
+                                 swift_vio::DistortedPinholeCameraGeometry>(
+                pointObservationList[i][j], swift_vio::kCovariance,
+                cameraGeometry, imuMeasDequePtr, imuParameters,
+                jacTest.stateEpoch(j), jacTest.getImageTimestamp(j, 0)));
+        costFunctionPtr = std::static_pointer_cast<::ceres::CostFunction>(
+            localCostFunctionPtr);
+        errorInterface = std::static_pointer_cast<okvis::ceres::ErrorInterface>(
+            localCostFunctionPtr);
         jacTest.addResidual(costFunctionPtr, j, i);
         std::shared_ptr<swift_vio::PointSharedData> pointDataPtr;
-        if (i % 20 == 0 && j == 2){
-          jacTest.verifyJacobians(errorInterface, j, i, pointDataPtr, cameraGeometry, pointObservationList[i][j]);
+        if (i % 20 == 0 && j == 2) {
+          jacTest.verifyJacobians(errorInterface, j, i, pointDataPtr,
+                                  cameraGeometry, pointObservationList[i][j]);
         }
       }
     }
   }
-  LOG(INFO) << "Successfully constructed ceres solver pose optimization problem.";
+  LOG(INFO)
+      << "Successfully constructed ceres solver pose optimization problem.";
 
   jacTest.solveAndCheck();
 }
 
 TEST(CeresErrorTerms, RsReprojectionErrorNoiseFree) {
-  setupPoseOptProblem(false, false, false, okvis::ceres::RsReprojectionErrorBase::kModelId);
+  setupPoseOptProblem(false, false, false,
+                      okvis::ceres::RsReprojectionErrorBase::kModelId);
 }
 
 TEST(CeresErrorTerms, RsReprojectionErrorNoisy) {
-  setupPoseOptProblem(true, true, true, okvis::ceres::RsReprojectionErrorBase::kModelId);
+  setupPoseOptProblem(true, true, true,
+                      okvis::ceres::RsReprojectionErrorBase::kModelId);
 }
 
 TEST(CeresErrorTerms, RSCameraReprojectionErrorNoiseFree) {
-  setupPoseOptProblem(false, false, false, okvis::ceres::RSCameraReprojectionErrorBase::kModelId);
+  setupPoseOptProblem(false, false, false,
+                      okvis::ceres::RSCameraReprojectionErrorBase::kModelId);
 }
 
 TEST(CeresErrorTerms, RSCameraReprojectionErrorNoisy) {
-  setupPoseOptProblem(true, true, true, okvis::ceres::RSCameraReprojectionErrorBase::kModelId);
+  setupPoseOptProblem(true, true, true,
+                      okvis::ceres::RSCameraReprojectionErrorBase::kModelId);
 }

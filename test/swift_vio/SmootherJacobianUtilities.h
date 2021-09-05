@@ -33,6 +33,9 @@
 #include <simul/CameraSystemCreator.hpp>
 #include <simul/curves.h>
 #include <simul/numeric_ceres_residual_Jacobian.hpp>
+
+#include <swift_vio/ceres/NormalVectorParameterBlock.hpp>
+
 namespace swift_vio {
 class CameraObservationOptions {
 public:
@@ -67,6 +70,7 @@ static const int kDistortionDim =
     DistortedPinholeCameraGeometry::distortion_t::NumDistortionIntrinsics;
 static const int kProjIntrinsicDim =
     swift_vio::ProjectionOptFXY_CXY::kNumParams;
+static const int kIntrinsicDim = kProjIntrinsicDim + kDistortionDim;
 static const int kExtrinsicMinimalDim = 3;
 
 static const Eigen::Matrix2d kCovariance = Eigen::Matrix2d::Identity() / 0.36;
@@ -98,7 +102,7 @@ public:
         new okvis::ceres::PoseLocalParameterization());
 
     landmarkParameterizationPtr_ = swift_vio::createLandmarkLocalParameterization(coo_.landmarkModelId);
-
+    normalVectorParameterizationPtr_.reset(new swift_vio::NormalVectorParameterization());
     costFunctions_.reserve(200);
   }
 
@@ -140,6 +144,14 @@ public:
     return stateEpochs_[frameIndex];
   }
 
+  /**
+   * @brief addNavStatesAndExtrinsic call this function after setImuParameters()
+   * because it will create the gravity direction block using values from the ImuParameters.
+   * @param cameraMotion
+   * @param startEpoch
+   * @param timeGapBetweenStates
+   * @return
+   */
   uint64_t addNavStatesAndExtrinsic(
       std::shared_ptr<const simul::CircularSinusoidalTrajectory> cameraMotion,
       okvis::Time startEpoch, double timeGapBetweenStates);
@@ -158,14 +170,15 @@ public:
 
   void addLandmark(std::shared_ptr<swift_vio::PointLandmark> pl);
 
-  void addImuInfo(const okvis::ImuMeasurementDeque &entireImuList,
-                  std::shared_ptr<const okvis::ImuParameters> imuParameters);
+  void addImuData(const okvis::ImuMeasurementDeque &entireImuList);
 
   void propagatePoseAndVelocityForMapPoint(
       std::shared_ptr<swift_vio::PointSharedData> pointDataPtr) const;
 
   void addResidual(std::shared_ptr<::ceres::CostFunction> costFunctionPtr,
                    int observationIndex, int landmarkIndex, int hostIndex  = 0);
+
+  void setImuParameters(std::shared_ptr<const okvis::ImuParameters> imuParameters);
 
   void verifyJacobians(
       std::shared_ptr<const okvis::ceres::ErrorInterface> costFunctionPtr,
@@ -232,6 +245,8 @@ private:
   std::shared_ptr<okvis::ceres::ParameterBlock> TsParameterBlocks_;
   std::shared_ptr<okvis::ceres::ParameterBlock> TaParameterBlocks_;
 
+  std::shared_ptr<okvis::ceres::NormalVectorParameterBlock> unitgWBlock_;
+
   std::shared_ptr<::ceres::Problem> problem_;
   uint64_t nextBlockIndex_;
 
@@ -241,7 +256,7 @@ private:
       extrinsicLocalParameterization_;
   std::shared_ptr<::ceres::LocalParameterization> poseLocalParameterization_;
   std::shared_ptr<okvis::ceres::LocalParamizationAdditionalInterfaces> landmarkParameterizationPtr_;
-
+  std::shared_ptr<okvis::ceres::LocalParamizationAdditionalInterfaces> normalVectorParameterizationPtr_;
 };
 
 class NumericJacobianPAP {
@@ -480,7 +495,7 @@ public:
     Eigen::Matrix<double, kProjIntrinsicDim, 1> refProjectionIntrinsic =
         Eigen::Map<Eigen::Matrix<double, kProjIntrinsicDim, 1>>(
             cameraParameterBlocks_[0]->parameters());
-    Eigen::VectorXd refIntrinsics(kProjIntrinsicDim + kDistortionDim);
+    Eigen::VectorXd refIntrinsics(kIntrinsicDim);
     cameraGeometryBase_->getIntrinsics(refIntrinsics);
 
     for (int j = 0; j < kProjIntrinsicDim; ++j) {
@@ -506,7 +521,7 @@ public:
     Eigen::Matrix<double, kDistortionDim, 1> refDistortion =
         Eigen::Map<Eigen::Matrix<double, kDistortionDim, 1>>(
             cameraParameterBlocks_[1]->parameters());
-    Eigen::VectorXd refIntrinsics(kProjIntrinsicDim + kDistortionDim);
+    Eigen::VectorXd refIntrinsics(kIntrinsicDim);
     cameraGeometryBase_->getIntrinsics(refIntrinsics);
 
     for (int j = 0; j < kDistortionDim; ++j) {

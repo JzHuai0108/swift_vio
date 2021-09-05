@@ -6,6 +6,7 @@
 #include <okvis/ceres/ParameterBlock.hpp>
 #include <okvis/ceres/PoseParameterBlock.hpp>
 
+#include <swift_vio/ceres/NormalVectorParameterBlock.hpp>
 #include <swift_vio/PointLandmark.hpp>
 
 namespace simul {
@@ -155,9 +156,6 @@ void computeNumericJac(okvis::ceres::ParameterBlock &paramBlock,
   }
 }
 
-/**
- * paramBlock->parameters() is a component of parameters.
- */
 void computeNumericJacPose(okvis::ceres::PoseParameterBlock &paramBlock,
                            const okvis::ceres::ErrorInterface *costFuncPtr,
                            double const *const *parameters,
@@ -166,9 +164,6 @@ void computeNumericJacPose(okvis::ceres::PoseParameterBlock &paramBlock,
                                          Eigen::RowMajor> *jacNumeric,
                            bool minimal);
 
-/**
- * paramBlock->parameters() is a component of parameters.
- */
 void computeNumericJacPoint(
     swift_vio::PointLandmark &paramBlock,
     const ::ceres::LocalParameterization &localParameterization,
@@ -177,5 +172,13 @@ void computeNumericJacPoint(
     Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>
         *jacNumeric,
     bool minimal);
+
+void computeNumericJacUnitVector(
+    okvis::ceres::NormalVectorParameterBlock &paramBlock,
+    const ::ceres::LocalParameterization *localParameterizationPtr,
+    const okvis::ceres::ErrorInterface *costFuncPtr,
+    double const *const *parameters, const Eigen::VectorXd &residuals,
+    Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>
+        *jacNumeric);
 } // namespace simul
 #endif // INCLUDE_SWIFT_VIO_NUMERIC_CERES_RESIDUAL_JACOBIAN_HPP_

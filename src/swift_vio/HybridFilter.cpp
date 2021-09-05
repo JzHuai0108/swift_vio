@@ -19,6 +19,7 @@
 #include <swift_vio/ceres/CameraTimeParamBlock.hpp>
 #include <swift_vio/ceres/ChordalDistance.hpp>
 #include <swift_vio/ceres/EuclideanParamBlock.hpp>
+#include <swift_vio/ceres/NormalVectorParameterBlock.hpp>
 #include <swift_vio/ceres/ReprojectionErrorWithPap.hpp>
 #include <swift_vio/ceres/RSCameraReprojectionError.hpp>
 #include <swift_vio/ceres/RsReprojectionError.hpp>
@@ -477,13 +478,12 @@ bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
   // covariance
   if (statesMap_.size() == 1) {
     uint64_t id = okvis::IdProvider::instance().newId();
-    std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<3>>
-        gDirectionParamBlock(new okvis::ceres::EuclideanParamBlockSized<3>(
-            imuParametersVec_.at(0)->gravityDirection(), id,
-            correctedStateTime));
-   // TODO(jhuai): use NormalVectorElement and localParameterization for the gravity direction.
+    std::shared_ptr<okvis::ceres::NormalVectorParameterBlock>
+        gDirectionParamBlock(new okvis::ceres::NormalVectorParameterBlock(
+            imuParametersVec_.at(0)->gravityDirection(), id));
     mapPtr_->addParameterBlock(gDirectionParamBlock,
                                okvis::ceres::Map::Parameterization::Trivial);
+    gDirectionParamBlock->setLocalParameterizationPtr(&normalVectorParameterization_);
     statesMap_.rbegin()->second.global.at(GlobalStates::GravityDirection).id =
         id;
     statesMap_.rbegin()
@@ -1626,17 +1626,16 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
         targetState.positionVelocityLin;
     okvis::Time stateEpoch = targetState.timestamp;
     okvis::Time imageTime = pointDataPtr->imageTime(observationIndex);
-    double gravity = pointDataPtr->gravityNorm();
+    double gravityNorm = pointDataPtr->gravityNorm();
     switch (distortionType) {
 #define DISTORTION_MODEL_CASE(CameraGeometry)                                  \
   {                                                                            \
     std::shared_ptr<const CameraGeometry> targetCamera =                       \
         std::static_pointer_cast<const CameraGeometry>(baseCameraGeometry);    \
     observationError.reset(                                                    \
-        new okvis::ceres::RsReprojectionError<                                 \
-            CameraGeometry, ProjectionOptFXY_CXY, Extrinsic_p_BC_q_BC>(        \
+        new okvis::ceres::RsReprojectionError<CameraGeometry>(                 \
             targetCamera, obs, obsCov, imuMeasDequePtr, posVelLin, stateEpoch, \
-            imageTime, gravity));                                              \
+            imageTime, gravityNorm));                                          \
   }
 
       DISTORTION_MODEL_NO_NODISTORTION_SWITCH_CASES
@@ -1644,15 +1643,19 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
 #undef DISTORTION_MODEL_CASE
     }
 
+    uint64_t gWId = targetState.global.at(GlobalStates::GravityDirection).id;
+    std::shared_ptr<const okvis::ceres::ParameterBlock> unitgWBlockPtr =
+        mapPtr_->parameterBlockPtr(gWId);
+
     // compute residual with the latest estimate.
     double const *parameters[] = {poseParamBlockPtr->parameters(),
                                   pointLandmark.data(),
                                   T_BCt.parameterPtr(),
                                   intrinsicParams.data(),
-                                  intrinsicParams.data() + projIntrinsicDim,
                                   trParamBlockPtr->parameters(),
                                   tdParamBlockPtr->parameters(),
-                                  sbParamBlockPtr->parameters()};
+                                  sbParamBlockPtr->parameters(),
+                                  unitgWBlockPtr->parameters()};
     bool resEvaluateOk = observationError->EvaluateWithMinimalJacobians(
         parameters, residual->data(), nullptr, nullptr);
 
@@ -1674,29 +1677,27 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
     Eigen::Matrix<double, 2, 7, Eigen::RowMajor> duv_dT_BCt;
     Eigen::Matrix<double, 2, Extrinsic_p_BC_q_BC::kNumParams, Eigen::RowMajor>
         duv_dT_BCt_minimal;
-    Eigen::Matrix<double, 2, ProjectionOptFXY_CXY::kNumParams, Eigen::RowMajor>
-        duv_dProjIntrinsic;
+    Eigen::Matrix<double, 2, -1, Eigen::RowMajor> duv_dIntrinsic(2, intrinsicDim);
     Eigen::Matrix<double, 2, -1, Eigen::RowMajor> duv_ddistortion(
         2, distortionDim);
     Eigen::Matrix<double, 2, 1> duv_dtr;
-    Eigen::Matrix<double, 2, ProjectionOptFXY_CXY::kNumParams, Eigen::RowMajor>
-        duv_dProjIntrinsic_minimal;
-    Eigen::Matrix<double, 2, -1, Eigen::RowMajor> duv_ddistortion_minimal(
-        2, distortionDim);
-    Eigen::Matrix<double, 2, 1> duv_dtr_minimal;
     Eigen::Matrix<double, 2, 1> duv_dtd;
-    Eigen::Matrix<double, 2, 1> duv_dtd_minimal;
     Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_dsb;
-    Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_dsb_minimal;
-    double *jacobians[] = {duv_dT_WBt.data(),      duv_dhpW.data(),
-                           duv_dT_BCt.data(),      duv_dProjIntrinsic.data(),
-                           duv_ddistortion.data(), duv_dtr.data(),
-                           duv_dtd.data(),         duv_dsb.data()};
-    double *jacobiansMinimal[] = {
-        duv_dT_WBt_minimal.data(),      duv_dhpW_minimal.data(),
-        duv_dT_BCt_minimal.data(),      duv_dProjIntrinsic_minimal.data(),
-        duv_ddistortion_minimal.data(), duv_dtr_minimal.data(),
-        duv_dtd_minimal.data(),         duv_dsb_minimal.data()};
+    Eigen::Matrix<double, 2, 3, Eigen::RowMajor> duv_dunitgW;
+    Eigen::Matrix<double, 2, 2, Eigen::RowMajor> duv_dunitgW_minimal;
+
+    double *jacobians[] = {duv_dT_WBt.data(), duv_dhpW.data(),
+                           duv_dT_BCt.data(), duv_dIntrinsic.data(),
+                           duv_dtr.data(),    duv_dtd.data(),
+                           duv_dsb.data(),    duv_dunitgW.data()};
+    double *jacobiansMinimal[] = {duv_dT_WBt_minimal.data(),
+                                  duv_dhpW_minimal.data(),
+                                  duv_dT_BCt_minimal.data(),
+                                  nullptr,
+                                  nullptr,
+                                  nullptr,
+                                  nullptr,
+                                  duv_dunitgW_minimal.data()};
     Eigen::Vector2d residualUnused;
     bool jacEvaluateOk = observationError->EvaluateWithMinimalJacobians(
         parameters, residualUnused.data(), jacobians, jacobiansMinimal);
@@ -1711,10 +1712,11 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
         T_BCt, T_BC0, extrinsicModelId, mainCameraExtrinsicModelId, camIdx,
         kMainCameraIndex, &dT_BCi_dExtrinsics, &involvedCameraIndices);
 
-    Eigen::Matrix<double, 2, -1> duv_dProjIntrinsic_reduced =
-        duv_dProjIntrinsic_minimal;
+    Eigen::Matrix<double, 2, -1> duv_dProjIntrinsic_minimal =
+        duv_dIntrinsic.topLeftCorner<2, 4>();
     ProjectionOptMinimalIntrinsicJacobian(projOptModelId,
-                                          &duv_dProjIntrinsic_reduced);
+                                          &duv_dProjIntrinsic_minimal);
+    duv_ddistortion = duv_dIntrinsic.topRightCorner(2, distortionDim);
 
     // find indices in the covariance matrix for these Jacobian blocks.
     std::vector<std::pair<int, size_t>> startIndexToMinDim;
@@ -1763,25 +1765,25 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
       startIndexToMinDim.emplace_back(
           startIndexOfCameraParamsFast(
               camIdx, okvis::Estimator::CameraSensorStates::Intrinsics),
-          duv_dProjIntrinsic_reduced.cols());
-      duv_dX_list.emplace_back(duv_dProjIntrinsic_reduced);
+          duv_dProjIntrinsic_minimal.cols());
+      duv_dX_list.emplace_back(duv_dProjIntrinsic_minimal);
       startIndexToMinDim.emplace_back(
           startIndexOfCameraParamsFast(
               camIdx, okvis::Estimator::CameraSensorStates::Distortion),
-          duv_ddistortion_minimal.cols());
-      duv_dX_list.emplace_back(duv_ddistortion_minimal);
+          duv_ddistortion.cols());
+      duv_dX_list.emplace_back(duv_ddistortion);
     }
     // camera time offset and readout time
     startIndexToMinDim.emplace_back(
         startIndexOfCameraParamsFast(camIdx,
                                      okvis::Estimator::CameraSensorStates::TR),
-        duv_dtr_minimal.cols());
-    duv_dX_list.emplace_back(duv_dtr_minimal);
+        duv_dtr.cols());
+    duv_dX_list.emplace_back(duv_dtr);
     startIndexToMinDim.emplace_back(
         startIndexOfCameraParamsFast(camIdx,
                                      okvis::Estimator::CameraSensorStates::TD),
-        duv_dtd_minimal.cols());
-    duv_dX_list.emplace_back(duv_dtd_minimal);
+        duv_dtd.cols());
+    duv_dX_list.emplace_back(duv_dtd);
 
     // nav state for the target camera
     int orderInCov = targetState.global.at(GlobalStates::T_WS).startIndexInCov;
@@ -1789,7 +1791,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
     duv_dX_list.emplace_back(duv_dT_WBt_minimal);
 
     startIndexToMinDim.emplace_back(orderInCov + 6, 3);
-    duv_dX_list.emplace_back(duv_dsb_minimal.leftCols<3>());
+    duv_dX_list.emplace_back(duv_dsb.leftCols<3>());
 
     // We discard Jacobians relative to biases and IMU intrinsic parameters
     // as the current filter design does not support them.
@@ -2962,9 +2964,9 @@ void HybridFilter::cloneFilterStates(
   if (imuParametersVec_.at(0)->estimateGravityDirection) {
     uint64_t gWId =
         stateInQuestion.global.at(GlobalStates::GravityDirection).id;
-    std::shared_ptr<const okvis::ceres::EuclideanParamBlockSized<3>>
+    std::shared_ptr<const okvis::ceres::NormalVectorParameterBlock>
         paramBlockPtr = std::static_pointer_cast<
-            const okvis::ceres::EuclideanParamBlockSized<3>>(
+            const okvis::ceres::NormalVectorParameterBlock>(
             mapPtr_->parameterBlockPtr(gWId));
     currentStates->emplace_back(paramBlockPtr, paramBlockPtr->estimate());
   }
@@ -3163,9 +3165,10 @@ void HybridFilter::updateStates(
 
   if (imuParametersVec_.at(0)->estimateGravityDirection) {
     uint64_t gWId = stateInQuestion.global.at(GlobalStates::GravityDirection).id;
-    std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<3>>
+
+    std::shared_ptr<okvis::ceres::NormalVectorParameterBlock>
         paramBlockPtr = std::static_pointer_cast<
-            okvis::ceres::EuclideanParamBlockSized<3>>(
+            okvis::ceres::NormalVectorParameterBlock>(
             mapPtr_->parameterBlockPtr(gWId));
     Eigen::Vector3d newEstimate = NormalVectorElement::boxPlus(
         paramBlockPtr->estimate(), deltaX.segment<2>(15 + imuIntrinsicDim));
@@ -3226,8 +3229,7 @@ void HybridFilter::updateStates(
     }
   }
 
-  // update feature states, correction is  \delta[\alpha, \beta, \rho], stored
-  // states are [\alpha, \beta, 1, \rho]
+  // update feature states.
   int numberLandmarks = 0;
   size_t lkStart = startIndexOfClonedStatesFast() + kClonedStateMinimalDimen * statesMap_.size();
   size_t aStart = lkStart - 3;  // a dummy initialization.
@@ -3235,19 +3237,6 @@ void HybridFilter::updateStates(
        iter != iterEnd; ++iter, ++numberLandmarks) {    
     aStart = lkStart + 3 * numberLandmarks;
     iter->Plus(deltaX.data() + aStart);
-
-//    Eigen::Vector4d homogeneousPoint = iter->estimate();
-//    homogeneousPoint[0] += deltaX[aStart];
-//    homogeneousPoint[1] += deltaX[aStart + 1];
-//    switch (pointLandmarkOptions_.landmarkModelId) {
-//    case swift_vio::InverseDepthParameterization::kModelId:
-//      homogeneousPoint[3] += deltaX[aStart + 2];
-//      break;
-//    default:
-//      homogeneousPoint[2] += deltaX[aStart + 2];
-//      break;
-//    }
-//    iter->setEstimate(homogeneousPoint);
   }
   OKVIS_ASSERT_EQ_DBG(Exception, aStart + 3, (size_t)deltaX.rows(),
                       "deltaX size not equal to what's' expected.");
@@ -3974,7 +3963,7 @@ bool HybridFilter::printStatesAndStdevs(std::ostream& stream) const {
                       ->second.global.at(GlobalStates::GravityDirection)
                       .id;
     Eigen::Vector3d gravity =
-        std::static_pointer_cast<okvis::ceres::EuclideanParamBlockSized<3>>(
+        std::static_pointer_cast<okvis::ceres::NormalVectorParameterBlock>(
             mapPtr_->parameterBlockPtr(id))
             ->estimate();
     gravity *= imuParametersVec_.at(0)->g;
@@ -4299,9 +4288,9 @@ bool HybridFilter::computeErrors(
     uint64_t gWId = statesMap_.rbegin()
                         ->second.global.at(GlobalStates::GravityDirection)
                         .id;
-    std::shared_ptr<const okvis::ceres::EuclideanParamBlockSized<3>>
+    std::shared_ptr<const okvis::ceres::NormalVectorParameterBlock>
         paramBlockPtr = std::static_pointer_cast<
-            const okvis::ceres::EuclideanParamBlockSized<3>>(
+            const okvis::ceres::NormalVectorParameterBlock>(
             mapPtr_->parameterBlockPtr(gWId));
     errors->segment<2>(navStateAndImuParamsMinimalDim()) =
         NormalVectorElement::boxMinus(refImuParams.gravityDirection(),

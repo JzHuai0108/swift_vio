@@ -81,4 +81,40 @@ void computeNumericJacPoint(
     paramBlock.setEstimate(originalEstimate);
   }
 }
+
+void computeNumericJacUnitVector(
+    okvis::ceres::NormalVectorParameterBlock &paramBlock,
+    const ::ceres::LocalParameterization *localParameterizationPtr,
+    const okvis::ceres::ErrorInterface *costFuncPtr,
+    double const *const *parameters, const Eigen::VectorXd &residuals,
+    Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>
+        *jacNumeric) {
+  const double epsilon = 1e-6;
+  Eigen::VectorXd purturbedResiduals = residuals;
+  Eigen::Vector3d originalEstimate = paramBlock.estimate();
+  if (localParameterizationPtr) {
+    for (int jack = 0; jack < localParameterizationPtr->LocalSize(); ++jack) {
+      Eigen::Matrix<double, -1, 1> deltaVec =
+          Eigen::Matrix<double, -1, 1>::Zero(localParameterizationPtr->LocalSize());
+      deltaVec[jack] = epsilon;
+      Eigen::VectorXd perturbedEstimate = originalEstimate;
+      localParameterizationPtr->Plus(originalEstimate.data(), deltaVec.data(), perturbedEstimate.data());
+      paramBlock.setEstimate(perturbedEstimate);
+      costFuncPtr->EvaluateWithMinimalJacobians(
+          parameters, purturbedResiduals.data(), NULL, NULL);
+      jacNumeric->col(jack) = (purturbedResiduals - residuals) / epsilon;
+      paramBlock.setEstimate(originalEstimate);
+    }
+  } else {
+    for (int jack = 0; jack < originalEstimate.size(); ++jack) {
+      Eigen::Matrix<double, -1, 1> deltaVec = Eigen::Matrix<double, -1, 1>::Zero(originalEstimate.size());
+      deltaVec[jack] = epsilon;
+      paramBlock.setEstimate(originalEstimate + deltaVec);
+      costFuncPtr->EvaluateWithMinimalJacobians(
+          parameters, purturbedResiduals.data(), NULL, NULL);
+      jacNumeric->col(jack) = (purturbedResiduals - residuals) / epsilon;
+      paramBlock.setEstimate(originalEstimate);
+    }
+  }
+}
 } // namespace simul

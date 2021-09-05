@@ -25,6 +25,7 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
   std::shared_ptr<okvis::ImuParameters> imuParameters(new okvis::ImuParameters());
   double imuFreq = imuParameters->rate;
   Eigen::Vector3d ginw = imuParameters->gravity();
+  jacTest.setImuParameters(imuParameters);
   okvis::Time startEpoch(1.0);
   okvis::Time endEpoch(3.0);
   std::shared_ptr<simul::CircularSinusoidalTrajectory> cameraMotion(
@@ -39,7 +40,7 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
   double cameraTimeOffset(0.0);
   jacTest.setImageTimes(cameraTimeOffset);
   jacTest.addImuAugmentedParameterBlocks(startEpoch);
-  jacTest.addImuInfo(imuMeasurements, imuParameters);
+  jacTest.addImuData(imuMeasurements);
 
   std::shared_ptr<swift_vio::DistortedPinholeCameraGeometry> cameraGeometry =
       std::static_pointer_cast<swift_vio::DistortedPinholeCameraGeometry>(

@@ -2,9 +2,10 @@
 #include <gtest/gtest.h>
 
 #include <okvis/IdProvider.hpp>
+
+#include <swift_vio/ceres/RSCameraReprojectionError.hpp>
 #include <swift_vio/ceres/ReprojectionErrorWithPap.hpp>
 #include <swift_vio/ceres/RsReprojectionError.hpp>
-#include <swift_vio/ceres/RSCameraReprojectionError.hpp>
 
 namespace swift_vio {
 const double NumericJacobianPAP::h = 1e-5;
@@ -14,7 +15,8 @@ uint64_t CameraObservationJacobianTest::addNavStatesAndExtrinsic(
     okvis::Time startEpoch, double timeGapBetweenStates) {
   okvis::kinematics::Transformation T_disturb;
   T_disturb.setRandom(1, 0.02);
-  const size_t numFrames = 3;  // main host frame, associate host frame, and observing frame (aka. target frame).
+  const size_t numFrames = 3; // main host frame, associate host frame, and
+                              // observing frame (aka. target frame).
   frameIds_.reserve(numFrames);
   stateEpochs_.reserve(numFrames);
   poseBlocks_.reserve(numFrames);
@@ -72,119 +74,123 @@ uint64_t CameraObservationJacobianTest::addNavStatesAndExtrinsic(
   extrinsicBlock_ = extrinsicsParameterBlock;
   problem_->SetParameterBlockConstant(extrinsicsParameterBlock->parameters());
 
- if (coo_.cameraObservationModelId ==
-               okvis::ceres::RSCameraReprojectionErrorBase::kModelId)
-  {
-      std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicsParameterBlockh(
-          new okvis::ceres::PoseParameterBlock(T_BC, nextBlockIndex_++,
-                                               startEpoch));
-      problem_->AddParameterBlock(extrinsicsParameterBlockh->parameters(),
-                                  extrinsicsParameterBlockh->dimension(),
-                                  extrinsicLocalParameterization_.get());
-      extrinsicBlockh_ = extrinsicsParameterBlockh;
-      problem_->SetParameterBlockConstant(extrinsicsParameterBlockh->parameters());
+  if (coo_.cameraObservationModelId ==
+      okvis::ceres::RSCameraReprojectionErrorBase::kModelId) {
+    std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicsParameterBlockh(
+        new okvis::ceres::PoseParameterBlock(T_BC, nextBlockIndex_++,
+                                             startEpoch));
+    problem_->AddParameterBlock(extrinsicsParameterBlockh->parameters(),
+                                extrinsicsParameterBlockh->dimension(),
+                                extrinsicLocalParameterization_.get());
+    extrinsicBlockh_ = extrinsicsParameterBlockh;
+    problem_->SetParameterBlockConstant(
+        extrinsicsParameterBlockh->parameters());
   }
+
+  unitgWBlock_.reset(new okvis::ceres::NormalVectorParameterBlock(
+      imuParameters_->gravityDirection(), nextBlockIndex_++));
+  problem_->AddParameterBlock(unitgWBlock_->parameters(),
+                              unitgWBlock_->dimension(),
+                              normalVectorParameterizationPtr_.get());
+  problem_->SetParameterBlockConstant(unitgWBlock_->parameters());
   return nextBlockIndex_;
 }
-
 
 uint64_t CameraObservationJacobianTest::addCameraParameterBlocks(
     const Eigen::VectorXd &intrinsicParams, okvis::Time startEpoch, double tr,
     double timeOffset) {
-    if (coo_.cameraObservationModelId ==
-               okvis::ceres::RSCameraReprojectionErrorBase::kModelId)
-    {
-        int projOptModelId = swift_vio::ProjectionOptNameToId(coo_.projOptModelName);
-        Eigen::VectorXd projIntrinsics;
-        swift_vio::ProjectionOptGlobalToLocal(projOptModelId, intrinsicParams,
-                                              &projIntrinsics);
+  if (coo_.cameraObservationModelId ==
+      okvis::ceres::RSCameraReprojectionErrorBase::kModelId ||
+      coo_.cameraObservationModelId ==
+            okvis::ceres::RsReprojectionErrorBase::kModelId) {
+    std::shared_ptr<okvis::ceres::EuclideanParamBlock> intrinsicParamBlock(
+        new okvis::ceres::EuclideanParamBlock(
+            intrinsicParams, nextBlockIndex_++, startEpoch,
+            kIntrinsicDim));
 
-        std::shared_ptr<okvis::ceres::EuclideanParamBlock> intrinsicParamBlock(
-            new okvis::ceres::EuclideanParamBlock(intrinsicParams, nextBlockIndex_++,
-                                                  startEpoch, kProjIntrinsicDim+kDistortionDim));
+    std::shared_ptr<okvis::ceres::CameraTimeParamBlock> trParamBlock(
+        new okvis::ceres::CameraTimeParamBlock(tr, nextBlockIndex_++,
+                                               startEpoch));
+    std::shared_ptr<okvis::ceres::CameraTimeParamBlock> tdParamBlock(
+        new okvis::ceres::CameraTimeParamBlock(timeOffset, nextBlockIndex_++,
+                                               startEpoch));
 
-        std::shared_ptr<okvis::ceres::CameraTimeParamBlock> trParamBlock(
-            new okvis::ceres::CameraTimeParamBlock(tr, nextBlockIndex_++,
-                                                   startEpoch));
-        std::shared_ptr<okvis::ceres::CameraTimeParamBlock> tdParamBlock(
-            new okvis::ceres::CameraTimeParamBlock(timeOffset, nextBlockIndex_++,
-                                                   startEpoch));
+    problem_->AddParameterBlock(intrinsicParamBlock->parameters(),
+                                kIntrinsicDim);
+    problem_->SetParameterBlockConstant(intrinsicParamBlock->parameters());
 
+    problem_->AddParameterBlock(trParamBlock->parameters(), 1);
+    problem_->SetParameterBlockConstant(trParamBlock->parameters());
 
-        problem_->AddParameterBlock(intrinsicParamBlock->parameters(),
-                                    kProjIntrinsicDim+kDistortionDim);
-        problem_->SetParameterBlockConstant(intrinsicParamBlock->parameters());
-        
-        problem_->AddParameterBlock(trParamBlock->parameters(), 1);
-        problem_->SetParameterBlockConstant(trParamBlock->parameters());
+    problem_->AddParameterBlock(tdParamBlock->parameters(),
+                                okvis::ceres::CameraTimeParamBlock::Dimension);
+    problem_->SetParameterBlockConstant(tdParamBlock->parameters());
 
-        problem_->AddParameterBlock(tdParamBlock->parameters(),
-                                    okvis::ceres::CameraTimeParamBlock::Dimension);
-        problem_->SetParameterBlockConstant(tdParamBlock->parameters());
+    cameraParameterBlocks_.push_back(intrinsicParamBlock);
+    cameraParameterBlocks_.push_back(trParamBlock);
+    cameraParameterBlocks_.push_back(tdParamBlock);
 
-        cameraParameterBlocks_.push_back(intrinsicParamBlock);
-        cameraParameterBlocks_.push_back(trParamBlock);
-        cameraParameterBlocks_.push_back(tdParamBlock);
+    // initialization Tg,Ts,Ta, which are not used for the time being.
+    Eigen::Matrix<double, 9, 1> eye;
+    eye << 1, 0, 0, 0, 1, 0, 0, 0, 1;
+    Eigen::Matrix<double, 9, 1> zeros = Eigen::Matrix<double, 9, 1>::Zero();
 
-        //initialization Tg,Ts,Ta:They are not used for the time being, 
-        //and the initialization method is not professional
-        std::shared_ptr<okvis::ceres::EuclideanParamBlock> TgParameterBlocks(
-            new okvis::ceres::EuclideanParamBlock(intrinsicParams, nextBlockIndex_++,
-                                                  startEpoch, kProjIntrinsicDim + kDistortionDim));
-        std::shared_ptr<okvis::ceres::EuclideanParamBlock> TsParameterBlocks(
-            new okvis::ceres::EuclideanParamBlock(intrinsicParams, nextBlockIndex_++,
-                                                  startEpoch, kProjIntrinsicDim + kDistortionDim));
-        std::shared_ptr<okvis::ceres::EuclideanParamBlock> TaParameterBlocks(
-            new okvis::ceres::EuclideanParamBlock(intrinsicParams, nextBlockIndex_++,
-                                                  startEpoch, kProjIntrinsicDim + kDistortionDim));
-        TgParameterBlocks_ = TgParameterBlocks;
-        TsParameterBlocks_ = TsParameterBlocks;
-        TaParameterBlocks_ = TaParameterBlocks;
+    std::shared_ptr<okvis::ceres::EuclideanParamBlock> TgParameterBlocks(
+        new okvis::ceres::EuclideanParamBlock(
+            eye, nextBlockIndex_++, startEpoch, 9));
+    std::shared_ptr<okvis::ceres::EuclideanParamBlock> TsParameterBlocks(
+        new okvis::ceres::EuclideanParamBlock(
+            zeros, nextBlockIndex_++, startEpoch, 9));
+    std::shared_ptr<okvis::ceres::EuclideanParamBlock> TaParameterBlocks(
+        new okvis::ceres::EuclideanParamBlock(
+            eye, nextBlockIndex_++, startEpoch, 9));
+    TgParameterBlocks_ = TgParameterBlocks;
+    TsParameterBlocks_ = TsParameterBlocks;
+    TaParameterBlocks_ = TaParameterBlocks;
 
-        return nextBlockIndex_;
-    }
-    else
-    {
-        int projOptModelId = swift_vio::ProjectionOptNameToId(coo_.projOptModelName);
-        Eigen::VectorXd projIntrinsics;
-        swift_vio::ProjectionOptGlobalToLocal(projOptModelId, intrinsicParams,
-                                              &projIntrinsics);
+    return nextBlockIndex_;
+  } else {
+    int projOptModelId =
+        swift_vio::ProjectionOptNameToId(coo_.projOptModelName);
+    Eigen::VectorXd projIntrinsics;
+    swift_vio::ProjectionOptGlobalToLocal(projOptModelId, intrinsicParams,
+                                          &projIntrinsics);
 
-        Eigen::VectorXd distortion = intrinsicParams.tail(kDistortionDim);
-        std::shared_ptr<okvis::ceres::EuclideanParamBlock> projectionParamBlock(
-            new okvis::ceres::EuclideanParamBlock(projIntrinsics, nextBlockIndex_++,
-                                                  startEpoch, kProjIntrinsicDim));
-        std::shared_ptr<okvis::ceres::EuclideanParamBlock> distortionParamBlock(
-            new okvis::ceres::EuclideanParamBlock(distortion, nextBlockIndex_++,
-                                                  startEpoch, kDistortionDim));
+    Eigen::VectorXd distortion = intrinsicParams.tail(kDistortionDim);
+    std::shared_ptr<okvis::ceres::EuclideanParamBlock> projectionParamBlock(
+        new okvis::ceres::EuclideanParamBlock(projIntrinsics, nextBlockIndex_++,
+                                              startEpoch, kProjIntrinsicDim));
+    std::shared_ptr<okvis::ceres::EuclideanParamBlock> distortionParamBlock(
+        new okvis::ceres::EuclideanParamBlock(distortion, nextBlockIndex_++,
+                                              startEpoch, kDistortionDim));
 
-        std::shared_ptr<okvis::ceres::CameraTimeParamBlock> trParamBlock(
-            new okvis::ceres::CameraTimeParamBlock(tr, nextBlockIndex_++,
-                                                   startEpoch));
-        std::shared_ptr<okvis::ceres::CameraTimeParamBlock> tdParamBlock(
-            new okvis::ceres::CameraTimeParamBlock(timeOffset, nextBlockIndex_++,
-                                                   startEpoch));
+    std::shared_ptr<okvis::ceres::CameraTimeParamBlock> trParamBlock(
+        new okvis::ceres::CameraTimeParamBlock(tr, nextBlockIndex_++,
+                                               startEpoch));
+    std::shared_ptr<okvis::ceres::CameraTimeParamBlock> tdParamBlock(
+        new okvis::ceres::CameraTimeParamBlock(timeOffset, nextBlockIndex_++,
+                                               startEpoch));
 
-        problem_->AddParameterBlock(projectionParamBlock->parameters(),
-                                    kProjIntrinsicDim);
-        problem_->SetParameterBlockConstant(projectionParamBlock->parameters());
-        problem_->AddParameterBlock(distortionParamBlock->parameters(),
-                                    kDistortionDim);
-        problem_->SetParameterBlockConstant(distortionParamBlock->parameters());
-        problem_->AddParameterBlock(trParamBlock->parameters(), 1);
-        problem_->SetParameterBlockConstant(trParamBlock->parameters());
+    problem_->AddParameterBlock(projectionParamBlock->parameters(),
+                                kProjIntrinsicDim);
+    problem_->SetParameterBlockConstant(projectionParamBlock->parameters());
+    problem_->AddParameterBlock(distortionParamBlock->parameters(),
+                                kDistortionDim);
+    problem_->SetParameterBlockConstant(distortionParamBlock->parameters());
+    problem_->AddParameterBlock(trParamBlock->parameters(), 1);
+    problem_->SetParameterBlockConstant(trParamBlock->parameters());
 
-        problem_->AddParameterBlock(tdParamBlock->parameters(),
-                                    okvis::ceres::CameraTimeParamBlock::Dimension);
-        problem_->SetParameterBlockConstant(tdParamBlock->parameters());
+    problem_->AddParameterBlock(tdParamBlock->parameters(),
+                                okvis::ceres::CameraTimeParamBlock::Dimension);
+    problem_->SetParameterBlockConstant(tdParamBlock->parameters());
 
-        cameraParameterBlocks_.push_back(projectionParamBlock);
-        cameraParameterBlocks_.push_back(distortionParamBlock);
-        cameraParameterBlocks_.push_back(trParamBlock);
-        cameraParameterBlocks_.push_back(tdParamBlock);
+    cameraParameterBlocks_.push_back(projectionParamBlock);
+    cameraParameterBlocks_.push_back(distortionParamBlock);
+    cameraParameterBlocks_.push_back(trParamBlock);
+    cameraParameterBlocks_.push_back(tdParamBlock);
 
-        return nextBlockIndex_;
-    }
+    return nextBlockIndex_;
+  }
 }
 
 void CameraObservationJacobianTest::createLandmarksAndObservations(
@@ -198,8 +204,10 @@ void CameraObservationJacobianTest::createLandmarksAndObservations(
 
   Eigen::AlignedVector<okvis::kinematics::Transformation> true_T_WB_list =
       truePoses();
-  okvis::kinematics::Transformation T_WBm = true_T_WB_list[0];  // main host frame.
-  okvis::kinematics::Transformation T_BC = extrinsicBlock_->estimate();  // camera extrinsics.
+  okvis::kinematics::Transformation T_WBm =
+      true_T_WB_list[0]; // main host frame.
+  okvis::kinematics::Transformation T_BC =
+      extrinsicBlock_->estimate(); // camera extrinsics.
 
   for (int i = 1; i < numberTrials; ++i) {
     Eigen::Vector4d hpCm = cameraGeometry->createRandomVisibleHomogeneousPoint(
@@ -209,7 +217,8 @@ void CameraObservationJacobianTest::createLandmarksAndObservations(
     observationsxy1.reserve(3);
     Eigen::AlignedVector<Eigen::Vector2d> imageObservations;
     imageObservations.reserve(3);
-    std::vector<size_t> anchorObsIndices{0, 1};  // main host frame and associate host frame.
+    std::vector<size_t> anchorObsIndices{
+        0, 1}; // main host frame and associate host frame.
 
     bool projectOk = true;
     for (int j = 0; j < 3; ++j) {
@@ -282,10 +291,7 @@ void CameraObservationJacobianTest::addLandmark(
   visibleLandmarks_.push_back(pl);
 }
 
-void CameraObservationJacobianTest::addImuInfo(
-    const okvis::ImuMeasurementDeque &entireImuList,
-    std::shared_ptr<const okvis::ImuParameters> imuParameters) {
-  imuParameters_ = imuParameters;
+void CameraObservationJacobianTest::addImuData(const okvis::ImuMeasurementDeque &entireImuList) {
   positionAndVelocityLin_.reserve(3);
   imuWindowList_.reserve(3);
   for (int j = 0; j < 3; ++j) {
@@ -323,14 +329,16 @@ uint64_t CameraObservationJacobianTest::addImuAugmentedParameterBlocks(
   problem_->SetParameterBlockConstant(tsBlockPtr->parameters());
 
   std::shared_ptr<okvis::ceres::ParameterBlock> taBlockPtr;
-  if (coo_.cameraObservationModelId == okvis::ceres::RSCameraReprojectionErrorBase::kModelId) {
+  if (coo_.cameraObservationModelId ==
+      okvis::ceres::RSCameraReprojectionErrorBase::kModelId) {
     Eigen::Matrix<double, 6, 1> scaleAndMisalignment;
     scaleAndMisalignment << 1, 1, 1, 0, 0, 0;
     taBlockPtr.reset(new okvis::ceres::EuclideanParamBlockSized<6>(
-                       scaleAndMisalignment, nextBlockIndex_++, stateEpoch));
+        scaleAndMisalignment, nextBlockIndex_++, stateEpoch));
     problem_->AddParameterBlock(taBlockPtr->parameters(), 6);
   } else {
-    taBlockPtr.reset(new okvis::ceres::ShapeMatrixParamBlock(eye, nextBlockIndex_++, stateEpoch));
+    taBlockPtr.reset(new okvis::ceres::ShapeMatrixParamBlock(
+        eye, nextBlockIndex_++, stateEpoch));
     problem_->AddParameterBlock(taBlockPtr->parameters(), 9);
   }
   problem_->SetParameterBlockConstant(taBlockPtr->parameters());
@@ -363,9 +371,11 @@ void CameraObservationJacobianTest::propagatePoseAndVelocityForMapPoint(
 
 void CameraObservationJacobianTest::addResidual(
     std::shared_ptr<::ceres::CostFunction> costFunctionPtr,
-    int observationIndex,  int landmarkIndex, int hostIndex) {
-  if (coo_.cameraObservationModelId == okvis::ceres::ChordalDistanceBase::kModelId ||
-      coo_.cameraObservationModelId == okvis::ceres::ReprojectionErrorWithPapBase::kModelId) {
+    int observationIndex, int landmarkIndex, int hostIndex) {
+  if (coo_.cameraObservationModelId ==
+          okvis::ceres::ChordalDistanceBase::kModelId ||
+      coo_.cameraObservationModelId ==
+          okvis::ceres::ReprojectionErrorWithPapBase::kModelId) {
     switch (observationIndex) {
     case 0: // main
       problem_->AddResidualBlock(
@@ -428,35 +438,39 @@ void CameraObservationJacobianTest::addResidual(
   } else if (coo_.cameraObservationModelId ==
              okvis::ceres::RsReprojectionErrorBase::kModelId) {
     problem_->AddResidualBlock(
-        costFunctionPtr.get(), NULL, poseBlocks_[observationIndex]->parameters(),
-        visibleLandmarks_[landmarkIndex]->data(), extrinsicBlock_->parameters(), 
+        costFunctionPtr.get(), NULL,
+        poseBlocks_[observationIndex]->parameters(),
+        visibleLandmarks_[landmarkIndex]->data(), extrinsicBlock_->parameters(),
         cameraParameterBlocks_[0]->parameters(),
         cameraParameterBlocks_[1]->parameters(),
         cameraParameterBlocks_[2]->parameters(),
-        cameraParameterBlocks_[3]->parameters(),
-        speedAndBiasBlocks_[observationIndex]->parameters());
+        speedAndBiasBlocks_[observationIndex]->parameters(),
+        unitgWBlock_->parameters());
   } else if (coo_.cameraObservationModelId ==
              okvis::ceres::RSCameraReprojectionErrorBase::kModelId) {
-    if (observationIndex>hostIndex)
-    {
-        problem_->AddResidualBlock(
-            costFunctionPtr.get(), NULL,
-            poseBlocks_[observationIndex]->parameters(),
-            visibleLandmarks_[landmarkIndex]->data(),
-            poseBlocks_[hostIndex]->parameters(),
-            extrinsicBlock_->parameters(),
-            extrinsicBlockh_->parameters(),
-            cameraParameterBlocks_[0]->parameters(),
-            cameraParameterBlocks_[1]->parameters(),
-            cameraParameterBlocks_[2]->parameters(), 
-            speedAndBiasBlocks_[observationIndex]->parameters(),
-            TgParameterBlocks_->parameters(),
-            TsParameterBlocks_->parameters(),
-            TaParameterBlocks_->parameters() 
-            );
+    if (observationIndex > hostIndex) {
+      problem_->AddResidualBlock(
+          costFunctionPtr.get(), NULL,
+          poseBlocks_[observationIndex]->parameters(),
+          visibleLandmarks_[landmarkIndex]->data(),
+          poseBlocks_[hostIndex]->parameters(), extrinsicBlock_->parameters(),
+          extrinsicBlockh_->parameters(),
+          cameraParameterBlocks_[0]->parameters(),
+          cameraParameterBlocks_[1]->parameters(),
+          cameraParameterBlocks_[2]->parameters(),
+          speedAndBiasBlocks_[observationIndex]->parameters(),
+          TgParameterBlocks_->parameters(), TsParameterBlocks_->parameters(),
+          TaParameterBlocks_->parameters());
     }
   }
-  costFunctions_.push_back(costFunctionPtr);  // remember in order to avert premature cost function destruction.
+  costFunctions_.push_back(
+      costFunctionPtr); // remember in order to avert premature cost function
+                        // destruction.
+}
+
+void CameraObservationJacobianTest::setImuParameters(
+    std::shared_ptr<const okvis::ImuParameters> imuParameters) {
+  imuParameters_ = imuParameters;
 }
 
 void CameraObservationJacobianTest::verifyJacobians(
@@ -465,8 +479,10 @@ void CameraObservationJacobianTest::verifyJacobians(
     std::shared_ptr<swift_vio::PointSharedData> pointDataPtr,
     std::shared_ptr<DistortedPinholeCameraGeometry> cameraGeometry,
     const Eigen::Vector2d &imagePoint, int hostIndex) const {
-  if (coo_.cameraObservationModelId == okvis::ceres::ChordalDistanceBase::kModelId ||
-      coo_.cameraObservationModelId == okvis::ceres::ReprojectionErrorWithPapBase::kModelId) {
+  if (coo_.cameraObservationModelId ==
+          okvis::ceres::ChordalDistanceBase::kModelId ||
+      coo_.cameraObservationModelId ==
+          okvis::ceres::ReprojectionErrorWithPapBase::kModelId) {
     verifyJacobiansPAP(costFunctionPtr, observationIndex, landmarkIndex,
                        pointDataPtr, cameraGeometry, imagePoint);
   } else if (coo_.cameraObservationModelId ==
@@ -475,10 +491,10 @@ void CameraObservationJacobianTest::verifyJacobians(
                        pointDataPtr, cameraGeometry, imagePoint);
   } else if (coo_.cameraObservationModelId ==
              okvis::ceres::RSCameraReprojectionErrorBase::kModelId) {
-      if (observationIndex>hostIndex){
-          verifyJacobiansAIDP(costFunctionPtr, observationIndex, landmarkIndex,
-                              pointDataPtr, cameraGeometry, imagePoint, hostIndex);
-      }
+    if (observationIndex > hostIndex) {
+      verifyJacobiansAIDP(costFunctionPtr, observationIndex, landmarkIndex,
+                          pointDataPtr, cameraGeometry, imagePoint, hostIndex);
+    }
   }
 }
 
@@ -629,10 +645,10 @@ void CameraObservationJacobianTest::verifyJacobiansPAP(
 
   // compute numeric Jacobians
   NumericJacobianPAP nj(costFunctionPtr, poseBlocks_,
-                     visibleLandmarks_[landmarkIndex], extrinsicBlock_,
-                     cameraParameterBlocks_, speedAndBiasBlocks_,
-                     positionAndVelocityLin_, pointDataPtr, cameraGeometry,
-                     imagePoint, observationIndex, krd);
+                        visibleLandmarks_[landmarkIndex], extrinsicBlock_,
+                        cameraParameterBlocks_, speedAndBiasBlocks_,
+                        positionAndVelocityLin_, pointDataPtr, cameraGeometry,
+                        imagePoint, observationIndex, krd);
 
   // main and associate frame
   for (int j = 1; j < 3; ++j) {
@@ -713,7 +729,7 @@ void CameraObservationJacobianTest::verifyJacobiansHPP(
     int observationIndex, int landmarkIndex,
     std::shared_ptr<swift_vio::PointSharedData> /*pointDataPtr*/,
     std::shared_ptr<DistortedPinholeCameraGeometry> /*cameraGeometry*/,
-    const Eigen::Vector2d &/*imagePoint*/) const {
+    const Eigen::Vector2d & /*imagePoint*/) const {
   // compare Jacobians obtained by analytic diff and auto diff.
   double const *const parameters[] = {
       poseBlocks_[observationIndex]->parameters(),
@@ -722,8 +738,8 @@ void CameraObservationJacobianTest::verifyJacobiansHPP(
       cameraParameterBlocks_[0]->parameters(),
       cameraParameterBlocks_[1]->parameters(),
       cameraParameterBlocks_[2]->parameters(),
-      cameraParameterBlocks_[3]->parameters(),
-      speedAndBiasBlocks_[observationIndex]->parameters()};
+      speedAndBiasBlocks_[observationIndex]->parameters(),
+      unitgWBlock_->parameters()};
   Eigen::Vector2d residuals;
   Eigen::Vector2d residuals_auto;
 
@@ -734,35 +750,28 @@ void CameraObservationJacobianTest::verifyJacobiansHPP(
   Eigen::Matrix<double, 2, 7, Eigen::RowMajor> duv_deltaTSC_auto;
   Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_deltaTSC_minimal_auto;
 
-  Eigen::Matrix<double, 2, Eigen::Dynamic, Eigen::RowMajor>
-      duv_proj_intrinsic_auto(2, kProjIntrinsicDim);
-  Eigen::Matrix<double, 2, Eigen::Dynamic, Eigen::RowMajor> duv_distortion_auto(
-      2, kDistortionDim);
-  Eigen::Matrix<double, 2, Eigen::Dynamic, Eigen::RowMajor> duv_tr_auto(2, 1);
-  Eigen::Matrix<double, 2, Eigen::Dynamic, Eigen::RowMajor>
-      duv_proj_intrinsic_minimal_auto(2, kProjIntrinsicDim);
-  Eigen::Matrix<double, 2, Eigen::Dynamic, Eigen::RowMajor>
-      duv_distortion_minimal_auto(2, kDistortionDim);
-  Eigen::Matrix<double, 2, Eigen::Dynamic, Eigen::RowMajor> duv_tr_minimal_auto(
-      2, 1);
+  Eigen::Matrix<double, 2, kIntrinsicDim, Eigen::RowMajor> duv_dintrinsic_auto;
+  Eigen::Matrix<double, 2, 1> duv_tr_auto;
+  Eigen::Matrix<double, 2, kIntrinsicDim, Eigen::RowMajor>
+      duv_dintrinsic_minimal_auto;
+  Eigen::Matrix<double, 2, 1> duv_tr_minimal_auto;
 
   Eigen::Matrix<double, 2, 1> duv_td_auto;
   Eigen::Matrix<double, 2, 1> duv_td_minimal_auto;
   Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_sb_auto;
   Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_sb_minimal_auto;
-  double *jacobiansAD[] = {
-      duv_deltaTWS_auto.data(),   duv_deltahpW_auto.data(),
-      duv_deltaTSC_auto.data(),   duv_proj_intrinsic_auto.data(),
-      duv_distortion_auto.data(), duv_tr_auto.data(),
-      duv_td_auto.data(),         duv_sb_auto.data()};
-  double *jacobiansMinimalAD[] = {duv_deltaTWS_minimal_auto.data(),
-                                  duv_deltahpW_minimal_auto.data(),
-                                  duv_deltaTSC_minimal_auto.data(),
-                                  duv_proj_intrinsic_minimal_auto.data(),
-                                  duv_distortion_minimal_auto.data(),
-                                  duv_tr_minimal_auto.data(),
-                                  duv_td_minimal_auto.data(),
-                                  duv_sb_minimal_auto.data()};
+  Eigen::Matrix<double, 2, 3, Eigen::RowMajor> duv_dunitgW_auto;
+  Eigen::Matrix<double, 2, 2, Eigen::RowMajor> duv_dunitgW_minimal_auto;
+
+  double *jacobiansAD[] = {duv_deltaTWS_auto.data(), duv_deltahpW_auto.data(),
+                           duv_deltaTSC_auto.data(), duv_dintrinsic_auto.data(),
+                           duv_tr_auto.data(),       duv_td_auto.data(),
+                           duv_sb_auto.data(),       duv_dunitgW_auto.data()};
+  double *jacobiansMinimalAD[] = {
+      duv_deltaTWS_minimal_auto.data(), duv_deltahpW_minimal_auto.data(),
+      duv_deltaTSC_minimal_auto.data(), duv_dintrinsic_minimal_auto.data(),
+      duv_tr_minimal_auto.data(),       duv_td_minimal_auto.data(),
+      duv_sb_minimal_auto.data(),       duv_dunitgW_minimal_auto.data()};
 
   Eigen::Matrix<double, 2, 7, Eigen::RowMajor> duv_deltaTWS;
   Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_deltaTWS_minimal;
@@ -771,38 +780,34 @@ void CameraObservationJacobianTest::verifyJacobiansHPP(
   Eigen::Matrix<double, 2, 7, Eigen::RowMajor> duv_deltaTSC;
   Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_deltaTSC_minimal;
 
-  Eigen::Matrix<double, 2, kProjIntrinsicDim, Eigen::RowMajor>
-      duv_proj_intrinsic;
-  Eigen::Matrix<double, 2, kDistortionDim, Eigen::RowMajor> duv_distortion;
+  Eigen::Matrix<double, 2, kIntrinsicDim, Eigen::RowMajor> duv_dintrinsic;
   Eigen::Matrix<double, 2, 1> duv_tr;
 
-  Eigen::Matrix<double, 2, kProjIntrinsicDim, Eigen::RowMajor>
-      duv_proj_intrinsic_minimal;
-  Eigen::Matrix<double, 2, kDistortionDim, Eigen::RowMajor>
-      duv_distortion_minimal;
+  Eigen::Matrix<double, 2, kIntrinsicDim, Eigen::RowMajor> duv_dintrinsic_minimal;
   Eigen::Matrix<double, 2, 1> duv_tr_minimal;
 
   Eigen::Matrix<double, 2, 1> duv_td;
   Eigen::Matrix<double, 2, 1> duv_td_minimal;
   Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_sb;
   Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_sb_minimal;
+  Eigen::Matrix<double, 2, 3, Eigen::RowMajor> duv_dunitgW;
+  Eigen::Matrix<double, 2, 2, Eigen::RowMajor> duv_dunitgW_minimal;
 
-  double *jacobians[] = {duv_deltaTWS.data(),   duv_deltahpW.data(),
-                         duv_deltaTSC.data(),   duv_proj_intrinsic.data(),
-                         duv_distortion.data(), duv_tr.data(),
-                         duv_td.data(),         duv_sb.data()};
+  double *jacobians[] = {duv_deltaTWS.data(), duv_deltahpW.data(),
+                         duv_deltaTSC.data(), duv_dintrinsic.data(),
+                         duv_tr.data(),       duv_td.data(),
+                         duv_sb.data(),       duv_dunitgW.data()};
   double *jacobiansMinimal[] = {
-      duv_deltaTWS_minimal.data(),   duv_deltahpW_minimal.data(),
-      duv_deltaTSC_minimal.data(),   duv_proj_intrinsic_minimal.data(),
-      duv_distortion_minimal.data(), duv_tr_minimal.data(),
-      duv_td_minimal.data(),         duv_sb_minimal.data()};
+      duv_deltaTWS_minimal.data(), duv_deltahpW_minimal.data(),
+      duv_deltaTSC_minimal.data(), duv_dintrinsic_minimal.data(),
+      duv_tr_minimal.data(),       duv_td_minimal.data(),
+      duv_sb_minimal.data(),       duv_dunitgW_minimal.data()};
 
-  std::shared_ptr<const okvis::ceres::RsReprojectionError<
-      DistortedPinholeCameraGeometry, swift_vio::ProjectionOptFXY_CXY,
-      swift_vio::Extrinsic_p_BC_q_BC>> costFuncPtr =
-      std::static_pointer_cast<const okvis::ceres::RsReprojectionError<
-          DistortedPinholeCameraGeometry, swift_vio::ProjectionOptFXY_CXY,
-          swift_vio::Extrinsic_p_BC_q_BC>>(errorPtr);  
+  std::shared_ptr<
+      const okvis::ceres::RsReprojectionError<DistortedPinholeCameraGeometry>>
+      costFuncPtr =
+          std::static_pointer_cast<const okvis::ceres::RsReprojectionError<
+              DistortedPinholeCameraGeometry>>(errorPtr);
 
   costFuncPtr->EvaluateWithMinimalJacobians(parameters, residuals.data(),
                                             jacobians, jacobiansMinimal);
@@ -817,8 +822,7 @@ void CameraObservationJacobianTest::verifyJacobiansHPP(
   }
   double tol = 1e-8;
   // analytic full vs minimal
-  ARE_MATRICES_CLOSE(duv_proj_intrinsic, duv_proj_intrinsic_minimal, tol);
-  ARE_MATRICES_CLOSE(duv_distortion, duv_distortion_minimal, tol);
+  ARE_MATRICES_CLOSE(duv_dintrinsic, duv_dintrinsic_minimal, tol);
   ARE_MATRICES_CLOSE(duv_tr, duv_tr_minimal, tol);
   ARE_MATRICES_CLOSE(duv_td, duv_td_minimal, tol);
   ARE_MATRICES_CLOSE(duv_sb, duv_sb_minimal, tol);
@@ -829,8 +833,7 @@ void CameraObservationJacobianTest::verifyJacobiansHPP(
   ARE_MATRICES_CLOSE(duv_deltaTWS_auto, duv_deltaTWS, tol);
   ARE_MATRICES_CLOSE(duv_deltahpW_auto, duv_deltahpW, tol);
   ARE_MATRICES_CLOSE(duv_deltaTSC_auto, duv_deltaTSC, tol);
-  ARE_MATRICES_CLOSE(duv_proj_intrinsic_auto, duv_proj_intrinsic, 4e-3);
-  ARE_MATRICES_CLOSE(duv_distortion_auto, duv_distortion, 4e-3);
+  ARE_MATRICES_CLOSE(duv_dintrinsic_auto, duv_dintrinsic, 4e-3);
 
   if (coo_.rollingShutter) {
     ARE_MATRICES_CLOSE(duv_tr_auto, duv_tr, 1e-1);
@@ -857,14 +860,15 @@ void CameraObservationJacobianTest::verifyJacobiansHPP(
   ARE_MATRICES_CLOSE(duv_deltahpW_minimal_auto, duv_deltahpW_minimal, tol);
   ARE_MATRICES_CLOSE(duv_deltaTSC_minimal_auto, duv_deltaTSC_minimal, tol);
 
-  ARE_MATRICES_CLOSE(duv_proj_intrinsic_minimal_auto,
-                     duv_proj_intrinsic_minimal, 4e-3);
-  ARE_MATRICES_CLOSE(duv_distortion_minimal_auto, duv_distortion_minimal, 4e-3);
+  ARE_MATRICES_CLOSE(duv_dintrinsic_minimal_auto, duv_dintrinsic_minimal, 4e-3);
   if (coo_.rollingShutter) {
     ARE_MATRICES_CLOSE(duv_tr_minimal_auto, duv_tr_minimal, 1e-1);
     ARE_MATRICES_CLOSE(duv_td_minimal_auto, duv_td_minimal, 1e-1);
   }
   ARE_MATRICES_CLOSE(duv_sb_minimal_auto, duv_sb_minimal_auto, tol);
+
+  ARE_MATRICES_CLOSE(duv_dunitgW_minimal_auto, duv_dunitgW_minimal, tol);
+  ARE_MATRICES_CLOSE(duv_dunitgW_auto, duv_dunitgW, tol);
 
   // compute the numeric diff and check
   Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>
@@ -880,47 +884,55 @@ void CameraObservationJacobianTest::verifyJacobiansHPP(
   Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>
       duv_deltaTSC_minimal_numeric(2, 6);
 
-  Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>
-      duv_proj_intrinsic_numeric(2, kProjIntrinsicDim);
-  Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>
-      duv_distortion_numeric(2, kDistortionDim);
+  Eigen::Matrix<double, 2, kIntrinsicDim, Eigen::RowMajor>
+      duv_dintrinsic_numeric;
   Eigen::Matrix<double, 2, 1> duv_tr_numeric;
 
   Eigen::Matrix<double, 2, 1> duv_td_numeric;
   Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>
       duv_sb_numeric(2, 9);
 
-  simul::computeNumericJacPose(*poseBlocks_[observationIndex], errorPtr.get(), parameters,
-                               residuals, &duv_deltaTWS_minimal_numeric, true);
-  simul::computeNumericJacPose(*poseBlocks_[observationIndex], errorPtr.get(), parameters,
-                               residuals, &duv_deltaTWS_numeric, false);
-  simul::computeNumericJacPoint(*visibleLandmarks_[landmarkIndex], *landmarkParameterizationPtr_,
-                                errorPtr.get(), parameters, residuals,
-                                &duv_deltahpW_minimal_numeric, true);
-  simul::computeNumericJacPoint(*visibleLandmarks_[landmarkIndex], *landmarkParameterizationPtr_,
-                                errorPtr.get(), parameters, residuals,
-                                &duv_deltahpW_numeric, false);
-
-  simul::computeNumericJacPose(*extrinsicBlock_, errorPtr.get(),
+  simul::computeNumericJacPose(*poseBlocks_[observationIndex], errorPtr.get(),
                                parameters, residuals,
-                               &duv_deltaTSC_minimal_numeric, true);
-  simul::computeNumericJacPose(*extrinsicBlock_, errorPtr.get(),
-                               parameters, residuals, &duv_deltaTSC_numeric,
+                               &duv_deltaTWS_minimal_numeric, true);
+  simul::computeNumericJacPose(*poseBlocks_[observationIndex], errorPtr.get(),
+                               parameters, residuals, &duv_deltaTWS_numeric,
                                false);
-  simul::computeNumericJac(*cameraParameterBlocks_[0], errorPtr.get(), parameters,
-                           residuals, &duv_proj_intrinsic_numeric);
+  simul::computeNumericJacPoint(*visibleLandmarks_[landmarkIndex],
+                                *landmarkParameterizationPtr_, errorPtr.get(),
+                                parameters, residuals,
+                                &duv_deltahpW_minimal_numeric, true);
+  simul::computeNumericJacPoint(
+      *visibleLandmarks_[landmarkIndex], *landmarkParameterizationPtr_,
+      errorPtr.get(), parameters, residuals, &duv_deltahpW_numeric, false);
 
-  simul::computeNumericJac(*cameraParameterBlocks_[1], errorPtr.get(), parameters,
-                           residuals, &duv_distortion_numeric);
+  simul::computeNumericJacPose(*extrinsicBlock_, errorPtr.get(), parameters,
+                               residuals, &duv_deltaTSC_minimal_numeric, true);
+  simul::computeNumericJacPose(*extrinsicBlock_, errorPtr.get(), parameters,
+                               residuals, &duv_deltaTSC_numeric, false);
+  simul::computeNumericJac(*cameraParameterBlocks_[0], errorPtr.get(),
+                           parameters, residuals, &duv_dintrinsic_numeric);
 
   simul::computeNumericJac<Eigen::Matrix<double, 2, 1>>(
-      *cameraParameterBlocks_[2], errorPtr.get(), parameters, residuals, &duv_tr_numeric);
+      *cameraParameterBlocks_[1], errorPtr.get(), parameters, residuals,
+      &duv_tr_numeric);
 
   simul::computeNumericJac<Eigen::Matrix<double, 2, 1>>(
-      *cameraParameterBlocks_[3], errorPtr.get(), parameters, residuals, &duv_td_numeric);
+      *cameraParameterBlocks_[2], errorPtr.get(), parameters, residuals,
+      &duv_td_numeric);
 
-  simul::computeNumericJac(*speedAndBiasBlocks_[observationIndex], errorPtr.get(), parameters, residuals,
+  simul::computeNumericJac(*speedAndBiasBlocks_[observationIndex],
+                           errorPtr.get(), parameters, residuals,
                            &duv_sb_numeric);
+
+  Eigen::Matrix<double, -1, -1, Eigen::RowMajor> duv_dunitgW_numeric(2, 3);
+  Eigen::Matrix<double, -1, -1, Eigen::RowMajor> duv_dunitgW_minimal_numeric(2, 2);
+  simul::computeNumericJacUnitVector(
+      *unitgWBlock_, normalVectorParameterizationPtr_.get(), errorPtr.get(), parameters,
+      residuals, &duv_dunitgW_minimal_numeric);
+  simul::computeNumericJacUnitVector(*unitgWBlock_, nullptr, errorPtr.get(),
+                                     parameters, residuals,
+                                     &duv_dunitgW_numeric);
 
   ARE_MATRICES_CLOSE(duv_deltaTWS_numeric, duv_deltaTWS, tol);
   ARE_MATRICES_CLOSE(duv_deltaTWS_minimal_numeric, duv_deltaTWS_minimal, 5e-3);
@@ -929,8 +941,7 @@ void CameraObservationJacobianTest::verifyJacobiansHPP(
   ARE_MATRICES_CLOSE(duv_deltaTSC_numeric, duv_deltaTSC, tol);
   ARE_MATRICES_CLOSE(duv_deltaTSC_minimal_numeric, duv_deltaTSC_minimal, 5e-3);
 
-  ARE_MATRICES_CLOSE(duv_proj_intrinsic_numeric, duv_proj_intrinsic, 4e-3);
-  ARE_MATRICES_CLOSE(duv_distortion_numeric, duv_distortion, 4e-3);
+  ARE_MATRICES_CLOSE(duv_dintrinsic_numeric, duv_dintrinsic, 4e-3);
   ARE_MATRICES_CLOSE(duv_tr_numeric, duv_tr, 1e-1);
   ARE_MATRICES_CLOSE(duv_td_numeric, duv_td, 1e-1);
 
@@ -949,221 +960,197 @@ void CameraObservationJacobianTest::verifyJacobiansHPP(
       << "duv_dba_numeric\n"
       << duv_dba_numeric << "\nduv_dba\n"
       << duv_dba;
+  ARE_MATRICES_CLOSE(duv_dunitgW_numeric, duv_dunitgW, tol);
+  ARE_MATRICES_CLOSE(duv_dunitgW_minimal_numeric, duv_dunitgW_minimal, tol);
 }
 
 void CameraObservationJacobianTest::verifyJacobiansAIDP(
     std::shared_ptr<const okvis::ceres::ErrorInterface> errorPtr,
-    int observationIndex, int landmarkIndex, 
+    int observationIndex, int landmarkIndex,
     std::shared_ptr<swift_vio::PointSharedData> /*pointDataPtr*/,
     std::shared_ptr<DistortedPinholeCameraGeometry> /*cameraGeometry*/,
-    const Eigen::Vector2d &/*imagePoint*/, int hostIndex) const {
-    // compare Jacobians obtained by analytic diff and auto diff.
-    double const *const parameters[] = {
-        poseBlocks_[observationIndex]->parameters(),
-        visibleLandmarks_[landmarkIndex]->data(),
-        poseBlocks_[hostIndex]->parameters(),
-        extrinsicBlock_->parameters(),
-        extrinsicBlockh_->parameters(),
-        cameraParameterBlocks_[0]->parameters(),
-        cameraParameterBlocks_[1]->parameters(),
-        cameraParameterBlocks_[2]->parameters(),
-        speedAndBiasBlocks_[observationIndex]->parameters(),
-        TgParameterBlocks_->parameters(),
-        TsParameterBlocks_->parameters(),
-        TaParameterBlocks_->parameters()};
+    const Eigen::Vector2d & /*imagePoint*/, int hostIndex) const {
+  // compare Jacobians obtained by analytic diff and auto diff.
+  double const *const parameters[] = {
+      poseBlocks_[observationIndex]->parameters(),
+      visibleLandmarks_[landmarkIndex]->data(),
+      poseBlocks_[hostIndex]->parameters(),
+      extrinsicBlock_->parameters(),
+      extrinsicBlockh_->parameters(),
+      cameraParameterBlocks_[0]->parameters(),
+      cameraParameterBlocks_[1]->parameters(),
+      cameraParameterBlocks_[2]->parameters(),
+      speedAndBiasBlocks_[observationIndex]->parameters(),
+      TgParameterBlocks_->parameters(),
+      TsParameterBlocks_->parameters(),
+      TaParameterBlocks_->parameters()};
 
-    Eigen::Vector2d residuals;
-    Eigen::Vector2d residuals_auto;
+  Eigen::Vector2d residuals;
+  Eigen::Vector2d residuals_auto;
 
-    Eigen::Matrix<double, 2, 7, Eigen::RowMajor> duv_deltaTWSt_auto;
-    Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_deltaTWSt_minimal_auto;
-    Eigen::Matrix<double, 2, 4, Eigen::RowMajor> duv_deltahpCh_auto;
-    Eigen::Matrix<double, 2, 3, Eigen::RowMajor> duv_deltahpCh_minimal_auto;  
-    Eigen::Matrix<double, 2, 7, Eigen::RowMajor> duv_deltaTSCt_auto;
-    Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_deltaTSCt_minimal_auto;
+  Eigen::Matrix<double, 2, 7, Eigen::RowMajor> duv_deltaTWSt_auto;
+  Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_deltaTWSt_minimal_auto;
+  Eigen::Matrix<double, 2, 4, Eigen::RowMajor> duv_deltahpCh_auto;
+  Eigen::Matrix<double, 2, 3, Eigen::RowMajor> duv_deltahpCh_minimal_auto;
+  Eigen::Matrix<double, 2, 7, Eigen::RowMajor> duv_deltaTSCt_auto;
+  Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_deltaTSCt_minimal_auto;
 
-    Eigen::Matrix<double, 2, 7, Eigen::RowMajor> duv_deltaTWSh_auto;
-    Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_deltaTWSh_minimal_auto;
-    Eigen::Matrix<double, 2, 7, Eigen::RowMajor> duv_deltaTSCh_auto;
-    Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_deltaTSCh_minimal_auto;
+  Eigen::Matrix<double, 2, 7, Eigen::RowMajor> duv_deltaTWSh_auto;
+  Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_deltaTWSh_minimal_auto;
+  Eigen::Matrix<double, 2, 7, Eigen::RowMajor> duv_deltaTSCh_auto;
+  Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_deltaTSCh_minimal_auto;
 
-    const int kNumIntrinsics = kProjIntrinsicDim + kDistortionDim;   
-    //Eigen::Matrix<double, 2, Eigen::Dynamic, Eigen::RowMajor> duv_proj_intrinsic_auto(2, kProjIntrinsicDim);
-    //Eigen::Matrix<double, 2, Eigen::Dynamic, Eigen::RowMajor> duv_distortion_auto(2, kDistortionDim);
-    Eigen::Matrix<double, 2, Eigen::Dynamic, Eigen::RowMajor> duv_intrinsic_auto(2, kNumIntrinsics);
-    //Eigen::Matrix<double, 2, Eigen::Dynamic, Eigen::RowMajor> duv_proj_intrinsic_minimal_auto(2, kProjIntrinsicDim);
-    //Eigen::Matrix<double, 2, Eigen::Dynamic, Eigen::RowMajor> duv_distortion_minimal_auto(2, kDistortionDim);
-    Eigen::Matrix<double, 2, Eigen::Dynamic, Eigen::RowMajor> duv_intrinsic_minimal_auto(2, kNumIntrinsics);
+  Eigen::Matrix<double, 2, kIntrinsicDim, Eigen::RowMajor> duv_intrinsic_auto;
+  Eigen::Matrix<double, 2, kIntrinsicDim, Eigen::RowMajor>
+      duv_intrinsic_minimal_auto;
 
-    Eigen::Matrix<double, 2, Eigen::Dynamic, Eigen::RowMajor> duv_tr_auto( 2, 1);
-    Eigen::Matrix<double, 2, Eigen::Dynamic, Eigen::RowMajor> duv_tr_minimal_auto( 2, 1);
-    Eigen::Matrix<double, 2, 1> duv_td_auto;
-    Eigen::Matrix<double, 2, 1> duv_td_minimal_auto;
-    Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_sb_auto;
-    Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_sb_minimal_auto;
+  Eigen::Matrix<double, 2, Eigen::Dynamic, Eigen::RowMajor> duv_tr_auto(2, 1);
+  Eigen::Matrix<double, 2, Eigen::Dynamic, Eigen::RowMajor> duv_tr_minimal_auto(
+      2, 1);
+  Eigen::Matrix<double, 2, 1> duv_td_auto;
+  Eigen::Matrix<double, 2, 1> duv_td_minimal_auto;
+  Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_sb_auto;
+  Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_sb_minimal_auto;
 
-    Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_Tg_auto;
-    Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_Tg_minimal_auto;
-    Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_Ts_auto;
-    Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_Ts_minimal_auto;
-    Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_Ta_auto;
-    Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_Ta_minimal_auto;
+  Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_Tg_auto;
+  Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_Tg_minimal_auto;
+  Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_Ts_auto;
+  Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_Ts_minimal_auto;
+  Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_Ta_auto;
+  Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_Ta_minimal_auto;
 
-    double *jacobiansAD[] = {
-        duv_deltaTWSt_auto.data(), 
-        duv_deltahpCh_auto.data(),
-        duv_deltaTWSh_auto.data(), 
-        duv_deltaTSCt_auto.data(),duv_deltaTSCh_auto.data(),
-        duv_intrinsic_auto.data(),
-        duv_tr_auto.data(),
-        duv_td_auto.data(), 
-        duv_sb_auto.data(),
-        duv_Tg_auto.data(),duv_Ts_auto.data(), duv_Ta_auto.data()
-        };
-    double *jacobiansMinimalAD[] = {
-        duv_deltaTWSt_minimal_auto.data(), 
-        duv_deltahpCh_minimal_auto.data(),
-        duv_deltaTWSh_minimal_auto.data(),
-        duv_deltaTSCt_minimal_auto.data(), duv_deltaTSCh_minimal_auto.data(),
-        duv_intrinsic_minimal_auto.data(),
-        duv_tr_minimal_auto.data(),
-        duv_td_minimal_auto.data(),
-        duv_sb_minimal_auto.data(),
-        duv_Tg_minimal_auto.data(),duv_Ts_minimal_auto.data(), duv_Ta_minimal_auto.data()
-        };  
+  double *jacobiansAD[] = {duv_deltaTWSt_auto.data(), duv_deltahpCh_auto.data(),
+                           duv_deltaTWSh_auto.data(), duv_deltaTSCt_auto.data(),
+                           duv_deltaTSCh_auto.data(), duv_intrinsic_auto.data(),
+                           duv_tr_auto.data(),        duv_td_auto.data(),
+                           duv_sb_auto.data(),        duv_Tg_auto.data(),
+                           duv_Ts_auto.data(),        duv_Ta_auto.data()};
+  double *jacobiansMinimalAD[] = {
+      duv_deltaTWSt_minimal_auto.data(), duv_deltahpCh_minimal_auto.data(),
+      duv_deltaTWSh_minimal_auto.data(), duv_deltaTSCt_minimal_auto.data(),
+      duv_deltaTSCh_minimal_auto.data(), duv_intrinsic_minimal_auto.data(),
+      duv_tr_minimal_auto.data(),        duv_td_minimal_auto.data(),
+      duv_sb_minimal_auto.data(),        duv_Tg_minimal_auto.data(),
+      duv_Ts_minimal_auto.data(),        duv_Ta_minimal_auto.data()};
 
-    Eigen::Matrix<double, 2, 7, Eigen::RowMajor> duv_deltaTWSt;
-    Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_deltaTWSt_minimal;
-    Eigen::Matrix<double, 2, 4, Eigen::RowMajor> duv_deltahpCh;
-    Eigen::Matrix<double, 2, 3, Eigen::RowMajor> duv_deltahpCh_minimal;  
-    Eigen::Matrix<double, 2, 7, Eigen::RowMajor> duv_deltaTSCt;
-    Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_deltaTSCt_minimal;
+  Eigen::Matrix<double, 2, 7, Eigen::RowMajor> duv_deltaTWSt;
+  Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_deltaTWSt_minimal;
+  Eigen::Matrix<double, 2, 4, Eigen::RowMajor> duv_deltahpCh;
+  Eigen::Matrix<double, 2, 3, Eigen::RowMajor> duv_deltahpCh_minimal;
+  Eigen::Matrix<double, 2, 7, Eigen::RowMajor> duv_deltaTSCt;
+  Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_deltaTSCt_minimal;
 
-    Eigen::Matrix<double, 2, 7, Eigen::RowMajor> duv_deltaTWSh;
-    Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_deltaTWSh_minimal;
-    Eigen::Matrix<double, 2, 7, Eigen::RowMajor> duv_deltaTSCh;
-    Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_deltaTSCh_minimal;
+  Eigen::Matrix<double, 2, 7, Eigen::RowMajor> duv_deltaTWSh;
+  Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_deltaTWSh_minimal;
+  Eigen::Matrix<double, 2, 7, Eigen::RowMajor> duv_deltaTSCh;
+  Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_deltaTSCh_minimal;
 
-    //Eigen::Matrix<double, 2, kProjIntrinsicDim, Eigen::RowMajor> duv_proj_intrinsic;
-    //Eigen::Matrix<double, 2, kDistortionDim, Eigen::RowMajor> duv_distortion;
-    Eigen::Matrix<double, 2, kNumIntrinsics, Eigen::RowMajor> duv_intrinsic;
-    //Eigen::Matrix<double, 2, kProjIntrinsicDim, Eigen::RowMajor> duv_proj_intrinsic_minimal;
-    //Eigen::Matrix<double, 2, kDistortionDim, Eigen::RowMajor> duv_distortion_minimal;
-    Eigen::Matrix<double, 2, kNumIntrinsics, Eigen::RowMajor> duv_intrinsic_minimal;
+  Eigen::Matrix<double, 2, kIntrinsicDim, Eigen::RowMajor> duv_intrinsic;
+  Eigen::Matrix<double, 2, kIntrinsicDim, Eigen::RowMajor>
+      duv_intrinsic_minimal;
 
-    Eigen::Matrix<double, 2, 1> duv_tr;
-    Eigen::Matrix<double, 2, 1> duv_tr_minimal;
-    Eigen::Matrix<double, 2, 1> duv_td;
-    Eigen::Matrix<double, 2, 1> duv_td_minimal;
-    Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_sb;
-    Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_sb_minimal;
+  Eigen::Matrix<double, 2, 1> duv_tr;
+  Eigen::Matrix<double, 2, 1> duv_tr_minimal;
+  Eigen::Matrix<double, 2, 1> duv_td;
+  Eigen::Matrix<double, 2, 1> duv_td_minimal;
+  Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_sb;
+  Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_sb_minimal;
 
-    Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_Tg;
-    Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_Tg_minimal;
-    Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_Ts;
-    Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_Ts_minimal;
-    Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_Ta;
-    Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_Ta_minimal;
+  Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_Tg;
+  Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_Tg_minimal;
+  Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_Ts;
+  Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_Ts_minimal;
+  Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_Ta;
+  Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_Ta_minimal;
 
-    double *jacobians[] = {   
-        duv_deltaTWSt.data(), duv_deltahpCh.data(),
-        duv_deltaTWSh.data(), 
-        duv_deltaTSCt.data(),duv_deltaTSCh.data(),
-        duv_intrinsic.data(),
-        duv_tr.data(),
-        duv_td.data(), 
-        duv_sb.data(),
-        duv_Tg.data(),duv_Ts.data(), duv_Ta.data()
-        };
-    double *jacobiansMinimal[] = {   
-        duv_deltaTWSt_minimal.data(), duv_deltahpCh_minimal.data(),
-        duv_deltaTWSh_minimal.data(),
-        duv_deltaTSCt_minimal.data(), duv_deltaTSCh_minimal.data(),
-        duv_intrinsic_minimal.data(),
-        duv_tr_minimal.data(),
-        duv_td_minimal.data(),
-        duv_sb_minimal.data(),
-        duv_Tg_minimal.data(),duv_Ts_minimal.data(), duv_Ta_minimal.data()
-        };
+  double *jacobians[] = {
+      duv_deltaTWSt.data(), duv_deltahpCh.data(), duv_deltaTWSh.data(),
+      duv_deltaTSCt.data(), duv_deltaTSCh.data(), duv_intrinsic.data(),
+      duv_tr.data(),        duv_td.data(),        duv_sb.data(),
+      duv_Tg.data(),        duv_Ts.data(),        duv_Ta.data()};
+  double *jacobiansMinimal[] = {
+      duv_deltaTWSt_minimal.data(), duv_deltahpCh_minimal.data(),
+      duv_deltaTWSh_minimal.data(), duv_deltaTSCt_minimal.data(),
+      duv_deltaTSCh_minimal.data(), duv_intrinsic_minimal.data(),
+      duv_tr_minimal.data(),        duv_td_minimal.data(),
+      duv_sb_minimal.data(),        duv_Tg_minimal.data(),
+      duv_Ts_minimal.data(),        duv_Ta_minimal.data()};
 
-    std::shared_ptr<const okvis::ceres::RSCameraReprojectionError<
-        DistortedPinholeCameraGeometry>>                    
-        costFuncPtr =
-            std::static_pointer_cast<const okvis::ceres::RSCameraReprojectionError<
-                DistortedPinholeCameraGeometry>>(errorPtr);
+  std::shared_ptr<const okvis::ceres::RSCameraReprojectionError<
+      DistortedPinholeCameraGeometry>>
+      costFuncPtr = std::static_pointer_cast<
+          const okvis::ceres::RSCameraReprojectionError<
+              DistortedPinholeCameraGeometry>>(errorPtr);
 
-    costFuncPtr->EvaluateWithMinimalJacobians(parameters, residuals.data(),
-                                              jacobians, jacobiansMinimal);
-    costFuncPtr->EvaluateWithMinimalJacobiansAutoDiff(
-        parameters, residuals_auto.data(), jacobiansAD, jacobiansMinimalAD);
+  costFuncPtr->EvaluateWithMinimalJacobians(parameters, residuals.data(),
+                                            jacobians, jacobiansMinimal);
+  costFuncPtr->EvaluateWithMinimalJacobiansAutoDiff(
+      parameters, residuals_auto.data(), jacobiansAD, jacobiansMinimalAD);
 
-    if (isZeroResidualExpected())
-    {
-        EXPECT_TRUE(residuals.isMuchSmallerThan(1, 1e-8))
-            << "Unusually large residual " << residuals.transpose();
-        EXPECT_TRUE(residuals_auto.isMuchSmallerThan(1, 1e-8))
-            << "Unusually large residual " << residuals.transpose();
-    }
-    double tol = 1e-8;
-    // analytic full vs minimal
-    //ARE_MATRICES_CLOSE(duv_proj_intrinsic, duv_proj_intrinsic_minimal, tol);
-    //ARE_MATRICES_CLOSE(duv_distortion, duv_distortion_minimal, tol);
-    ARE_MATRICES_CLOSE(duv_intrinsic, duv_intrinsic_minimal, tol);
-    ARE_MATRICES_CLOSE(duv_tr, duv_tr_minimal, tol);
-    ARE_MATRICES_CLOSE(duv_td, duv_td_minimal, tol);
-    ARE_MATRICES_CLOSE(duv_sb, duv_sb_minimal, tol);
+  if (isZeroResidualExpected()) {
+    EXPECT_TRUE(residuals.isMuchSmallerThan(1, 1e-8))
+        << "Unusually large residual " << residuals.transpose();
+    EXPECT_TRUE(residuals_auto.isMuchSmallerThan(1, 1e-8))
+        << "Unusually large residual " << residuals.transpose();
+  }
+  double tol = 1e-8;
+  // analytic full vs minimal
+  // ARE_MATRICES_CLOSE(duv_proj_intrinsic, duv_proj_intrinsic_minimal, tol);
+  // ARE_MATRICES_CLOSE(duv_distortion, duv_distortion_minimal, tol);
+  ARE_MATRICES_CLOSE(duv_intrinsic, duv_intrinsic_minimal, tol);
+  ARE_MATRICES_CLOSE(duv_tr, duv_tr_minimal, tol);
+  ARE_MATRICES_CLOSE(duv_td, duv_td_minimal, tol);
+  ARE_MATRICES_CLOSE(duv_sb, duv_sb_minimal, tol);
 
-    // automatic vs analytic
-    tol = 1e-3;
-    ARE_MATRICES_CLOSE(residuals_auto, residuals, tol);
-    ARE_MATRICES_CLOSE(duv_deltaTWSt_auto, duv_deltaTWSt, tol);
-    ARE_MATRICES_CLOSE(duv_deltaTWSh_auto, duv_deltaTWSh, tol);
-    ARE_MATRICES_CLOSE(duv_deltahpCh_auto, duv_deltahpCh, tol);
-    ARE_MATRICES_CLOSE(duv_deltaTSCt_auto, duv_deltaTSCt, tol);
-    ARE_MATRICES_CLOSE(duv_deltaTSCh_auto, duv_deltaTSCh, tol);
-    ARE_MATRICES_CLOSE(duv_intrinsic_auto, duv_intrinsic, 4e-3);
-    //ARE_MATRICES_CLOSE(duv_proj_intrinsic_auto, duv_proj_intrinsic, 4e-3);
-    //ARE_MATRICES_CLOSE(duv_distortion_auto, duv_distortion, 4e-3);
+  // automatic vs analytic
+  tol = 1e-3;
+  ARE_MATRICES_CLOSE(residuals_auto, residuals, tol);
+  ARE_MATRICES_CLOSE(duv_deltaTWSt_auto, duv_deltaTWSt, tol);
+  ARE_MATRICES_CLOSE(duv_deltaTWSh_auto, duv_deltaTWSh, tol);
+  ARE_MATRICES_CLOSE(duv_deltahpCh_auto, duv_deltahpCh, tol);
+  ARE_MATRICES_CLOSE(duv_deltaTSCt_auto, duv_deltaTSCt, tol);
+  ARE_MATRICES_CLOSE(duv_deltaTSCh_auto, duv_deltaTSCh, tol);
+  ARE_MATRICES_CLOSE(duv_intrinsic_auto, duv_intrinsic, 4e-3);
+  // ARE_MATRICES_CLOSE(duv_proj_intrinsic_auto, duv_proj_intrinsic, 4e-3);
+  // ARE_MATRICES_CLOSE(duv_distortion_auto, duv_distortion, 4e-3);
 
-    if (coo_.rollingShutter)
-    {
-        ARE_MATRICES_CLOSE(duv_tr_auto, duv_tr, 1e-1);
-        ARE_MATRICES_CLOSE(duv_td_auto, duv_td, 1e-1);
-    }
+  if (coo_.rollingShutter) {
+    ARE_MATRICES_CLOSE(duv_tr_auto, duv_tr, 1e-1);
+    ARE_MATRICES_CLOSE(duv_td_auto, duv_td, 1e-1);
+  }
 
-    Eigen::Matrix<double, 2, 3> duv_ds_auto = duv_sb_auto.topLeftCorner<2, 3>();
-    Eigen::Matrix<double, 2, 3> duv_ds = duv_sb.topLeftCorner<2, 3>();
-    ARE_MATRICES_CLOSE(duv_ds_auto, duv_ds, tol);
-    Eigen::Matrix<double, 2, 3> duv_dbg_auto = duv_sb_auto.block<2, 3>(0, 3);
-    Eigen::Matrix<double, 2, 3> duv_dbg = duv_sb.block<2, 3>(0, 3);
-    EXPECT_LT((duv_dbg_auto - duv_dbg).lpNorm<Eigen::Infinity>(), 5e-2)
-        << "duv_dbg_auto:\n"
-        << duv_dbg_auto << "\nduv_dbg\n"
-        << duv_dbg;
-    Eigen::Matrix<double, 2, 3> duv_dba_auto = duv_sb_auto.topRightCorner<2, 3>();
-    Eigen::Matrix<double, 2, 3> duv_dba = duv_sb.topRightCorner<2, 3>();
-    EXPECT_LT((duv_dba_auto - duv_dba).lpNorm<Eigen::Infinity>(), 5e-3)
-        << "duv_dba_auto\n"
-        << duv_dba_auto << "\nduv_dba\n"
-        << duv_dba;
+  Eigen::Matrix<double, 2, 3> duv_ds_auto = duv_sb_auto.topLeftCorner<2, 3>();
+  Eigen::Matrix<double, 2, 3> duv_ds = duv_sb.topLeftCorner<2, 3>();
+  ARE_MATRICES_CLOSE(duv_ds_auto, duv_ds, tol);
+  Eigen::Matrix<double, 2, 3> duv_dbg_auto = duv_sb_auto.block<2, 3>(0, 3);
+  Eigen::Matrix<double, 2, 3> duv_dbg = duv_sb.block<2, 3>(0, 3);
+  EXPECT_LT((duv_dbg_auto - duv_dbg).lpNorm<Eigen::Infinity>(), 5e-2)
+      << "duv_dbg_auto:\n"
+      << duv_dbg_auto << "\nduv_dbg\n"
+      << duv_dbg;
+  Eigen::Matrix<double, 2, 3> duv_dba_auto = duv_sb_auto.topRightCorner<2, 3>();
+  Eigen::Matrix<double, 2, 3> duv_dba = duv_sb.topRightCorner<2, 3>();
+  EXPECT_LT((duv_dba_auto - duv_dba).lpNorm<Eigen::Infinity>(), 5e-3)
+      << "duv_dba_auto\n"
+      << duv_dba_auto << "\nduv_dba\n"
+      << duv_dba;
 
-    ARE_MATRICES_CLOSE(duv_deltaTWSt_minimal_auto, duv_deltaTWSt_minimal, 5e-3);
-    ARE_MATRICES_CLOSE(duv_deltaTWSh_minimal_auto, duv_deltaTWSh_minimal, 5e-3);
-    ARE_MATRICES_CLOSE(duv_deltahpCh_minimal_auto, duv_deltahpCh_minimal, tol);
-    ARE_MATRICES_CLOSE(duv_deltaTSCt_minimal_auto, duv_deltaTSCt_minimal, tol);
-    ARE_MATRICES_CLOSE(duv_deltaTSCh_minimal_auto, duv_deltaTSCh_minimal, tol);
+  ARE_MATRICES_CLOSE(duv_deltaTWSt_minimal_auto, duv_deltaTWSt_minimal, 5e-3);
+  ARE_MATRICES_CLOSE(duv_deltaTWSh_minimal_auto, duv_deltaTWSh_minimal, 5e-3);
+  ARE_MATRICES_CLOSE(duv_deltahpCh_minimal_auto, duv_deltahpCh_minimal, tol);
+  ARE_MATRICES_CLOSE(duv_deltaTSCt_minimal_auto, duv_deltaTSCt_minimal, tol);
+  ARE_MATRICES_CLOSE(duv_deltaTSCh_minimal_auto, duv_deltaTSCh_minimal, tol);
 
-    //ARE_MATRICES_CLOSE(duv_proj_intrinsic_minimal_auto,duv_proj_intrinsic_minimal, 4e-3);
-    //ARE_MATRICES_CLOSE(duv_distortion_minimal_auto, duv_distortion_minimal, 4e-3);
-    ARE_MATRICES_CLOSE(duv_intrinsic_minimal_auto,duv_intrinsic_minimal, 4e-3);
-    if (coo_.rollingShutter)
-    {
-        ARE_MATRICES_CLOSE(duv_tr_minimal_auto, duv_tr_minimal, 1e-1);
-        ARE_MATRICES_CLOSE(duv_td_minimal_auto, duv_td_minimal, 1e-1);
-    }
-    ARE_MATRICES_CLOSE(duv_sb_minimal_auto, duv_sb_minimal_auto, tol); 
+  // ARE_MATRICES_CLOSE(duv_proj_intrinsic_minimal_auto,duv_proj_intrinsic_minimal,
+  // 4e-3); ARE_MATRICES_CLOSE(duv_distortion_minimal_auto,
+  // duv_distortion_minimal, 4e-3);
+  ARE_MATRICES_CLOSE(duv_intrinsic_minimal_auto, duv_intrinsic_minimal, 4e-3);
+  if (coo_.rollingShutter) {
+    ARE_MATRICES_CLOSE(duv_tr_minimal_auto, duv_tr_minimal, 1e-1);
+    ARE_MATRICES_CLOSE(duv_td_minimal_auto, duv_td_minimal, 1e-1);
+  }
+  ARE_MATRICES_CLOSE(duv_sb_minimal_auto, duv_sb_minimal_auto, tol);
 }
-
 
 void CameraObservationJacobianTest::solveAndCheck() {
   ::ceres::Solver::Options options;
@@ -1179,9 +1166,12 @@ void CameraObservationJacobianTest::solveAndCheck() {
   // print some infos about the optimization
   LOG(INFO) << summary.BriefReport();
 
-  LOG(INFO) << "initial T_WB:\n" << initial_T_WB_.T() << "\n"
-            << "optimized T_WB:\n" << poseBlocks_[2]->estimate().T() << "\n"
-            << "correct T_WB:\n" << ref_T_WB_.T();
+  LOG(INFO) << "initial T_WB:\n"
+            << initial_T_WB_.T() << "\n"
+            << "optimized T_WB:\n"
+            << poseBlocks_[2]->estimate().T() << "\n"
+            << "correct T_WB:\n"
+            << ref_T_WB_.T();
 
   // make sure it converged
   EXPECT_LT(2 * (ref_T_WB_.q() * poseBlocks_[2]->estimate().q().inverse())
@@ -1222,8 +1212,8 @@ void NumericJacobianPAP::computeNumericJacobianForPoint(
   }
 
   Eigen::Matrix<double, 3, 6, Eigen::RowMajor> jLift;
-  swift_vio::ParallaxAngleParameterization::liftJacobian(
-      pointLandmark_->data(), jLift.data());
+  swift_vio::ParallaxAngleParameterization::liftJacobian(pointLandmark_->data(),
+                                                         jLift.data());
   *de_dPoint = (*de_dPoint_minimal) * jLift;
 }
-}  // namespace swift_vio
+} // namespace swift_vio

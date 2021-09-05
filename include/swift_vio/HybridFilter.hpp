@@ -685,6 +685,8 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
 
   okvis::ceres::HomogeneousPointLocalParameterization homogeneousLandmarkParamization_;
 
+  swift_vio::NormalVectorParameterization normalVectorParameterization_;
+
 private:
   bool hasLandmarkParameterBlock(uint64_t landmarkId) const;
 
