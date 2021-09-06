@@ -203,10 +203,10 @@ std::shared_ptr<okvis::cameras::NCameraSystem> createNoisyCameraSystem(
 }
 
 std::shared_ptr<okvis::cameras::NCameraSystem>
-loadCameraSystemYaml(const std::string &camImuChainYaml) {
-  cv::FileStorage file(camImuChainYaml, cv::FileStorage::READ);
+loadCameraSystemYaml(const std::string &camChainYaml) {
+  cv::FileStorage file(camChainYaml, cv::FileStorage::READ);
   OKVIS_ASSERT_TRUE(std::runtime_error, file.isOpened(),
-                    "Could not open config file: " << camImuChainYaml);
+                    "Could not open config file: " << camChainYaml);
   int camIdx = 0;
   for (; camIdx < 10; ++camIdx) {
     const cv::FileNode &camNode = file["cam" + std::to_string(camIdx)];
@@ -230,9 +230,13 @@ loadCameraSystemYaml(const std::string &camImuChainYaml) {
     const cv::FileNode &camNode = file["cam" + std::to_string(camIdx)];
 
     cv::Mat T_mat;
-    camNode["T_cam_imu"] >> T_mat;
     Eigen::Matrix4d T_eigen;
-    cv::cv2eigen(T_mat, T_eigen);
+    if (!camNode["T_cam_mu"].empty()) {
+      camNode["T_cam_imu"] >> T_mat;
+      cv::cv2eigen(T_mat, T_eigen);
+    } else {
+      T_eigen.setIdentity();
+    }
 
     const cv::FileNode &resolutionNode = camNode["resolution"];
     std::vector<int> imageDimension{static_cast<int>(resolutionNode[0]),
@@ -249,8 +253,10 @@ loadCameraSystemYaml(const std::string &camImuChainYaml) {
       distortionCoeffs[i] = distortionCoeffsNode[i];
     }
     std::string distortionType = camNode["distortion_model"];
-    double imageDelaySecs;
-    camNode["timeshift_cam_imu"] >> imageDelaySecs;
+    double imageDelaySecs(0.0);
+    if (camNode["timeshift_cam_imu"].isReal()) {
+      camNode["timeshift_cam_imu"] >> imageDelaySecs;
+    }
     double readoutTimeSecs;
     camNode["line_delay_nanoseconds"] >> readoutTimeSecs;
     readoutTimeSecs *= imageDimension[1];
@@ -394,6 +400,46 @@ loadCameraSystemYaml(const std::string &camImuChainYaml) {
   }
   file.release();
   return cameraSystem;
+}
+
+
+void loadInitialCameraImuParams(
+    const std::string initialValueYaml,
+    Eigen::AlignedVector<CameraSpatioTemporalParameters> *stParams,
+    Eigen::Vector3d *gravity) {
+  cv::FileStorage file(initialValueYaml, cv::FileStorage::READ);
+  OKVIS_ASSERT_TRUE(std::runtime_error, file.isOpened(),
+                    "Could not open config file: " << initialValueYaml);
+  int camIdx = 0;
+  for (; camIdx < 10; ++camIdx) {
+    const cv::FileNode &camNode = file["cam" + std::to_string(camIdx)];
+    if (camNode.isMap() && !camNode["T_imu_cam"].empty() &&
+        camNode["timeshift_cam_imu"].isReal()) {
+    } else {
+      break;
+    }
+  }
+  int numCameras = camIdx;
+  LOG(INFO) << "Found initial spatiotemporal parameters for #camera "
+            << numCameras;
+  stParams->resize(numCameras);
+  for (camIdx = 0; camIdx < numCameras; ++camIdx) {
+    const cv::FileNode &camNode = file["cam" + std::to_string(camIdx)];
+    cv::Mat T_mat;
+    Eigen::Matrix4d T_eigen;
+    camNode["T_imu_cam"] >> T_mat;
+    cv::cv2eigen(T_mat, T_eigen);
+    double imageDelaySecs(0.0);
+    camNode["timeshift_cam_imu"] >> imageDelaySecs;
+    stParams->at(camIdx).T_imu_cam = T_eigen;
+    stParams->at(camIdx).timeshift_cam_imu = imageDelaySecs;
+  }
+
+  if (file["gravity_in_target"].isSeq()) {
+    for (int i = 0; i < 3; ++i) {
+      (*gravity)[i] = file["gravity_in_target"][i];
+    }
+  }
 }
 
 CameraSystemCreator::CameraSystemCreator(SimCameraModelType cameraModelId,

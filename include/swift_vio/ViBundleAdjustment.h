@@ -1,29 +1,34 @@
 #ifndef SWIFT_VIO_VI_BUNDLE_ADJUSTMENT_H
 #define SWIFT_VIO_VI_BUNDLE_ADJUSTMENT_H
 
+#include <boost/range/iterator_range.hpp>
+
 #include <ceres/problem.h>
 
-#include <okvis/ceres/LocalParamizationAdditionalInterfaces.hpp>
-#include <okvis/ceres/ParameterBlock.hpp>
 #include <okvis/Parameters.hpp>
 #include <okvis/cameras/EquidistantDistortion.hpp>
+#include <okvis/ceres/LocalParamizationAdditionalInterfaces.hpp>
+#include <okvis/ceres/ParameterBlock.hpp>
 
 #include <simul/SimDataInterface.hpp>
 #include <simul/SimParameters.h>
 
-#include <swift_vio/ProjParamOptModels.hpp>
 #include <swift_vio/InitialNavState.hpp>
+#include <swift_vio/ProjParamOptModels.hpp>
 
 namespace swift_vio {
+typedef boost::iterator_range<std::vector<std::pair<double, double>>::iterator> HistogramType;
+
 struct StateInfo {
   okvis::Time time;
-  uint64_t vertexId; // parameter block id.
-  uint64_t speedAndBiasId;  // parameter block id.
+  uint64_t vertexId;       // parameter block id.
+  uint64_t speedAndBiasId; // parameter block id.
   std::shared_ptr<const okvis::ImuMeasurementDeque> imuMeasCanopy;
 
-  StateInfo(okvis::Time stateTime, uint64_t vid, uint64_t sbId, std::shared_ptr<const okvis::ImuMeasurementDeque> imuSegment) :
-    time(stateTime), vertexId(vid), speedAndBiasId(sbId), imuMeasCanopy(imuSegment) {
-  }
+  StateInfo(okvis::Time stateTime, uint64_t vid, uint64_t sbId,
+            std::shared_ptr<const okvis::ImuMeasurementDeque> imuSegment)
+      : time(stateTime), vertexId(vid), speedAndBiasId(sbId),
+        imuMeasCanopy(imuSegment) {}
 };
 
 struct CameraBlockInfo {
@@ -32,11 +37,35 @@ struct CameraBlockInfo {
   // uint64_t projintId;
   // uint64_t distintId;
   uint64_t trId;
-  uint64_t tdId;  
+  uint64_t tdId;
 
-  CameraBlockInfo(uint64_t TBCId, uint64_t IntrinsicsId, uint64_t trId, uint64_t tdId) : 
-    TBCId(TBCId), IntrinsicsId(IntrinsicsId), trId(trId),tdId(tdId){
-    }
+  CameraBlockInfo(uint64_t TBCId, uint64_t IntrinsicsId, uint64_t trId,
+                  uint64_t tdId)
+      : TBCId(TBCId), IntrinsicsId(IntrinsicsId), trId(trId), tdId(tdId) {}
+};
+
+struct ReprojectionStatistics {
+  double rawErrorSquared;
+  size_t validErrors;
+  size_t totalErrors;
+
+  ReprojectionStatistics() {
+  }
+
+  ReprojectionStatistics(double _rawErrorSquared, size_t _validErrors,
+                         size_t _totalErrors)
+      : rawErrorSquared(_rawErrorSquared), validErrors(_validErrors),
+        totalErrors(_totalErrors) {}
+
+  double rmseError() const {
+    return std::sqrt(rawErrorSquared / validErrors);
+  }
+
+  std::string toString() const {
+     std::stringstream ss;
+     ss << rmseError() << ", " << validErrors << ", " << totalErrors;
+     return ss.str();
+  }
 };
 
 /**
@@ -54,37 +83,38 @@ struct CameraBlockInfo {
  * epochs (maybe not coincident to the vertices)
  *
  * Among these variables,
- * 
+ *
  * Poses T_WBt
  * velocities v_WBt
  * biases bg_t
- * ba_t 
+ * ba_t
  * landmarks are known constants, Li
- * 
+ *
  * camera parameters,  Xci = {T_BC, td, tr, pi}
  * pi proj and dist intrinsics are knonw constants.
  * and IMU intrinsic parameters are unknown constants,
  * Tg = eye(3) Ts = zero(3, 3) Ta = eye(3)
  * [1, 0, 0, 0, 1, 0, 0,0, 0]
- * 
+ *
  * gravity vector
  * gW
  * W: calibration target XYZ
- * 
+ *
  * poses, velocites and IMU biases are time varying variables.
- * 
+ *
  * Factors
  * one Prior(T_WB0) not necessary.
  * cov 1e-2, 1e-2, 1e-2, 1e-2, 1e-2, 1e-2
- * 
- * 
+ *
+ *
  * multiple camera observations
  * e = z - h(T_WBt, Li, Xci, gravityW, Tg Ts Ta)
  * covariance = Matrix2d
- * 
+ *
  * multiple IMU errors
- * e = e(T_WBi , v_WBi, bgi, bai, T_WBj, v_WBj, bgj, baj, gravityW, z_imu, imuInfo);
- * 
+ * e = e(T_WBi , v_WBi, bgi, bai, T_WBj, v_WBj, bgj, baj, gravityW, z_imu,
+ * imuInfo);
+ *
  */
 class ViBundleAdjustment {
 public:
@@ -92,9 +122,11 @@ public:
 
   virtual ~ViBundleAdjustment();
 
-  int addCameraParameterStds(const okvis::CameraNoiseParameters &cameraNoiseParameters);
+  int addCameraParameterStds(
+      const okvis::CameraNoiseParameters &cameraNoiseParameters);
 
-  void addCameraSystem(std::shared_ptr<const okvis::cameras::NCameraSystem> cameras);
+  void
+  addCameraSystem(std::shared_ptr<const okvis::cameras::NCameraSystem> cameras);
 
   // Add an IMU to the configuration.
   int addImu(const okvis::ImuParameters &imuParameters);
@@ -107,7 +139,8 @@ public:
   void addStateVariables();
 
   /**
-   * @brief add time-varying IMU biases at motion vertex epochs, and optional time-invariant IMU intrinsic parameters.
+   * @brief add time-varying IMU biases at motion vertex epochs, and optional
+   * time-invariant IMU intrinsic parameters.
    */
   void addImuParameters();
 
@@ -142,9 +175,12 @@ public:
   void addImuFactors();
 
   /**
-   * @brief add prior on the first pose (XYZ, yaw) mainly by specifying the information matrix.
+   * @brief add prior on the first pose (XYZ, yaw) mainly by specifying the
+   * information matrix.
    */
   void addPrior();
+
+  void computeStatistics();
 
   /**
    * @brief solve the ceres problem.
@@ -160,46 +196,61 @@ public:
    * @brief save the optimization results to outputdir
    * @param outputdir
    */
-  void saveResults(const std::string& outputdir);
+  void saveResults(const std::string &outputdir);
 
   /**
-   * @brief saveImuParameters, saveCameraParameters,saveRefMotion,saveGravityDirection
+   * @brief
    * @param outputdir
    */
   void saveSpeedAndBias(const std::string ImuFile);
   void saveCameraParameters(const std::string cameraFile);
   void saveRefMotion(const std::string &truthFile);
-  void saveGravityDirection(const std::string gdFile) ;
+  void saveGravity(const std::string gdFile);
 
 private:
-
   std::shared_ptr<simul::SimDataInterface> data_;
 
   std::shared_ptr<::ceres::Problem> problem_;
-  std::map<uint64_t, std::shared_ptr<okvis::ceres::ParameterBlock>> idToParameterBlocks_;
+  std::unordered_map<uint64_t, std::shared_ptr<okvis::ceres::ParameterBlock>>
+      idToParameterBlocks_;
 
-  std::map<uint64_t, StateInfo> vertexToState_;
+  std::unordered_map<uint64_t, StateInfo> vertexToState_;
 
   std::shared_ptr<const okvis::cameras::NCameraSystem> cameraSystem_;
-  Eigen::AlignedVector<okvis::CameraNoiseParameters> cameraNoiseParametersVec_; ///< Extrinsics parameters.
-  std::vector<std::shared_ptr<okvis::ImuParameters>> imuParametersVec_; ///< IMU parameters.
+  Eigen::AlignedVector<okvis::CameraNoiseParameters>
+      cameraNoiseParametersVec_; ///< Extrinsics parameters.
+  std::vector<std::shared_ptr<okvis::ImuParameters>>
+      imuParametersVec_; ///< IMU parameters.
 
   // Local parameterizations
-  std::shared_ptr<::ceres::LocalParameterization> extrinsicLocalParameterization_;
+  std::shared_ptr<::ceres::LocalParameterization>
+      extrinsicLocalParameterization_;
   std::shared_ptr<::ceres::LocalParameterization> poseLocalParameterization_;
-  std::shared_ptr<okvis::ceres::LocalParamizationAdditionalInterfaces> landmarkParameterizationPtr_;
-  std::shared_ptr<okvis::ceres::LocalParamizationAdditionalInterfaces> normalVectorParameterizationPtr_;
+  std::shared_ptr<okvis::ceres::LocalParamizationAdditionalInterfaces>
+      landmarkParameterizationPtr_;
+  std::shared_ptr<okvis::ceres::LocalParamizationAdditionalInterfaces>
+      normalVectorParameterizationPtr_;
+
+  std::shared_ptr<::ceres::LossFunction> cauchyLossFunctionPtr_;
 
   // hold the cost function pointers lest they are released.
   std::vector<std::shared_ptr<::ceres::CostFunction>> costFunctions_;
+  std::vector<std::shared_ptr<::ceres::CostFunction>> keypointCostFunctions_;
+  std::vector<::ceres::ResidualBlockId> keypointResidualIds_;  // It one to one maps to keypointCostFunctions_.
 
-  //by bl
+  std::unordered_map<::ceres::ResidualBlockId, std::vector<double*>> residualIdToParameterBlocks_;
+
   std::vector<uint64_t> vertexIdContainer;
-   std::vector<CameraBlockInfo> CameraBlockIdContainer;
+  std::vector<CameraBlockInfo> CameraBlockIdContainer;
   std::vector<uint64_t> landmarkIdContainer;
   uint64_t gravityDirectionBlockId_;
 
   swift_vio::InitialNavState initialNavState_;
+
+  ReprojectionStatistics reprojectionStats_;
+  HistogramType reprojectionErrorHist_;
+  std::vector<double> errors_;
+  std::vector<double> normalizedErrors_;
 };
 
 typedef okvis::cameras::PinholeCamera<okvis::cameras::EquidistantDistortion>
@@ -209,9 +260,9 @@ static const int kDistortionDim =
 static const int kProjIntrinsicDim =
     swift_vio::ProjectionOptFXY_CXY::kNumParams;
 
-static const Eigen::Matrix2d kCovariance = Eigen::Matrix2d::Identity() / 0.36;
+static const Eigen::Matrix2d kKeypointCovariance = Eigen::Matrix2d::Identity() / 0.36;
+
+static const Eigen::Matrix2d kKeypointRootCovariance = Eigen::Matrix2d::Identity() / 0.6;
 
 } // namespace swift_vio
 #endif // SWIFT_VIO_VI_BUNDLE_ADJUSTMENT_H
-
-

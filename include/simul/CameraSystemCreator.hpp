@@ -12,6 +12,7 @@
 #include <okvis/cameras/RadialTangentialDistortion.hpp>
 
 #include <okvis/Parameters.hpp>
+#include <swift_vio/memory.h>
 
 namespace simul {
 // Sideways orientation is geometrically favorable for motion estimation.
@@ -58,6 +59,7 @@ std::shared_ptr<okvis::cameras::NCameraSystem> createNoisyCameraSystem(
 std::shared_ptr<okvis::cameras::NCameraSystem>
 loadCameraSystemYaml(const std::string &camImuChainYaml);
 
+
 struct CameraProjectionIntrinsics {
   int imageWidth;
   int imageHeight;
@@ -73,6 +75,29 @@ struct CameraProjectionIntrinsics {
       : imageWidth(w), imageHeight(h), focalLengthU(fx), focalLengthV(fy),
         imageCenterU(cx), imageCenterV(cy) {}
 };
+
+
+struct CameraSpatioTemporalParameters {
+  Eigen::Matrix4d T_imu_cam;
+  double timeshift_cam_imu;
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+  CameraSpatioTemporalParameters() {}
+
+  CameraSpatioTemporalParameters(const Eigen::Matrix4d& T_IC, double timeshift) :
+      T_imu_cam(T_IC), timeshift_cam_imu(timeshift) {}
+};
+
+
+/**
+ * @brief loadInitialCameraImuParams
+ * The initial value yaml contains spatiotemporal parameters for each camera and the gravity vector.
+ * @param initialValueYaml
+ */
+void loadInitialCameraImuParams(
+    const std::string initialValueYaml,
+    Eigen::AlignedVector<CameraSpatioTemporalParameters> *stParams,
+    Eigen::Vector3d *gravity);
+
 
 class CameraSystemCreator {
  public:

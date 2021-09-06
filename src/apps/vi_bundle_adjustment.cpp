@@ -12,6 +12,10 @@
 
 #include <swift_vio/ViBundleAdjustment.h>
 
+DEFINE_string(camchain_yaml, "", "Path of camchain.yaml");
+
+DEFINE_string(initial_camchain_imu_yaml, "", "Path of initial_camchain_imu.yaml");
+
 int main(int argc, char **argv) {
   google::ParseCommandLineFlags(&argc, &argv, true);
   google::InitGoogleLogging(argv[0]);
@@ -39,13 +43,28 @@ int main(int argc, char **argv) {
 
   data->initializeLandmarkGrid(simul::LandmarkGridType(), 1.0);
 
-  std::string cameraImuYaml = csvdir + "/camchain_imucam.yaml";
+  std::string cameraYaml = FLAGS_camchain_yaml;
   std::shared_ptr<okvis::cameras::NCameraSystem> cameraSystem =
-      simul::loadCameraSystemYaml(cameraImuYaml);
+      simul::loadCameraSystemYaml(cameraYaml);
+
+  std::string initialParamsYaml = FLAGS_initial_camchain_imu_yaml;
+  Eigen::Vector3d initialGravity;
+  Eigen::AlignedVector<simul::CameraSpatioTemporalParameters> initialRelativeParams;
+  simul::loadInitialCameraImuParams(initialParamsYaml, &initialRelativeParams, &initialGravity);
+  for (size_t i = 0u; i < cameraSystem->numCameras(); ++i) {
+    cameraSystem->set_T_SC(i,
+                           std::shared_ptr<okvis::kinematics::Transformation>(
+                               new okvis::kinematics::Transformation(
+                                   initialRelativeParams.at(i).T_imu_cam)));
+    cameraSystem->setImageDelay(i,
+                                initialRelativeParams.at(i).timeshift_cam_imu);
+  }
+
+  imuParameters.setGravityDirection(initialGravity.normalized());
+
   okvis::CameraNoiseParameters cameraNoiseParams;
   cameraNoiseParams.sigma_absolute_orientation = 0;
   cameraNoiseParams.sigma_absolute_translation = 0;
-
 
   swift_vio::ViBundleAdjustment viba;
 
@@ -56,6 +75,8 @@ int main(int argc, char **argv) {
   viba.buildOptimizationProblem(data);
 
   viba.solve();
+
+  viba.computeStatistics();
 
   viba.saveResults(outputdir);
 
