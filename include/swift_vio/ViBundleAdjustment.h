@@ -63,9 +63,20 @@ struct ReprojectionStatistics {
 
   std::string toString() const {
      std::stringstream ss;
+     ss << "Reprojection raw RMSE [px], valid terms, total terms\n";
      ss << rmseError() << ", " << validErrors << ", " << totalErrors;
      return ss.str();
   }
+};
+
+struct VisualInertialBAOptions {
+  bool estimateCameraIntrinsics;
+  bool estimateCameraDelay;
+  bool estimateReadoutTime;
+  VisualInertialBAOptions(bool estimateIntrinsics = false,
+                          bool estimateTd = true, bool estimateTr = true)
+      : estimateCameraIntrinsics(estimateIntrinsics),
+        estimateCameraDelay(estimateTd), estimateReadoutTime(estimateTr) {}
 };
 
 /**
@@ -131,12 +142,13 @@ public:
   // Add an IMU to the configuration.
   int addImu(const okvis::ImuParameters &imuParameters);
 
-  void buildOptimizationProblem(std::shared_ptr<simul::SimDataInterface> data);
+  void buildOptimizationProblem(std::shared_ptr<simul::SimDataInterface> data,
+                                const VisualInertialBAOptions &baOptions);
 
   /**
    * @brief add all state variables.
    */
-  void addStateVariables();
+  void addStateVariables(const VisualInertialBAOptions& baOptions);
 
   /**
    * @brief add time-varying IMU biases at motion vertex epochs, and optional
@@ -147,7 +159,7 @@ public:
   /**
    * @brief add intrinsic, extrinsic, and temporal parameters for all cameras.
    */
-  void addCameraParameters();
+  void addCameraParameters(const VisualInertialBAOptions& baOptions);
 
   /**
    * @brief add pose and velocities at given epochs with initial values.

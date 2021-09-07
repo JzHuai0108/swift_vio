@@ -16,6 +16,8 @@ DEFINE_string(camchain_yaml, "", "Path of camchain.yaml");
 
 DEFINE_string(initial_camchain_imu_yaml, "", "Path of initial_camchain_imu.yaml");
 
+DEFINE_bool(estimate_readout_time, true, "Estimate readout time in the optimization?");
+
 int main(int argc, char **argv) {
   google::ParseCommandLineFlags(&argc, &argv, true);
   google::InitGoogleLogging(argv[0]);
@@ -72,7 +74,9 @@ int main(int argc, char **argv) {
   viba.addCameraSystem(cameraSystem);
   viba.addCameraParameterStds(cameraNoiseParams);
 
-  viba.buildOptimizationProblem(data);
+  swift_vio::VisualInertialBAOptions options;
+  options.estimateReadoutTime = FLAGS_estimate_readout_time;
+  viba.buildOptimizationProblem(data, options);
 
   viba.solve();
 

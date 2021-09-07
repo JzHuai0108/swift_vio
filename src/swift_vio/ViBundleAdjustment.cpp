@@ -56,7 +56,7 @@ int ViBundleAdjustment::addImu(const okvis::ImuParameters &imuParameters) {
 }
 
 void ViBundleAdjustment::buildOptimizationProblem(
-    std::shared_ptr<simul::SimDataInterface> data) {
+    std::shared_ptr<simul::SimDataInterface> data, const VisualInertialBAOptions& baOptions) {
   ::ceres::Problem::Options problemOptions;
   problemOptions.local_parameterization_ownership =
       ::ceres::Ownership::DO_NOT_TAKE_OWNERSHIP;
@@ -81,11 +81,11 @@ void ViBundleAdjustment::buildOptimizationProblem(
   keypointResidualIds_.reserve(1000);
   data_ = data;
 
-  addStateVariables();
+  addStateVariables(baOptions);
   addErrorTerms();
 }
 
-void ViBundleAdjustment::addStateVariables() {
+void ViBundleAdjustment::addStateVariables(const VisualInertialBAOptions& baOptions) {
   data_->rewind();
   do {
     okvis::Time refNFrameTime = data_->currentTime();
@@ -138,7 +138,7 @@ void ViBundleAdjustment::addStateVariables() {
   gravityDirectionBlockId_ = id;
 
   // addImuParameters();
-  addCameraParameters();
+  addCameraParameters(baOptions);
   addLandmarks();
 }
 
@@ -146,7 +146,7 @@ void ViBundleAdjustment::addImuParameters() {
   // No need to add Tg Ts Ta because we only calibrate biases for now.
 }
 
-void ViBundleAdjustment::addCameraParameters() {
+void ViBundleAdjustment::addCameraParameters(const VisualInertialBAOptions& baOptions) {
   data_->rewind();
   okvis::Time startTime = data_->currentTime();
   for (size_t i = 0; i < cameraSystem_->numCameras(); ++i) {
@@ -177,7 +177,11 @@ void ViBundleAdjustment::addCameraParameters() {
     idToParameterBlocks_.emplace(int_id, intrinsicParamBlock);
     problem_->AddParameterBlock(intrinsicParamBlock->parameters(),
                                 intrinsicParamBlock->dimension());
-    problem_->SetParameterBlockConstant(intrinsicParamBlock->parameters());
+    if (baOptions.estimateCameraIntrinsics) {
+      problem_->SetParameterBlockVariable(intrinsicParamBlock->parameters());
+    } else {
+      problem_->SetParameterBlockConstant(intrinsicParamBlock->parameters());
+    }
 
     // frame readout time
     double tr = mycameraGeometry->readoutTime();
@@ -186,6 +190,11 @@ void ViBundleAdjustment::addCameraParameters() {
         new okvis::ceres::CameraTimeParamBlock(tr, tr_id, startTime));
     idToParameterBlocks_.emplace(tr_id, trParamBlock);
     problem_->AddParameterBlock(trParamBlock->parameters(), 1);
+    if (baOptions.estimateReadoutTime) {
+      problem_->SetParameterBlockVariable(trParamBlock->parameters());
+    } else {
+      problem_->SetParameterBlockConstant(trParamBlock->parameters());
+    }
 
     // time offset
     double td = mycameraGeometry->imageDelay();
@@ -195,6 +204,12 @@ void ViBundleAdjustment::addCameraParameters() {
     idToParameterBlocks_.emplace(td_id, tdParamBlock);
     problem_->AddParameterBlock(tdParamBlock->parameters(),
                                 okvis::ceres::CameraTimeParamBlock::Dimension);
+
+    if (baOptions.estimateCameraDelay) {
+      problem_->SetParameterBlockVariable(tdParamBlock->parameters());
+    } else {
+      problem_->SetParameterBlockConstant(tdParamBlock->parameters());
+    }
 
     CameraBlockIdContainer.push_back(
         CameraBlockInfo(ext_id, int_id, tr_id, td_id));
@@ -477,22 +492,22 @@ void ViBundleAdjustment::saveCameraParameters(const std::string cameraFile) {
   std::ofstream stream(cameraFile);
   std::stringstream ss;
   for (size_t i = 0u; i < cameraSystem_->numCameras(); ++i) {
-    ss << "p_SC_x p_SC_y p_SC_z q_SC_x q_SC_y q_SC_z q_SC_w ";
-    ss << "fx fy cx cy k1 k2 k3 k4 ";
-    ss << "td(sec) tr(ns) ";
+    ss << "p_SC_x,p_SC_y,p_SC_z,q_SC_x,q_SC_y,q_SC_z,q_SC_w,";
+    ss << "fx,fy,cx,cy,k1,k2,k3,k4,";
+    ss << "td(sec),linedelay(ns),";
   }
   ss << "\n";
   stream << ss.str();
-
+  std::string delimiter = ",";
   for (size_t i = 0u; i < cameraSystem_->numCameras(); ++i) {
     double *extemp =
         idToParameterBlocks_[CameraBlockIdContainer[i].TBCId]->parameters();
     for (size_t j = 0;
          j < idToParameterBlocks_[CameraBlockIdContainer[i].TBCId]->dimension();
          j++) {
-      stream << *(extemp + j) << " ";
+      stream << *(extemp + j) << delimiter;
     }
-    stream << " ";
+    stream << delimiter;
     double *pintemp =
         idToParameterBlocks_[CameraBlockIdContainer[i].IntrinsicsId]
             ->parameters();
@@ -500,32 +515,31 @@ void ViBundleAdjustment::saveCameraParameters(const std::string cameraFile) {
          j < idToParameterBlocks_[CameraBlockIdContainer[i].IntrinsicsId]
                  ->dimension();
          j++) {
-      stream << *(pintemp + j) << " ";
+      stream << *(pintemp + j) << delimiter;
     }
-    stream << " ";
     double *tdtemp =
         idToParameterBlocks_[CameraBlockIdContainer[i].tdId]->parameters();
-    stream << *(tdtemp) << " (sec) ";
+    stream << *(tdtemp) << delimiter;
     double *trtemp =
         idToParameterBlocks_[CameraBlockIdContainer[i].trId]->parameters();
-    stream << *(trtemp) * (1e9 / cameraSystem_->cameraGeometry(i)->imageHeight()) << " (ns)";
-
+    stream << *(trtemp) * (1e9 / cameraSystem_->cameraGeometry(i)->imageHeight());
     stream << std::endl;
   }
-  stream << "Reprojection raw RMSE [px], valid terms, total terms\n";
   stream << reprojectionStats_.toString() << "\n";
 
   boost::accumulators::accumulator_set<double, boost::accumulators::features<boost::accumulators::tag::mean,
       boost::accumulators::tag::median, boost::accumulators::tag::variance> > nacc;
   for_each(normalizedErrors_.begin(), normalizedErrors_.end(), boost::bind<void>(std::ref(nacc), _1));
-  stream << "Normalized reprojection error: mean: " << boost::accumulators::mean(nacc) << " median: "
-         << boost::accumulators::median(nacc) << " std: " << std::sqrt(boost::accumulators::variance(nacc)) << "\n";
+  stream << "Normalized reprojection error: mean, median, std\n";
+  stream << boost::accumulators::mean(nacc) << delimiter << boost::accumulators::median(nacc) << delimiter
+         << std::sqrt(boost::accumulators::variance(nacc)) << "\n";
 
   boost::accumulators::accumulator_set<double, boost::accumulators::features<boost::accumulators::tag::mean,
       boost::accumulators::tag::median, boost::accumulators::tag::variance> > acc;
   for_each(errors_.begin(), errors_.end(), boost::bind<void>(std::ref(acc), _1));
-  stream << "Reprojection error: mean: " << boost::accumulators::mean(acc) << " median: "
-         << boost::accumulators::median(acc) << " std: " << std::sqrt(boost::accumulators::variance(acc)) << "\n";
+  stream << "Reprojection error: mean, median, std\n";
+  stream << boost::accumulators::mean(acc) << delimiter << boost::accumulators::median(acc) << delimiter
+         << std::sqrt(boost::accumulators::variance(acc)) << "\n";
   stream.close();
 }
 
