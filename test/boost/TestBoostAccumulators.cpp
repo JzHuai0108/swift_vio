@@ -2,6 +2,7 @@
 #include <gtest/gtest.h>
 
 #include <iostream>
+#include <random>
 #include <vector>
 
 #include <boost/accumulators/accumulators.hpp>
@@ -42,4 +43,41 @@ TEST(Boost, Accumulators)
 
     // Display the results ...
     ASSERT_EQ(boost::accumulators::mean(acc), 2.85);
+}
+
+
+typedef boost::iterator_range<
+    std::vector<std::pair<double, double>>::iterator>
+    HistogramType;
+
+
+HistogramType func() {
+  boost::accumulators::accumulator_set<
+      double, boost::accumulators::features<boost::accumulators::tag::count,
+                                            boost::accumulators::tag::density>>
+      tally(boost::accumulators::tag::density::num_bins = 20,
+            boost::accumulators::tag::density::cache_size = 40);
+  const int nrolls = 100000; // number of experiments
+
+  std::default_random_engine generator;
+  std::chi_squared_distribution<double> distribution(3.0);
+
+  for (int i = 0; i < nrolls; ++i) {
+    double number = distribution(generator);
+    if ((number >= 0.0) && (number < 2.0)) {
+      tally(number);
+    }
+  }
+
+  HistogramType hist = boost::accumulators::density(tally);
+  return hist;
+}
+
+TEST(Boost, Histogram) {
+  HistogramType hist = func();
+  double total = 0.0;
+  for (size_t i = 0; i < hist.size(); i++) {
+    total += hist[i].second;
+  }
+  EXPECT_LT(std::fabs(total - 1.0), 1e-4) << "Total of feature histogram densities " << total << " != 1.\n";
 }

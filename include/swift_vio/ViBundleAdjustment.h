@@ -34,8 +34,6 @@ struct StateInfo {
 struct CameraBlockInfo {
   uint64_t TBCId;
   uint64_t IntrinsicsId;
-  // uint64_t projintId;
-  // uint64_t distintId;
   uint64_t trId;
   uint64_t tdId;
 
@@ -210,14 +208,17 @@ public:
    */
   void saveResults(const std::string &outputdir);
 
+
   /**
-   * @brief
-   * @param outputdir
+   * @brief saveImuParams e.g., Tg Ts Ta.
+   * @param ImuFile
    */
-  void saveSpeedAndBias(const std::string ImuFile);
-  void saveCameraParameters(const std::string cameraFile);
-  void saveRefMotion(const std::string &truthFile);
-  void saveGravity(const std::string gdFile);
+  void saveImuParams(const std::string ImuFile) const;
+  void saveCameraParameters(const std::string cameraFile) const;
+  void saveMotion(const std::string &truthFile) const;
+  void saveGravity(const std::string gdFile) const;
+
+  void checkHist(const std::string& msg = "") const;
 
 private:
   std::shared_ptr<simul::SimDataInterface> data_;
@@ -247,8 +248,8 @@ private:
 
   // hold the cost function pointers lest they are released.
   std::vector<std::shared_ptr<::ceres::CostFunction>> costFunctions_;
-  std::vector<std::shared_ptr<::ceres::CostFunction>> keypointCostFunctions_;
-  std::vector<::ceres::ResidualBlockId> keypointResidualIds_;  // It one to one maps to keypointCostFunctions_.
+  std::vector<std::vector<std::shared_ptr<::ceres::CostFunction>>> keypointCostFunctions_; // observations for multiple cameras
+  std::vector<std::vector<::ceres::ResidualBlockId>> keypointResidualIds_;  // It one to one maps to keypointCostFunctions_.
 
   std::unordered_map<::ceres::ResidualBlockId, std::vector<double*>> residualIdToParameterBlocks_;
 
@@ -259,10 +260,10 @@ private:
 
   swift_vio::InitialNavState initialNavState_;
 
-  ReprojectionStatistics reprojectionStats_;
-  HistogramType reprojectionErrorHist_;
-  std::vector<double> errors_;
-  std::vector<double> normalizedErrors_;
+  std::vector<ReprojectionStatistics> reprojectionStats_;  // for multiple cameras.
+  std::vector<HistogramType> reprojectionErrorHist_;
+  std::vector<std::vector<double>> errors_;
+  std::vector<std::vector<double>> normalizedErrors_;
 };
 
 typedef okvis::cameras::PinholeCamera<okvis::cameras::EquidistantDistortion>
@@ -272,9 +273,8 @@ static const int kDistortionDim =
 static const int kProjIntrinsicDim =
     swift_vio::ProjectionOptFXY_CXY::kNumParams;
 
-static const Eigen::Matrix2d kKeypointCovariance = Eigen::Matrix2d::Identity() / 0.36;
-
-static const Eigen::Matrix2d kKeypointRootCovariance = Eigen::Matrix2d::Identity() / 0.6;
+void outputHistogram(const std::string &featureHistFile,
+                     const std::vector<HistogramType> &hist);
 
 } // namespace swift_vio
 #endif // SWIFT_VIO_VI_BUNDLE_ADJUSTMENT_H

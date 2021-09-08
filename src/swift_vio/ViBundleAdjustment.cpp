@@ -17,6 +17,7 @@
 #include <okvis/ceres/PoseLocalParameterization.hpp>
 #include <okvis/ceres/PoseParameterBlock.hpp>
 #include <okvis/ceres/SpeedAndBiasParameterBlock.hpp>
+#include <okvis/timing/Timer.hpp>
 
 #include <swift_vio/IoUtil.hpp>
 #include <swift_vio/ParallaxAnglePoint.hpp>
@@ -44,6 +45,9 @@ int ViBundleAdjustment::addCameraParameterStds(
 void ViBundleAdjustment::addCameraSystem(
     std::shared_ptr<const okvis::cameras::NCameraSystem> cameras) {
   cameraSystem_ = cameras;
+
+  keypointCostFunctions_.resize(cameraSystem_->numCameras());
+  keypointResidualIds_.resize(cameraSystem_->numCameras());
 }
 
 int ViBundleAdjustment::addImu(const okvis::ImuParameters &imuParameters) {
@@ -77,8 +81,6 @@ void ViBundleAdjustment::buildOptimizationProblem(
   cauchyLossFunctionPtr_.reset(new ::ceres::CauchyLoss(1));
 
   costFunctions_.reserve(200);
-  keypointCostFunctions_.reserve(1000);
-  keypointResidualIds_.reserve(1000);
   data_ = data;
 
   addStateVariables(baOptions);
@@ -263,14 +265,16 @@ void ViBundleAdjustment::addCameraObservations() {
     data_->addFeaturesToNFrame(cameraSystem_, mf, &keypointIndices);
     std::shared_ptr<const okvis::ImuMeasurementDeque> imuMeasDequePtr =
         vertexToState_.at(vertexIdContainer[refIndex]).imuMeasCanopy;
+
     for (size_t i = 0u; i < cameraSystem_->numCameras(); i++) {
-      // xiu gai camera
       std::shared_ptr<okvis::cameras::CameraBase> temp =
           std::const_pointer_cast<okvis::cameras::CameraBase>(
               cameraSystem_->cameraGeometry(i));
       std::shared_ptr<swift_vio::DistortedPinholeCameraGeometry>
           mycameraGeometry = std::dynamic_pointer_cast<
               swift_vio::DistortedPinholeCameraGeometry>(temp);
+      Eigen::Matrix2d keypointCovariance = Eigen::Matrix2d::Identity() *
+          std::pow(cameraNoiseParametersVec_.at(i).sigma_observation, 2);
       for (size_t j = 0u; j < keypointIndices[i].size(); j++) {
         if (keypointIndices[i][j] != -1) {
           // 2Dkeypoint
@@ -283,7 +287,7 @@ void ViBundleAdjustment::addCameraObservations() {
               swift_vio::DistortedPinholeCameraGeometry>>
               localCostFunctionPtr(new okvis::ceres::RsReprojectionError<
                                    swift_vio::DistortedPinholeCameraGeometry>(
-                  mycameraGeometry, keypoint, swift_vio::kKeypointCovariance,
+                  mycameraGeometry, keypoint, keypointCovariance,
                   imuMeasDequePtr,
                   std::shared_ptr<const Eigen::Matrix<double, 6, 1>>(),
                   frameStamp, frameStamp,
@@ -312,10 +316,10 @@ void ViBundleAdjustment::addCameraObservations() {
               costFunctionPtr.get(),
               cauchyLossFunctionPtr_ ? cauchyLossFunctionPtr_.get() : NULL,
               parameter_blocks);
-          keypointCostFunctions_.emplace_back(
+          keypointCostFunctions_.at(i).emplace_back(
               costFunctionPtr); // remember in order to avert premature cost
                                 // function destruction.
-          keypointResidualIds_.emplace_back(residualId);
+          keypointResidualIds_.at(i).emplace_back(residualId);
           residualIdToParameterBlocks_.emplace(residualId, parameter_blocks);
         }
       }
@@ -325,32 +329,63 @@ void ViBundleAdjustment::addCameraObservations() {
 }
 
 void ViBundleAdjustment::computeStatistics() {
-  int j = 0;
-  int valid = 0;
-  double squaredError = 0;
-  boost::accumulators::accumulator_set<
-      double, boost::accumulators::features<boost::accumulators::tag::count,
-                                            boost::accumulators::tag::density>>
-      reprojectionErrorTally(boost::accumulators::tag::density::num_bins = 20,
-                        boost::accumulators::tag::density::cache_size = 40);
-  normalizedErrors_.reserve(keypointCostFunctions_.size());
-  errors_.reserve(keypointCostFunctions_.size());
-  for (auto costFunction : keypointCostFunctions_) {
-    auto residualId = keypointResidualIds_[j];
-    Eigen::Vector2d weightedResidual;
-    bool status = costFunction->Evaluate(residualIdToParameterBlocks_[residualId].data(), weightedResidual.data(), nullptr);
-    if (status) {
-      Eigen::Vector2d rawError = kKeypointRootCovariance * weightedResidual;  // recover the raw error with covariance.
-      errors_.emplace_back(rawError.norm());
-      normalizedErrors_.emplace_back(std::sqrt(weightedResidual.transpose() * weightedResidual));
-      reprojectionErrorTally(rawError.norm());
-      squaredError += rawError.transpose() * rawError;
-      ++valid;
+  size_t numCameras = cameraSystem_->numCameras();
+  normalizedErrors_.resize(numCameras);
+  errors_.resize(numCameras);
+  reprojectionStats_.resize(numCameras);
+  reprojectionErrorHist_.resize(numCameras);
+
+  for (size_t i = 0u; i < cameraSystem_->numCameras(); i++) {
+    Eigen::Matrix2d keypointRootCov =
+        Eigen::Matrix2d::Identity() *
+        cameraNoiseParametersVec_.at(i).sigma_observation;
+    int j = 0;
+    int valid = 0;
+    double squaredError = 0;
+    boost::accumulators::accumulator_set<
+        double,
+        boost::accumulators::features<boost::accumulators::tag::count,
+                                      boost::accumulators::tag::density>>
+        reprojectionErrorTally(boost::accumulators::tag::density::num_bins = 20,
+                               boost::accumulators::tag::density::cache_size =
+                                   40);
+    size_t numResiduals = keypointCostFunctions_[i].size();
+    std::vector<double> rawErrors;
+    rawErrors.reserve(10000);
+    std::ofstream ofs;
+    ofs.open("/home/jhuai/Desktop/temp/reprojerrors.txt",
+             std::ofstream::out | std::ofstream::app);
+
+    normalizedErrors_[i].reserve(numResiduals);
+    errors_[i].reserve(numResiduals);
+    for (auto costFunction : keypointCostFunctions_[i]) {
+      auto residualId = keypointResidualIds_[i][j];
+      Eigen::Vector2d weightedResidual;
+      bool status = costFunction->Evaluate(
+          residualIdToParameterBlocks_[residualId].data(),
+          weightedResidual.data(), nullptr);
+      if (status) {
+        Eigen::Vector2d rawError =
+            keypointRootCov * weightedResidual; // recover the raw error.
+        errors_[i].emplace_back(rawError.norm());
+        normalizedErrors_[i].emplace_back(
+            std::sqrt(weightedResidual.transpose() * weightedResidual));
+        rawErrors.emplace_back(rawError.norm());
+        ofs << valid << " " << rawError.norm() << "\n";
+        squaredError += rawError.transpose() * rawError;
+        ++valid;
+      }
+      ++j;
     }
-    ++j;
+    for (auto val : rawErrors) {
+      reprojectionErrorTally(val);
+    }
+    ofs.close();
+    reprojectionStats_[i] = ReprojectionStatistics(
+        squaredError, valid, numResiduals);
+    reprojectionErrorHist_[i] =
+        boost::accumulators::density(reprojectionErrorTally);
   }
-  reprojectionStats_ = ReprojectionStatistics(squaredError, valid, keypointCostFunctions_.size());
-  reprojectionErrorHist_ = boost::accumulators::density(reprojectionErrorTally);
 }
 
 void ViBundleAdjustment::addImuFactors() {
@@ -394,8 +429,11 @@ void ViBundleAdjustment::addImuFactors() {
 }
 
 void ViBundleAdjustment::addPrior() {
-  data_->rewind();
-  okvis::kinematics::Transformation T_WS = data_->currentPose();
+  uint64_t headVertexId = vertexIdContainer[0];
+  auto blockIt = idToParameterBlocks_.find(headVertexId);
+
+  okvis::kinematics::Transformation T_WS =
+      std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(blockIt->second)->estimate();
   size_t refIndex = 0;
   okvis::Time refNFrameTime = data_->currentTime();
 
@@ -419,8 +457,10 @@ void ViBundleAdjustment::solve() {
   ::FLAGS_stderrthreshold =
       google::WARNING; // enable console warnings (Jacobian verification)
   ::ceres::Solver::Summary summary;
+  okvis::timing::Timer timer("ceres solve", false);
   Solve(options, problem_.get(), &summary);
-
+  double elapsed = timer.stop();
+  LOG(INFO) << "Ceres Solve takes " << elapsed << " sec.";
   LOG(INFO) << summary.BriefReport();
 }
 
@@ -428,27 +468,25 @@ void ViBundleAdjustment::solveWithOutlierRejection() {
   // refer to maplab solveWithOutlierRejection. Do not implement for now.
 }
 
-void outputFeatureHistogram(const std::string &featureHistFile,
-                            const HistogramType &hist) {
+void outputHistogram(const std::string &featureHistFile,
+                     const std::vector<HistogramType> &hist) {
   std::ofstream featureHistStream(featureHistFile, std::ios_base::out);
-  double total = 0.0;
-  featureHistStream << "Histogram of reprojection errors [px] (bin "
-                    << "lower bound, value)" << std::endl;
-  for (size_t i = 0; i < hist.size(); i++) {
-    featureHistStream << hist[i].first << " " << hist[i].second << std::endl;
-    total += hist[i].second;
+  for (size_t j = 0u; j < hist.size(); ++j) {
+    featureHistStream << "For camera " << j
+                      << ", histogram of reprojection errors [px] (bin "
+                      << "lower bound, value)" << std::endl;
+    for (size_t i = 0; i < hist[j].size(); i++) {
+      featureHistStream << hist[j][i].first << " " << hist[j][i].second << "\n";
+    }
   }
   featureHistStream.close();
-  if (std::fabs(total - 1.0) > 1e-4) {
-    std::cerr << "Total of histogram densities " << total << " != 1.\n";
-  }
 }
 
 void ViBundleAdjustment::saveResults(const std::string &outputdir) {
   // save trajectory in maplab vertex format
   // time(sec), pxyz, qxyzw, velocity, bias gyro, bias accel,
   std::string truthFile = outputdir + "/trajectory.txt";
-  saveRefMotion(truthFile);
+  saveMotion(truthFile);
 
   // save gravity
   std::string gravityFile = outputdir + "/gravity.txt";
@@ -458,37 +496,35 @@ void ViBundleAdjustment::saveResults(const std::string &outputdir) {
   std::string cameraFile = outputdir + "/cameraSystem.txt";
   saveCameraParameters(cameraFile);
 
-  // save IMU parameters
-  // Tg Ts Ta
   std::string imuSampleFile = outputdir + "/IMU.txt";
-  saveSpeedAndBias(imuSampleFile);
+  saveImuParams(imuSampleFile);
 
+  checkHist("Reprojection error histogram");
   std::string reprojectionHistFile = outputdir + "/reprojectionHist.txt";
-  outputFeatureHistogram(reprojectionHistFile, reprojectionErrorHist_);
+  outputHistogram(reprojectionHistFile, reprojectionErrorHist_);
 }
 
-void ViBundleAdjustment::saveSpeedAndBias(const std::string ImuFile) {
+void ViBundleAdjustment::checkHist(const std::string &msg) const {
+  for (size_t j = 0; j < reprojectionErrorHist_.size(); ++j) {
+    double total = 0;
+    for (size_t i = 0; i < reprojectionErrorHist_[j].size(); i++) {
+      total += reprojectionErrorHist_[j][i].second;
+    }
+    if (std::fabs(total - 1.0) > 1e-4) {
+      LOG(ERROR) << msg << ": cumulative bin length is " << total << " for "
+                 << j << "th histogram!";
+    }
+  }
+}
+
+void ViBundleAdjustment::saveImuParams(const std::string ImuFile) const {
   std::ofstream stream(ImuFile);
-  data_->rewind();
-  size_t count = 0;
-  do {
-    double *sbtemp =
-        idToParameterBlocks_[vertexToState_.at(vertexIdContainer[count])
-                                 .speedAndBiasId]
-            ->parameters();
-    double *gdtemp =
-        idToParameterBlocks_[gravityDirectionBlockId_]->parameters();
-    // save speed and IMU biases
-    stream << sbtemp[0] << " " << sbtemp[1] << " " << sbtemp[2] << " "
-           << sbtemp[3] << " " << sbtemp[4] << " " << sbtemp[5] << " "
-           << sbtemp[6] << " " << sbtemp[7] << " " << sbtemp[8] << " "
-           << gdtemp[0] << " " << gdtemp[1] << " " << gdtemp[2] << std::endl;
-    count++;
-  } while (data_->nextNFrame());
+  // no params to output for now.
   stream.close();
 }
 
-void ViBundleAdjustment::saveCameraParameters(const std::string cameraFile) {
+void ViBundleAdjustment::saveCameraParameters(
+    const std::string cameraFile) const {
   std::ofstream stream(cameraFile);
   std::stringstream ss;
   for (size_t i = 0u; i < cameraSystem_->numCameras(); ++i) {
@@ -500,89 +536,113 @@ void ViBundleAdjustment::saveCameraParameters(const std::string cameraFile) {
   stream << ss.str();
   std::string delimiter = ",";
   for (size_t i = 0u; i < cameraSystem_->numCameras(); ++i) {
-    double *extemp =
-        idToParameterBlocks_[CameraBlockIdContainer[i].TBCId]->parameters();
-    for (size_t j = 0;
-         j < idToParameterBlocks_[CameraBlockIdContainer[i].TBCId]->dimension();
-         j++) {
-      stream << *(extemp + j) << delimiter;
+    double *extemp = nullptr;
+    auto exit = idToParameterBlocks_.find(CameraBlockIdContainer[i].TBCId);
+    if (exit != idToParameterBlocks_.end()) {
+      extemp = exit->second->parameters();
+      for (size_t j = 0; j < exit->second->dimension(); j++) {
+        stream << *(extemp + j) << delimiter;
+      }
     }
     stream << delimiter;
-    double *pintemp =
-        idToParameterBlocks_[CameraBlockIdContainer[i].IntrinsicsId]
-            ->parameters();
-    for (size_t j = 0;
-         j < idToParameterBlocks_[CameraBlockIdContainer[i].IntrinsicsId]
-                 ->dimension();
-         j++) {
-      stream << *(pintemp + j) << delimiter;
+    double *pintemp = nullptr;
+    auto iit =
+        idToParameterBlocks_.find(CameraBlockIdContainer[i].IntrinsicsId);
+    if (iit != idToParameterBlocks_.end()) {
+      pintemp = iit->second->parameters();
+      for (size_t j = 0; j < iit->second->dimension(); j++) {
+        stream << *(pintemp + j) << delimiter;
+      }
     }
-    double *tdtemp =
-        idToParameterBlocks_[CameraBlockIdContainer[i].tdId]->parameters();
-    stream << *(tdtemp) << delimiter;
-    double *trtemp =
-        idToParameterBlocks_[CameraBlockIdContainer[i].trId]->parameters();
-    stream << *(trtemp) * (1e9 / cameraSystem_->cameraGeometry(i)->imageHeight());
+    double *tdtemp = nullptr;
+    auto tdit = idToParameterBlocks_.find(CameraBlockIdContainer[i].tdId);
+    if (tdit != idToParameterBlocks_.end()) {
+      tdtemp = tdit->second->parameters();
+      stream << *(tdtemp) << delimiter;
+    }
+    double *trtemp = nullptr;
+    auto trit = idToParameterBlocks_.find(CameraBlockIdContainer[i].trId);
+    if (trit != idToParameterBlocks_.end()) {
+      trtemp = trit->second->parameters();
+      stream << *(trtemp) *
+                    (1e9 / cameraSystem_->cameraGeometry(i)->imageHeight());
+    }
     stream << std::endl;
+
+    stream << reprojectionStats_[i].toString() << "\n";
+
+    boost::accumulators::accumulator_set<
+        double,
+        boost::accumulators::features<boost::accumulators::tag::mean,
+                                      boost::accumulators::tag::median,
+                                      boost::accumulators::tag::variance>>
+        nacc;
+    for_each(normalizedErrors_[i].begin(), normalizedErrors_[i].end(),
+             boost::bind<void>(std::ref(nacc), _1));
+    stream << "Normalized reprojection error: mean, median, std\n";
+    stream << boost::accumulators::mean(nacc) << delimiter
+           << boost::accumulators::median(nacc) << delimiter
+           << std::sqrt(boost::accumulators::variance(nacc)) << "\n";
+
+    boost::accumulators::accumulator_set<
+        double,
+        boost::accumulators::features<boost::accumulators::tag::mean,
+                                      boost::accumulators::tag::median,
+                                      boost::accumulators::tag::variance>>
+        acc;
+    for_each(errors_[i].begin(), errors_[i].end(),
+             boost::bind<void>(std::ref(acc), _1));
+    stream << "Reprojection error: mean, median, std\n";
+    stream << boost::accumulators::mean(acc) << delimiter
+           << boost::accumulators::median(acc) << delimiter
+           << std::sqrt(boost::accumulators::variance(acc)) << "\n";
   }
-  stream << reprojectionStats_.toString() << "\n";
-
-  boost::accumulators::accumulator_set<double, boost::accumulators::features<boost::accumulators::tag::mean,
-      boost::accumulators::tag::median, boost::accumulators::tag::variance> > nacc;
-  for_each(normalizedErrors_.begin(), normalizedErrors_.end(), boost::bind<void>(std::ref(nacc), _1));
-  stream << "Normalized reprojection error: mean, median, std\n";
-  stream << boost::accumulators::mean(nacc) << delimiter << boost::accumulators::median(nacc) << delimiter
-         << std::sqrt(boost::accumulators::variance(nacc)) << "\n";
-
-  boost::accumulators::accumulator_set<double, boost::accumulators::features<boost::accumulators::tag::mean,
-      boost::accumulators::tag::median, boost::accumulators::tag::variance> > acc;
-  for_each(errors_.begin(), errors_.end(), boost::bind<void>(std::ref(acc), _1));
-  stream << "Reprojection error: mean, median, std\n";
-  stream << boost::accumulators::mean(acc) << delimiter << boost::accumulators::median(acc) << delimiter
-         << std::sqrt(boost::accumulators::variance(acc)) << "\n";
   stream.close();
 }
 
-void ViBundleAdjustment::saveRefMotion(const std::string &truthFile) {
+void ViBundleAdjustment::saveMotion(const std::string &truthFile) const {
   std::ofstream truthStream;
   truthStream.open(truthFile, std::ofstream::out);
-  truthStream << "%state timestamp, frameIdInSource, T_WS(xyz, qxyzw), v_WS"
+  truthStream << "%state timestamp, frameIdInSource, T_WS(xyz, qxyzw), v_WS, bg, ba"
               << std::endl;
-
-  data_->rewind();
-  uint64_t id = 0u;
-  do {
-    double *Posetemp =
-        idToParameterBlocks_[vertexIdContainer[id]]->parameters();
-    double *Veltemp =
-        idToParameterBlocks_[vertexToState_.at(vertexIdContainer[id])
-                                 .speedAndBiasId]
-            ->parameters();
-    truthStream << data_->currentTime() << " " << id << " "
-                << std::setfill(' ');
-    for (size_t j = 0;
-         j < idToParameterBlocks_[vertexIdContainer[id]]->dimension(); j++) {
-      truthStream << *(Posetemp + j) << " ";
+  for (size_t id = 0u; id < vertexIdContainer.size(); ++id) {
+    auto stateIt = vertexToState_.find(vertexIdContainer[id]);
+    if (stateIt != vertexToState_.end()) {
+      truthStream << stateIt->second.time << " " << id << " "
+                  << std::setfill(' ');
     }
-    for (size_t j = 0;
-         j < idToParameterBlocks_[vertexToState_.at(vertexIdContainer[id])
-                                      .speedAndBiasId]
-                 ->dimension();
-         j++) {
-      truthStream << *(Veltemp + j) << " ";
+    double *Posetemp = nullptr;
+    auto poseit = idToParameterBlocks_.find(vertexIdContainer[id]);
+    if (poseit != idToParameterBlocks_.end()) {
+      Posetemp = poseit->second->parameters();
+      for (size_t j = 0; j < poseit->second->dimension(); j++) {
+        truthStream << *(Posetemp + j) << " ";
+      }
+    }
+    double *Veltemp = nullptr;
+    auto velit = idToParameterBlocks_.find(
+        vertexToState_.at(vertexIdContainer[id]).speedAndBiasId);
+    if (velit != idToParameterBlocks_.end()) {
+      Veltemp = velit->second->parameters();
+      for (size_t j = 0; j < velit->second->dimension(); j++) {
+        truthStream << *(Veltemp + j) << " ";
+      }
     }
     truthStream << std::endl;
-    ++id;
-  } while (data_->nextNFrame());
+  }
   truthStream.close();
 }
 
-void ViBundleAdjustment::saveGravity(const std::string gdFile) {
+void ViBundleAdjustment::saveGravity(const std::string gdFile) const {
   std::ofstream stream(gdFile);
-  double *unitg = idToParameterBlocks_[gravityDirectionBlockId_]->parameters();
-  Eigen::Map<const Eigen::Vector3d> unitgW(unitg);
-  Eigen::Vector3d gW = imuParametersVec_.at(0)->g * unitgW;
-  stream << gW[0] << " " << gW[1] << " " << gW[2] << std::endl;
+  double *unitg = nullptr;
+  auto iter = idToParameterBlocks_.find(gravityDirectionBlockId_);
+  if (iter != idToParameterBlocks_.end()) {
+    unitg = iter->second->parameters();
+    Eigen::Map<const Eigen::Vector3d> unitgW(unitg);
+    Eigen::Vector3d gW = imuParametersVec_.at(0)->g * unitgW;
+    stream << gW[0] << " " << gW[1] << " " << gW[2] << std::endl;
+  }
   stream.close();
 }
 

@@ -305,7 +305,7 @@ void SimFromRealData::addFeaturesToNFrame(
         if (status !=
                 okvis::cameras::CameraBase::ProjectionStatus::Successful ||
             (keypoint - projection).norm() > 30) {
-          LOG(INFO) << "keypoint " << keypoint.transpose() << " reprojection "
+          VLOG(2) << "keypoint " << keypoint.transpose() << " reprojection "
                     << projection.transpose() << " status " << (int)status;
         }
       }

@@ -29,10 +29,10 @@ void outputFeatureHistogram(const std::string &featureHistFile,
     featureHistStream << hist[i].first << " " << hist[i].second << std::endl;
     total += hist[i].second;
   }
-  featureHistStream.close();
   if (std::fabs(total - 1.0) > 1e-4) {
     std::cerr << "Total of feature histogram densities " << total << " != 1.\n";
   }
+  featureHistStream.close();
 }
 
 Eigen::Matrix<double, 6, 1>

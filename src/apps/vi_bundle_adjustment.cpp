@@ -67,6 +67,7 @@ int main(int argc, char **argv) {
   okvis::CameraNoiseParameters cameraNoiseParams;
   cameraNoiseParams.sigma_absolute_orientation = 0;
   cameraNoiseParams.sigma_absolute_translation = 0;
+  cameraNoiseParams.sigma_observation = 1.0;
 
   swift_vio::ViBundleAdjustment viba;
 
