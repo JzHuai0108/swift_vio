@@ -59,10 +59,10 @@ struct ReprojectionStatistics {
     return std::sqrt(rawErrorSquared / validErrors);
   }
 
-  std::string toString() const {
+  std::string toString(const std::string delimiter=",") const {
      std::stringstream ss;
      ss << "Reprojection raw RMSE [px], valid terms, total terms\n";
-     ss << rmseError() << ", " << validErrors << ", " << totalErrors;
+     ss << rmseError() << delimiter << validErrors << delimiter << totalErrors;
      return ss.str();
   }
 };

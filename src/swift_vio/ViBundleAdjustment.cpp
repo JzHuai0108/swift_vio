@@ -89,14 +89,27 @@ void ViBundleAdjustment::buildOptimizationProblem(
 
 void ViBundleAdjustment::addStateVariables(const VisualInertialBAOptions& baOptions) {
   data_->rewind();
+  okvis::Time lastNFrameTime(0);
   do {
     okvis::Time refNFrameTime = data_->currentTime();
     okvis::kinematics::Transformation T_WS_ref = data_->currentPose();
     Eigen::Vector3d v_WS_ref = data_->currentVelocity();
     okvis::ImuParameters refImuParams = data_->referenceImuParameters();
 
-    okvis::ImuMeasurementDeque imuSegment =
-        data_->imuMeasurementsSinceLastNFrame();
+    okvis::ImuMeasurementDeque imuSegment;
+    if (lastNFrameTime == okvis::Time(0)) {
+      imuSegment = data_->imuMeasurementsSinceLastNFrame();
+      // Hack to pad the beginning
+      okvis::Duration delta(1.0 / imuParametersVec_.at(0)->rate);
+      for (int i = 0; i < imuParametersVec_.at(0)->rate; ++i) {
+        okvis::ImuMeasurement meas = imuSegment.front();
+        meas.timeStamp -= delta;
+        imuSegment.push_front(meas);
+      }
+    } else {
+      imuSegment = data_->getImuMeasurements(lastNFrameTime - okvis::Duration(1.0),
+                                             refNFrameTime + okvis::Duration(1.0));
+    }
     // add speed and IMU biases
     okvis::SpeedAndBiases speedAndBias;
     speedAndBias.head<3>() = v_WS_ref;
@@ -127,6 +140,7 @@ void ViBundleAdjustment::addStateVariables(const VisualInertialBAOptions& baOpti
         vertexId, StateInfo(refNFrameTime, vertexId, sbId,
                             std::shared_ptr<okvis::ImuMeasurementDeque>(
                                 new okvis::ImuMeasurementDeque(imuSegment))));
+    lastNFrameTime = refNFrameTime;
   } while (data_->nextNFrame());
 
   // Add the gravity direction.
@@ -138,7 +152,7 @@ void ViBundleAdjustment::addStateVariables(const VisualInertialBAOptions& baOpti
       normalVectorParameterizationPtr_.get());
   idToParameterBlocks_.emplace(id, gravityDirectionBlock);
   gravityDirectionBlockId_ = id;
-
+  VLOG(1) << "Initial gravity direction " << gravityDirectionBlock->estimate().transpose();
   // addImuParameters();
   addCameraParameters(baOptions);
   addLandmarks();
@@ -164,7 +178,7 @@ void ViBundleAdjustment::addCameraParameters(const VisualInertialBAOptions& baOp
                                 poseLocalParameterization_.get());
     extrinsicsParameterBlockPtr->setLocalParameterizationPtr(
         poseLocalParameterization_.get());
-
+    VLOG(1) << "Initial T_SC" << i << "\n" << T_SC.T3x4();
     std::shared_ptr<const okvis::cameras::CameraBase> mycameraGeometry =
         cameraSystem_->cameraGeometry(i);
     Eigen::VectorXd intrinsicParams;
@@ -206,7 +220,8 @@ void ViBundleAdjustment::addCameraParameters(const VisualInertialBAOptions& baOp
     idToParameterBlocks_.emplace(td_id, tdParamBlock);
     problem_->AddParameterBlock(tdParamBlock->parameters(),
                                 okvis::ceres::CameraTimeParamBlock::Dimension);
-
+    VLOG(1) << "Initial line delay " << tr * (1e9 / cameraSystem_->cameraGeometry(i)->imageHeight())
+            << " ns, td " << td << " sec.";
     if (baOptions.estimateCameraDelay) {
       problem_->SetParameterBlockVariable(tdParamBlock->parameters());
     } else {
@@ -350,12 +365,6 @@ void ViBundleAdjustment::computeStatistics() {
                                boost::accumulators::tag::density::cache_size =
                                    40);
     size_t numResiduals = keypointCostFunctions_[i].size();
-    std::vector<double> rawErrors;
-    rawErrors.reserve(10000);
-    std::ofstream ofs;
-    ofs.open("/home/jhuai/Desktop/temp/reprojerrors.txt",
-             std::ofstream::out | std::ofstream::app);
-
     normalizedErrors_[i].reserve(numResiduals);
     errors_[i].reserve(numResiduals);
     for (auto costFunction : keypointCostFunctions_[i]) {
@@ -370,17 +379,12 @@ void ViBundleAdjustment::computeStatistics() {
         errors_[i].emplace_back(rawError.norm());
         normalizedErrors_[i].emplace_back(
             std::sqrt(weightedResidual.transpose() * weightedResidual));
-        rawErrors.emplace_back(rawError.norm());
-        ofs << valid << " " << rawError.norm() << "\n";
+        reprojectionErrorTally(rawError.norm());
         squaredError += rawError.transpose() * rawError;
         ++valid;
       }
       ++j;
     }
-    for (auto val : rawErrors) {
-      reprojectionErrorTally(val);
-    }
-    ofs.close();
     reprojectionStats_[i] = ReprojectionStatistics(
         squaredError, valid, numResiduals);
     reprojectionErrorHist_[i] =
@@ -544,7 +548,6 @@ void ViBundleAdjustment::saveCameraParameters(
         stream << *(extemp + j) << delimiter;
       }
     }
-    stream << delimiter;
     double *pintemp = nullptr;
     auto iit =
         idToParameterBlocks_.find(CameraBlockIdContainer[i].IntrinsicsId);
@@ -569,7 +572,7 @@ void ViBundleAdjustment::saveCameraParameters(
     }
     stream << std::endl;
 
-    stream << reprojectionStats_[i].toString() << "\n";
+    stream << reprojectionStats_[i].toString(",") << "\n";
 
     boost::accumulators::accumulator_set<
         double,

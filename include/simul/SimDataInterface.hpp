@@ -6,6 +6,8 @@
 
 #include <simul/curves.h>
 
+#include <swift_vio/imu/BoundedImuDeque.hpp>
+
 #include <vio/VimapContainer.h>
 
 namespace simul {
@@ -118,6 +120,12 @@ public:
    */
   okvis::ImuMeasurementDeque imuMeasurementsSinceLastNFrame() const {
     return latestImuMeasurements_;
+  }
+
+  okvis::ImuMeasurementDeque getImuMeasurements(okvis::Time imuDataBeginTime,
+                                                okvis::Time imuDataEndTime) const {
+    return swift_vio::getImuMeasurements(imuDataBeginTime, imuDataEndTime,
+                                         imuMeasurements_, nullptr);
   }
 
   const std::vector<Eigen::Vector4d, Eigen::aligned_allocator<Eigen::Vector4d>>
