@@ -492,16 +492,14 @@ void ViBundleAdjustment::saveResults(const std::string &outputdir) {
   std::string truthFile = outputdir + "/trajectory.txt";
   saveMotion(truthFile);
 
-  // save gravity
-  std::string gravityFile = outputdir + "/gravity.txt";
-  saveGravity(gravityFile);
-
-  // save camera parameters {T_BCi, proj, dist, td, tr}
-  std::string cameraFile = outputdir + "/cameraSystem.txt";
+  std::string cameraFile = outputdir + "/camchain-imucam.yaml";
   saveCameraParameters(cameraFile);
 
-  std::string imuSampleFile = outputdir + "/IMU.txt";
+  std::string imuSampleFile = outputdir + "/imu.yaml";
   saveImuParams(imuSampleFile);
+
+  std::string residualStatFile = outputdir + "results-imucam.txt";
+  saveResidualStats(residualStatFile);
 
   checkHist("Reprojection error histogram");
   std::string reprojectionHistFile = outputdir + "/reprojectionHist.txt";
@@ -521,59 +519,193 @@ void ViBundleAdjustment::checkHist(const std::string &msg) const {
   }
 }
 
-void ViBundleAdjustment::saveImuParams(const std::string ImuFile) const {
-  std::ofstream stream(ImuFile);
-  // no params to output for now.
+void writeMatToYaml(const Eigen::MatrixXd &mat, const std::string &key,
+                    std::ofstream &stream, const std::string pad) {
+  std::string lead = "- ";
+  stream << pad << key << ":\n";
+  std::streamsize ss = std::cout.precision();
+  if (mat.cols() == 1) {
+    for (int k = 0; k < mat.rows(); ++k) {
+      stream << pad << lead << std::setprecision(12) << mat(k, 0) << "\n";
+    }
+  } else {
+    stream << std::setprecision(12);
+    for (int j = 0; j < mat.rows(); j++) {
+      for (int k = 0; k < mat.cols(); ++k) {
+        if (k == 0) {
+          stream << pad << lead << lead << mat(j, k) << "\n";
+        } else {
+          stream << pad << "  " << lead << mat(j, k) << "\n";
+        }
+      }
+    }
+  }
+  stream << std::setprecision(ss);
+}
+
+void ViBundleAdjustment::saveImuParams(const std::string& imuFile) const {
+  std::ofstream stream(imuFile);
+  stream << "imu0:\n";
+  std::string pad = "  ";
+  Eigen::Matrix<double, 4, 4> T_i_b = Eigen::Matrix<double, 4, 4>::Identity();
+  writeMatToYaml(T_i_b, "T_i_b", stream, pad);
+  double *unitg = nullptr;
+  auto iter = idToParameterBlocks_.find(gravityDirectionBlockId_);
+  if (iter != idToParameterBlocks_.end()) {
+    unitg = iter->second->parameters();
+    Eigen::Map<const Eigen::Vector3d> unitgW(unitg);
+    Eigen::Vector3d gW = imuParametersVec_.at(0)->g * unitgW;
+    writeMatToYaml(gW, "gravity_in_target", stream, pad);
+  }
+  stream << pad << "model: calibrated\n";
+  stream << pad << "rostopic: /imu0\n";
+  stream << pad << "time_offset: 0.0\n";
+  stream << pad << "update_rate: " << imuParametersVec_.at(0)->rate << "\n";
   stream.close();
 }
 
 void ViBundleAdjustment::saveCameraParameters(
-    const std::string cameraFile) const {
-  std::ofstream stream(cameraFile);
-  std::stringstream ss;
+    const std::string cameraImuYaml) const {
+  /* output format looks like:
+cam0:
+  T_cam_imu:
+  - - 0.0007105942420218558
+    - 0.9999995894052528
+    - 0.0005623567815139246
+    - -0.00012200652080512381
+  - - -0.9999997193627065
+    - 0.0007107275795398826
+    - -0.0002369405342396697
+    - 0.09911398058049195
+  - - -0.00023734011942729415
+    - -0.0005621882551163069
+    - 0.9999998138069998
+    - -0.00034246939036863415
+  - - 0.0
+    - 0.0
+    - 0.0
+    - 1.0
+  cam_overlaps:
+  - 1
+  - 3
+  camera_model: pinhole
+  distortion_coeffs:
+  - 0
+  - 0
+  - 0
+  - 0
+  distortion_model: equidistant
+  image_noise_std_dev: 1.0
+  intrinsics:
+  - 460.0
+  - 460.0
+  - 356.0
+  - 240.0
+  line_delay_nanoseconds: 41171
+  resolution:
+  - 752
+  - 480
+  rostopic: /cam0/image_raw
+  timeshift_cam_imu: -4.264682698254876e-05
+  update_rate: 20
+*/
+
+  std::ofstream stream(cameraImuYaml, std::ofstream::out);
+  std::string pad = "  ";
+  std::string lead = "- ";
   for (size_t i = 0u; i < cameraSystem_->numCameras(); ++i) {
-    ss << "p_SC_x,p_SC_y,p_SC_z,q_SC_x,q_SC_y,q_SC_z,q_SC_w,";
-    ss << "fx,fy,cx,cy,k1,k2,k3,k4,";
-    ss << "td(sec),linedelay(ns),";
-  }
-  ss << "\n";
-  stream << ss.str();
-  std::string delimiter = ",";
-  for (size_t i = 0u; i < cameraSystem_->numCameras(); ++i) {
+    stream << "cam" << i << ":\n";
     double *extemp = nullptr;
     auto exit = idToParameterBlocks_.find(CameraBlockIdContainer[i].TBCId);
     if (exit != idToParameterBlocks_.end()) {
       extemp = exit->second->parameters();
-      for (size_t j = 0; j < exit->second->dimension(); j++) {
-        stream << *(extemp + j) << delimiter;
-      }
+      Eigen::Map<const Eigen::Vector3d> p_BC(extemp);
+      Eigen::Map<const Eigen::Quaterniond> q_BC(extemp + 3);
+      Eigen::Matrix3d R_BC = q_BC.toRotationMatrix();
+      Eigen::Matrix<double, 4, 4> T_CB;
+      T_CB.setIdentity();
+      T_CB.topLeftCorner<3, 3>().noalias() = R_BC.transpose();
+      T_CB.topRightCorner<3, 1>() = -R_BC.transpose() * p_BC;
+
+      writeMatToYaml(T_CB, "T_cam_imu", stream, pad);
     }
+    stream << pad << "cam_overlaps: []\n";
+    stream << pad << "camera_model: pinhole\n";
+    size_t numDistortionCoeffs =
+        cameraSystem_->cameraGeometry(i)->noDistortionParameters();
+    size_t numIntrinsics =
+        cameraSystem_->cameraGeometry(i)->noIntrinsicsParameters();
+
     double *pintemp = nullptr;
     auto iit =
         idToParameterBlocks_.find(CameraBlockIdContainer[i].IntrinsicsId);
+    Eigen::Matrix<double, -1, 1> intrinsics(numIntrinsics, 1);
     if (iit != idToParameterBlocks_.end()) {
       pintemp = iit->second->parameters();
-      for (size_t j = 0; j < iit->second->dimension(); j++) {
-        stream << *(pintemp + j) << delimiter;
-      }
+      memcpy(intrinsics.data(), pintemp, sizeof(double) * numIntrinsics);
     }
+
+    writeMatToYaml(intrinsics.tail(numDistortionCoeffs), "distortion_coeffs",
+                   stream, pad);
+
+    stream << pad << "distortion_model: "
+           << okvis::cameras::NCameraSystem::DistortionTypeToKalibrModel(
+                  cameraSystem_->distortionType(i))
+           << "\n";
+    double imageNoiseStdDev = cameraNoiseParametersVec_.at(i).sigma_observation;
+    stream << pad << "image_noise_std_dev: " << imageNoiseStdDev << "\n";
+
+    int width = cameraSystem_->cameraGeometry(i)->imageWidth();
+    int height = cameraSystem_->cameraGeometry(i)->imageHeight();
+    writeMatToYaml(intrinsics.head<4>(), "intrinsics", stream, pad);
+
+    writeMatToYaml(Eigen::Vector2d(width, height), "resolution", stream, pad);
+
     double *tdtemp = nullptr;
     auto tdit = idToParameterBlocks_.find(CameraBlockIdContainer[i].tdId);
     if (tdit != idToParameterBlocks_.end()) {
       tdtemp = tdit->second->parameters();
-      stream << *(tdtemp) << delimiter;
+      stream << pad << "timeshift_cam_imu: " << *tdtemp << "\n";
     }
+
     double *trtemp = nullptr;
     auto trit = idToParameterBlocks_.find(CameraBlockIdContainer[i].trId);
     if (trit != idToParameterBlocks_.end()) {
       trtemp = trit->second->parameters();
-      stream << *(trtemp) *
-                    (1e9 / cameraSystem_->cameraGeometry(i)->imageHeight());
+      double linedelayns =
+          *(trtemp) * (1e9 / cameraSystem_->cameraGeometry(i)->imageHeight());
+      stream << pad << "line_delay_nanoseconds: " << linedelayns << "\n";
     }
-    stream << std::endl;
+    stream << pad << "rostopic: /cam" << i << "/image_raw\n";
+    stream << pad << "update_rate: 20\n";
+  }
+  stream.close();
+}
 
-    stream << reprojectionStats_[i].toString(",") << "\n";
+void ViBundleAdjustment::saveResidualStats(const std::string residualStatFile) {
+  /*
+Calibration results
+===================
+Normalized Residuals
+----------------------------
+Reprojection error (cam0):     mean 1.247403674, median 1.17063900269, std: 0.654463536436
+Gyroscope error (imu0):        mean 1.59561415242, median 1.53223967147, std: 0.676550035809
+Accelerometer error (imu0):    mean 1.54302280484, median 1.42166941965, std: 0.789351377661
 
+Residuals
+----------------------------
+Reprojection error (cam0) [px]:     mean 1.24755984693, median 1.17079619952, std: 0.654490493075
+Gyroscope error (imu0) [rad/s]:     mean 0.109449686557, median 0.105102572272, std: 0.0464073280168
+Accelerometer error (imu0) [m/s^2]: mean 0.280510869214, median 0.258449663473, std: 0.143498618666
+   */
+  std::ofstream ofs(residualStatFile, std::ofstream::out);
+  ofs << "Calibration results\n";
+  ofs << "===================\n";
+  ofs << "Normalized Residuals\n";
+  ofs << "----------------------------\n";
+
+  for (size_t i = 0u; i < cameraSystem_->numCameras(); ++i) {
+    ofs << "cam" << i << ": " << reprojectionStats_[i].toString(",") << "\n";
     boost::accumulators::accumulator_set<
         double,
         boost::accumulators::features<boost::accumulators::tag::mean,
@@ -582,11 +714,16 @@ void ViBundleAdjustment::saveCameraParameters(
         nacc;
     for_each(normalizedErrors_[i].begin(), normalizedErrors_[i].end(),
              boost::bind<void>(std::ref(nacc), _1));
-    stream << "Normalized reprojection error: mean, median, std\n";
-    stream << boost::accumulators::mean(nacc) << delimiter
-           << boost::accumulators::median(nacc) << delimiter
-           << std::sqrt(boost::accumulators::variance(nacc)) << "\n";
+    ofs << "Reprojection error (cam" << i << "):\tmean ";
+    ofs << boost::accumulators::mean(nacc) << ", median "
+        << boost::accumulators::median(nacc) << ", std "
+        << std::sqrt(boost::accumulators::variance(nacc)) << "\n";
+  }
 
+  ofs << "\n";
+  ofs << "Residuals\n";
+  ofs << "----------------------------\n";
+  for (size_t i = 0u; i < cameraSystem_->numCameras(); ++i) {
     boost::accumulators::accumulator_set<
         double,
         boost::accumulators::features<boost::accumulators::tag::mean,
@@ -595,12 +732,12 @@ void ViBundleAdjustment::saveCameraParameters(
         acc;
     for_each(errors_[i].begin(), errors_[i].end(),
              boost::bind<void>(std::ref(acc), _1));
-    stream << "Reprojection error: mean, median, std\n";
-    stream << boost::accumulators::mean(acc) << delimiter
-           << boost::accumulators::median(acc) << delimiter
-           << std::sqrt(boost::accumulators::variance(acc)) << "\n";
+    ofs << "Reprojection error (cam" << i << ") [px]:\tmean ";
+    ofs << boost::accumulators::mean(acc) << ", median "
+        << boost::accumulators::median(acc) << ", std "
+        << std::sqrt(boost::accumulators::variance(acc)) << "\n";
   }
-  stream.close();
+  ofs.close();
 }
 
 void ViBundleAdjustment::saveMotion(const std::string &truthFile) const {
@@ -634,19 +771,6 @@ void ViBundleAdjustment::saveMotion(const std::string &truthFile) const {
     truthStream << std::endl;
   }
   truthStream.close();
-}
-
-void ViBundleAdjustment::saveGravity(const std::string gdFile) const {
-  std::ofstream stream(gdFile);
-  double *unitg = nullptr;
-  auto iter = idToParameterBlocks_.find(gravityDirectionBlockId_);
-  if (iter != idToParameterBlocks_.end()) {
-    unitg = iter->second->parameters();
-    Eigen::Map<const Eigen::Vector3d> unitgW(unitg);
-    Eigen::Vector3d gW = imuParametersVec_.at(0)->g * unitgW;
-    stream << gW[0] << " " << gW[1] << " " << gW[2] << std::endl;
-  }
-  stream.close();
 }
 
 } // namespace swift_vio

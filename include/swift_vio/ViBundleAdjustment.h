@@ -208,15 +208,21 @@ public:
    */
   void saveResults(const std::string &outputdir);
 
-
   /**
    * @brief saveImuParams e.g., Tg Ts Ta.
-   * @param ImuFile
+   * @param ImuYaml with yaml format readable by python yaml
    */
-  void saveImuParams(const std::string ImuFile) const;
-  void saveCameraParameters(const std::string cameraFile) const;
+  void saveImuParams(const std::string& imuYaml) const;
+
+  /**
+   * @brief saveCameraParameters
+   * @param cameraImuYaml with yaml format readable by python yaml
+   */
+  void saveCameraParameters(const std::string cameraImuYaml) const;
+
+  void saveResidualStats(const std::string residualStatFile);
+
   void saveMotion(const std::string &truthFile) const;
-  void saveGravity(const std::string gdFile) const;
 
   void checkHist(const std::string& msg = "") const;
 
