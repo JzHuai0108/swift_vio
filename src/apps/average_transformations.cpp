@@ -3,6 +3,8 @@
 #include <iostream>
 
 #include <string>
+#include <sstream> 
+#include <iomanip> 
 
 #include <Eigen/Geometry>
 #include <sophus/se3.hpp>
@@ -13,11 +15,46 @@ using namespace boost::filesystem;
 
 using std::string, std::cout, std::endl;
 
+const size_t N_elem = 16;
+
 Sophus::SE3d getCameraExtrinsic(const std::string &yamlfile, int cameraid) {
   Sophus::SE3d T_cam_imu;
+  Eigen::Matrix4d T =  Eigen::Matrix4d::Identity();
   // read lines from yaml
   // locate the lines for T_cam_imu
   // and put in T_cam_imu
+  string line;
+  std::ifstream file{yamlfile};
+
+  if (!file) {
+    std::cout << "Cannot read file " << yamlfile << "\n";
+  }
+  
+  size_t count=0, mark=0;
+  while (getline(file, line)){   
+		if (std::strstr(line.c_str(),("cam"+std::to_string(cameraid)+":").c_str())){
+      mark=1;
+    }
+    if(mark==1){
+      count++;
+      if(count>2 && count<=2+N_elem){
+        for(int i=line.size()-1; i>=0; i--){
+          if(line[i]=='-' && line[i+1]==' '){
+            std::string stemp = line.substr(i+2);
+            T((count-3)/4,(count-3)%4) = std::atof(stemp.c_str());  // xiugai
+            break;
+          }
+        }
+      }
+      if(count==18){
+        mark=0;
+        break;
+      }
+    }
+	}
+  T_cam_imu = Sophus::SE3d(T.topLeftCorner<3, 3>(),T.topRightCorner<3, 1>());
+  // Closing file
+  file.close();
   return T_cam_imu;
 }
 
@@ -38,7 +75,6 @@ void copyfile(const std::string &infile, const std::string &outfile) {
   std::ofstream outstream{outfile};
 
   if (instream && outstream) {
-
     while (getline(instream, line)) {
       outstream << line << "\n";
     }
@@ -50,6 +86,30 @@ void copyfile(const std::string &infile, const std::string &outfile) {
   // Closing file
   instream.close();
   outstream.close();
+}
+
+void writeMatToYaml(const Eigen::MatrixXd &mat, const std::string &key,
+                    std::ofstream &stream, const std::string pad) {
+  std::string lead = "- ";
+  stream << pad << key << ":\n";
+  std::streamsize ss = std::cout.precision();
+  if (mat.cols() == 1) {
+    for (int k = 0; k < mat.rows(); ++k) {
+      stream << pad << lead << std::setprecision(12) << mat(k, 0) << "\n";
+    }
+  } else {
+    stream << std::setprecision(12);
+    for (int j = 0; j < mat.rows(); j++) {
+      for (int k = 0; k < mat.cols(); ++k) {
+        if (k == 0) {
+          stream << pad << lead << lead << mat(j, k) << "\n";
+        } else {
+          stream << pad << "  " << lead << mat(j, k) << "\n";
+        }
+      }
+    }
+  }
+  stream << std::setprecision(ss);
 }
 
 std::vector<std::string> splitstring(std::string text,
@@ -73,6 +133,53 @@ void saveCameraExtrinsic(const Sophus::SE3d &T_cam_imu, int cameraid,
   // read lines from yamlfile,
   // locate the T_cam_imu lines,
   // and replace them with lines created from T_cam_imu
+  std::ifstream file{yamlfile};
+  if(!file){
+    return;
+  }
+	string line;
+	size_t count=0, mark=0;
+	//create a temp file
+	std::ofstream outfile("tmp.yaml", std::ios::out | std::ios::trunc);
+	//read the original file
+	while (getline(file, line)){
+		//judge the line just read is the line to process
+		if (strstr(line.c_str(),("cam"+std::to_string(cameraid)+":").c_str())){
+      mark=1;
+    }
+    if(mark==1){
+      count++;
+      if(count>2 && count<=2+N_elem){
+        for(int i=line.size()-1; i>=0; i--){
+          if(line[i]=='-' && line[i+1]==' '){
+            std::string stemp = line.substr(0, i+1);
+            std::ostringstream out; 
+            out << std::setprecision(18) << T_cam_imu.matrix()((count-3)/4,(count-3)%4); 
+            line = stemp + " " + out.str(); 
+            break;
+          }
+        }
+      }
+      if(count==18){
+        mark=0;
+      }
+    }
+    outfile << line << std::endl;
+	}
+	outfile.close();
+	file.close();
+	std::ofstream outfile1(yamlfile, std::ios::out | std::ios::trunc);
+	std::fstream file1("tmp.yaml");
+	//write the temp file to the original file
+	while (!file1.eof())
+	{
+		getline(file1, line);
+		outfile1 << line << std::endl;
+	}
+	outfile1.close();
+	file1.close();
+	//delete the temp file
+	system( "rm tmp.yaml");
 }
 
 int main(int argc, char **argv) {
