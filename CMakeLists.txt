@@ -301,6 +301,10 @@ target_link_libraries(calibration_filter ${PROJECT_NAME})
 add_executable(vi_bundle_adjustment src/apps/vi_bundle_adjustment.cpp)
 target_link_libraries(vi_bundle_adjustment ${PROJECT_NAME})
 
+find_package(Boost COMPONENTS system filesystem REQUIRED)
+add_executable(average_transformations src/apps/average_transformations.cpp)
+target_link_libraries(average_transformations  ${Boost_FILESYSTEM_LIBRARY} ${Boost_SYSTEM_LIBRARY})
+
 list(APPEND TEST_SRC_FILES
     test/test_main.cpp
 
