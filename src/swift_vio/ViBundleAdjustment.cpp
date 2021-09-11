@@ -141,8 +141,9 @@ void ViBundleAdjustment::addStateVariables(const VisualInertialBAOptions& baOpti
   std::shared_ptr<okvis::ceres::NormalVectorParameterBlock>
       gravityDirectionBlock(new okvis::ceres::NormalVectorParameterBlock(
           imuParametersVec_.at(0)->gravityDirection(), id));
-  gravityDirectionBlock->setLocalParameterizationPtr(
-      normalVectorParameterizationPtr_.get());
+  problem_->AddParameterBlock(gravityDirectionBlock->parameters(),
+                              gravityDirectionBlock->dimension(),
+                              normalVectorParameterizationPtr_.get());
   idToParameterBlocks_.emplace(id, gravityDirectionBlock);
   gravityDirectionBlockId_ = id;
   VLOG(1) << "Initial gravity direction " << gravityDirectionBlock->estimate().transpose();
@@ -546,7 +547,9 @@ void ViBundleAdjustment::saveImuParams(const std::string& imuFile) const {
   auto iter = idToParameterBlocks_.find(gravityDirectionBlockId_);
   if (iter != idToParameterBlocks_.end()) {
     unitg = iter->second->parameters();
-    Eigen::Map<const Eigen::Vector3d> unitgW(unitg);
+    std::shared_ptr<okvis::ceres::NormalVectorParameterBlock> sptr =
+        std::static_pointer_cast<okvis::ceres::NormalVectorParameterBlock>(iter->second);
+    Eigen::Vector3d unitgW = sptr->estimate();
     Eigen::Vector3d gW = imuParametersVec_.at(0)->g * unitgW;
     writeMatToYaml(gW, "gravity_in_target", stream, pad);
   }
