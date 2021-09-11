@@ -158,7 +158,8 @@ void saveCameraParameters(
   stream.close();
 }
 
-SimFromRealData::SimFromRealData(const std::string &dataDir, const okvis::ImuParameters& imuParameters,
+SimFromRealData::SimFromRealData(const std::string &dataDir, const std::string& imuYaml,
+                                 const okvis::ImuParameters& imuParameters,
                                  bool addImageNoise, bool addImuNoise)
     : SimDataInterface(imuParameters, addImageNoise, addImuNoise) {
   vimap_.loadVimapFromFolder(dataDir);
@@ -170,7 +171,6 @@ SimFromRealData::SimFromRealData(const std::string &dataDir, const okvis::ImuPar
     imuMeasurements_.emplace_back(time, measurement);
   }
 
-  std::string imuYaml = dataDir + "/imu.yaml";
   loadImuYaml(imuYaml, &imuParameters_, &g_oldW_);
 
   if ((g_oldW_ - Eigen::Vector3d(0, 0, -9.80665)).norm() > 1.0) {

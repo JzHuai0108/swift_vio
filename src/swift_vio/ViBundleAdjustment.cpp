@@ -337,7 +337,7 @@ void ViBundleAdjustment::addCameraObservations() {
   } while (data_->nextNFrame());
 }
 
-void ViBundleAdjustment::computeStatistics() {
+void ViBundleAdjustment::computeStatistics(double maxProjectionErrorTol) {
   size_t numCameras = cameraSystem_->numCameras();
   normalizedErrors_.resize(numCameras);
   errors_.resize(numCameras);
@@ -370,10 +370,14 @@ void ViBundleAdjustment::computeStatistics() {
       if (status) {
         Eigen::Vector2d rawError =
             keypointRootCov * weightedResidual; // recover the raw error.
-        errors_[i].emplace_back(rawError.norm());
+        double errornorm = rawError.norm();
+        if (errornorm > maxProjectionErrorTol) {
+          continue;
+        }
+        errors_[i].emplace_back(errornorm);
         normalizedErrors_[i].emplace_back(
             std::sqrt(weightedResidual.transpose() * weightedResidual));
-        reprojectionErrorTally(rawError.norm());
+        reprojectionErrorTally(errornorm);
         squaredError += rawError.transpose() * rawError;
         ++valid;
       }
@@ -705,6 +709,8 @@ Accelerometer error (imu0) [m/s^2]: mean 0.280510869214, median 0.258449663473, 
     boost::accumulators::accumulator_set<
         double,
         boost::accumulators::features<boost::accumulators::tag::mean,
+                                      boost::accumulators::tag::max,
+                                      boost::accumulators::tag::min,
                                       boost::accumulators::tag::median,
                                       boost::accumulators::tag::variance>>
         nacc;
@@ -714,6 +720,8 @@ Accelerometer error (imu0) [m/s^2]: mean 0.280510869214, median 0.258449663473, 
     ofs << boost::accumulators::mean(nacc) << ", median "
         << boost::accumulators::median(nacc) << ", std "
         << std::sqrt(boost::accumulators::variance(nacc)) << "\n";
+    ofs << "min " << boost::accumulators::min(nacc) 
+        << " max " << boost::accumulators::max(nacc) << "\n";
   }
 
   ofs << "\n";
@@ -723,6 +731,8 @@ Accelerometer error (imu0) [m/s^2]: mean 0.280510869214, median 0.258449663473, 
     boost::accumulators::accumulator_set<
         double,
         boost::accumulators::features<boost::accumulators::tag::mean,
+                                      boost::accumulators::tag::max,
+                                      boost::accumulators::tag::min,
                                       boost::accumulators::tag::median,
                                       boost::accumulators::tag::variance>>
         acc;
@@ -732,6 +742,8 @@ Accelerometer error (imu0) [m/s^2]: mean 0.280510869214, median 0.258449663473, 
     ofs << boost::accumulators::mean(acc) << ", median "
         << boost::accumulators::median(acc) << ", std "
         << std::sqrt(boost::accumulators::variance(acc)) << "\n";
+    ofs << "min " << boost::accumulators::min(acc) 
+        << " max " << boost::accumulators::max(acc) << "\n";
   }
   ofs.close();
 }

@@ -192,7 +192,7 @@ public:
    */
   void addPrior();
 
-  void computeStatistics();
+  void computeStatistics(double maxProjectionErrorTol = 7.0);
 
   /**
    * @brief solve the ceres problem.

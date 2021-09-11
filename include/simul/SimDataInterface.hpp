@@ -161,7 +161,9 @@ class SimFromRealData : public SimDataInterface {
 public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
-  SimFromRealData(const std::string& dataDir, const okvis::ImuParameters& imuParameters,
+  SimFromRealData(const std::string& dataDir,
+                  const std::string& imuYaml,
+                  const okvis::ImuParameters& imuParameters,
                   bool addImageNoise, bool addImuNoise);
 
   virtual ~SimFromRealData() {}

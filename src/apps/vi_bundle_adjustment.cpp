@@ -12,9 +12,11 @@
 
 #include <swift_vio/ViBundleAdjustment.h>
 
-DEFINE_string(camchain_yaml, "", "Path of camchain.yaml");
+DEFINE_string(camchain_yaml, "", "Path of camchain.yaml conforming to opencv yaml 1.0.");
 
-DEFINE_string(initial_camchain_imu_yaml, "", "Path of initial_camchain_imu.yaml");
+DEFINE_string(imu_yaml, "", "Path of imu.yaml conforming to opencv yaml 1.0.");
+
+DEFINE_string(initial_camchain_imu_yaml, "", "Path of initial_camchain_imu.yaml conforming to opencv yaml 1.0.");
 
 DEFINE_bool(estimate_readout_time, true, "Estimate readout time in the optimization?");
 
@@ -39,8 +41,9 @@ int main(int argc, char **argv) {
   std::string outputdir = argv[2];
 
   okvis::ImuParameters imuParameters;
+  std::string imuyaml = FLAGS_imu_yaml;
   std::shared_ptr<simul::SimDataInterface> data(new simul::SimFromRealData(
-      csvdir, imuParameters, false, false));
+      csvdir, imuyaml, imuParameters, false, false));
   imuParameters = data->imuParameters();
 
   data->initializeLandmarkGrid(simul::LandmarkGridType(), 1.0);

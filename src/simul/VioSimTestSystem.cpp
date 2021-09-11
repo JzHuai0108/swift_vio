@@ -211,9 +211,11 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
         new CurveData(testSetting.imuParams.trajectoryId, refImuParameters_,
                       testSetting.visionParams.addImageNoise, testSetting.imuParams.addImuNoise));
   } else {
-    simData_ = std::shared_ptr<SimDataInterface>(new SimFromRealData(
-        testSetting.simDataDir, refImuParameters_, testSetting.visionParams.addImageNoise,
-                                                   testSetting.imuParams.addImuNoise));
+    std::string imuYaml = testSetting.simDataDir + "/imu.yaml";
+    simData_ = std::shared_ptr<SimDataInterface>(
+        new SimFromRealData(testSetting.simDataDir, imuYaml, refImuParameters_,
+                            testSetting.visionParams.addImageNoise,
+                            testSetting.imuParams.addImuNoise));
     refImuParameters_ = simData_->imuParameters();
   }
 
