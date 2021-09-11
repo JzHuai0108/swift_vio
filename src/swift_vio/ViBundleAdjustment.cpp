@@ -99,13 +99,6 @@ void ViBundleAdjustment::addStateVariables(const VisualInertialBAOptions& baOpti
     okvis::ImuMeasurementDeque imuSegment;
     if (lastNFrameTime == okvis::Time(0)) {
       imuSegment = data_->imuMeasurementsSinceLastNFrame();
-      // Hack to pad the beginning
-      okvis::Duration delta(1.0 / imuParametersVec_.at(0)->rate);
-      for (int i = 0; i < imuParametersVec_.at(0)->rate; ++i) {
-        okvis::ImuMeasurement meas = imuSegment.front();
-        meas.timeStamp -= delta;
-        imuSegment.push_front(meas);
-      }
     } else {
       imuSegment = data_->getImuMeasurements(lastNFrameTime - okvis::Duration(1.0),
                                              refNFrameTime + okvis::Duration(1.0));
@@ -498,7 +491,7 @@ void ViBundleAdjustment::saveResults(const std::string &outputdir) {
   std::string imuSampleFile = outputdir + "/imu.yaml";
   saveImuParams(imuSampleFile);
 
-  std::string residualStatFile = outputdir + "results-imucam.txt";
+  std::string residualStatFile = outputdir + "/results-imucam.txt";
   saveResidualStats(residualStatFile);
 
   checkHist("Reprojection error histogram");

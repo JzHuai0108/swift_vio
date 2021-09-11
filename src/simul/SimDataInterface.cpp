@@ -169,6 +169,15 @@ SimFromRealData::SimFromRealData(const std::string &dataDir, const okvis::ImuPar
     okvis::ImuSensorReadings measurement(entry.w_, entry.a_);
     imuMeasurements_.emplace_back(time, measurement);
   }
+
+  std::string imuYaml = dataDir + "/imu.yaml";
+  loadImuYaml(imuYaml, &imuParameters_, &g_oldW_);
+
+  if ((g_oldW_ - Eigen::Vector3d(0, 0, -9.80665)).norm() > 1.0) {
+    imuParameters_.estimateGravityDirection = true;
+    LOG(INFO) << "Estimate gravity direction because of unconventional gravity vector " << g_oldW_.transpose();
+  }
+
   const int64_t secToNanos = 1000000000;
   const auto& times = vimap_.vertexTimestamps();
   times_.reserve(times.size() - FLAGS_sim_start_index);
@@ -183,6 +192,31 @@ SimFromRealData::SimFromRealData(const std::string &dataDir, const okvis::ImuPar
 
   startTime_ = times_.front();
   finishTime_ = times_.back();
+
+  if (startTime_ > imuMeasurements_.back().timeStamp ||
+      finishTime_ < imuMeasurements_.front().timeStamp) {
+    LOG(ERROR)
+        << "Camera and IMU data have no overlap in time. \n"
+        << "Images start at " << startTime_ << " finish at " << finishTime_ << ".\n"
+        << "IMU starts at " << imuMeasurements_.front().timeStamp << " finishes at "
+        << imuMeasurements_.back().timeStamp << "\n";
+  }
+
+  if (std::fabs(startTime_.toSec() - imuMeasurements_.front().timeStamp.toSec()) > 1 ||
+      std::fabs(finishTime_.toSec() - imuMeasurements_.back().timeStamp.toSec()) > 1) {
+    LOG(ERROR) << "IMU data barely cover the image sequence duration.\n"
+                 << "Images start at " << startTime_ << " finish at " << finishTime_ << ".\n"
+                 << "IMU starts at " << imuMeasurements_.front().timeStamp << " finishes at "
+                 << imuMeasurements_.back().timeStamp << "\n";
+  }
+  {
+    // hack: pad the beginning and end with IMU data in order to cover the visual measurement duration.
+    okvis::Duration delta(1.0 / imuParameters.rate);
+    okvis::Time leftTimeLimit = startTime_ - okvis::Duration(0.5);
+    swift_vio::padImuToLeft(leftTimeLimit, delta, &imuMeasurements_);
+    okvis::Time rightTimeLimit = finishTime_ + okvis::Duration(0.5);
+    swift_vio::padImuToRight(rightTimeLimit, delta, &imuMeasurements_);
+  }
 
   const auto &vertices = vimap_.vertices();
   ref_T_WS_list_.reserve(vertices.size());
@@ -200,14 +234,6 @@ SimFromRealData::SimFromRealData(const std::string &dataDir, const okvis::ImuPar
     ++index;
   }
   refBiases_ = originalBiases_;
-
-  std::string imuYaml = dataDir + "/imu.yaml";
-  loadImuYaml(imuYaml, &imuParameters_, &g_oldW_);
-
-  if ((g_oldW_ - Eigen::Vector3d(0, 0, -9.80665)).norm() > 1.0) {
-    imuParameters_.estimateGravityDirection = true;
-    LOG(INFO) << "Estimate gravity direction because of unconventional gravity vector " << g_oldW_.transpose();
-  }
 }
 
 void SimFromRealData::initializeLandmarkGrid(LandmarkGridType /*gridType*/,
