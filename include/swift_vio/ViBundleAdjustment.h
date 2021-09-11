@@ -127,6 +127,8 @@ struct VisualInertialBAOptions {
  */
 class ViBundleAdjustment {
 public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
   ViBundleAdjustment();
 
   virtual ~ViBundleAdjustment();
