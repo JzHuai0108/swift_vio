@@ -8,6 +8,7 @@
 #include <boost/accumulators/statistics/stats.hpp>
 #include <boost/bind.hpp>
 
+#include <io_wrap/YamlHelpers.h>
 
 #include <okvis/FrameTypedefs.hpp>
 #include <okvis/IdProvider.hpp>
@@ -517,36 +518,12 @@ void ViBundleAdjustment::checkHist(const std::string &msg) const {
   }
 }
 
-void writeMatToYaml(const Eigen::MatrixXd &mat, const std::string &key,
-                    std::ofstream &stream, const std::string pad) {
-  std::string lead = "- ";
-  stream << pad << key << ":\n";
-  std::streamsize ss = std::cout.precision();
-  if (mat.cols() == 1) {
-    for (int k = 0; k < mat.rows(); ++k) {
-      stream << pad << lead << std::setprecision(12) << mat(k, 0) << "\n";
-    }
-  } else {
-    stream << std::setprecision(12);
-    for (int j = 0; j < mat.rows(); j++) {
-      for (int k = 0; k < mat.cols(); ++k) {
-        if (k == 0) {
-          stream << pad << lead << lead << mat(j, k) << "\n";
-        } else {
-          stream << pad << "  " << lead << mat(j, k) << "\n";
-        }
-      }
-    }
-  }
-  stream << std::setprecision(ss);
-}
-
 void ViBundleAdjustment::saveImuParams(const std::string& imuFile) const {
   std::ofstream stream(imuFile);
   stream << "imu0:\n";
   std::string pad = "  ";
   Eigen::Matrix<double, 4, 4> T_i_b = Eigen::Matrix<double, 4, 4>::Identity();
-  writeMatToYaml(T_i_b, "T_i_b", stream, pad);
+  YamlHelpers::writeMatToYaml(T_i_b, "T_i_b", stream, pad);
   double *unitg = nullptr;
   auto iter = idToParameterBlocks_.find(gravityDirectionBlockId_);
   if (iter != idToParameterBlocks_.end()) {
@@ -555,7 +532,7 @@ void ViBundleAdjustment::saveImuParams(const std::string& imuFile) const {
         std::static_pointer_cast<okvis::ceres::NormalVectorParameterBlock>(iter->second);
     Eigen::Vector3d unitgW = sptr->estimate();
     Eigen::Vector3d gW = imuParametersVec_.at(0)->g * unitgW;
-    writeMatToYaml(gW, "gravity_in_target", stream, pad);
+    YamlHelpers::writeMatToYaml(gW, "gravity_in_target", stream, pad);
   }
   stream << pad << "model: calibrated\n";
   stream << pad << "rostopic: /imu0\n";
@@ -627,7 +604,7 @@ cam0:
       T_CB.topLeftCorner<3, 3>().noalias() = R_BC.transpose();
       T_CB.topRightCorner<3, 1>() = -R_BC.transpose() * p_BC;
 
-      writeMatToYaml(T_CB, "T_cam_imu", stream, pad);
+      YamlHelpers::writeMatToYaml(T_CB, "T_cam_imu", stream, pad);
     }
     stream << pad << "cam_overlaps: []\n";
     stream << pad << "camera_model: pinhole\n";
@@ -645,7 +622,7 @@ cam0:
       memcpy(intrinsics.data(), pintemp, sizeof(double) * numIntrinsics);
     }
 
-    writeMatToYaml(intrinsics.tail(numDistortionCoeffs), "distortion_coeffs",
+    YamlHelpers::writeMatToYaml(intrinsics.tail(numDistortionCoeffs), "distortion_coeffs",
                    stream, pad);
 
     stream << pad << "distortion_model: "
@@ -657,9 +634,9 @@ cam0:
 
     int width = cameraSystem_->cameraGeometry(i)->imageWidth();
     int height = cameraSystem_->cameraGeometry(i)->imageHeight();
-    writeMatToYaml(intrinsics.head<4>(), "intrinsics", stream, pad);
+    YamlHelpers::writeMatToYaml(intrinsics.head<4>(), "intrinsics", stream, pad);
 
-    writeMatToYaml(Eigen::Vector2d(width, height), "resolution", stream, pad);
+    YamlHelpers::writeMatToYaml(Eigen::Vector2d(width, height), "resolution", stream, pad);
 
     double *tdtemp = nullptr;
     auto tdit = idToParameterBlocks_.find(CameraBlockIdContainer[i].tdId);

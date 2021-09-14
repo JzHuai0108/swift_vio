@@ -183,6 +183,7 @@ LIST(APPEND SOURCEFILES
     src/io_wrap/RosParametersReader.cpp
     src/io_wrap/StreamHelper.cpp
     src/io_wrap/Subscriber.cpp
+    src/io_wrap/YamlHelpers.cpp
 
     src/loop_closure/LcdThirdPartyWrapper.cpp
     src/loop_closure/LoopClosureDetectorParams.cpp

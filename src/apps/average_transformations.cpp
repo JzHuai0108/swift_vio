@@ -7,6 +7,9 @@
 #include <string>
 
 #include <Eigen/Geometry>
+
+#include <io_wrap/YamlHelpers.h>
+
 #include <sophus/se3.hpp>
 #include <swift_vio/memory.h>
 
@@ -85,30 +88,6 @@ void copyfile(const std::string &infile, const std::string &outfile) {
   }
   instream.close();
   outstream.close();
-}
-
-void writeMatToYaml(const Eigen::MatrixXd &mat, const std::string &key,
-                    std::ofstream &stream, const std::string pad) {
-  std::string lead = "- ";
-  stream << pad << key << ":\n";
-  std::streamsize ss = std::cout.precision();
-  if (mat.cols() == 1) {
-    for (int k = 0; k < mat.rows(); ++k) {
-      stream << pad << lead << std::setprecision(12) << mat(k, 0) << "\n";
-    }
-  } else {
-    stream << std::setprecision(12);
-    for (int j = 0; j < mat.rows(); j++) {
-      for (int k = 0; k < mat.cols(); ++k) {
-        if (k == 0) {
-          stream << pad << lead << lead << mat(j, k) << "\n";
-        } else {
-          stream << pad << "  " << lead << mat(j, k) << "\n";
-        }
-      }
-    }
-  }
-  stream << std::setprecision(ss);
 }
 
 std::vector<std::string> splitstring(std::string text,
