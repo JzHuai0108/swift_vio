@@ -26,7 +26,7 @@ A screenshot taken at the doorway to the LIESMARS lab is ![shown below](./pictur
 Maps usually only provide latitude and longitude, but not height.
 Lattitude and longitude can be shown by right clicking on the [Google map](https://www.google.com/maps/@30.5270658,114.360334,20z).
 For instance, LIESMARS 325 Wuhan University is at 30.527194644960165, 114.36038022476181 in WGS84.
-You may also use [baidu coordinate picker坐标拾取器](https://api.map.baidu.com/lbsapi/getpoint/index.html)
+You may also use [baidu coordinate picker/坐标拾取器](https://api.map.baidu.com/lbsapi/getpoint/index.html)
 But it gives lattitudes and longitudes in a uncanny baidu coordinate system.
 
 Then, assume somehow you know the ellipsoidal height at LIESMARS lab 325 is about 26 m.

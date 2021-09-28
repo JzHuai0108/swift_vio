@@ -20,6 +20,11 @@ DEFINE_string(initial_camchain_imu_yaml, "", "Path of initial_camchain_imu.yaml 
 
 DEFINE_bool(estimate_readout_time, true, "Estimate readout time in the optimization?");
 
+DEFINE_double(
+    max_projection_error_tol, 7.0,
+    "If an observation's reprojection error is greater than this tolerance, it "
+    "will be discounted in computing residual statistics.");
+
 int main(int argc, char **argv) {
   google::ParseCommandLineFlags(&argc, &argv, true);
   google::InitGoogleLogging(argv[0]);
@@ -84,7 +89,7 @@ int main(int argc, char **argv) {
 
   viba.solve();
 
-  viba.computeStatistics();
+  viba.computeStatistics(FLAGS_max_projection_error_tol);
 
   viba.saveResults(outputdir);
 

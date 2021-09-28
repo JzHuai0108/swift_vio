@@ -215,6 +215,11 @@ int main(int argc, char **argv) {
     cout << i << " " << yaml << "\n";
     ++i;
   }
+  if (yamllist.size() == 0) {
+    cout << "Unable to locate any yaml files under " << folder
+         << ". Double check folder path and search keys!\n";
+    exit(2);
+  }
 
   Eigen::AlignedVector<Sophus::SE3d> T_cam_imu_list;
   for (auto fn : yamllist) {
