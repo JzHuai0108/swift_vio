@@ -8,6 +8,6 @@
 	path = thirdparty/Kimera-RPGO
 	url = https://github.com/JzHuai0108/Kimera-RPGO.git
 	branch = master
-[submodule "observability_analysis"]
-	path = observability_analysis
+[submodule "thirdparty/observability_analysis"]
+	path = thirdparty/observability_analysis
 	url = jhuai-whu@bitbucket.org:jhuai-whu/observability_analysis.git
