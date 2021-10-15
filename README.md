@@ -42,20 +42,6 @@ The ros melodic desktop distro will install the source files for the three packa
 The googletest package includes source for both googletest and googlemock.
 *You do not need to cmake and install gtest libraries to /usr/lib.*.
 
-* vio_common
-
-```
-cd swift_vio_ws/src
-git clone https://github.com/JzHuai0108/vio_common.git
-```
-
-then clone the repository from github into your catkin workspace (assuming swift_vio_ws):
-
-```
-cd swift_vio_ws/src
-git clone --recursive https://jzhuai@bitbucket.org/jzhuai/swift_vio.git
-```
-
 * supplant Eigen on Ubuntu 16
 The system wide Eigen library in Ubuntu 18 is OK for swift_vio.
 However, in Ubuntu 16, the system wide Eigen library (usually of version 3.2) does not 
@@ -115,7 +101,16 @@ catkin config --cmake-args -DUSE_ROS=ON -DBUILD_TESTS=ON \
  -DGTSAM_DIR=/usr/local/lib/cmake/GTSAM
 # -DEIGEN3_INCLUDE_DIR=$HOME/slam_devel/include/eigen3 -DEIGEN_INCLUDE_DIR=$HOME/slam_devel/include/eigen3 # in Ubuntu 16
 
-catkin build vio_common swift_vio -DUSE_ROS=ON -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release -j4
+# Clone the repository and its dependencies.
+cd src
+
+git clone --recursive git@bitbucket.org:jhuai-whu/swift_vio.git
+
+wstool init
+wstool merge swift_vio/dependencies.rosinstall
+wstool update -j 8
+
+catkin build swift_vio -DUSE_ROS=ON -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release -j4
 # -DCMAKE_PREFIX_PATH=/opt/ros/$ROS_VERSION
 # -DDO_TIMING=ON
 # -DUSE_SANITIZER=Address

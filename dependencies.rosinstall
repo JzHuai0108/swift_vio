@@ -1,0 +1,32 @@
+- git:
+    local-name: catkin_simple
+    uri: https://github.com/catkin/catkin_simple.git
+- git:
+    local-name: asl_cmake_modules
+    uri: 'https://github.com/ethz-asl/asl_cmake_modules.git'
+- git:
+    local-name: schweizer_messer
+    uri: https://github.com/ethz-asl/schweizer_messer.git
+    # uri: jhuai-whu@bitbucket.org:jhuai-whu/schweizer_messer.git # annotated version
+- git:
+    local-name: eigen_catkin
+    uri: https://github.com/ethz-asl/eigen_catkin.git
+- git:
+    local-name: aslam_optimizer
+    uri: https://github.com/ethz-asl/aslam_optimizer.git
+- git:
+    local-name: catkin_boost_python_buildtool
+    uri: https://github.com/ethz-asl/catkin_boost_python_buildtool.git
+- git:
+    local-name: suitesparse
+    uri: 'https://github.com/ethz-asl/suitesparse.git'
+- git:
+    local-name: numpy_eigen
+    uri: https://github.com/ethz-asl/numpy_eigen.git
+- git:
+    local-name: aslam_splines
+    uri: jhuai-whu@bitbucket.org:jhuai-whu/aslam_splines.git
+
+- git:
+    local-name: vio_common
+    uri: https://github.com/JzHuai0108/vio_common.git

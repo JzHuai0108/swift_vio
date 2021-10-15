@@ -8,7 +8,7 @@ IF(CMAKE_BUILD_TYPE MATCHES Release)
   ADD_DEFINITIONS(-DNDEBUG)
 ENDIF()
 
-message(STATUS "Building swift_vio with ${CMAKE_BUILD_TYPE}")
+message(STATUS "Building ${PROJECT_NAME} with ${CMAKE_BUILD_TYPE}")
 
 option(DO_TIMING "Time routines." OFF)
 if(NOT DO_TIMING)
@@ -38,8 +38,6 @@ else()
 endif()
 
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/thirdparty/okvis/cmake")
-find_package(Eigen REQUIRED)
-include_directories(${EIGEN_INCLUDE_DIR}) 
 
 LIST(APPEND ROS_DEPENDENT_PACKAGES
   rosbag
@@ -51,6 +49,14 @@ LIST(APPEND ROS_DEPENDENT_PACKAGES
   geometry_msgs
   image_geometry
   tf
+  vio_common
+  bsplines
+  sm_common
+  sm_eigen
+  sm_kinematics
+  sm_timing
+  sparse_block_matrix
+  eigen_catkin
 )
 
 if($ENV{ROS_DISTRO} STREQUAL "melodic")
@@ -70,8 +76,6 @@ endif()
 find_package(catkin REQUIRED  
   ${ROS_DEPENDENT_PACKAGES}
 )
-
-find_package(vio_common REQUIRED)
 
 catkin_package(
     DEPENDS
@@ -127,9 +131,9 @@ add_subdirectory(${DBoW2_SOURCE_DIR} ${DBoW2_BINARY_DIR})
 # But this does not work for DBoW2.
 # For earlier CMake versions, we have to explicitly add the
 # required directories to the header search path ourselves.
-# if (CMAKE_VERSION VERSION_LESS 2.8.11)
+if (CMAKE_VERSION VERSION_LESS 2.8.11)
     include_directories("${DBoW2_SOURCE_DIR}/include")
-# endif()
+endif()
 
 ### Download and unzip the vocabularly file
 if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/vocabulary/ORBvoc.yml)
@@ -256,7 +260,6 @@ list(APPEND LINK_LIBRARIES
     okvis_matcher
     okvis_frontend
     okvis_multisensor_processing
-    ${vio_common_LIBRARIES}
     DBoW2
     gflags
     pthread
@@ -279,7 +282,6 @@ include_directories(
   thirdparty/okvis/okvis_frontend/include
   thirdparty/okvis/okvis_multisensor_processing/include
   thirdparty/sophus
-  ${vio_common_INCLUDE_DIRS}
 )
 
 # now the actual applications
