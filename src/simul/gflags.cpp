@@ -1,7 +1,8 @@
 #include <simul/gflags.hpp>
 
-
-DEFINE_string(sim_real_data_dir, "", "Directory of simulated data in maplab csv format from real data!");
+DEFINE_string(sim_data_path, "",
+              "Case 1 Directory of VIO data in maplab csv format generated from "
+              "real data; Case 2 trajectory (T_WB) text file in TUM format!");
 
 DEFINE_bool(fixCameraInternalParams, true,
             "Set the variance of the camera internal parameters (including intrinsics and temporal parameters) zero."
@@ -78,3 +79,11 @@ DEFINE_string(
     sim_distortion_type, "RadialTangentialDistortion",
     "Distortion type for the simulated camera model when external sim data are "
     "not used. Candidate examples: RadialTangentialDistortion, EquidistantDistortion, FovDistortion, EUCM");
+
+DEFINE_string(
+    sim_imu_yaml, "imu.yaml",
+    "IMU parameters in OpenCV YAML 1.0 format used for simulating IMU data.");
+
+DEFINE_string(sim_cam_imu_yaml, "camchain_imucam.yaml",
+              "Camera chain parameters and camera-IMU parameters in OpenCV "
+              "YAML 1.0 format used for simulating visual data.");

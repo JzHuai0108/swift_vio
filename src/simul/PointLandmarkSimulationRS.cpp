@@ -1,13 +1,6 @@
 #include "simul/PointLandmarkSimulationRS.hpp"
 
-#include <random>
-
 #include <glog/logging.h>
-
-#include <Eigen/Core>
-
-#include <swift_vio/MultipleTransformPointJacobian.hpp>
-#include <swift_vio/TransformMultiplyJacobian.hpp>
 
 namespace simul {
 okvis::cameras::CameraBase::ProjectionStatus PointLandmarkSimulationRS::projectLandmark(
@@ -16,7 +9,7 @@ okvis::cameras::CameraBase::ProjectionStatus PointLandmarkSimulationRS::projectL
     const okvis::kinematics::Transformation& T_SCi,
     std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry,
     okvis::Time centralRowTime, Eigen::Vector2d* projection) {
-  double dt = 1e6; // f(t) / f(t')
+  double dt = 1e6; // f(t) / f'(t)
   double relativeFeatureTime = 0; // feature epoch relative to central row, i.e., frame timestamp.
   const double tol = 1e-5;
   int numIter = 0;
@@ -72,7 +65,7 @@ void PointLandmarkSimulationRS::projectLandmarksToNFrame(
     std::shared_ptr<const okvis::cameras::NCameraSystem> cameraSystemRef,
     std::shared_ptr<okvis::MultiFrame> nframes,
     std::vector<std::vector<size_t>>* frameLandmarkIndices,
-    std::vector<std::vector<int>>* keypointIndices,
+    std::vector<std::unordered_map<size_t, size_t>>* keypointIndices,
     const double* imageNoiseMag) {
   size_t numFrames = nframes->numFrames();
   std::vector<std::vector<cv::KeyPoint>> frame_keypoints;
@@ -87,7 +80,7 @@ void PointLandmarkSimulationRS::projectLandmarksToNFrame(
     std::vector<cv::KeyPoint> keypoints;
     keypoints.reserve(homogeneousPoints.size() / 2);
 
-    std::vector<int> frameKeypointIndices(homogeneousPoints.size(), -1);
+    std::unordered_map<size_t, size_t> frameKeypointIndices;
     for (size_t j = 0; j < homogeneousPoints.size(); ++j) {
       Eigen::Vector2d projection;
       double tr = cameraSystemRef->cameraGeometry(i)->readoutTime();
@@ -117,10 +110,14 @@ void PointLandmarkSimulationRS::projectLandmarksToNFrame(
         landmarkIndices.emplace_back(j);
       }
     }
-    frameLandmarkIndices->emplace_back(landmarkIndices);
+
     frame_keypoints.emplace_back(keypoints);
     nframes->resetKeypoints(i, keypoints);
-    keypointIndices->emplace_back(frameKeypointIndices);
+
+    if (frameLandmarkIndices)
+      frameLandmarkIndices->emplace_back(landmarkIndices);
+    if (keypointIndices)
+      keypointIndices->emplace_back(frameKeypointIndices);
   }
 }
 }  // namespace simul

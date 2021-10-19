@@ -271,7 +271,7 @@ void ViBundleAdjustment::addCameraObservations() {
     }
 
     // add landmark observations
-    std::vector<std::vector<int>> keypointIndices;
+    std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
     data_->addFeaturesToNFrame(cameraSystem_, mf, &keypointIndices);
     std::shared_ptr<const okvis::ImuMeasurementDeque> imuMeasDequePtr =
         vertexToState_.at(vertexIdContainer[refIndex]).imuMeasCanopy;
@@ -285,13 +285,10 @@ void ViBundleAdjustment::addCameraObservations() {
               swift_vio::DistortedPinholeCameraGeometry>(temp);
       Eigen::Matrix2d keypointCovariance = Eigen::Matrix2d::Identity() *
           std::pow(cameraNoiseParametersVec_.at(i).sigma_observation, 2);
-      for (size_t j = 0u; j < keypointIndices[i].size(); j++) {
-        if (keypointIndices[i][j] != -1) {
-          // 2Dkeypoint
+      for (const auto & l2k : keypointIndices[i]) {
           Eigen::Vector2d keypoint;
-          mf->getKeypoint(i, keypointIndices[i][j], keypoint);
+          mf->getKeypoint(i, l2k.second, keypoint);
 
-          // cost function
           std::shared_ptr<::ceres::CostFunction> costFunctionPtr;
           std::shared_ptr<okvis::ceres::RsReprojectionError<
               swift_vio::DistortedPinholeCameraGeometry>>
@@ -307,7 +304,7 @@ void ViBundleAdjustment::addCameraObservations() {
 
           std::vector<double *> parameter_blocks = {
               idToParameterBlocks_[vertexIdContainer[refIndex]]->parameters(),
-              idToParameterBlocks_[landmarkIdContainer[j]]->parameters(),
+              idToParameterBlocks_[landmarkIdContainer[l2k.first]]->parameters(),
               idToParameterBlocks_[CameraBlockIdContainer[i].TBCId]
                   ->parameters(),
               idToParameterBlocks_[CameraBlockIdContainer[i].IntrinsicsId]
@@ -331,7 +328,6 @@ void ViBundleAdjustment::addCameraObservations() {
                                 // function destruction.
           keypointResidualIds_.at(i).emplace_back(residualId);
           residualIdToParameterBlocks_.emplace(residualId, parameter_blocks);
-        }
       }
     }
     refIndex++;

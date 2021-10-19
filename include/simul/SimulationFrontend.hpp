@@ -25,13 +25,12 @@ struct AssociatedFrame {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   std::shared_ptr<okvis::MultiFrame> nframe_;
   okvis::kinematics::Transformation pose_; // pose of the body frame at the nframe epoch.
-  // keypoint indices for m scene landmarks in nframes. Each component has m elements,
-  // -1 indicating no associted keypoint for a landmark.
-  std::vector<std::vector<int>> keypointIndices_;
+  // mapping from the landmark index in the landmark grid to the keypoint index in a frame of the nframe.
+  std::vector<std::unordered_map<size_t, size_t>> keypointIndices_;
   bool isKeyframe_;
 
   AssociatedFrame(std::shared_ptr<okvis::MultiFrame> nframe, const okvis::kinematics::Transformation& pose,
-                  const std::vector<std::vector<int>>& keypointIndices, bool isKeyframe) :
+                  const std::vector<std::unordered_map<size_t, size_t>>& keypointIndices, bool isKeyframe) :
     nframe_(nframe), pose_(pose), keypointIndices_(keypointIndices), isKeyframe_(isKeyframe) {
 
   }
@@ -83,13 +82,12 @@ class SimulationFrontend {
    * @brief given keypoints associated with landmarks, add features to the estimator.
    * @param estimator
    * @param[in] keypointIndices indices of keypoints for landmarks observed by frames.
-   * Each subvector is as long as the number of landmarks.
    * @param[in, out] nframes
    * @param[out] asKeyframe
    * @return number of tracked features.
    */
   int dataAssociationAndInitialization(
-      okvis::Estimator& estimator, const std::vector<std::vector<int>>& keypointIndices,
+      okvis::Estimator& estimator, const std::vector<std::unordered_map<size_t, size_t>>& keypointIndices,
       std::shared_ptr<okvis::MultiFrame> nframes, bool* asKeyframe);
 
   ///@}
@@ -108,10 +106,6 @@ class SimulationFrontend {
   }
   /// @}
   
-
-  // output the distribution of number of features in images
-  void printNumFeatureDistribution(std::ofstream& stream) const;
-
   static const double fourthRoot2_; // sqrt(sqrt(2))
 
  private:
@@ -160,6 +154,21 @@ class SimulationFrontend {
                    const std::vector<std::vector<int>>& currentKeypointIndices,
                    const uint64_t prevFrameId, const uint64_t currFrameId,
                    std::vector<LandmarkKeypointMatch>* landmarkMatches) const;
+
+  /**
+   * @brief find keypoint matches between two multiframes.
+   * @param previousKeypointIndices mapping from landmark index in the landmark grid to keypoint index in the previous multiframe.
+   * @param currentKeypointIndices
+   * @param prevFrameId
+   * @param currFrameId
+   * @param landmarkMatches
+   * @return
+   */
+  int matchToFrame2(
+      const std::vector<std::unordered_map<size_t, size_t>>& previousKeypointIndices,
+      const std::vector<std::unordered_map<size_t, size_t>>& currentKeypointIndices,
+      const uint64_t prevFrameId, const uint64_t currFrameId,
+      std::vector<LandmarkKeypointMatch>* landmarkMatches) const;
 
   /**
    * @brief given landmark matches between two frames, add proper constraints to the estimator

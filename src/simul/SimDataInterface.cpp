@@ -8,6 +8,8 @@
 #include <swift_vio/imu/BoundedImuDeque.hpp>
 #include <simul/PointLandmarkSimulationRS.hpp>
 
+#include <bsplines/BSplineFitter.hpp>
+
 #include <gflags/gflags.h>
 
 DEFINE_int32(sim_start_index, 0, "start index in real data");
@@ -46,12 +48,15 @@ void loadImuYaml(const std::string &imuYaml,
       imuParameters->a0[i] = file["initial_accelerometer_bias"][i];
     }
   }
+
   const cv::FileNode &gravityNode = file["gravity_in_target"];
-  for (int i = 0; i < 3; ++i) {
-    (*g_W)[i] = gravityNode[i];
+  if (gravityNode.isSeq()) {
+    for (int i = 0; i < 3; ++i) {
+      (*g_W)[i] = gravityNode[i];
+    }
+    imuParameters->g = g_W->norm();
+    imuParameters->setGravityDirection(g_W->normalized());
   }
-  imuParameters->g = g_W->norm();
-  imuParameters->setGravityDirection(g_W->normalized());
   file.release();
 }
 
@@ -171,11 +176,12 @@ SimFromRealData::SimFromRealData(const std::string &dataDir, const std::string& 
     imuMeasurements_.emplace_back(time, measurement);
   }
 
-  loadImuYaml(imuYaml, &imuParameters_, &g_oldW_);
+  Eigen::Vector3d g_oldW;  // gravity in the world frame of the real data.
+  loadImuYaml(imuYaml, &imuParameters_, &g_oldW);
 
-  if ((g_oldW_ - Eigen::Vector3d(0, 0, -9.80665)).norm() > 1.0) {
+  if ((g_oldW - Eigen::Vector3d(0, 0, -9.80665)).norm() > 1.0) {
     imuParameters_.estimateGravityDirection = true;
-    LOG(INFO) << "Estimate gravity direction because of unconventional gravity vector " << g_oldW_.transpose();
+    LOG(INFO) << "Estimate gravity direction because of unconventional gravity vector " << g_oldW.transpose();
   }
 
   const int64_t secToNanos = 1000000000;
@@ -237,7 +243,9 @@ SimFromRealData::SimFromRealData(const std::string &dataDir, const std::string& 
 }
 
 void SimFromRealData::initializeLandmarkGrid(LandmarkGridType /*gridType*/,
-                                             double /*landmarkRadius*/) {
+                                             double /*landmarkRadius*/,
+                                             double,
+                                             const okvis::cameras::NCameraSystem *) {
   homogeneousPoints_.reserve(vimap_.landmarks().size());
   lmIds_.reserve(vimap_.landmarks().size());
   const auto &landmarks = vimap_.landmarks();
@@ -274,12 +282,9 @@ bool SimFromRealData::nextNFrame() {
 void SimFromRealData::addFeaturesToNFrame(
     std::shared_ptr<const okvis::cameras::NCameraSystem> refCameraSystem,
     std::shared_ptr<okvis::MultiFrame> multiFrame,
-    std::vector<std::vector<int>> *keypointIndexForLandmarks) const {
+    std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const {
   int numCameras = multiFrame->numFrames();
   keypointIndexForLandmarks->resize(numCameras);
-  for (auto &keypointIndices : *keypointIndexForLandmarks) {
-    keypointIndices.resize(vimap_.landmarks().size(), -1);
-  }
 
   std::random_device rd{};
   std::mt19937 gen{rd()};
@@ -310,32 +315,29 @@ void SimFromRealData::addFeaturesToNFrame(
   // check
   for (size_t camId = 0u; camId < keypointIndexForLandmarks->size(); ++camId) {
     const auto &keypointIndices = keypointIndexForLandmarks->at(camId);
-    int landmarkId = 0;
-    for (auto index : keypointIndices) {
-      if (index != -1) {
-        OKVIS_ASSERT_EQ(
-            std::runtime_error, landmarkId,
-            keypointsInAllFrames[(refIndex_ + FLAGS_sim_start_index) * vimap_.numberCameras() + camId]
-                .corner_ids[index],
-            "Wrong landmark ID association!");
-        Eigen::Vector2d keypoint;
-        multiFrame->getKeypoint(camId, index, keypoint);
-        Eigen::Vector2d projection(100, 100);
-        Eigen::Vector4d hpC =
-            (ref_T_WS_list_[refIndex_] * (*(refCameraSystem->T_SC(camId))))
-                .inverse() *
-            homogeneousPoints_[landmarkId];
-        auto status =
-            refCameraSystem->cameraGeometry(camId)->projectHomogeneous(
-                hpC, &projection);
-        if (status !=
-                okvis::cameras::CameraBase::ProjectionStatus::Successful ||
-            (keypoint - projection).norm() > 30) {
-          VLOG(2) << "keypoint " << keypoint.transpose() << " reprojection "
-                    << projection.transpose() << " status " << (int)status;
-        }
+    for (auto l2k : keypointIndices) {
+      int landmarkId = (int)l2k.first;
+      size_t kpi = l2k.second;
+      OKVIS_ASSERT_EQ(std::runtime_error, landmarkId,
+                      keypointsInAllFrames[(refIndex_ + FLAGS_sim_start_index) *
+                                               vimap_.numberCameras() +
+                                           camId]
+                          .corner_ids[kpi],
+                      "Wrong landmark ID association!");
+      Eigen::Vector2d keypoint;
+      multiFrame->getKeypoint(camId, kpi, keypoint);
+      Eigen::Vector2d projection(100, 100);
+      Eigen::Vector4d hpC =
+          (ref_T_WS_list_[refIndex_] * (*(refCameraSystem->T_SC(camId))))
+              .inverse() *
+          homogeneousPoints_[landmarkId];
+      auto status = refCameraSystem->cameraGeometry(camId)->projectHomogeneous(
+          hpC, &projection);
+      if (status != okvis::cameras::CameraBase::ProjectionStatus::Successful ||
+          (keypoint - projection).norm() > 30) {
+        VLOG(2) << "keypoint " << keypoint.transpose() << " reprojection "
+                << projection.transpose() << " status " << (int)status;
       }
-      ++landmarkId;
     }
   }
 }
@@ -381,6 +383,223 @@ void SimFromRealData::navStateAtStart(swift_vio::InitialNavState* initialStateAn
     initialStateAndCov->startInMotion = false;
 }
 
+
+SimFromSplineData::SimFromSplineData(const std::string &tumTrajFile,
+                                     const std::string &imuYaml,
+                                     const okvis::ImuParameters &imuParameters,
+                                     bool addImageNoise, bool addImuNoise) :
+  SimDataInterface(imuParameters, addImageNoise, addImuNoise),
+  translation_(new bsplines::EuclideanBSpline<kSplineOrder, 3, bsplines::NsecTimePolicy>()),
+  rotation_(new bsplines::SO3BSpline<kSplineOrder, bsplines::NsecTimePolicy>()),
+  dtCamera(1.0 / kCameraRate),
+  dtImu(1.0 / kImuRate) {
+  Eigen::Vector3d g_oldW;
+  loadImuYaml(imuYaml, &imuParameters_, &g_oldW);
+  imuParameters_.estimateGravityDirection = false;
+  imuParameters_.g = 9.80665;
+  imuParameters_.setGravityDirection(Eigen::Vector3d(0, 0, -1));
+
+  Eigen::AlignedVector<vio::TumTrajPattern> traj;
+  vio::loadCsvData(tumTrajFile, traj, 1);
+
+  int64_t knotDelta = 25e6;
+
+  std::vector<int64_t> times;
+  times.reserve(traj.size());
+  Eigen::AlignedVector<Eigen::Vector4d> quaternions;
+  quaternions.reserve(traj.size());
+  Eigen::AlignedVector<Eigen::Vector3d> positions;
+  positions.reserve(traj.size());
+  for (const auto &a : traj) {
+    times.push_back(okvis::Time(a.timestamp()).toNSec());
+    quaternions.push_back(a.q_WS_.coeffs());
+    positions.push_back(a.p_WS_);
+  }
+
+  double lambda = 0.1;
+  bsplines::BSplineFitter<bsplines::EuclideanBSpline<kSplineOrder, 3, bsplines::NsecTimePolicy>>::initUniformSplineWithKnotDelta(
+      *translation_, times, positions, knotDelta, lambda);
+
+  bsplines::BSplineFitter<bsplines::SO3BSpline<kSplineOrder, bsplines::NsecTimePolicy>>::initUniformSplineWithKnotDelta(
+      *rotation_, times, quaternions, knotDelta, lambda);
+
+  okvis::Duration buffer(1.0);
+  startTime_.fromNSec(translation_->getMinTime());
+  startTime_ += buffer;
+  finishTime_.fromNSec(translation_->getMaxTime());
+  finishTime_ -= buffer;
+
+  int numNFrames = (finishTime_ - startTime_).toSec() * kCameraRate;
+  times_.reserve(numNFrames + 1);
+  ref_T_WS_list_.reserve(numNFrames + 1);
+  ref_v_WS_list_.reserve(numNFrames + 1);
+  for (okvis::Time t = startTime_; t < finishTime_; t += dtCamera) {
+    times_.push_back(t);
+    bsplines::SO3BSpline<kSplineOrder, bsplines::NsecTimePolicy>::Evaluator<0> eval =
+        rotation_->getEvaluatorAt<0>(t.toNSec());
+    Eigen::Map<const Eigen::Quaterniond> q_WB(eval.eval().data());
+    bsplines::EuclideanBSpline<kSplineOrder, 3, bsplines::NsecTimePolicy>::Evaluator<1> eval2 =
+        translation_->getEvaluatorAt<1>(t.toNSec());
+    Eigen::Vector3d dotp = eval2.evalD(1);
+    Eigen::Vector3d p = eval2.eval();
+    ref_T_WS_list_.emplace_back(p, q_WB);
+    ref_v_WS_list_.push_back(dotp);
+  }
+
+  for (okvis::Time t = startTime_ - buffer; t < finishTime_ + buffer;
+       t += dtImu) {
+    bsplines::SO3BSpline<kSplineOrder, bsplines::NsecTimePolicy>::Evaluator<1> eval =
+        rotation_->getEvaluatorAt<1>(t.toNSec());
+    Eigen::Map<const Eigen::Quaterniond> q_WB(eval.eval().data());
+    Eigen::Vector3d gyroscopes = eval.evalAngularVelocityLocal();
+    bsplines::EuclideanBSpline<kSplineOrder, 3, bsplines::NsecTimePolicy>::Evaluator<2> eval2 =
+        translation_->getEvaluatorAt<2>(t.toNSec());
+    Eigen::Vector3d ddotp = eval2.evalD(2);
+    Eigen::Vector3d accelerometers =
+        q_WB.conjugate() * (ddotp - imuParameters_.gravity());
+    okvis::ImuSensorReadings reading(gyroscopes, accelerometers);
+    okvis::ImuMeasurement meas(t, reading);
+    imuMeasurements_.push_back(meas);
+  }
+
+  originalBiases_ = imuMeasurements_;
+  for (size_t i = 0; i < imuMeasurements_.size(); ++i) {
+    originalBiases_[i].measurement.gyroscopes.setZero();
+    originalBiases_[i].measurement.accelerometers.setZero();
+  }
+  refBiases_ = originalBiases_;
+}
+
+void SimFromSplineData::initializeLandmarkGrid(
+    LandmarkGridType /*gridType*/, double maxDepth, double minDepth,
+    const okvis::cameras::NCameraSystem *refCameraSystem) {
+  okvis::Duration dt(5.0 / kCameraRate);
+  for (okvis::Time t = startTime_; t < finishTime_; t += dt) {
+    std::shared_ptr<okvis::MultiFrame> mf(new okvis::MultiFrame());
+    mf->setId(100);
+    okvis::Time dummy(1.0);
+    mf->setTimestamp(dummy);
+
+    mf->resetCameraSystemAndFrames(*refCameraSystem);
+    for (size_t j = 0u; j < refCameraSystem->numCameras(); ++j) {
+      mf->setTimestamp(j, dummy);
+    }
+
+    std::vector<std::unordered_map<size_t, size_t>> kpIdForLandmarks;
+    PointLandmarkSimulationRS::projectLandmarksToNFrame<kSplineOrder>(
+        homogeneousPoints_, translation_, rotation_, t,
+        refCameraSystem, mf, nullptr, &kpIdForLandmarks, nullptr);
+    size_t camId = 0u;
+    for (const auto &pts : kpIdForLandmarks) {
+      if (pts.size() < kNumPointInFrame) {
+        generatePoints(refCameraSystem, camId, kNumPointInFrame - pts.size(),
+                       maxDepth, minDepth);
+      }
+      VLOG(2) << "Projected " << pts.size() << " into camera " << camId << " of frame at " << t;
+      ++camId;
+    }
+  }
+}
+
+void SimFromSplineData::generatePoints(const okvis::cameras::NCameraSystem *refCameraSystem,
+                                       size_t camId, size_t numNewPoints, double maxDepth, double minDepth) {
+  Eigen::AlignedVector<Eigen::Vector4d> newPoints;
+  newPoints.reserve(numNewPoints);
+  std::vector<uint64_t> newIds;
+  newIds.reserve(numNewPoints);
+
+  for (size_t i = 0; i < numNewPoints; ++i) {
+      Eigen::Vector4d pt = refCameraSystem->cameraGeometry(camId)->createRandomVisibleHomogeneousPoint(
+          minDepth, maxDepth);
+      uint64_t id = okvis::IdProvider::instance().newId();
+      newPoints.push_back(pt);
+      newIds.push_back(id);
+  }
+  homogeneousPoints_.insert(homogeneousPoints_.end(), newPoints.begin(), newPoints.end());
+  lmIds_.insert(lmIds_.end(), newIds.begin(), newIds.end());
+}
+
+bool SimFromSplineData::rewind() {
+  if (refBiases_.size() < 1) {
+    LOG(WARNING) << "Call resetImuBiases() to initialize IMU biases before going through the sim data!";
+    return false;
+  }
+
+  refIndex_ = 0u;
+  refTimeIter_ = times_.begin();
+  latestImuMeasurements_.clear();
+  lastRefNFrameTime_ = currentTime();
+
+  refBiasIter_ = refBiases_.begin();
+  while (refBiasIter_->timeStamp < *refTimeIter_) {
+    ++refBiasIter_;
+  }
+
+  okvis::Time imuDataEndTime = currentTime() + okvis::Duration(1);
+  okvis::Time imuDataBeginTime = lastRefNFrameTime_ - okvis::Duration(1);
+  latestImuMeasurements_ = swift_vio::getImuMeasurements(
+      imuDataBeginTime, imuDataEndTime, imuMeasurements_, nullptr);
+  return true;
+}
+
+bool SimFromSplineData::nextNFrame() {
+  ++refIndex_;
+  if (refIndex_ == ref_T_WS_list_.size()) {
+    return false;
+  }
+  ++refTimeIter_;
+
+  while (refBiasIter_ != refBiases_.end() && refBiasIter_->timeStamp < *refTimeIter_) {
+    ++refBiasIter_;
+  }
+  if (refBiasIter_ == refBiases_.end()) {
+    return false;
+  }
+
+  okvis::Time imuDataEndTime = currentTime() + okvis::Duration(1);
+  okvis::Time imuDataBeginTime = lastRefNFrameTime_ - okvis::Duration(1);
+  latestImuMeasurements_ = swift_vio::getImuMeasurements(
+      imuDataBeginTime, imuDataEndTime, imuMeasurements_, nullptr);
+  lastRefNFrameTime_ = currentTime();
+  return true;
+}
+
+void SimFromSplineData::addFeaturesToNFrame(
+    std::shared_ptr<const okvis::cameras::NCameraSystem> refCameraSystem,
+    std::shared_ptr<okvis::MultiFrame> multiFrame,
+    std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const {
+  PointLandmarkSimulationRS::projectLandmarksToNFrame<kSplineOrder>(
+      homogeneousPoints_, translation_, rotation_, currentTime(),
+      refCameraSystem.get(), multiFrame, nullptr, keypointIndexForLandmarks,
+      addImageNoise_ ? &imageNoiseMag_ : nullptr);
+  size_t camId = 0;
+  for (const auto & pts : *keypointIndexForLandmarks) {
+    if (pts.size() < kNumPointInFrame) {
+      LOG(WARNING) << "Inadequate landmarks observed in camera " << camId << " of frame at "
+                   << multiFrame->timestamp(camId) << ": " << pts.size() << " < " << kNumPointInFrame << "!";
+    }
+    ++camId;
+  }
+}
+
+int SimFromSplineData::expectedNumNFrames() const {
+  return (int)((finishTime_ - startTime_).toSec() * kCameraRate);
+}
+
+void SimFromSplineData::navStateAtStart(swift_vio::InitialNavState* initialStateAndCov) const {
+  initialStateAndCov->p_WS = ref_T_WS_list_.front().r();
+  initialStateAndCov->q_WS = ref_T_WS_list_.front().q();
+  initialStateAndCov->v_WS = ref_v_WS_list_.front();
+  initialStateAndCov->std_p_WS = Eigen::Vector3d(0.1, 0.1, 0.1);
+  initialStateAndCov->std_q_WS = Eigen::Vector3d(3 * M_PI / 180, 3 * M_PI / 180, M_PI / 180);
+  initialStateAndCov->std_v_WS = Eigen::Vector3d(0.1, 0.1, 0.1);
+  initialStateAndCov->initializeToCustomPose = true;
+  if (initialStateAndCov->v_WS.lpNorm<Eigen::Infinity>() > 0.1)
+    initialStateAndCov->startInMotion = true;
+  else
+    initialStateAndCov->startInMotion = false;
+}
+
 CurveData::CurveData(SimulatedTrajectoryType trajectoryType,
                      const okvis::ImuParameters& imuParameters,
                      bool addImageNoise, bool addImuNoise) :
@@ -405,7 +624,9 @@ CurveData::CurveData(SimulatedTrajectoryType trajectoryType,
 }
 
 void CurveData::initializeLandmarkGrid(LandmarkGridType gridType,
-                                       double landmarkRadius) {
+                                       double landmarkRadius,
+                                       double,
+                                       const okvis::cameras::NCameraSystem *) {
   double halfz = 1.5;
   bool addFloorCeiling = false;
   switch (gridType) {
@@ -472,11 +693,10 @@ bool CurveData::nextNFrame() {
 void CurveData::addFeaturesToNFrame(
     std::shared_ptr<const okvis::cameras::NCameraSystem> refCameraSystem,
     std::shared_ptr<okvis::MultiFrame> multiFrame,
-    std::vector<std::vector<int>> *keypointIndexForLandmarks) const {
-  std::vector<std::vector<size_t>> frameLandmarkIndices;
+    std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const {
   PointLandmarkSimulationRS::projectLandmarksToNFrame(
       homogeneousPoints_, trajectory_, currentTime(),
-      refCameraSystem, multiFrame, &frameLandmarkIndices, keypointIndexForLandmarks,
+      refCameraSystem, multiFrame, nullptr, keypointIndexForLandmarks,
       addImageNoise_ ? &imageNoiseMag_ : nullptr);
 }
 
@@ -493,5 +713,4 @@ void CurveData::navStateAtStart(swift_vio::InitialNavState* initialStateAndCov) 
   else
     initialStateAndCov->startInMotion = false;
 }
-
 } // namespace simul

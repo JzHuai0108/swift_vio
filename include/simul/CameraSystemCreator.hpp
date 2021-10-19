@@ -53,7 +53,23 @@ std::shared_ptr<okvis::cameras::NCameraSystem> createNoisyCameraSystem(
 
 /**
  * @brief loadCameraSystemYaml
- * @param camImuChainYaml in format of the output of kalibr camera imu calibration.
+ * @param camImuChainYaml in OpenCV YAML 1.0 format of the output of kalibr camera imu calibration.
+ * For a matrix attribute say T_cam_imu, two forms are supported in this function.
+ * 1. seq form
+ *   T_cam_imu:
+ *     [-0.9995110484978581, 0.030299116376600627, -0.0077218830287333565, -0.053697434688869734,
+ *      0.008104079263822521, 0.012511643720192351, -0.9998888851620987, -0.046131737923635924,
+ *      -0.030199136245891378, -0.9994625667418545, -0.012751072573940885, -0.07149261284195751,
+ *      0.0, 0.0, 0.0, 1.0]
+ * 2. mat form
+ *   T_cam_imu: !!opencv-matrix
+ *     rows: 4
+ *     cols: 4
+ *     dt: d
+ *     data: [-0.9995110484978581, 0.030299116376600627, -0.0077218830287333565, -0.053697434688869734,
+ *            0.008104079263822521, 0.012511643720192351, -0.9998888851620987, -0.046131737923635924,
+ *            -0.030199136245891378, -0.9994625667418545, -0.012751072573940885, -0.07149261284195751,
+ *            0.0, 0.0, 0.0, 1.0]
  * @return
  */
 std::shared_ptr<okvis::cameras::NCameraSystem>

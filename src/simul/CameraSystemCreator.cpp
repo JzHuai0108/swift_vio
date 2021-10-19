@@ -5,6 +5,7 @@
 #include <okvis/cameras/FovDistortion.hpp>
 #include <okvis/cameras/NoDistortion.hpp>
 #include <okvis/cameras/RadialTangentialDistortion8.hpp>
+#include <okvis/VioParametersReader.hpp>
 
 #include <glog/logging.h>
 #include <opencv2/core/eigen.hpp>
@@ -228,15 +229,11 @@ loadCameraSystemYaml(const std::string &camChainYaml) {
       new okvis::cameras::NCameraSystem());
   for (camIdx = 0; camIdx < numCameras; ++camIdx) {
     const cv::FileNode &camNode = file["cam" + std::to_string(camIdx)];
-
     cv::Mat T_mat;
-    Eigen::Matrix4d T_eigen;
-    if (!camNode["T_cam_mu"].empty()) {
-      camNode["T_cam_imu"] >> T_mat;
-      cv::cv2eigen(T_mat, T_eigen);
-    } else {
-      T_eigen.setIdentity();
-    }
+    Eigen::MatrixXd T_eigen(4, 4);
+    T_eigen.setIdentity();
+    bool status = okvis::parseMatrixInYaml(camNode["T_cam_imu"], &T_eigen, 4, 4);
+    LOG_IF(INFO, !status) << "Unable to parse T_cam_imu for camera " << camIdx;
 
     const cv::FileNode &resolutionNode = camNode["resolution"];
     std::vector<int> imageDimension{static_cast<int>(resolutionNode[0]),
@@ -425,10 +422,11 @@ void loadInitialCameraImuParams(
   stParams->resize(numCameras);
   for (camIdx = 0; camIdx < numCameras; ++camIdx) {
     const cv::FileNode &camNode = file["cam" + std::to_string(camIdx)];
-    cv::Mat T_mat;
-    Eigen::Matrix4d T_eigen;
-    camNode["T_imu_cam"] >> T_mat;
-    cv::cv2eigen(T_mat, T_eigen);
+    Eigen::MatrixXd T_eigen(4, 4);
+    T_eigen.setIdentity();
+    bool status = okvis::parseMatrixInYaml(camNode["T_cam_imu"], &T_eigen, 4, 4);
+    LOG_IF(INFO, !status) << "Unable to parse T_cam_imu for camera " << camIdx;
+
     double imageDelaySecs(0.0);
     camNode["timeshift_cam_imu"] >> imageDelaySecs;
     stParams->at(camIdx).T_imu_cam = T_eigen;

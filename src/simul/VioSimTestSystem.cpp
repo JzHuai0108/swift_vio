@@ -68,7 +68,7 @@ void VioSimTestSystem::createSensorSystem(const TestSetting &testSetting) {
   initCameraNoiseParams(testSetting.visionParams.sigma_abs_position,
                         testSetting.visionParams.sigma_abs_orientation,
                         &refCameraNoiseParameters_);
-  if (testSetting.simDataDir.empty()) {
+  if (testSetting.simDataPath.empty()) {
     simul::CameraSystemCreator csc(testSetting.visionParams.cameraModelId,
                                    testSetting.visionParams.cameraOrientationId,
                                    testSetting.visionParams.projOptModelName,
@@ -78,12 +78,14 @@ void VioSimTestSystem::createSensorSystem(const TestSetting &testSetting) {
           &refCameraSystem_, swift_vio::cameras::DistortionNameToTypeId(testSetting.visionParams.distortionType),
           testSetting.visionParams.extrinsicModelNames);
   } else {
-    std::string cameraImuYaml =
-        testSetting.simDataDir + "/camchain_imucam.yaml";
+    std::string cameraImuYaml = FLAGS_sim_cam_imu_yaml;
     refCameraSystem_ = loadCameraSystemYaml(cameraImuYaml);
-    int camId = 0;
-    refCameraSystem_->setProjectionOptMode(camId, testSetting.visionParams.projOptModelName);
-    refCameraSystem_->setExtrinsicOptMode(camId, testSetting.visionParams.extrinsicModelNames[camId]);
+    for (size_t camId = 0; camId < refCameraSystem_->numCameras(); ++camId) {
+      refCameraSystem_->setProjectionOptMode(
+          camId, testSetting.visionParams.projOptModelName);
+      refCameraSystem_->setExtrinsicOptMode(
+          camId, testSetting.visionParams.extrinsicModelNames[camId]);
+    }
   }
 
   refImuParameters_.model_type = testSetting.imuParams.imuModel;
@@ -206,14 +208,21 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
 
   createSensorSystem(testSetting);
 
-  if (testSetting.simDataDir.empty()) {
+  if (testSetting.simDataPath.empty()) {
     simData_ = std::shared_ptr<SimDataInterface>(
         new CurveData(testSetting.imuParams.trajectoryId, refImuParameters_,
                       testSetting.visionParams.addImageNoise, testSetting.imuParams.addImuNoise));
-  } else {
-    std::string imuYaml = testSetting.simDataDir + "/imu.yaml";
+  } else if (vio::endswith(testSetting.simDataPath, ".txt") || vio::endswith(testSetting.simDataPath, ".csv")) {
+    std::string imuYaml = FLAGS_sim_imu_yaml;
     simData_ = std::shared_ptr<SimDataInterface>(
-        new SimFromRealData(testSetting.simDataDir, imuYaml, refImuParameters_,
+        new SimFromSplineData(testSetting.simDataPath, imuYaml, refImuParameters_,
+                            testSetting.visionParams.addImageNoise,
+                            testSetting.imuParams.addImuNoise));
+    refImuParameters_ = simData_->imuParameters();
+  } else {
+    std::string imuYaml = FLAGS_sim_imu_yaml;
+    simData_ = std::shared_ptr<SimDataInterface>(
+        new SimFromRealData(testSetting.simDataPath, imuYaml, refImuParameters_,
                             testSetting.visionParams.addImageNoise,
                             testSetting.imuParams.addImuNoise));
     refImuParameters_ = simData_->imuParameters();
@@ -225,7 +234,8 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
                "\ngravity in world frame " << refImuParameters_.g * refImuParameters_.gravityDirection().transpose();
 
   simData_->initializeLandmarkGrid(testSetting.visionParams.gridType,
-                                   testSetting.visionParams.landmarkRadius);
+                                   testSetting.visionParams.landmarkRadius, 1.5,
+                                   refCameraSystem_.get());
 
   std::string pointFile = outputPath + "/" + testSetting.imuParams.trajLabel + "_Points.txt";
   simData_->saveLandmarkGrid(pointFile);
@@ -325,9 +335,8 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
         // add landmark observations
         trackedFeatures = 0;
         if (testSetting.visionParams.useImageObservs) {
-          std::vector<std::vector<int>> keypointIndices;
+          std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
           simData_->addFeaturesToNFrame(refCameraSystem_, mf, &keypointIndices);
-
           trackedFeatures = frontend_->dataAssociationAndInitialization(
               *estimator_, keypointIndices, mf, &asKeyframe);
           estimator_->setKeyframe(mf->id(), asKeyframe);
@@ -609,7 +618,8 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
                  "\ngravity in world frame " << refImuParameters_.gravity().transpose();
 
     simData_->initializeLandmarkGrid(testSetting.visionParams.gridType,
-                                     testSetting.visionParams.landmarkRadius);
+                                     testSetting.visionParams.landmarkRadius, 1.5,
+                                     refCameraSystem_.get());
 
     std::string pointFile = outputPath + "/" + testSetting.imuParams.trajLabel + "_Points.txt";
     simData_->saveLandmarkGrid(pointFile);
@@ -723,7 +733,7 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
           // add landmark observations
           trackedFeatures = 0;
           if (testSetting.visionParams.useImageObservs) {
-            std::vector<std::vector<int>> keypointIndices;
+            std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
             simData_->addFeaturesToNFrame(refCameraSystem_, mf,
                                           &keypointIndices);
 

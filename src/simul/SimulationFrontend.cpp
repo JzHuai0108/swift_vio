@@ -38,7 +38,7 @@ SimulationFrontend::SimulationFrontend(
       lmIds_(lmIds), numNFrames_(0), numKeyframes_(0) {}
 
 int SimulationFrontend::dataAssociationAndInitialization(
-    okvis::Estimator& estimator, const std::vector<std::vector<int>>& keypointIndices,
+    okvis::Estimator& estimator, const std::vector<std::unordered_map<size_t, size_t>>& keypointIndices,
     std::shared_ptr<okvis::MultiFrame> nframes, bool* asKeyframe) {
   okvis::cameras::NCameraSystem::DistortionType distortionType =
       nframes->cameraSystem().distortionType(0);
@@ -61,7 +61,7 @@ int SimulationFrontend::dataAssociationAndInitialization(
           break;
         }
       }
-      matchToFrame(rit->keypointIndices_, keypointIndices, rit->nframe_->id(),
+      matchToFrame2(rit->keypointIndices_, keypointIndices, rit->nframe_->id(),
                    nframes->id(), &landmarkKeyframeMatches);
 
 #define DISTORTION_MODEL_CASE(camera_geometry_t)                               \
@@ -86,7 +86,7 @@ int SimulationFrontend::dataAssociationAndInitialization(
                       "Inconsistent frontend and backend frame status!");
 
       std::vector<LandmarkKeypointMatch> landmarkFrameMatches;
-      matchToFrame(lastNFrame->keypointIndices_, keypointIndices,
+      matchToFrame2(lastNFrame->keypointIndices_, keypointIndices,
                    lastNFrame->nframe_->id(), nframes->id(),
                    &landmarkFrameMatches);
 
@@ -141,12 +141,6 @@ bool SimulationFrontend::doWeNeedANewKeyframe(
   } else {
     return false;
   }
-}
-
-void SimulationFrontend::printNumFeatureDistribution(std::ofstream& /*stream*/) const {
-// TODO(jhuai): featureTracker records #feature of every frame and
-// then print the histogram
-//  featureTracker_.printNumFeatureDistribution(stream);
 }
 
 
@@ -286,4 +280,34 @@ int SimulationFrontend::matchToFrame(
   }
   return numMatches;
 }
+
+int SimulationFrontend::matchToFrame2(
+    const std::vector<std::unordered_map<size_t, size_t>>& previousKeypointIndices,
+    const std::vector<std::unordered_map<size_t, size_t>>& currentKeypointIndices,
+    const uint64_t prevFrameId, const uint64_t currFrameId,
+    std::vector<LandmarkKeypointMatch>* landmarkMatches) const {
+  landmarkMatches->clear();
+  int numMatches = 0;
+  for (size_t im = 0; im < previousKeypointIndices.size(); ++im) {
+    const std::unordered_map<size_t, size_t>& previousKeypointIds = previousKeypointIndices[im];
+    const std::unordered_map<size_t, size_t>& currentKeypointIds = currentKeypointIndices[im];
+
+    for (const auto & l2k : currentKeypointIds) {
+      auto res = previousKeypointIds.find(l2k.first);
+      if (res != previousKeypointIds.end()) {
+        LandmarkKeypointMatch lmKpMatch;
+        lmKpMatch.previousKeypoint =
+            okvis::KeypointIdentifier(prevFrameId, im, res->second);
+        lmKpMatch.currentKeypoint =
+            okvis::KeypointIdentifier(currFrameId, im, l2k.second);
+        lmKpMatch.landmarkId = lmIds_[l2k.first];
+        lmKpMatch.landmarkIdInVector = l2k.first;
+        landmarkMatches->push_back(lmKpMatch);
+        ++numMatches;
+      }
+    }
+  }
+  return numMatches;
+}
+
 }  // namespace simul

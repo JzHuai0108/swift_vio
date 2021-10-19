@@ -65,7 +65,7 @@ int main(int argc, char ** argv) {
       cameraObservationModelId, landmarkModelId, false);
   swift_vio::BackendParams backendParams;
   simul::TestSetting testSetting(imuParams, visionParams,
-                                 estimatorParams, backendParams, FLAGS_sim_real_data_dir);
+                                 estimatorParams, backendParams, FLAGS_sim_data_path);
   simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
   simSystem.run(testSetting, FLAGS_log_dir);
 

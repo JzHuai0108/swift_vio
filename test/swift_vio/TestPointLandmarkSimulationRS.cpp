@@ -83,7 +83,7 @@ class PointLandmarkSimulationRSTest : public ::testing::Test {
 
     // project the landmark via RS model
     std::vector<std::vector<size_t>> frameLandmarkIndices;
-    std::vector<std::vector<int>> keypointIndices;
+    std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
     simul::PointLandmarkSimulationRS::projectLandmarksToNFrame(
         homogeneousPoints, cst, centralRowEpoch, cameraSystem, mf,
         &frameLandmarkIndices, &keypointIndices, nullptr);

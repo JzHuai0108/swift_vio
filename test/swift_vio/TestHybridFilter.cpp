@@ -55,7 +55,7 @@ TEST(DeadreckoningM, TrajectoryLabel) {
       cameraObservationModelId, landmarkModelId, false);
   swift_vio::BackendParams backendParams;
   simul::TestSetting testSetting(imuParams, visionParams,
-                                 estimatorParams, backendParams, FLAGS_sim_real_data_dir);
+                                 estimatorParams, backendParams, FLAGS_sim_data_path);
   simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
   simSystem.run(testSetting, FLAGS_log_dir);
 }
@@ -109,7 +109,7 @@ TEST(HybridFilterMono, TrajectoryLabel) {
       cameraObservationModelId, landmarkModelId, false);
   swift_vio::BackendParams backendParams;
   simul::TestSetting testSetting(imuParams, visionParams,
-                                 estimatorParams, backendParams, FLAGS_sim_real_data_dir);
+                                 estimatorParams, backendParams, FLAGS_sim_data_path);
   simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
   simSystem.run(testSetting, FLAGS_log_dir);
 }
@@ -135,7 +135,7 @@ TEST(HybridFilter, TrajectoryLabel) {
       cameraObservationModelId, landmarkModelId, false);
   swift_vio::BackendParams backendParams;
   simul::TestSetting testSetting(imuParams, visionParams,
-                                 estimatorParams, backendParams, FLAGS_sim_real_data_dir);
+                                 estimatorParams, backendParams, FLAGS_sim_data_path);
   simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
   simSystem.run(testSetting, FLAGS_log_dir);
 }
@@ -161,7 +161,7 @@ TEST(MSCKFMono, TrajectoryLabel) {
       cameraObservationModelId, landmarkModelId, false);
   swift_vio::BackendParams backendParams;
   simul::TestSetting testSetting(imuParams, visionParams,
-                                 estimatorParams, backendParams, FLAGS_sim_real_data_dir);
+                                 estimatorParams, backendParams, FLAGS_sim_data_path);
   simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
   simSystem.run(testSetting, FLAGS_log_dir);
 }
@@ -187,7 +187,7 @@ TEST(MSCKF, TrajectoryLabel) {
       cameraObservationModelId, landmarkModelId, false);
   swift_vio::BackendParams backendParams;
   simul::TestSetting testSetting(imuParams, visionParams,
-                                 estimatorParams, backendParams, FLAGS_sim_real_data_dir);
+                                 estimatorParams, backendParams, FLAGS_sim_data_path);
   simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
   simSystem.run(testSetting, FLAGS_log_dir);
 }
@@ -266,7 +266,7 @@ TEST(OKVIS, TrajectoryLabel) {
       cameraObservationModelId, landmarkModelId, false, FLAGS_sim_compute_OKVIS_NEES);
   swift_vio::BackendParams backendParams;
   simul::TestSetting testSetting(imuParams, visionParams,
-                                 estimatorParams, backendParams, FLAGS_sim_real_data_dir);
+                                 estimatorParams, backendParams, FLAGS_sim_data_path);
   simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
   simSystem.run(testSetting, FLAGS_log_dir);
 }

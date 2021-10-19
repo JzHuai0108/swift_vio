@@ -9,6 +9,9 @@
 #include <swift_vio/imu/BoundedImuDeque.hpp>
 
 #include <vio/VimapContainer.h>
+#include <bsplines/SO3BSpline.hpp>
+#include <bsplines/EuclideanBSpline.hpp>
+#include <bsplines/NsecTimePolicy.hpp>
 
 namespace simul {
 
@@ -79,14 +82,14 @@ public:
   virtual void addFeaturesToNFrame(
       std::shared_ptr<const okvis::cameras::NCameraSystem> refCameraSystem,
       std::shared_ptr<okvis::MultiFrame> multiFrame,
-      std::vector<std::vector<int>> *keypointIndexForLandmarks) const = 0;
+      std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const = 0;
 
   virtual int expectedNumNFrames() const = 0;
 
   virtual void navStateAtStart(swift_vio::InitialNavState* initialStateAndCov) const = 0;
 
-  virtual void initializeLandmarkGrid(LandmarkGridType gridType,
-                                      double landmarkRadius) = 0;
+  virtual void initializeLandmarkGrid(LandmarkGridType gridType, double landmarkRadius, double minDepth = 1.5,
+                                      const okvis::cameras::NCameraSystem *refCameraSystem = nullptr) = 0;
 
   /**
    * @brief reset and simulate IMU biases again.
@@ -161,15 +164,23 @@ class SimFromRealData : public SimDataInterface {
 public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
-  SimFromRealData(const std::string& dataDir,
-                  const std::string& imuYaml,
-                  const okvis::ImuParameters& imuParameters,
-                  bool addImageNoise, bool addImuNoise);
+  /**
+   * @brief SimFromRealData
+   * @param dataDir
+   * @param imuYaml parameters in imuYaml will be used to update internal
+   * imuParameters which is initialized from imuParameters.
+   * @param imuParameters to initialize the internal imuParameters.
+   * @param addImageNoise
+   * @param addImuNoise
+   */
+  SimFromRealData(const std::string &dataDir, const std::string &imuYaml,
+                  const okvis::ImuParameters &imuParameters, bool addImageNoise,
+                  bool addImuNoise);
 
   virtual ~SimFromRealData() {}
 
-  void initializeLandmarkGrid(LandmarkGridType /*gridType*/,
-                              double /*landmarkRadius*/) final;
+  void initializeLandmarkGrid(LandmarkGridType /*gridType*/, double /*maxDepth*/, double minDepth,
+                              const okvis::cameras::NCameraSystem *refCameraSystem) final;
 
   bool rewind() final;
 
@@ -178,14 +189,13 @@ public:
   void addFeaturesToNFrame(
       std::shared_ptr<const okvis::cameras::NCameraSystem> refCameraSystem,
       std::shared_ptr<okvis::MultiFrame> multiFrame,
-      std::vector<std::vector<int>> *keypointIndexForLandmarks) const final;
+      std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const final;
 
   int expectedNumNFrames() const final;
 
   void navStateAtStart(swift_vio::InitialNavState* initialStateAndCov) const final;
 
 private:
-  Eigen::Vector3d g_oldW_;  // gravity in the world frame used by the real data.
   okvis::kinematics::Transformation
       T_newW_oldW_; // To transform entities in the world frame used by the real
                     // data to a new world frame with z along negative gravity.
@@ -206,7 +216,8 @@ public:
 
   virtual ~CurveData() {}
 
-  void initializeLandmarkGrid(LandmarkGridType gridType, double landmarkRadius) final;
+  void initializeLandmarkGrid(LandmarkGridType gridType, double landmarkRadius, double minDepth,
+                              const okvis::cameras::NCameraSystem *refCameraSystem) final;
 
   bool rewind() final;
 
@@ -215,13 +226,64 @@ public:
   void addFeaturesToNFrame(
       std::shared_ptr<const okvis::cameras::NCameraSystem> refCameraSystem,
       std::shared_ptr<okvis::MultiFrame> multiFrame,
-      std::vector<std::vector<int>> *keypointIndexForLandmarks) const final;
+      std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const final;
 
   int expectedNumNFrames() const final {
     return times_.size() / kCameraIntervalRatio + 1;
   }
 
   void navStateAtStart(swift_vio::InitialNavState* initialStateAndCov) const final;
+};
+
+class SimFromSplineData : public SimDataInterface {
+public:
+  const int kCameraRate = 20;
+  const int kImuRate = 200;
+  const size_t kNumPointInFrame = 80;
+  static const int kSplineOrder = 5;
+
+private:
+  std::shared_ptr<bsplines::EuclideanBSpline<kSplineOrder, 3, bsplines::NsecTimePolicy>> translation_;
+  std::shared_ptr<bsplines::SO3BSpline<kSplineOrder, bsplines::NsecTimePolicy>> rotation_;
+
+  okvis::Duration dtCamera;
+  okvis::Duration dtImu;
+
+public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+  /**
+   * @brief SimFromSplineData
+   * @param tumTrajFile traj file in TUM format.
+   * @param imuYaml
+   * @param imuParameters
+   * @param addImageNoise
+   * @param addImuNoise
+   */
+  SimFromSplineData(const std::string &tumTrajFile, const std::string &imuYaml,
+                    const okvis::ImuParameters &imuParameters,
+                    bool addImageNoise, bool addImuNoise);
+
+  virtual ~SimFromSplineData() {}
+
+  void initializeLandmarkGrid(LandmarkGridType gridType, double maxDepth, double minDepth,
+                              const okvis::cameras::NCameraSystem *refCameraSystem) final;
+
+  bool rewind() final;
+
+  bool nextNFrame() final;
+
+  void addFeaturesToNFrame(
+      std::shared_ptr<const okvis::cameras::NCameraSystem> refCameraSystem,
+      std::shared_ptr<okvis::MultiFrame> multiFrame,
+      std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const final;
+
+  int expectedNumNFrames() const final;
+
+  void navStateAtStart(swift_vio::InitialNavState* initialStateAndCov) const final;
+
+  void generatePoints(
+      const okvis::cameras::NCameraSystem *refCameraSystem,
+      size_t camId, size_t numNewPoints, double maxDepth, double minDepth);
 };
 
 void saveCameraParameters(
@@ -231,8 +293,8 @@ void saveCameraParameters(
 /**
  * @brief loadImuYaml
  * @param[in] imuYaml imu yaml in the format of the Kalibr output.
- * @param[out] imuParams
- * @param[out] g_W gravity vector in the external world frame.
+ * @param[out] imuParams. If imuYaml has the gravity_in_target field, then it will override the gravity in imuParams.
+ * @param[out] g_W gravity vector in the external world frame, usually the calibration target frame.
  */
 void loadImuYaml(const std::string& imuYaml, okvis::ImuParameters* imuParams, Eigen::Vector3d *g_W);
 

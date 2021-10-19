@@ -2,7 +2,7 @@
 #define SIMUL_GFLAGS_HPP
 #include <gflags/gflags.h>
 
-DECLARE_string(sim_real_data_dir);
+DECLARE_string(sim_data_path);
 
 DECLARE_bool(fixCameraInternalParams);
 
@@ -37,6 +37,10 @@ DECLARE_string(sim_trajectory_label);
 DECLARE_int32(sim_landmark_model);
 
 DECLARE_string(sim_distortion_type);
+
+DECLARE_string(sim_imu_yaml);
+
+DECLARE_string(sim_cam_imu_yaml);
 
 DECLARE_bool(simUseMahalanobis);
 

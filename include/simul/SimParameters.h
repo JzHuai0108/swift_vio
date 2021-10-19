@@ -199,7 +199,7 @@ struct TestSetting {
   SimVisionParameters visionParams;
   SimEstimatorParameters estimatorParams;
   swift_vio::BackendParams backendParams;
-  std::string simDataDir; // external input in maplab csv format.
+  std::string simDataPath; // external input in maplab csv format.
   bool checkTriangulation;
   bool checkMeasurementJacobian;
 
@@ -209,12 +209,12 @@ struct TestSetting {
               const SimVisionParameters &_visionParams,
               const SimEstimatorParameters &_estimatorParams,
               const swift_vio::BackendParams &_backendParams,
-              const std::string _simDataDir = "",
+              const std::string _simDataPath = "",
               bool _checkTriangulation = false,
               bool _checkMeasurementJacobian = false)
       : imuParams(_imuParams), visionParams(_visionParams),
         estimatorParams(_estimatorParams), backendParams(_backendParams),
-        simDataDir(_simDataDir), checkTriangulation(_checkTriangulation),
+        simDataPath(_simDataPath), checkTriangulation(_checkTriangulation),
         checkMeasurementJacobian(_checkMeasurementJacobian) {}
 
   std::string toString() const {
@@ -222,8 +222,8 @@ struct TestSetting {
     ss << imuParams.toString() << "\n"
        << visionParams.toString() << "\n"
        << estimatorParams.toString();
-    if (!simDataDir.empty())
-      ss << "\nExternal input dir " << simDataDir;
+    if (!simDataPath.empty())
+      ss << "\nExternal input dir " << simDataPath;
     return ss.str();
   }
 };
