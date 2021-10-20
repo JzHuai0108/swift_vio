@@ -28,7 +28,7 @@ for j = 1:count
     for i = 1:increment:size(matrixList{j}, 1)
         rot = rotmat(quaternion(matrixList{j}(i, [qxyzwIndices(4), ...
             qxyzwIndices(1:3)])), 'point');
-        drawCoordinateFrame(matrixList{j}(i, txyzIndices)', rot, 1);
+        drawCoordinateFrame(matrixList{j}(i, txyzIndices)', rot, 10);
     end
 end
 legend(lineHandles, labels);
