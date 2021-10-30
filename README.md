@@ -104,7 +104,7 @@ catkin config --cmake-args -DUSE_ROS=ON -DBUILD_TESTS=ON \
 # Clone the repository and its dependencies.
 cd src
 
-git clone --recursive git@bitbucket.org:jhuai-whu/swift_vio.git
+git clone --recursive git@bitbucket.org:JzHuai0108/swift_vio.git
 
 wstool init
 wstool merge swift_vio/dependencies.rosinstall

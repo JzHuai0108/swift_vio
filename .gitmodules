@@ -10,4 +10,4 @@
 	branch = master
 [submodule "thirdparty/observability_analysis"]
 	path = thirdparty/observability_analysis
-	url = jhuai-whu@bitbucket.org:jhuai-whu/observability_analysis.git
+	url = git@bitbucket.org:JzHuai0108/observability_analysis.git

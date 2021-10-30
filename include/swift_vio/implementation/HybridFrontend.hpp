@@ -91,7 +91,7 @@ int addConstraintToEstimator(
     okvis::Estimator& estimator) {
   uint64_t fIdB = nframes->id();
   okvis::kinematics::Transformation T_WSb;
-  // T_WS is available because addStates precedes dataAssociationAndInitialization
+  // T_WS is available because addStates precedes dataAssociationAndInitialization.
   estimator.get_T_WS(fIdB, T_WSb);
   const double fourthRoot2 = 1.1892071150; // sqrt(sqrt(2))
   for (size_t im = 0; im < nframes->numFrames(); ++im) {

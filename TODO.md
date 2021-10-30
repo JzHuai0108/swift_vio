@@ -101,12 +101,12 @@ A better approach is to separate adding observations to feature tracks and addin
 Answer: Disabling marginalization in OKVIS deadreckoning makes its result similar to swift_vio deadreckoning.
 
 ## Vector access over the boundary when running command:
-/media/jhuai/Seagate/jhuai/temp/swift_vio_ws/devel/lib/swift_vio/swift_vio_node_synchronous
-/home/jhuai/Desktop/temp/swift_vio/vio/laptop/MSCKF_aidp/laptop_MSCKF_aidp_MH_01/config_fpga_p2_euroc.yaml
---output_dir=/home/jhuai/Desktop/temp/swift_vio/vio/laptop/MSCKF_aidp/laptop_MSCKF_aidp_MH_01/MSCKF4
+/media/Seagate/swift_vio_ws/devel/lib/swift_vio/swift_vio_node_synchronous
+/home/Desktop/swift_vio/vio/laptop/MSCKF_aidp/laptop_MSCKF_aidp_MH_01/config_fpga_p2_euroc.yaml
+--output_dir=/home/Desktop/swift_vio/vio/laptop/MSCKF_aidp/laptop_MSCKF_aidp_MH_01/MSCKF4
 --skip_first_seconds=0 --max_inc_tol=10.0 --dump_output_option=3
---bagname=/media/jhuai/OldWin8OS/jhuai/data/euroc/ijrr_euroc_mav_dataset/machine_hall/MH_01_easy/MH_01_easy.bag
---vocabulary_path=/media/jhuai/docker/swift_vio_ws/src/swift_vio/evaluation/../vocabulary/ORBvoc.yml
+--bagname=/media/OldWin8OS/data/euroc/ijrr_euroc_mav_dataset/machine_hall/MH_01_easy/MH_01_easy.bag
+--vocabulary_path=/media/docker/swift_vio_ws/src/swift_vio/evaluation/../vocabulary/ORBvoc.yml
 --camera_topics="/cam0/image_raw,/cam1/image_raw" --imu_topic=/imu0 
 
 The below are the logs:

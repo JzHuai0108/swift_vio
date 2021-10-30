@@ -35,6 +35,7 @@ class HybridFrontend : public okvis::Frontend {
 #else
   typedef okvis::timing::Timer TimerSwitchable;
 #endif
+  enum FeatureTrackingScheme {KeyframeDescriptorMatching = 0, FramewiseKLT, FramewiseDescriptorMatching};
 
   /**
    * @brief Constructor.
@@ -52,9 +53,7 @@ class HybridFrontend : public okvis::Frontend {
    * @warning This method uses the estimator. Make sure to not access it in
    * another thread.
    * @param estimator       Estimator.
-   * @param T_WS_propagated Pose of sensor at image capture time.
    * @param params          Configuration parameters.
-   * @param map             Unused.
    * @param[in, out] nframes     Multiframe including the descriptors of all the
    * keypoints.
    * @param[out] asKeyframe Should the frame be a keyframe?
@@ -62,9 +61,7 @@ class HybridFrontend : public okvis::Frontend {
    */
   bool dataAssociationAndInitialization(
       okvis::Estimator& estimator,
-      okvis::kinematics::Transformation& T_WS_propagated,
       const okvis::VioParameters& params,
-      const std::shared_ptr<okvis::MapPointVector> map,
       std::shared_ptr<okvis::MultiFrame> nframes, bool* asKeyframe) final;
  
   ///@}
@@ -80,8 +77,9 @@ class HybridFrontend : public okvis::Frontend {
 
   /**
    * @brief Decision whether a new frame should be keyframe or not after the
-   * currentFrame has matched to its previous frame, by examining common
-   * landmarks between currentFrame and latest keyframe.
+   * currentFrame has matched to its previous frame, by examining
+   * matches between currentFrame and latest keyframe.
+   * The keypoints for a match have the same landmark Id.
    * @param estimator     const reference to the estimator.
    * @param currentFrame  Keyframe candidate.
    * @return True if it should be a new keyframe.
@@ -96,11 +94,12 @@ class HybridFrontend : public okvis::Frontend {
   int matchToLastFrameKLT(okvis::Estimator& estimator,
                           const okvis::VioParameters& params,
                           std::shared_ptr<okvis::MultiFrame> nframes,
-                          bool& rotationOnly, bool usePoseUncertainty = true,
+                          bool usePoseUncertainty = true,
                           bool removeOutliers = true);
 
   /**
-   * @brief Match a new multiframe to the last frame.
+   * @brief Match a new multiframe to the last frame. This method differs from
+   * Frontend::matchToLastFrame by passing out the argument rotationOnly.
    * @tparam MATCHING_ALGORITHM Algorithm to match new keypoints to existing
    * landmarks
    * @warning As this function uses the estimator it is not threadsafe.
@@ -129,13 +128,15 @@ class HybridFrontend : public okvis::Frontend {
    * @param params
    * @param currentFrameId
    * @param olderFrameId
+   * @param[out] rotationOnly whether the relative motion between the two frames is only rotation?
    * @param removeOutliers
-   * @param asKeyframe
+   * @param[out] asKeyframe
    * @return
    */
   int checkMotionByRansac2d2d(okvis::Estimator& estimator,
                               const okvis::VioParameters& params,
                               uint64_t currentFrameId, uint64_t olderFrameId,
+                              bool *rotationOnly,
                               bool removeOutliers, bool* asKeyframe);
 };
 

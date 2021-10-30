@@ -50,11 +50,7 @@ HybridFrontend::~HybridFrontend() {
 
 bool HybridFrontend::dataAssociationAndInitialization(
     okvis::Estimator& estimator,
-    // TODO(sleutenegger): why is this not used here?
-    okvis::kinematics::Transformation& /*T_WS_propagated*/,
     const okvis::VioParameters& params,
-    // TODO(sleutenegger): why is this not used here?
-    const std::shared_ptr<okvis::MapPointVector> /*map*/,
     std::shared_ptr<okvis::MultiFrame> nframes,
     bool* asKeyframe) {
   // match new keypoints to existing landmarks/keypoints
@@ -73,30 +69,20 @@ bool HybridFrontend::dataAssociationAndInitialization(
                       "mixed frame types are not supported yet");
   }
   int num3dMatches = 0;
-  if (frontendOptions_.featureTrackingMethod == 1) {
+  if (frontendOptions_.featureTrackingMethod == FramewiseKLT) {
     int requiredMatches = 5;
-    bool rotationOnly = false;
     // match to last frame
     TimerSwitchable matchToLastFrameTimer("2.4.2 matchToLastFrameKLT");
 
 #define DISTORTION_MODEL_CASE(camera_geometry_t)                               \
   num3dMatches = matchToLastFrameKLT<camera_geometry_t>(                       \
-      estimator, params, nframes, rotationOnly, false);
+      estimator, params, nframes, false);
 
     switch (distortionType) { DISTORTION_MODEL_NO_NODISTORTION_SWITCH_CASES }
 
 #undef DISTORTION_MODEL_CASE
 
     matchToLastFrameTimer.stop();
-    if (!isInitialized_) {
-      // For now, we immediately initialize the sliding window filter at the
-      // start. This works when the platform is stationary or moving slow.
-      // Otherwise, if the HybridFrontend is not initialized say under only
-      // rotation motion, the filter drifts much when the platform begins to
-      // move after a stationary start.
-      isInitialized_ = true;
-      LOG(INFO) << "Initialized frontend with KLT.";
-    }
 
     if (num3dMatches <= requiredMatches) {
       LOG(WARNING) << "Tracking last frame failure. Number of 3d2d-matches: " << num3dMatches;
@@ -105,8 +91,15 @@ bool HybridFrontend::dataAssociationAndInitialization(
       uint64_t currentFrameId = nframes->id();
       uint64_t lastKeyframeId = estimator.currentKeyframeId();
       bool removeOutliers = false;
-      checkMotionByRansac2d2d(estimator, params, currentFrameId, lastKeyframeId,
+      bool rotationOnly = false;
+      checkMotionByRansac2d2d(estimator, params, currentFrameId, lastKeyframeId, &rotationOnly,
                               removeOutliers, asKeyframe);
+      if (!isInitialized_) {
+        if (!rotationOnly) {
+          isInitialized_ = true;
+          LOG(INFO) << "Initialized frontend from KLT matching.";
+        }
+      }
     } else {
       *asKeyframe = true;
     }
@@ -121,8 +114,7 @@ bool HybridFrontend::dataAssociationAndInitialization(
     double uncertainMatchFraction = 0;
     bool rotationOnly = false;
 
-    if (frontendOptions_.featureTrackingMethod == 0) {
-    // match to last keyframe
+    if (frontendOptions_.featureTrackingMethod == KeyframeDescriptorMatching) {
     TimerSwitchable matchKeyframesTimer("2.4.1 matchToKeyframes");
 #define DISTORTION_MODEL_CASE(camera_geometry_t)                               \
   num3dMatches =                                                               \
@@ -136,13 +128,10 @@ bool HybridFrontend::dataAssociationAndInitialization(
 
     matchKeyframesTimer.stop();
     if (!isInitialized_) {
-      // For now, we immediately initialize the sliding window filter at the
-      // start. This works when the platform is stationary or moving slow.
-      // Otherwise, if the HybridFrontend is not initialized say under only
-      // rotation motion, the filter drifts much when the platform begins to
-      // move after a stationary start.
-      isInitialized_ = true;
-      LOG(INFO) << "Initialized frontend.";
+      if (!rotationOnly) {
+        isInitialized_ = true;
+        LOG(INFO) << "Initialized frontend from keyframe matching.";
+      }
     }
 
     if (num3dMatches <= requiredMatches) {
@@ -151,39 +140,40 @@ bool HybridFrontend::dataAssociationAndInitialization(
 
     // keyframe decision, at the moment only landmarks that match with keyframe are initialised
     *asKeyframe = *asKeyframe || doWeNeedANewKeyframe(estimator, nframes);
+    if (*asKeyframe) {
+      LOG(INFO) << "Frame " << nframes->timestamp() << " as keyframe";
     }
-    // match to last frame
-    TimerSwitchable matchToLastFrameTimer("2.4.2 matchToLastFrame");
+    }
 
+    TimerSwitchable matchToLastFrameTimer("2.4.2 matchToLastFrame");
+    bool framewiseRotationOnly = false;
 #define DISTORTION_MODEL_CASE(camera_geometry_t)                               \
   num3dMatches =                                                               \
       matchToLastFrame<VioKeyframeWindowMatchingAlgorithm<camera_geometry_t>>( \
-          estimator, params, nframes->id(), rotationOnly, false);
+          estimator, params, nframes->id(), framewiseRotationOnly, false);
 
     switch (distortionType) { DISTORTION_MODEL_NO_NODISTORTION_SWITCH_CASES }
 
 #undef DISTORTION_MODEL_CASE
 
     matchToLastFrameTimer.stop();
-    if (frontendOptions_.featureTrackingMethod != 0) {
+    if (frontendOptions_.featureTrackingMethod != KeyframeDescriptorMatching) {
       if (!isInitialized_) {
-        // For now, we immediately initialize the sliding window filter at the
-        // start. This works when the platform is stationary or moving slow.
-        // Otherwise, if the HybridFrontend is not initialized say under only
-        // rotation motion, the filter drifts much when the platform begins to
-        // move after a stationary start.
-        isInitialized_ = true;
-        LOG(INFO) << "Initialized frontend.";
+        if (!framewiseRotationOnly) {
+          isInitialized_ = true;
+          LOG(INFO) << "Initialized frontend from framewise matching.";
+        }
       }
       if (num3dMatches <= requiredMatches) {
         LOG(WARNING) << "Tracking last frame failure. Number of 3d2d-matches: " << num3dMatches;
       }
-      // At the moment, landmarks that match with last frame are initialised so
-      // checking overlap and matching ratio will not work as well as checking relative motion.
+      // At the moment, landmarks that match with the last frame are initialised.
       *asKeyframe = *asKeyframe || doWeNeedANewKeyframePosterior(estimator, nframes);
     }
-  } else
+  } else {
     *asKeyframe = true;  // first frame needs to be keyframe
+    LOG(INFO) << "First frame " << nframes->timestamp() << " as keyframe";
+  }
 
   // do stereo match to get new landmarks
   if (frontendOptions_.stereoMatchWithEpipolarCheck) {
@@ -245,11 +235,8 @@ int HybridFrontend::matchToLastFrameKLT(
     okvis::Estimator& estimator,
     const okvis::VioParameters& /*params*/,
     std::shared_ptr<okvis::MultiFrame> nframes,
-    bool& rotationOnly,
     bool /*usePoseUncertainty*/, bool /*removeOutliers*/) {
   int retCtr = 0;
-  rotationOnly = false;
-
   if (estimator.numFrames() == 1) {
     loadParameters<CAMERA_GEOMETRY_T>(nframes, estimator, &featureTracker_);
     featureTracker_.initialize();
@@ -317,7 +304,7 @@ int HybridFrontend::matchToLastFrame(
 
   uint64_t lastFrameId = estimator.frameIdByAge(1);
 
-  if (frontendOptions_.featureTrackingMethod == 0 &&
+  if (frontendOptions_.featureTrackingMethod == KeyframeDescriptorMatching &&
       estimator.isKeyframe(lastFrameId)) {
     // already done
     return 0;
@@ -354,19 +341,23 @@ int HybridFrontend::matchToLastFrame(
 
   // remove outliers
   rotationOnly = false;
-  if (!isInitialized_)
-    runRansac2d2d(estimator, params, currentFrameId, lastFrameId, false,
+  if (!isInitialized_) {
+    bool updateEstimatorPose = frontendOptions_.featureTrackingMethod == FramewiseDescriptorMatching;
+    // For the KeyframeDescriptorMatching case, the pose update has been done in matchToKeyframes.
+    runRansac2d2d(estimator, params, currentFrameId, lastFrameId, updateEstimatorPose,
                   removeOutliers, rotationOnly);
+  }
 
   return retCtr;
 }
 
-int HybridFrontend::checkMotionByRansac2d2d(okvis::Estimator& estimator,
-                                            const okvis::VioParameters& params,
+int HybridFrontend::checkMotionByRansac2d2d(okvis::Estimator &estimator,
+                                            const okvis::VioParameters &params,
                                             uint64_t currentFrameId,
                                             uint64_t olderFrameId,
+                                            bool *rotationOnly,
                                             bool removeOutliers,
-                                            bool* asKeyframe) {
+                                            bool *asKeyframe) {
   const size_t numCameras = params.nCameraSystem.numCameras();
   RelativeMotionType rmt = UNCERTAIN_MOTION;
   size_t totalInlierNumber = 0;
@@ -490,18 +481,20 @@ int HybridFrontend::checkMotionByRansac2d2d(okvis::Estimator& estimator,
     }
   }
 
+  *rotationOnly = rmt == okvis::ROTATION_ONLY;
+
   if (totalInlierNumber <= 15 || rmt == okvis::UNCERTAIN_MOTION) {
     *asKeyframe = true;
   }
   if (isInitialized_) {
     if (maxOverlap > keyframeInsertionOverlapThreshold_ &&
         maxMatchRatio > keyframeInsertionMatchingRatioThreshold_) {
-      *asKeyframe = *asKeyframe;
+//      *asKeyframe = *asKeyframe;
     } else {
       *asKeyframe = true;
     }
   } else {
-    *asKeyframe = false;
+//    *asKeyframe = *asKeyframe;
   }
 
   if (translation_only_success || rotation_only_success) {
@@ -512,7 +505,7 @@ int HybridFrontend::checkMotionByRansac2d2d(okvis::Estimator& estimator,
 }
 
 bool HybridFrontend::isDescriptorBasedMatching() const {
-  return frontendOptions_.featureTrackingMethod != 1;
+  return frontendOptions_.featureTrackingMethod != FramewiseKLT;
 }
 
 void HybridFrontend::setLandmarkTriangulationParameters(double triangulationTranslationThreshold,

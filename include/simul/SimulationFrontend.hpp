@@ -95,12 +95,6 @@ class SimulationFrontend {
 
   /// @name Other getters
   /// @{
-
-  /// @brief Returns true if the initialization has been completed (RANSAC with actual translation)
-  bool isInitialized() const {
-    return isInitialized_;
-  }
-
   int numKeyframes() const {
     return numKeyframes_;
   }
@@ -122,8 +116,8 @@ class SimulationFrontend {
       homogeneousPoints_;
   std::vector<uint64_t> lmIds_;
 
-  int numNFrames_;
-  int numKeyframes_;
+  std::atomic_int numNFrames_;
+  std::atomic_int numKeyframes_;
 
   struct LandmarkKeypointMatch {
     okvis::KeypointIdentifier currentKeypoint;

@@ -239,7 +239,7 @@ class SimFromSplineData : public SimDataInterface {
 public:
   const int kCameraRate = 20;
   const int kImuRate = 200;
-  const size_t kNumPointInFrame = 80;
+  const size_t kNumPointInFrame = 50;
   static const int kSplineOrder = 5;
 
 private:

@@ -59,6 +59,8 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
   OKVIS_DEFINE_EXCEPTION(Exception, std::runtime_error)
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
+  enum Modal {Initializing = 0, RunningNonlinEst};
+
   /**
    * @brief The default constructor.
    */
@@ -90,6 +92,34 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
   bool addStates(okvis::MultiFramePtr multiFrame,
                  const okvis::ImuMeasurementDeque &imuMeasurements,
                  bool asKeyframe) override;
+
+  bool isWellInitialized() const override;
+
+  /**
+   * @brief compute time difference and average optic flow for frames of a camera based on keypoint
+   * matches.
+   * @param camId only check observations of this camera.
+   * @param[out] framewiseDisparity time difference and mean disparity of keypoints
+   * between consequent frames which correspond to states in the states map except for the last state.
+   * That is, the first entry is between state 0 and state 1, and so on.
+   */
+  void computeKeypointOpticFlow(
+      size_t camId,
+      std::vector<std::pair<okvis::Duration, float>> *framewiseDisparity) const;
+
+  /**
+   * @brief remove extraneous states at the start of estimation.
+   * These states are not keyframes and not the latest frame.
+   */
+  void removeExtraneousStatesAtStart(const std::vector<uint64_t> &statesToRemove);
+
+  /**
+   * @brief try to initialize the filter for running nonlinear estimation
+   * by removing redundant frames and observations, and resetting covariance properly.
+   * @param translated has the platform translated according to say the frontend?
+   * @return ready for running nonlinear estimation.
+   */
+  bool tryToInitialize(std::shared_ptr<const okvis::MultiFrame> multiFrame, bool translated) override;
 
   /**
    * @brief optimize
@@ -124,6 +154,27 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
   void setPointLandmarkOptions(const swift_vio::PointLandmarkOptions& plOptions) final;
 
   uint64_t mergeTwoLandmarks(uint64_t lmIdA, uint64_t lmIdB) override;
+
+  inline bool getKeypoint(const okvis::KeypointIdentifier &kpi,
+                          Eigen::Vector2d *measurement) const {
+    auto multiFrameIter = multiFramePtrMap_.find(kpi.frameId);
+    okvis::MultiFramePtr multiFramePtr = multiFrameIter->second;
+    multiFramePtr->getKeypoint(kpi.cameraIndex, kpi.keypointIndex,
+                               *measurement);
+    return true;
+  }
+
+  inline bool getKeypointAndTime(const okvis::KeypointIdentifier &kpi,
+                                 Eigen::Vector2d *measurement,
+                                 okvis::Time *imageTime) const {
+    auto multiFrameIter = multiFramePtrMap_.find(kpi.frameId);
+    okvis::MultiFramePtr multiFramePtr = multiFrameIter->second;
+    multiFramePtr->getKeypoint(kpi.cameraIndex, kpi.keypointIndex,
+                               *measurement);
+    *imageTime = multiFramePtr->timestamp(kpi.cameraIndex);
+
+    return true;
+  }
 
   /**
    * @brief gatherMapPointObservations
@@ -505,7 +556,7 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
 
  protected:
   void findRedundantCamStates(
-      std::vector<uint64_t>* rm_cam_state_ids,
+      std::vector<uint64_t>* toRemoveStateIds,
       size_t numImuFrames);
 
   /**
@@ -686,6 +737,8 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
   okvis::ceres::HomogeneousPointLocalParameterization homogeneousLandmarkParamization_;
 
   swift_vio::NormalVectorParameterization normalVectorParameterization_;
+
+  Modal modal_;
 
 private:
   bool hasLandmarkParameterBlock(uint64_t landmarkId) const;

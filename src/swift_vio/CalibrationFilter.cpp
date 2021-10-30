@@ -136,8 +136,8 @@ void CalibrationFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
 
 bool CalibrationFilter::applyMarginalizationStrategy(
     okvis::MapPointVector &/*removedLandmarks*/) {
-  std::vector<uint64_t> rm_cam_state_ids;
-  rm_cam_state_ids.reserve(3);
+  std::vector<uint64_t> toRemoveStateIds;
+  toRemoveStateIds.reserve(3);
   auto rit = statesMap_.rbegin();
   for (int j = 0; j < optimizationOptions_.numImuFrames; ++j) {
     ++rit;
@@ -148,11 +148,11 @@ bool CalibrationFilter::applyMarginalizationStrategy(
       ++keyframeCount;
     }
     if (keyframeCount >= optimizationOptions_.numKeyframes) {
-      rm_cam_state_ids.push_back(rit->first);
+      toRemoveStateIds.push_back(rit->first);
     }
   }
 
-  for (const auto &cam_id : rm_cam_state_ids) {
+  for (const auto &cam_id : toRemoveStateIds) {
     auto statesIter = statesMap_.find(cam_id);
     int cam_sequence = std::distance(statesMap_.begin(), statesIter);
     int cam_state_start = startIndexOfClonedStatesFast() +

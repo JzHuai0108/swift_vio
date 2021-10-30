@@ -4,8 +4,11 @@
 
 #include "okvis/IdProvider.hpp"
 
+#include <swift_vio/CameraRig.hpp>
 #include <swift_vio/IoUtil.hpp>
 #include <swift_vio/imu/BoundedImuDeque.hpp>
+#include <swift_vio/ProjParamOptModels.hpp>
+
 #include <simul/PointLandmarkSimulationRS.hpp>
 
 #include <bsplines/BSplineFitter.hpp>
@@ -154,6 +157,19 @@ void saveCameraParameters(
   for (size_t i = 0u; i < cameraSystem->numCameras(); ++i) {
     Eigen::VectorXd allIntrinsics;
     cameraSystem->cameraGeometry(i)->getIntrinsics(allIntrinsics);
+
+    std::vector<std::string> camProjectionIntrinsicLabels = {"f_x", "f_y", "c_x", "c_y"};
+    std::vector<std::string> camDistortionLabels;
+    swift_vio::cameras::DistortionTypeToDimensionLabels(
+        cameraSystem->distortionType(i), &camDistortionLabels);
+    stream << "#p_SC_x p_SC_y p_SC_z q_SC_x q_SC_y q_SC_z q_SC_w";
+    for (const auto &v : camProjectionIntrinsicLabels) {
+      stream << " " << v;
+    }
+    for (const auto &v : camDistortionLabels) {
+      stream << " " << v;
+    }
+    stream << " t_d t_r\n";
     stream << cameraSystem->T_SC(i)->parameters().transpose().format(
                   swift_vio::kSpaceInitFmt)
            << " " << allIntrinsics.transpose().format(swift_vio::kSpaceInitFmt)
@@ -377,10 +393,6 @@ void SimFromRealData::navStateAtStart(swift_vio::InitialNavState* initialStateAn
   initialStateAndCov->std_q_WS = Eigen::Vector3d(3 * M_PI / 180, 3 * M_PI / 180, M_PI / 180);
   initialStateAndCov->std_v_WS = Eigen::Vector3d(0.1, 0.1, 0.1);
   initialStateAndCov->initializeToCustomPose = true;
-  if (initialStateAndCov->v_WS.lpNorm<Eigen::Infinity>() > 0.1)
-    initialStateAndCov->startInMotion = true;
-  else
-    initialStateAndCov->startInMotion = false;
 }
 
 
@@ -402,7 +414,7 @@ SimFromSplineData::SimFromSplineData(const std::string &tumTrajFile,
   Eigen::AlignedVector<vio::TumTrajPattern> traj;
   vio::loadCsvData(tumTrajFile, traj, 1);
 
-  int64_t knotDelta = 25e6;
+  int64_t knotDelta = 10e6;
 
   std::vector<int64_t> times;
   times.reserve(traj.size());
@@ -594,10 +606,6 @@ void SimFromSplineData::navStateAtStart(swift_vio::InitialNavState* initialState
   initialStateAndCov->std_q_WS = Eigen::Vector3d(3 * M_PI / 180, 3 * M_PI / 180, M_PI / 180);
   initialStateAndCov->std_v_WS = Eigen::Vector3d(0.1, 0.1, 0.1);
   initialStateAndCov->initializeToCustomPose = true;
-  if (initialStateAndCov->v_WS.lpNorm<Eigen::Infinity>() > 0.1)
-    initialStateAndCov->startInMotion = true;
-  else
-    initialStateAndCov->startInMotion = false;
 }
 
 CurveData::CurveData(SimulatedTrajectoryType trajectoryType,
@@ -708,9 +716,5 @@ void CurveData::navStateAtStart(swift_vio::InitialNavState* initialStateAndCov) 
   initialStateAndCov->std_q_WS = Eigen::Vector3d(M_PI / 180, M_PI / 180, 1e-5);
   initialStateAndCov->std_v_WS = Eigen::Vector3d(5e-2, 5e-2, 5e-2);
   initialStateAndCov->initializeToCustomPose = true;
-  if (initialStateAndCov->v_WS.lpNorm<Eigen::Infinity>() > 0.1)
-    initialStateAndCov->startInMotion = true;
-  else
-    initialStateAndCov->startInMotion = false;
 }
 } // namespace simul

@@ -20,8 +20,7 @@ DEFINE_bool(noisyInitialSensorParams, false,
             "add noise to the initial value of sensor parameters, including "
             "camera extrinsic, intrinsic "
             "and temporal parameters, and IMU parameters except for biases "
-            "which is used to initialize an estimator. But the noise may be "
-            "zero by setting e.g. fixImuIntrinsicParams");
+            "which is used to initialize an estimator.");
 
 DEFINE_bool(sim_compute_OKVIS_NEES, false,
             "False to analyze OKVIS accuracy, true to analyze OKVIS consistency!");

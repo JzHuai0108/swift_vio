@@ -70,7 +70,8 @@ HybridFilter::HybridFilter(std::shared_ptr<okvis::ceres::Map> mapPtr)
       computeHTimer("3.1.1 featureJacobian", true),
       updateLandmarksTimer("3.1.5 updateLandmarks", true),
       mTrackLengthAccumulator(100, 0u),
-      minCulledFrames_(3u) {
+      minCulledFrames_(3u),
+      modal_(Initializing) {
 }
 
 // The default constructor.
@@ -80,7 +81,8 @@ HybridFilter::HybridFilter()
       computeHTimer("3.1.1 featureJacobian", true),
       updateLandmarksTimer("3.1.5 updateLandmarks", true),
       mTrackLengthAccumulator(100, 0u),
-      minCulledFrames_(3u) {
+      minCulledFrames_(3u),
+      modal_(Initializing) {
 }
 
 HybridFilter::~HybridFilter() {
@@ -302,19 +304,8 @@ bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
     }
 
     speedAndBias.head<3>() = initialNavState_.v_WS;
-
-    okvis::ImuMeasurement biases;
-    // Initialize biases to zero when the platform starts in motion.
-    if (initialNavState_.startInMotion) {
-      biases.measurement.gyroscopes.setZero();
-      biases.measurement.accelerometers.setZero();
-    } else {
-      Eigen::Vector3d gravityB = T_WS.C().transpose() * imuParametersVec_.at(0)->gravity();
-      swift_vio::initBiasesFromStaticImu(imuMeasurements, gravityB, &biases);
-    }
-
-    speedAndBias.segment<3>(3) = biases.measurement.gyroscopes;
-    speedAndBias.tail<3>() = biases.measurement.accelerometers;
+    speedAndBias.segment<3>(3) = imuParametersVec_.at(0)->g0;
+    speedAndBias.tail<3>() = imuParametersVec_.at(0)->a0;
   } else {
     // get the previous states
     uint64_t T_WS_id = statesMap_.rbegin()->second.id;
@@ -691,37 +682,37 @@ void HybridFilter::addCovForClonedStates() {
 }
 
 void HybridFilter::findRedundantCamStates(
-    std::vector<uint64_t>* rm_cam_state_ids,
+    std::vector<uint64_t>* toRemoveStateIds,
     size_t numImuFrames) {
   int closeFrames(0), oldFrames(0);
-  rm_cam_state_ids->clear();
-  rm_cam_state_ids->reserve(minCulledFrames_);
+  toRemoveStateIds->clear();
+  toRemoveStateIds->reserve(minCulledFrames_);
   auto rit = statesMap_.rbegin();
   for (size_t j = 0; j < numImuFrames; ++j) {
     ++rit;
   }
   for (; rit != statesMap_.rend(); ++rit) {
-    if (rm_cam_state_ids->size() >= minCulledFrames_) {
+    if (toRemoveStateIds->size() >= minCulledFrames_) {
       break;
     }
     if (!rit->second.isKeyframe) {
-      rm_cam_state_ids->push_back(rit->first);
+      toRemoveStateIds->push_back(rit->first);
       ++closeFrames;
     }
   }
-  if (rm_cam_state_ids->size() < minCulledFrames_) {
+  if (toRemoveStateIds->size() < minCulledFrames_) {
     for (auto it = statesMap_.begin(); it != --statesMap_.end(); ++it) {
       if (it->second.isKeyframe) {
-        rm_cam_state_ids->push_back(it->first);
+        toRemoveStateIds->push_back(it->first);
         ++oldFrames;
       }
-      if (rm_cam_state_ids->size() >= minCulledFrames_) {
+      if (toRemoveStateIds->size() >= minCulledFrames_) {
         break;
       }
     }
   }
 
-  sort(rm_cam_state_ids->begin(), rm_cam_state_ids->end());
+  sort(toRemoveStateIds->begin(), toRemoveStateIds->end());
   return;
 }
 
@@ -729,8 +720,8 @@ int HybridFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t numImuF
   if (statesMap_.size() < numKeyframes + numImuFrames) {
     return 0;
   }
-  std::vector<uint64_t> rm_cam_state_ids;
-  findRedundantCamStates(&rm_cam_state_ids, numImuFrames);
+  std::vector<uint64_t> toRemoveStateIds;
+  findRedundantCamStates(&toRemoveStateIds, numImuFrames);
 
   size_t numMsckfLandmarks = 0u;
   const size_t gravityDimInCov = imuParametersVec_.at(0)->estimateGravityDirection ? 2u: 0u;
@@ -757,11 +748,11 @@ int HybridFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t numImuF
     std::vector<uint64_t> involved_cam_state_ids;
     auto obsMap = it->second.observations;
     auto obsSearchStart = obsMap.begin();
-    for (auto camStateId : rm_cam_state_ids) {
+    for (auto stateId : toRemoveStateIds) {
       auto obsIter = std::find_if(obsSearchStart, obsMap.end(),
-                                  okvis::IsObservedInNFrame(camStateId));
+                                  okvis::IsObservedInNFrame(stateId));
       if (obsIter != obsMap.end()) {
-        involved_cam_state_ids.emplace_back(camStateId);
+        involved_cam_state_ids.emplace_back(stateId);
         obsSearchStart = obsIter;
         ++obsSearchStart;
       }
@@ -820,11 +811,11 @@ int HybridFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t numImuF
   }
 
   // sanity check
-  for (const auto &cam_id : rm_cam_state_ids) {
-    int cam_sequence =
+  for (const auto &cam_id : toRemoveStateIds) {
+    int stateOrder =
         std::distance(statesMap_.begin(), statesMap_.find(cam_id));
     OKVIS_ASSERT_EQ(Exception,
-                    cam_sequence * kClonedStateMinimalDimen +
+                    stateOrder * kClonedStateMinimalDimen +
                         startIndexOfClonedStatesFast(),
                     statesMap_[cam_id].global.at(GlobalStates::T_WS).startIndexInCov,
                     "Inconsistent state order in covariance");
@@ -837,13 +828,13 @@ int HybridFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t numImuF
     bool removeAllEpipolarConstraints = false;
     std::map<okvis::KeypointIdentifier, uint64_t>::iterator obsIter =
         mapPoint.observations.begin();
-    for (uint64_t camStateId : rm_cam_state_ids) {
+    for (uint64_t stateId : toRemoveStateIds) {
       while (obsIter != mapPoint.observations.end() &&
-             obsIter->first.frameId < camStateId) {
+             obsIter->first.frameId < stateId) {
         ++obsIter;
       }
       while (obsIter != mapPoint.observations.end() &&
-             obsIter->first.frameId == camStateId) {
+             obsIter->first.frameId == stateId) {
         // loop in case that there are more than one observations in an NFrame for a landmark.
         // TODO(jhuai): Nullifying recorded landmark id in a multiframe increases coupling and
         // is unnecessary if the frontend checks whether the landmark exists in the backend
@@ -896,24 +887,24 @@ int HybridFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t numImuF
     }
   }
 
-  changeAnchors(rm_cam_state_ids);
+  changeAnchors(toRemoveStateIds);
 
-  for (const auto &cam_id : rm_cam_state_ids) {
+  for (const auto &cam_id : toRemoveStateIds) {
     auto statesIter = statesMap_.find(cam_id);
-    int cam_sequence =
+    int stateOrder =
         std::distance(statesMap_.begin(), statesIter);
-    int cam_state_start =
-        startIndexOfClonedStatesFast() + kClonedStateMinimalDimen * cam_sequence;
-    int cam_state_end = cam_state_start + kClonedStateMinimalDimen;
+    int stateStartIdInCov =
+        startIndexOfClonedStatesFast() + kClonedStateMinimalDimen * stateOrder;
+    int stateEndIdInCov = stateStartIdInCov + kClonedStateMinimalDimen;
 
-    FilterHelper::pruneSquareMatrix(cam_state_start, cam_state_end,
+    FilterHelper::pruneSquareMatrix(stateStartIdInCov, stateEndIdInCov,
                                     &covariance_);
     removeState(cam_id);
   }
   updateCovarianceIndex();
 
   inertialMeasForStates_.pop_front(statesMap_.begin()->second.timestamp - half_window_);
-  return rm_cam_state_ids.size();
+  return toRemoveStateIds.size();
 }
 
 void HybridFilter::removeAnchorlessLandmarks(
@@ -3267,6 +3258,238 @@ Eigen::Vector4d HybridFilter::anchoredInverseDepthToWorldCoordinates(
   Eigen::Vector4d hpW = T_WB * T_BCa * ab1rho;
   double inverseW = 1.0 / hpW[3];
   return hpW * inverseW;
+}
+
+bool HybridFilter::isWellInitialized() const {
+  return modal_ == RunningNonlinEst;
+}
+
+void HybridFilter::computeKeypointOpticFlow(
+    size_t camId,
+    std::vector<std::pair<okvis::Duration, float>> *framewiseDisparity) const {
+  Eigen::AlignedVector<Eigen::Vector2f> accumUV(statesMap_.size() - 1,
+                                                Eigen::Vector2f(0.f, 0.f));
+  std::vector<int> accumCount(statesMap_.size() - 1, 0);
+
+  for (okvis::PointMap::const_iterator it = landmarksMap_.begin();
+       it != landmarksMap_.end(); ++it) {
+    const std::map<okvis::KeypointIdentifier, uint64_t> &matchList =
+        it->second.observations;
+
+    std::map<okvis::KeypointIdentifier, uint64_t>::const_iterator lastMatchIt =
+        matchList.end();
+    Eigen::Vector2d lastObs;
+    size_t lastStateOrder = 0u;
+
+    for (std::map<okvis::KeypointIdentifier, uint64_t>::const_iterator matchIt =
+             matchList.begin(); matchIt != matchList.end(); ++matchIt) {
+      if (matchIt->first.cameraIndex != camId) {
+        continue;
+      }
+      if (lastMatchIt == matchList.end()) {
+        lastMatchIt = matchIt;
+        getKeypoint(lastMatchIt->first, &lastObs);
+        lastStateOrder = std::distance(
+            statesMap_.begin(), statesMap_.find(lastMatchIt->first.frameId));
+      } else {
+        Eigen::Vector2d currentObs;
+        getKeypoint(matchIt->first, &currentObs);
+        Eigen::Vector2f dist = (currentObs - lastObs).cwiseAbs().cast<float>();
+        size_t stateOrder = std::distance(
+            statesMap_.begin(), statesMap_.find(matchIt->first.frameId));
+        Eigen::Vector2f ration = dist / (stateOrder - lastStateOrder);
+        for (size_t sid = lastStateOrder; sid < stateOrder; ++sid) {
+          accumUV[sid] += ration;
+          ++accumCount[sid];
+        }
+        lastObs = currentObs;
+        lastStateOrder = stateOrder;
+      }
+    }
+  }
+
+  framewiseDisparity->resize(statesMap_.size() - 1);
+  auto it = ++statesMap_.begin();
+  okvis::Time lastStateTime = statesMap_.begin()->second.timestamp;
+  for (size_t i = 0u; i < framewiseDisparity->size(); ++i, ++it) {
+    Eigen::Vector2f mean(10000.f, 10000.f);
+    if (accumCount[i])
+      mean = accumUV[i] / accumCount[i];
+
+    framewiseDisparity->at(i).first = it->second.timestamp - lastStateTime;
+    framewiseDisparity->at(i).second = mean[0] + mean[1];
+    lastStateTime = it->second.timestamp;
+  }
+}
+
+void HybridFilter::removeExtraneousStatesAtStart(const std::vector<uint64_t> &statesToRemove) {
+  if (statesToRemove.size() < 2u) { // delete two states in one run.
+    return;
+  }
+  LOG(INFO) << "Remove observations of " << statesToRemove.size() << " states!";
+  for (okvis::PointMap::iterator it = landmarksMap_.begin();
+       it != landmarksMap_.end();) {
+    okvis::MapPoint &mapPoint = it->second;
+    OKVIS_ASSERT_FALSE(
+        Exception, mapPoint.status.inState,
+        "Landmarks should not be in state at the initialization stage.");
+
+    std::map<okvis::KeypointIdentifier, uint64_t>::iterator obsIter =
+        mapPoint.observations.begin();
+    for (uint64_t stateId : statesToRemove) {
+      while (obsIter != mapPoint.observations.end() &&
+             obsIter->first.frameId < stateId) {
+        ++obsIter;
+      }
+      while (obsIter != mapPoint.observations.end() &&
+             obsIter->first.frameId == stateId) {
+        // loop in case that there are more than one observations in an NFrame
+        // for a landmark.
+        const okvis::KeypointIdentifier &kpi = obsIter->first;
+        auto mfp = multiFramePtrMap_.find(kpi.frameId);
+        mfp->second->setLandmarkId(kpi.cameraIndex, kpi.keypointIndex, 0);
+
+        if (obsIter->second) {
+          mapPtr_->removeResidualBlock(
+              reinterpret_cast<::ceres::ResidualBlockId>(obsIter->second));
+        }
+        obsIter = mapPoint.observations.erase(obsIter);
+      }
+    }
+
+    if (mapPoint.observations.size() == 0u) {
+      uint64_t landmarkId = it->first;
+      mapPtr_->removeParameterBlock(landmarkId);
+      if (hasLandmarkParameterBlock(landmarkId)) {
+        decimateCovarianceForLandmarks({landmarkId});
+      }
+      it = landmarksMap_.erase(it);
+    } else {
+      ++it;
+    }
+  }
+
+  for (const auto &frameid : statesToRemove) {
+    auto statesIter = statesMap_.find(frameid);
+    int stateOrder = std::distance(statesMap_.begin(), statesIter);
+    int stateStartIdInCov = startIndexOfClonedStatesFast() +
+                          kClonedStateMinimalDimen * stateOrder;
+    int stateEndIdInCov = stateStartIdInCov + kClonedStateMinimalDimen;
+
+    FilterHelper::pruneSquareMatrix(stateStartIdInCov, stateEndIdInCov,
+                                    &covariance_);
+    removeState(frameid);
+  }
+  updateCovarianceIndex();
+}
+
+bool HybridFilter::tryToInitialize(
+    std::shared_ptr<const okvis::MultiFrame> multiFrame, bool translationOccurred) {
+  OKVIS_ASSERT_LE(Exception, (int)modal_, (int)Initializing,
+                  "Why trying to initialize again?");
+  OKVIS_ASSERT_EQ(Exception, multiFrame->id(), currentFrameId(),
+                  "Inconsistent multiframe in the estimator: current frame id "
+                      << currentFrameId() << " received frame id "
+                      << multiFrame->id());
+
+  std::vector<uint64_t> nonkeyframes;
+  size_t keyframeCount = 0u;
+  // We keep intact the first few frames and the last frame even they are not keyframes.
+  const auto lastIt = --statesMap_.end();
+  int frameCount = 0;
+  for (auto it = statesMap_.begin(); it != statesMap_.end(); ++it, ++frameCount) {
+    if (it->second.isKeyframe) {
+      ++keyframeCount;
+    } else {
+      if (frameCount >= optimizationOptions_.numImuFrames && it != lastIt) {
+        nonkeyframes.push_back(it->first);
+      }
+    }
+  }
+
+  LOG(INFO) << "#Keyframes " << keyframeCount << " dud nonkeyframes " << nonkeyframes.size();
+  if (!translationOccurred) {
+    removeExtraneousStatesAtStart(nonkeyframes);
+    return false;
+  }
+
+  // compute optic flow for keypoint matches between frames.
+  std::vector<std::pair<okvis::Duration, float>> meanDisparity;
+  computeKeypointOpticFlow(kMainCameraIndex, &meanDisparity);
+  float disparityAtStart = 0.f; // accumulate disparity in the first few frames.
+  float accumTime = 0.f;
+  int count = 0;
+  int numCheckFrames = optimizationOptions_.numImuFrames - 1; // minus 1 for the relative motion.
+  for (const auto &dtdv : meanDisparity) {
+    LOG(INFO) << "dt " << dtdv.first << ", optic flow " << dtdv.second;
+    accumTime += dtdv.first.toSec();
+    disparityAtStart += dtdv.second;
+    ++count;
+    if (count >= numCheckFrames) {
+      break;
+    }
+  }
+
+  // initialize the biases according to the disparity.
+  // If the beginning frames have small disparities, then initialize biases by average IMU data.
+  // Otherwise, we keep intact the biases initialized from external input which are usually zeros.
+  float motionDisparityTol = 3.f; // of unit pixels.
+  if (disparityAtStart < motionDisparityTol) {
+    LOG(INFO) << "Small disparity at start. Resetting velocity and biases!";
+    okvis::Time staticStart = statesMap_.begin()->second.timestamp;
+    auto endIt = statesMap_.begin();
+    std::advance(endIt, numCheckFrames);
+    okvis::Time staticEnd = endIt->second.timestamp;
+    okvis::kinematics::Transformation T_WB0;
+    get_T_WS(statesMap_.begin()->first, T_WB0);
+    Eigen::Vector3d gravityB =
+        T_WB0.C().transpose() * imuParametersVec_.at(0)->gravity();
+    okvis::ImuMeasurement biases;
+    okvis::ImuMeasurementDeque imuMeas =
+        inertialMeasForStates_.find(staticStart, staticEnd);
+    swift_vio::initBiasesFromStaticImu(imuMeas, gravityB, &biases);
+
+    // reset the velocity and biases in the state parameter blocks.
+    auto lastStateIt = statesMap_.begin();
+    auto it = ++statesMap_.begin();
+
+    okvis::Time lastStateTime = lastStateIt->second.timestamp;
+    okvis::kinematics::Transformation T_WBa;
+
+    get_T_WS(lastStateIt->first, T_WBa);
+    okvis::kinematics::Transformation T_WBb;
+    get_T_WS(it->first, T_WBb);
+    okvis::SpeedAndBiases velBgBa;
+    velBgBa.head<3>() =
+        (T_WBb.r() - T_WBa.r()) /
+        (it->second.timestamp - lastStateTime).toSec();
+    velBgBa.segment<3>(3) = biases.measurement.gyroscopes;
+    velBgBa.tail<3>() = biases.measurement.accelerometers;
+    setSpeedAndBias(lastStateIt->first, 0u, velBgBa);
+    LOG(INFO) << "time " << lastStateIt->second.timestamp << " vel bg ba " << velBgBa.transpose();
+    for (; it != statesMap_.end(); ++it) {
+      okvis::kinematics::Transformation T_WBb;
+      get_T_WS(it->first, T_WBb);
+      okvis::SpeedAndBiases velBgBa;
+      velBgBa.head<3>() =
+          (T_WBb.r() - T_WBa.r()) /
+          (it->second.timestamp - lastStateTime).toSec();
+      velBgBa.segment<3>(3) = biases.measurement.gyroscopes;
+      velBgBa.tail<3>() = biases.measurement.accelerometers;
+      setSpeedAndBias(it->first, 0u, velBgBa);
+      LOG(INFO) << "time " << it->second.timestamp << " vel bg ba " << velBgBa.transpose();
+      T_WBa = T_WBb;
+      lastStateTime = it->second.timestamp;
+    }
+  } else {
+    LOG(INFO) << "Large disparity at start. Keep intact velocity and biases!";
+  }
+
+  removeExtraneousStatesAtStart(nonkeyframes);
+
+  modal_ = RunningNonlinEst;
+  LOG(INFO) << "Backend initiailized!";
+  return true;
 }
 
 void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
