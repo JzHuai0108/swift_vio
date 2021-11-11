@@ -9,7 +9,7 @@
 #include <boost/accumulators/statistics/stats.hpp>
 
 #include <okvis/DenseMatcher.hpp>
-#include <okvis/Estimator.hpp>
+#include <okvis/EstimatorBase.hpp>
 #include <okvis/assert_macros.hpp>
 #include <okvis/timing/Timer.hpp>
 #include <okvis/triangulation/ProbabilisticStereoTriangulator.hpp>
@@ -87,7 +87,7 @@ class SimulationFrontend {
    * @return number of tracked features.
    */
   int dataAssociationAndInitialization(
-      okvis::Estimator& estimator, const std::vector<std::unordered_map<size_t, size_t>>& keypointIndices,
+      okvis::EstimatorBase& estimator, const std::vector<std::unordered_map<size_t, size_t>>& keypointIndices,
       std::shared_ptr<okvis::MultiFrame> nframes, bool* asKeyframe);
 
   ///@}
@@ -132,7 +132,7 @@ class SimulationFrontend {
    * @return True if it should be a new keyframe.
    */
   bool doWeNeedANewKeyframe(
-      const okvis::Estimator& estimator,
+      const okvis::EstimatorBase& estimator,
       std::shared_ptr<okvis::MultiFrame> currentFrame) const;
 
   /**
@@ -173,7 +173,7 @@ class SimulationFrontend {
    */
   template <class CAMERA_GEOMETRY_T>
   int addMatchToEstimator(
-      okvis::Estimator& estimator,
+      okvis::EstimatorBase& estimator,
       std::shared_ptr<okvis::MultiFrame> prevFrames,
       std::shared_ptr<okvis::MultiFrame> currFrames,
       const std::vector<LandmarkKeypointMatch>& landmarkMatches) const;

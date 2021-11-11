@@ -38,7 +38,7 @@ SimulationFrontend::SimulationFrontend(
       lmIds_(lmIds), numNFrames_(0), numKeyframes_(0) {}
 
 int SimulationFrontend::dataAssociationAndInitialization(
-    okvis::Estimator& estimator, const std::vector<std::unordered_map<size_t, size_t>>& keypointIndices,
+    okvis::EstimatorBase& estimator, const std::vector<std::unordered_map<size_t, size_t>>& keypointIndices,
     std::shared_ptr<okvis::MultiFrame> nframes, bool* asKeyframe) {
   okvis::cameras::NCameraSystem::DistortionType distortionType =
       nframes->cameraSystem().distortionType(0);
@@ -122,7 +122,7 @@ int SimulationFrontend::dataAssociationAndInitialization(
 }
 
 bool SimulationFrontend::doWeNeedANewKeyframe(
-    const okvis::Estimator& estimator,
+    const okvis::EstimatorBase& estimator,
     std::shared_ptr<okvis::MultiFrame> currentFrame) const {
   if (estimator.numFrames() < 2) {
     return true;
@@ -146,7 +146,7 @@ bool SimulationFrontend::doWeNeedANewKeyframe(
 
 template <class CAMERA_GEOMETRY_T>
 int SimulationFrontend::addMatchToEstimator(
-    okvis::Estimator& estimator, std::shared_ptr<okvis::MultiFrame> prevFrames,
+    okvis::EstimatorBase& estimator, std::shared_ptr<okvis::MultiFrame> prevFrames,
     std::shared_ptr<okvis::MultiFrame> currFrames,
     const std::vector<LandmarkKeypointMatch>& landmarkMatches) const {
   int trackedFeatures = 0;

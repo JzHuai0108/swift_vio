@@ -22,7 +22,7 @@
 #include <okvis/ceres/ReprojectionError.hpp>
 #include <okvis/ceres/SpeedAndBiasParameterBlock.hpp>
 
-#include <okvis/Estimator.hpp>
+#include <okvis/EstimatorBase.hpp>
 #include <okvis/timing/Timer.hpp>
 
 #include <swift_vio/BaseFilter.h>
@@ -54,7 +54,7 @@ enum RetrieveObsSeqType {
  B: Body, defined by the IMU model, e.g., Imu_BG_BA, usually defined close to S.
  Its relation to the camera frame is modeled by the extrinsic model, e.g., Extrinsic_p_CB.
  */
-class HybridFilter : public okvis::Estimator, public BaseFilter {
+class HybridFilter : public okvis::EstimatorBase, public BaseFilter {
  public:
   OKVIS_DEFINE_EXCEPTION(Exception, std::runtime_error)
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
@@ -438,13 +438,13 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
     size_t totalCamDim = statesMap_.rbegin()
                              ->second.sensors.at(SensorStates::Camera)
                              .back()
-                             .at(okvis::Estimator::CameraSensorStates::TR)
+                             .at(okvis::EstimatorBase::CameraSensorStates::TR)
                              .startIndexInCov +
                          1;
     size_t totalImuDim = statesMap_.rbegin()
                              ->second.sensors.at(SensorStates::Camera)
                              .at(0u)
-                             .at(okvis::Estimator::CameraSensorStates::T_XCi)
+                             .at(okvis::EstimatorBase::CameraSensorStates::T_XCi)
                              .startIndexInCov;
     return totalCamDim - totalImuDim;
   }
@@ -459,13 +459,13 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
     size_t totalInclusiveDim = statesMap_.rbegin()
                                    ->second.sensors.at(SensorStates::Camera)
                                    .at(camIdx)
-                                   .at(okvis::Estimator::CameraSensorStates::TR)
+                                   .at(okvis::EstimatorBase::CameraSensorStates::TR)
                                    .startIndexInCov +
                                1;
     size_t totalExclusiveDim = statesMap_.rbegin()
                                    ->second.sensors.at(SensorStates::Camera)
                                    .at(camIdx)
-                                   .at(okvis::Estimator::CameraSensorStates::T_XCi)
+                                   .at(okvis::EstimatorBase::CameraSensorStates::T_XCi)
                                    .startIndexInCov;
     return totalInclusiveDim - totalExclusiveDim;
   }
@@ -504,7 +504,7 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
     return statesMap_.rbegin()
                ->second.sensors.at(SensorStates::Camera)
                .back()
-               .at(okvis::Estimator::CameraSensorStates::TR)
+               .at(okvis::EstimatorBase::CameraSensorStates::TR)
                .startIndexInCov +
            1;
   }
@@ -526,7 +526,7 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
    */
   inline size_t startIndexOfCameraParamsFast(
       size_t camIdx,
-      CameraSensorStates camParamBlockName = okvis::Estimator::CameraSensorStates::T_XCi) const {
+      CameraSensorStates camParamBlockName = okvis::EstimatorBase::CameraSensorStates::T_XCi) const {
     return statesMap_.rbegin()
         ->second.sensors.at(SensorStates::Camera)
         .at(camIdx)
@@ -596,7 +596,7 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
   uint64_t getMinValidStateId() const;
 
   void addImuAugmentedStates(const okvis::Time stateTime, int imu_id,
-                             okvis::Estimator::SpecificSensorStatesContainer* imuInfo);
+                             okvis::EstimatorBase::SpecificSensorStatesContainer* imuInfo);
 
   /**
    * @brief updateImuRig update imuRig_ from states.
@@ -619,10 +619,10 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
 
   void usePreviousCameraParamBlocks(
       std::map<uint64_t, States>::const_reverse_iterator prevStateRevIter,
-      size_t cameraIndex, okvis::Estimator::SpecificSensorStatesContainer* cameraInfos) const;
+      size_t cameraIndex, okvis::EstimatorBase::SpecificSensorStatesContainer* cameraInfos) const;
 
   void initializeCameraParamBlocks(okvis::Time stateEpoch, size_t cameraIndex,
-                                   okvis::Estimator::SpecificSensorStatesContainer *cameraInfos);
+                                   okvis::EstimatorBase::SpecificSensorStatesContainer *cameraInfos);
 
   // epipolar measurement used by filters for computing Jacobians
   // https://en.cppreference.com/w/cpp/language/nested_types

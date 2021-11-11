@@ -180,7 +180,7 @@ int main(int argc, char **argv) {
   swift_vio::BackendParams backendParams;
   backendParams.parseYAML(configFilename);
   std::shared_ptr<okvis::ceres::Map> mapPtr(new okvis::ceres::Map());
-  std::shared_ptr<okvis::Estimator> estimator = swift_vio::createBackend(
+  std::shared_ptr<okvis::EstimatorBase> estimator = swift_vio::createBackend(
       parameters.optimization.algorithm, backendParams, mapPtr);
   std::shared_ptr<okvis::Frontend> frontend = swift_vio::createFrontend(
       parameters.nCameraSystem.numCameras(), parameters.frontendOptions,

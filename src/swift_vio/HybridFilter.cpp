@@ -65,7 +65,7 @@ DEFINE_double(
 namespace swift_vio {
 // Constructor if a ceres map is already available.
 HybridFilter::HybridFilter(std::shared_ptr<okvis::ceres::Map> mapPtr)
-    : okvis::Estimator(mapPtr),
+    : okvis::EstimatorBase(mapPtr),
       triangulateTimer("3.1.1.1 triangulateMapPoint", true),
       computeHTimer("3.1.1 featureJacobian", true),
       updateLandmarksTimer("3.1.5 updateLandmarks", true),
@@ -76,7 +76,7 @@ HybridFilter::HybridFilter(std::shared_ptr<okvis::ceres::Map> mapPtr)
 
 // The default constructor.
 HybridFilter::HybridFilter()
-    : okvis::Estimator(),
+    : okvis::EstimatorBase(),
       triangulateTimer("3.1.1.1 triangulateMapPoint", true),
       computeHTimer("3.1.1 featureJacobian", true),
       updateLandmarksTimer("3.1.5 updateLandmarks", true),
@@ -96,7 +96,7 @@ void HybridFilter::setPointLandmarkOptions(const swift_vio::PointLandmarkOptions
 
 void HybridFilter::addImuAugmentedStates(const okvis::Time stateTime,
                                          int imu_id,
-                                         okvis::Estimator::SpecificSensorStatesContainer* imuInfo) {
+                                         okvis::EstimatorBase::SpecificSensorStatesContainer* imuInfo) {
   imuInfo->at(ImuSensorStates::TG).exists = true;
   imuInfo->at(ImuSensorStates::TS).exists = true;
   imuInfo->at(ImuSensorStates::TA).exists = true;
@@ -105,7 +105,7 @@ void HybridFilter::addImuAugmentedStates(const okvis::Time stateTime,
     std::map<uint64_t, States>::reverse_iterator lastElementIterator =
         statesMap_.rbegin();
     lastElementIterator++;
-    const okvis::Estimator::SpecificSensorStatesContainer& prevImuInfo =
+    const okvis::EstimatorBase::SpecificSensorStatesContainer& prevImuInfo =
         lastElementIterator->second.sensors.at(SensorStates::Imu).at(imu_id);
     imuInfo->at(ImuSensorStates::TG).id =
         prevImuInfo.at(ImuSensorStates::TG).id;
@@ -161,39 +161,39 @@ void HybridFilter::addImuAugmentedStates(const okvis::Time stateTime,
 
 void HybridFilter::usePreviousCameraParamBlocks(
     std::map<uint64_t, States>::const_reverse_iterator prevStateRevIter,
-    size_t cameraIndex, okvis::Estimator::SpecificSensorStatesContainer* cameraInfos) const {
+    size_t cameraIndex, okvis::EstimatorBase::SpecificSensorStatesContainer* cameraInfos) const {
   // use the same block...
   // the following will point to the last states:
-  const okvis::Estimator::SpecificSensorStatesContainer& prevCameraInfo =
+  const okvis::EstimatorBase::SpecificSensorStatesContainer& prevCameraInfo =
       prevStateRevIter->second.sensors.at(SensorStates::Camera).at(cameraIndex);
-  cameraInfos->at(okvis::Estimator::CameraSensorStates::T_XCi).id =
-      prevCameraInfo.at(okvis::Estimator::CameraSensorStates::T_XCi).id;
-  cameraInfos->at(okvis::Estimator::CameraSensorStates::Intrinsics).exists =
-      prevCameraInfo.at(okvis::Estimator::CameraSensorStates::Intrinsics).exists;
-  cameraInfos->at(okvis::Estimator::CameraSensorStates::Intrinsics).id =
-      prevCameraInfo.at(okvis::Estimator::CameraSensorStates::Intrinsics).id;
-  cameraInfos->at(okvis::Estimator::CameraSensorStates::Distortion).id =
-      prevCameraInfo.at(okvis::Estimator::CameraSensorStates::Distortion).id;
-  cameraInfos->at(okvis::Estimator::CameraSensorStates::TD).id =
-      prevCameraInfo.at(okvis::Estimator::CameraSensorStates::TD).id;
-  cameraInfos->at(okvis::Estimator::CameraSensorStates::TR).id =
-      prevCameraInfo.at(okvis::Estimator::CameraSensorStates::TR).id;
+  cameraInfos->at(okvis::EstimatorBase::CameraSensorStates::T_XCi).id =
+      prevCameraInfo.at(okvis::EstimatorBase::CameraSensorStates::T_XCi).id;
+  cameraInfos->at(okvis::EstimatorBase::CameraSensorStates::Intrinsics).exists =
+      prevCameraInfo.at(okvis::EstimatorBase::CameraSensorStates::Intrinsics).exists;
+  cameraInfos->at(okvis::EstimatorBase::CameraSensorStates::Intrinsics).id =
+      prevCameraInfo.at(okvis::EstimatorBase::CameraSensorStates::Intrinsics).id;
+  cameraInfos->at(okvis::EstimatorBase::CameraSensorStates::Distortion).id =
+      prevCameraInfo.at(okvis::EstimatorBase::CameraSensorStates::Distortion).id;
+  cameraInfos->at(okvis::EstimatorBase::CameraSensorStates::TD).id =
+      prevCameraInfo.at(okvis::EstimatorBase::CameraSensorStates::TD).id;
+  cameraInfos->at(okvis::EstimatorBase::CameraSensorStates::TR).id =
+      prevCameraInfo.at(okvis::EstimatorBase::CameraSensorStates::TR).id;
 
-  cameraInfos->at(okvis::Estimator::CameraSensorStates::T_XCi).startIndexInCov =
-      prevCameraInfo.at(okvis::Estimator::CameraSensorStates::T_XCi).startIndexInCov;
-  cameraInfos->at(okvis::Estimator::CameraSensorStates::Intrinsics).startIndexInCov =
-      prevCameraInfo.at(okvis::Estimator::CameraSensorStates::Intrinsics).startIndexInCov;
-  cameraInfos->at(okvis::Estimator::CameraSensorStates::Distortion).startIndexInCov =
-      prevCameraInfo.at(okvis::Estimator::CameraSensorStates::Distortion).startIndexInCov;
-  cameraInfos->at(okvis::Estimator::CameraSensorStates::TD).startIndexInCov =
-      prevCameraInfo.at(okvis::Estimator::CameraSensorStates::TD).startIndexInCov;
-  cameraInfos->at(okvis::Estimator::CameraSensorStates::TR).startIndexInCov =
-      prevCameraInfo.at(okvis::Estimator::CameraSensorStates::TR).startIndexInCov;
+  cameraInfos->at(okvis::EstimatorBase::CameraSensorStates::T_XCi).startIndexInCov =
+      prevCameraInfo.at(okvis::EstimatorBase::CameraSensorStates::T_XCi).startIndexInCov;
+  cameraInfos->at(okvis::EstimatorBase::CameraSensorStates::Intrinsics).startIndexInCov =
+      prevCameraInfo.at(okvis::EstimatorBase::CameraSensorStates::Intrinsics).startIndexInCov;
+  cameraInfos->at(okvis::EstimatorBase::CameraSensorStates::Distortion).startIndexInCov =
+      prevCameraInfo.at(okvis::EstimatorBase::CameraSensorStates::Distortion).startIndexInCov;
+  cameraInfos->at(okvis::EstimatorBase::CameraSensorStates::TD).startIndexInCov =
+      prevCameraInfo.at(okvis::EstimatorBase::CameraSensorStates::TD).startIndexInCov;
+  cameraInfos->at(okvis::EstimatorBase::CameraSensorStates::TR).startIndexInCov =
+      prevCameraInfo.at(okvis::EstimatorBase::CameraSensorStates::TR).startIndexInCov;
 }
 
 void HybridFilter::initializeCameraParamBlocks(
     okvis::Time stateEpoch, size_t cameraIndex,
-    okvis::Estimator::SpecificSensorStatesContainer* cameraInfos) {
+    okvis::EstimatorBase::SpecificSensorStatesContainer* cameraInfos) {
   const okvis::kinematics::Transformation T_BC =
       cameraRig_.getCameraExtrinsic(cameraIndex);
   const okvis::kinematics::Transformation T_BC0 =
@@ -212,7 +212,7 @@ void HybridFilter::initializeCameraParamBlocks(
       break;
   }
   mapPtr_->addParameterBlock(extrinsicsParameterBlockPtr, okvis::ceres::Map::Pose6d);
-  cameraInfos->at(okvis::Estimator::CameraSensorStates::T_XCi).id = id;
+  cameraInfos->at(okvis::EstimatorBase::CameraSensorStates::T_XCi).id = id;
 
   Eigen::VectorXd allIntrinsics;
   cameraRig_.getCameraGeometry(cameraIndex)->getIntrinsics(allIntrinsics);
@@ -229,7 +229,7 @@ void HybridFilter::initializeCameraParamBlocks(
             optProjIntrinsics, id, stateEpoch, minProjectionDim));
     mapPtr_->addParameterBlock(projIntrinsicParamBlockPtr,
                                okvis::ceres::Map::Parameterization::Trivial);
-    cameraInfos->at(okvis::Estimator::CameraSensorStates::Intrinsics).id = id;
+    cameraInfos->at(okvis::EstimatorBase::CameraSensorStates::Intrinsics).id = id;
   } else {
     Eigen::VectorXd optProjIntrinsics = allIntrinsics.head<4>();
     std::shared_ptr<okvis::ceres::EuclideanParamBlock>
@@ -237,7 +237,7 @@ void HybridFilter::initializeCameraParamBlocks(
             optProjIntrinsics, id, stateEpoch, 4));
     mapPtr_->addParameterBlock(projIntrinsicParamBlockPtr,
                                okvis::ceres::Map::Parameterization::Trivial);
-    cameraInfos->at(okvis::Estimator::CameraSensorStates::Intrinsics).id = id;
+    cameraInfos->at(okvis::EstimatorBase::CameraSensorStates::Intrinsics).id = id;
     mapPtr_->setParameterBlockConstant(id);
   }
   id = okvis::IdProvider::instance().newId();
@@ -248,7 +248,7 @@ void HybridFilter::initializeCameraParamBlocks(
                                             distortionDim));
   mapPtr_->addParameterBlock(distortionParamBlockPtr,
                              okvis::ceres::Map::Parameterization::Trivial);
-  cameraInfos->at(okvis::Estimator::CameraSensorStates::Distortion).id = id;
+  cameraInfos->at(okvis::EstimatorBase::CameraSensorStates::Distortion).id = id;
   if (fixCameraIntrinsicParams_[cameraIndex]) {
     mapPtr_->setParameterBlockConstant(id);
   }
@@ -259,7 +259,7 @@ void HybridFilter::initializeCameraParamBlocks(
                                              stateEpoch));
   mapPtr_->addParameterBlock(tdParamBlockPtr,
                              okvis::ceres::Map::Parameterization::Trivial);
-  cameraInfos->at(okvis::Estimator::CameraSensorStates::TD).id = id;
+  cameraInfos->at(okvis::EstimatorBase::CameraSensorStates::TD).id = id;
 
   id = okvis::IdProvider::instance().newId();
   std::shared_ptr<okvis::ceres::CameraTimeParamBlock> trParamBlockPtr(
@@ -267,12 +267,12 @@ void HybridFilter::initializeCameraParamBlocks(
                                              stateEpoch));
   mapPtr_->addParameterBlock(trParamBlockPtr,
                              okvis::ceres::Map::Parameterization::Trivial);
-  cameraInfos->at(okvis::Estimator::CameraSensorStates::TR).id = id;
+  cameraInfos->at(okvis::EstimatorBase::CameraSensorStates::TR).id = id;
   // The startIndex in covariance will be initialized along with covariance.
 }
 
 void HybridFilter::addCameraSystem(const okvis::cameras::NCameraSystem &cameras) {
-  Estimator::addCameraSystem(cameras);
+  EstimatorBase::addCameraSystem(cameras);
   minCulledFrames_ = 4u > cameraRig_.numberCameras() ? 4u - cameraRig_.numberCameras() : 1u;
 }
 
@@ -328,7 +328,7 @@ bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
     uint64_t td_id = statesMap_.rbegin()
                          ->second.sensors.at(SensorStates::Camera)
                          .at(kMainCameraIndex)
-                         .at(okvis::Estimator::CameraSensorStates::TD)
+                         .at(okvis::EstimatorBase::CameraSensorStates::TD)
                          .id;
     tdEstimate =
         okvis::Duration(std::static_pointer_cast<okvis::ceres::CameraTimeParamBlock>(
@@ -422,12 +422,12 @@ bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
   // initialize new sensor states
   // cameras:
   for (size_t i = 0; i < cameraNoiseParametersVec_.size(); ++i) {
-    okvis::Estimator::SpecificSensorStatesContainer cameraInfos(5);
-    cameraInfos.at(okvis::Estimator::CameraSensorStates::T_XCi).exists = true;
-    cameraInfos.at(okvis::Estimator::CameraSensorStates::Intrinsics).exists = true;
-    cameraInfos.at(okvis::Estimator::CameraSensorStates::Distortion).exists = true;
-    cameraInfos.at(okvis::Estimator::CameraSensorStates::TD).exists = true;
-    cameraInfos.at(okvis::Estimator::CameraSensorStates::TR).exists = true;
+    okvis::EstimatorBase::SpecificSensorStatesContainer cameraInfos(5);
+    cameraInfos.at(okvis::EstimatorBase::CameraSensorStates::T_XCi).exists = true;
+    cameraInfos.at(okvis::EstimatorBase::CameraSensorStates::Intrinsics).exists = true;
+    cameraInfos.at(okvis::EstimatorBase::CameraSensorStates::Distortion).exists = true;
+    cameraInfos.at(okvis::EstimatorBase::CameraSensorStates::TD).exists = true;
+    cameraInfos.at(okvis::EstimatorBase::CameraSensorStates::TR).exists = true;
     // Use the same block for those parameters that are assumed constant and updated in the filter.
     if (statesMap_.size() > 1) {
       std::map<uint64_t, States>::const_reverse_iterator lastElementIterator =
@@ -446,7 +446,7 @@ bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
 
   // IMU states are automatically propagated.
   for (size_t i = 0; i < imuParametersVec_.size(); ++i) {
-    okvis::Estimator::SpecificSensorStatesContainer imuInfo(4);
+    okvis::EstimatorBase::SpecificSensorStatesContainer imuInfo(4);
     imuInfo.at(ImuSensorStates::SpeedAndBias).exists = true;
 
     uint64_t id = okvis::IdProvider::instance().newId();
@@ -526,7 +526,7 @@ void HybridFilter::initCovariance() {
         Eigen::Matrix3d::Identity() * accBiasVariance;
   }
 
-  okvis::Estimator::SpecificSensorStatesContainer& imuInfo =
+  okvis::EstimatorBase::SpecificSensorStatesContainer& imuInfo =
       statesMap_.rbegin()->second.sensors.at(SensorStates::Imu).at(0u);
 
   covariance_ = Eigen::MatrixXd::Zero(covDim, covDim);
@@ -591,10 +591,10 @@ void HybridFilter::initCameraParamCovariance(int camIdx) {
   Eigen::MatrixXd covDistortion;
   Eigen::Matrix2d covTDTR;
 
-  okvis::Estimator::SpecificSensorStatesContainer& cameraInfos =
+  okvis::EstimatorBase::SpecificSensorStatesContainer& cameraInfos =
       statesMap_.rbegin()->second.sensors.at(SensorStates::Camera).at(camIdx);
 
-  cameraInfos.at(okvis::Estimator::CameraSensorStates::T_XCi).startIndexInCov = camParamIndex;
+  cameraInfos.at(okvis::EstimatorBase::CameraSensorStates::T_XCi).startIndexInCov = camParamIndex;
   if (!fixCameraExtrinsicParams_[camIdx]) {
     covExtrinsic =
         ExtrinsicModelInitCov(cameraRig_.getExtrinsicOptMode(camIdx),
@@ -606,7 +606,7 @@ void HybridFilter::initCameraParamCovariance(int camIdx) {
                       minExtrinsicDim) = covExtrinsic;
     camParamIndex += minExtrinsicDim;
   }
-  cameraInfos.at(okvis::Estimator::CameraSensorStates::Intrinsics).startIndexInCov = camParamIndex;
+  cameraInfos.at(okvis::EstimatorBase::CameraSensorStates::Intrinsics).startIndexInCov = camParamIndex;
   if (!fixCameraIntrinsicParams_[camIdx]) {
     covProjIntrinsics = ProjectionModelGetInitCov(
         cameraRig_.getProjectionOptMode(camIdx),
@@ -622,15 +622,15 @@ void HybridFilter::initCameraParamCovariance(int camIdx) {
     covariance_.block(camParamIndex, camParamIndex, minProjectionDim,
                       minProjectionDim) = covProjIntrinsics;
     camParamIndex += minProjectionDim;
-    cameraInfos.at(okvis::Estimator::CameraSensorStates::Distortion).startIndexInCov = camParamIndex;
+    cameraInfos.at(okvis::EstimatorBase::CameraSensorStates::Distortion).startIndexInCov = camParamIndex;
     covariance_.block(camParamIndex, camParamIndex, distortionDim,
                       distortionDim) = covDistortion;
     camParamIndex += distortionDim;
   } else {
-    cameraInfos.at(okvis::Estimator::CameraSensorStates::Distortion).startIndexInCov = camParamIndex;
+    cameraInfos.at(okvis::EstimatorBase::CameraSensorStates::Distortion).startIndexInCov = camParamIndex;
   }
-  cameraInfos.at(okvis::Estimator::CameraSensorStates::TD).startIndexInCov = camParamIndex;
-  cameraInfos.at(okvis::Estimator::CameraSensorStates::TR).startIndexInCov = camParamIndex + 1;
+  cameraInfos.at(okvis::EstimatorBase::CameraSensorStates::TD).startIndexInCov = camParamIndex;
+  cameraInfos.at(okvis::EstimatorBase::CameraSensorStates::TR).startIndexInCov = camParamIndex + 1;
   covTDTR = Eigen::Matrix2d::Identity();
   covTDTR(0, 0) *=
       std::pow(cameraNoiseParametersVec_.at(camIdx).sigma_td, 2);
@@ -1297,24 +1297,24 @@ void HybridFilter::updateSensorRigs() {
     Eigen::Matrix<double, Eigen::Dynamic, 1> projectionIntrinsic;
     getSensorStateEstimateAs<okvis::ceres::EuclideanParamBlock>(
         currFrameId, camIdx, SensorStates::Camera,
-        okvis::Estimator::CameraSensorStates::Intrinsics, projectionIntrinsic);
+        okvis::EstimatorBase::CameraSensorStates::Intrinsics, projectionIntrinsic);
 
     Eigen::Matrix<double, Eigen::Dynamic, 1> distortionCoeffs;
     getSensorStateEstimateAs<okvis::ceres::EuclideanParamBlock>(
         currFrameId, camIdx, SensorStates::Camera,
-        okvis::Estimator::CameraSensorStates::Distortion, distortionCoeffs);
+        okvis::EstimatorBase::CameraSensorStates::Distortion, distortionCoeffs);
     cameraRig_.setCameraIntrinsics(camIdx, projectionIntrinsic,
                                     distortionCoeffs);
 
     double tdEstimate;
     getSensorStateEstimateAs<okvis::ceres::CameraTimeParamBlock>(
-        currFrameId, camIdx, SensorStates::Camera, okvis::Estimator::CameraSensorStates::TD,
+        currFrameId, camIdx, SensorStates::Camera, okvis::EstimatorBase::CameraSensorStates::TD,
         tdEstimate);
     cameraRig_.setImageDelay(camIdx, tdEstimate);
 
     double trEstimate;
     getSensorStateEstimateAs<okvis::ceres::CameraTimeParamBlock>(
-        currFrameId, camIdx, SensorStates::Camera, okvis::Estimator::CameraSensorStates::TR,
+        currFrameId, camIdx, SensorStates::Camera, okvis::EstimatorBase::CameraSensorStates::TR,
         trEstimate);
     cameraRig_.setReadoutTime(camIdx, trEstimate);
   } // every camera.
@@ -1511,7 +1511,7 @@ bool HybridFilter::measurementJacobian(
       Eigen::Vector2d dt_dtdtr(1, 1);
       dt_dtdtr[1] = pointDataPtr->normalizedRow(observationIndices[ja]);
       size_t cameraDelayIndex =
-          startIndexOfCameraParamsFast(camIndices[ja], okvis::Estimator::CameraSensorStates::TD);
+          startIndexOfCameraParamsFast(camIndices[ja], okvis::EstimatorBase::CameraSensorStates::TD);
       startIndexToMinDim.emplace_back(cameraDelayIndex, 2u);
       dpoint_dX.emplace_back(dpoint_dT_WBt * dT_WBt_dt * dt_dtdtr.transpose());
 
@@ -1546,7 +1546,7 @@ bool HybridFilter::measurementJacobian(
     ProjectionOptMinimalIntrinsicJacobian(projOptModelId, &intrinsicsJacobian);
     size_t startIndex =
         startIndexOfCameraParamsFast(
-            camIdx, okvis::Estimator::CameraSensorStates::Intrinsics) -
+            camIdx, okvis::EstimatorBase::CameraSensorStates::Intrinsics) -
         intactDim;
     J_x->block(0, startIndex, 2, intrinsicsJacobian.cols()) =
         intrinsicsJacobian;
@@ -1589,7 +1589,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
       pointDataPtr->speedAndBiasParameterBlockPtr(observationIndex);
 
   auto statesIter = statesMap_.find(poseId);
-  const okvis::Estimator::States &targetState = statesIter->second;
+  const okvis::EstimatorBase::States &targetState = statesIter->second;
 
   okvis::kinematics::Transformation T_BCt =
       cameraRig_.getCameraExtrinsic(camIdx);
@@ -1755,24 +1755,24 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
     if (!fixCameraIntrinsicParams_[camIdx]) {
       startIndexToMinDim.emplace_back(
           startIndexOfCameraParamsFast(
-              camIdx, okvis::Estimator::CameraSensorStates::Intrinsics),
+              camIdx, okvis::EstimatorBase::CameraSensorStates::Intrinsics),
           duv_dProjIntrinsic_minimal.cols());
       duv_dX_list.emplace_back(duv_dProjIntrinsic_minimal);
       startIndexToMinDim.emplace_back(
           startIndexOfCameraParamsFast(
-              camIdx, okvis::Estimator::CameraSensorStates::Distortion),
+              camIdx, okvis::EstimatorBase::CameraSensorStates::Distortion),
           duv_ddistortion.cols());
       duv_dX_list.emplace_back(duv_ddistortion);
     }
     // camera time offset and readout time
     startIndexToMinDim.emplace_back(
         startIndexOfCameraParamsFast(camIdx,
-                                     okvis::Estimator::CameraSensorStates::TR),
+                                     okvis::EstimatorBase::CameraSensorStates::TR),
         duv_dtr.cols());
     duv_dX_list.emplace_back(duv_dtr);
     startIndexToMinDim.emplace_back(
         startIndexOfCameraParamsFast(camIdx,
-                                     okvis::Estimator::CameraSensorStates::TD),
+                                     okvis::EstimatorBase::CameraSensorStates::TD),
         duv_dtd.cols());
     duv_dX_list.emplace_back(duv_dtd);
 
@@ -1995,19 +1995,19 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
     if (!fixCameraIntrinsicParams_[camIdx]) {
       startIndexToMinDim.emplace_back(
           startIndexOfCameraParamsFast(
-              camIdx, okvis::Estimator::CameraSensorStates::Intrinsics),
+              camIdx, okvis::EstimatorBase::CameraSensorStates::Intrinsics),
           duv_dIntrinsic_reduced.cols());
       duv_dX_list.emplace_back(duv_dIntrinsic_reduced);
     }
     // camera time offsets and readout times
     startIndexToMinDim.emplace_back(
         startIndexOfCameraParamsFast(camIdx,
-                                     okvis::Estimator::CameraSensorStates::TR),
+                                     okvis::EstimatorBase::CameraSensorStates::TR),
         duv_dtr_minimal.cols());
     duv_dX_list.emplace_back(duv_dtr_minimal);
     startIndexToMinDim.emplace_back(
         startIndexOfCameraParamsFast(camIdx,
-                                     okvis::Estimator::CameraSensorStates::TD),
+                                     okvis::EstimatorBase::CameraSensorStates::TD),
         duv_dtd_minimal.cols());
     duv_dX_list.emplace_back(duv_dtd_minimal);
 
@@ -2801,7 +2801,7 @@ void HybridFilter::updateCameraSensorStates(const States& stateInQuestion,
     if (!fixCameraExtrinsicParams_[camIdx]) {
       uint64_t extrinsicId = stateInQuestion.sensors.at(SensorStates::Camera)
                                  .at(camIdx)
-                                 .at(okvis::Estimator::CameraSensorStates::T_XCi)
+                                 .at(okvis::EstimatorBase::CameraSensorStates::T_XCi)
                                  .id;
       std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicParamBlockPtr =
           std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
@@ -2827,7 +2827,7 @@ void HybridFilter::updateCameraSensorStates(const States& stateInQuestion,
           cameraRig_.getMinimalProjectionDimen(camIdx);
       uint64_t intrinsicId = stateInQuestion.sensors.at(SensorStates::Camera)
                                  .at(camIdx)
-                                 .at(okvis::Estimator::CameraSensorStates::Intrinsics)
+                                 .at(okvis::EstimatorBase::CameraSensorStates::Intrinsics)
                                  .id;
       std::shared_ptr<okvis::ceres::EuclideanParamBlock> intrinsicParamBlockPtr =
           std::static_pointer_cast<okvis::ceres::EuclideanParamBlock>(
@@ -2841,7 +2841,7 @@ void HybridFilter::updateCameraSensorStates(const States& stateInQuestion,
       const int nDistortionCoeffDim = cameraRig_.getDistortionDimen(camIdx);
       uint64_t distortionId = stateInQuestion.sensors.at(SensorStates::Camera)
                                   .at(camIdx)
-                                  .at(okvis::Estimator::CameraSensorStates::Distortion)
+                                  .at(okvis::EstimatorBase::CameraSensorStates::Distortion)
                                   .id;
       std::shared_ptr<okvis::ceres::EuclideanParamBlock> distortionParamBlockPtr =
           std::static_pointer_cast<okvis::ceres::EuclideanParamBlock>(
@@ -2855,7 +2855,7 @@ void HybridFilter::updateCameraSensorStates(const States& stateInQuestion,
 
     uint64_t tdId = stateInQuestion.sensors.at(SensorStates::Camera)
                         .at(camIdx)
-                        .at(okvis::Estimator::CameraSensorStates::TD)
+                        .at(okvis::EstimatorBase::CameraSensorStates::TD)
                         .id;
     std::shared_ptr<okvis::ceres::ParameterBlock> tdParamBlockPtr =
         mapPtr_->parameterBlockPtr(tdId);
@@ -2864,7 +2864,7 @@ void HybridFilter::updateCameraSensorStates(const States& stateInQuestion,
 
     uint64_t trId = stateInQuestion.sensors.at(SensorStates::Camera)
                         .at(camIdx)
-                        .at(okvis::Estimator::CameraSensorStates::TR)
+                        .at(okvis::EstimatorBase::CameraSensorStates::TR)
                         .id;
     std::shared_ptr<okvis::ceres::ParameterBlock> trParamBlockPtr =
         mapPtr_->parameterBlockPtr(trId);
@@ -2879,7 +2879,7 @@ void HybridFilter::cloneCameraParameterStates(
   if (!fixCameraExtrinsicParams_[camIdx]) {
     uint64_t extrinsicId = stateInQuestion.sensors.at(SensorStates::Camera)
                                .at(camIdx)
-                               .at(okvis::Estimator::CameraSensorStates::T_XCi)
+                               .at(okvis::EstimatorBase::CameraSensorStates::T_XCi)
                                .id;
     std::shared_ptr<const okvis::ceres::ParameterBlock> extrinsicBlockPtr =
             mapPtr_->parameterBlockPtr(extrinsicId);
@@ -2891,7 +2891,7 @@ void HybridFilter::cloneCameraParameterStates(
   if (!fixCameraIntrinsicParams_[camIdx]) {
     uint64_t intrinsicId = stateInQuestion.sensors.at(SensorStates::Camera)
                                .at(camIdx)
-                               .at(okvis::Estimator::CameraSensorStates::Intrinsics)
+                               .at(okvis::EstimatorBase::CameraSensorStates::Intrinsics)
                                .id;
     std::shared_ptr<const okvis::ceres::EuclideanParamBlock> intrinsicParamBlockPtr =
         std::static_pointer_cast<const okvis::ceres::EuclideanParamBlock>(
@@ -2900,7 +2900,7 @@ void HybridFilter::cloneCameraParameterStates(
 
     uint64_t distortionId = stateInQuestion.sensors.at(SensorStates::Camera)
                                 .at(camIdx)
-                                .at(okvis::Estimator::CameraSensorStates::Distortion)
+                                .at(okvis::EstimatorBase::CameraSensorStates::Distortion)
                                 .id;
     std::shared_ptr<const okvis::ceres::EuclideanParamBlock> distortionParamBlockPtr =
         std::static_pointer_cast<const okvis::ceres::EuclideanParamBlock>(
@@ -2910,7 +2910,7 @@ void HybridFilter::cloneCameraParameterStates(
 
   uint64_t tdId = stateInQuestion.sensors.at(SensorStates::Camera)
                       .at(camIdx)
-                      .at(okvis::Estimator::CameraSensorStates::TD)
+                      .at(okvis::EstimatorBase::CameraSensorStates::TD)
                       .id;
   std::shared_ptr<const okvis::ceres::ParameterBlock> tdParamBlockPtr =
           mapPtr_->parameterBlockPtr(tdId);
@@ -2918,7 +2918,7 @@ void HybridFilter::cloneCameraParameterStates(
 
   uint64_t trId = stateInQuestion.sensors.at(SensorStates::Camera)
                       .at(camIdx)
-                      .at(okvis::Estimator::CameraSensorStates::TR)
+                      .at(okvis::EstimatorBase::CameraSensorStates::TR)
                       .id;
   std::shared_ptr<const okvis::ceres::ParameterBlock> trParamBlockPtr =
           mapPtr_->parameterBlockPtr(trId);
@@ -3890,7 +3890,7 @@ void HybridFilter::initializeLandmarksInFilter() {
     // TODO(jhuai): For now, we add homogeneous point parameter block to satisfy setLandmark
     // which potentially needs point blocks to be registered in the map.
     // This would be unnecessary if the frontend refers to the backendInterface
-    // instead of the concrete Estimator class.
+    // instead of the concrete EstimatorBase class.
     for (auto landmark : landmarksToAdd) {
       uint64_t landmarkId = landmark.id();
       const okvis::MapPoint &mp = landmarksMap_.at(landmarkId);
@@ -3937,7 +3937,7 @@ void HybridFilter::initializeLandmarksInFilter() {
 
 uint64_t HybridFilter::mergeTwoLandmarks(uint64_t lmIdA, uint64_t lmIdB) {
   // jhuai: We simply remove the covariance entries for the removed landmark.
-  uint64_t removedLandmark = Estimator::mergeTwoLandmarks(lmIdA, lmIdB);
+  uint64_t removedLandmark = EstimatorBase::mergeTwoLandmarks(lmIdA, lmIdB);
   if (hasLandmarkParameterBlock(removedLandmark)) {
     decimateCovarianceForLandmarks({removedLandmark});
   }
@@ -4281,10 +4281,10 @@ void HybridFilter::getVariableCameraIntrinsics(
   if (!fixCameraIntrinsicParams_[camIdx]) {
     getSensorStateEstimateAs<okvis::ceres::EuclideanParamBlock>(
         poseId, camIdx, SensorStates::Camera,
-        okvis::Estimator::CameraSensorStates::Intrinsics, projectionIntrinsics);
+        okvis::EstimatorBase::CameraSensorStates::Intrinsics, projectionIntrinsics);
     getSensorStateEstimateAs<okvis::ceres::EuclideanParamBlock>(
         poseId, camIdx, SensorStates::Camera,
-        okvis::Estimator::CameraSensorStates::Distortion, distortionCoeffs);
+        okvis::EstimatorBase::CameraSensorStates::Distortion, distortionCoeffs);
   }
   cameraParams->resize(
       projectionIntrinsics.size() + distortionCoeffs.size() + 2, 1);
@@ -4294,10 +4294,10 @@ void HybridFilter::getVariableCameraIntrinsics(
   double tdEstimate(0), trEstimate(0);
   getSensorStateEstimateAs<okvis::ceres::CameraTimeParamBlock>(
       poseId, camIdx, SensorStates::Camera,
-      okvis::Estimator::CameraSensorStates::TD, tdEstimate);
+      okvis::EstimatorBase::CameraSensorStates::TD, tdEstimate);
   getSensorStateEstimateAs<okvis::ceres::CameraTimeParamBlock>(
       poseId, camIdx, SensorStates::Camera,
-      okvis::Estimator::CameraSensorStates::TR, trEstimate);
+      okvis::EstimatorBase::CameraSensorStates::TR, trEstimate);
   cameraParams->tail<2>() = Eigen::Vector2d(tdEstimate, trEstimate);
 }
 
@@ -4314,13 +4314,13 @@ void HybridFilter::getCameraTimeParameterPtrs(
   for (size_t camIdx = 0u; camIdx < numCameras; ++camIdx) {
     uint64_t tdId = oneState.sensors.at(SensorStates::Camera)
                         .at(camIdx)
-                        .at(okvis::Estimator::CameraSensorStates::TD)
+                        .at(okvis::EstimatorBase::CameraSensorStates::TD)
                         .id;
     std::shared_ptr<okvis::ceres::ParameterBlock> tdParamBlockPtr =
         mapPtr_->parameterBlockPtr(tdId);
     uint64_t trId = oneState.sensors.at(SensorStates::Camera)
                         .at(camIdx)
-                        .at(okvis::Estimator::CameraSensorStates::TR)
+                        .at(okvis::EstimatorBase::CameraSensorStates::TR)
                         .id;
     std::shared_ptr<okvis::ceres::ParameterBlock> trParamBlockPtr =
         mapPtr_->parameterBlockPtr(trId);
@@ -4467,7 +4467,7 @@ std::vector<std::string> HybridFilter::getCameraParamLabels(bool minimal) const 
 }
 
 bool HybridFilter::getDesiredStdevs(Eigen::VectorXd *desiredStdevs) const {
-  Estimator::getDesiredStdevs(desiredStdevs);
+  EstimatorBase::getDesiredStdevs(desiredStdevs);
 
   desiredStdevs->conservativeResize(startIndexOfClonedStates());
   Eigen::VectorXd desiredImuIntrinsicStdevs =
@@ -4494,9 +4494,9 @@ bool HybridFilter::computeErrors(
     const Eigen::Vector3d &ref_v_WS, const okvis::ImuParameters &refImuParams,
     std::shared_ptr<const okvis::cameras::NCameraSystem> refCameraSystem,
     Eigen::VectorXd *errors) const {
-  Estimator::computeErrors(ref_T_WS, ref_v_WS, refImuParams, refCameraSystem, errors);
+  EstimatorBase::computeErrors(ref_T_WS, ref_v_WS, refImuParams, refCameraSystem, errors);
 
-  Eigen::VectorXd imuIntrinsicsError = computeImuAugmentedParamsError();
+  Eigen::VectorXd imuIntrinsicsError = imuRig_.computeImuAugmentedParamsError(0);
 
   std::map<uint64_t, States>::const_reverse_iterator lastElementIterator =
       statesMap_.rbegin();
@@ -4551,7 +4551,7 @@ Eigen::VectorXd HybridFilter::computeCameraParamsError(
       uint64_t extrinsicId =
           stateInQuestion.sensors.at(SensorStates::Camera)
               .at(camIdx)
-              .at(okvis::Estimator::CameraSensorStates::T_XCi)
+              .at(okvis::EstimatorBase::CameraSensorStates::T_XCi)
               .id;
       std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicParamBlockPtr =
           std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
@@ -4573,7 +4573,7 @@ Eigen::VectorXd HybridFilter::computeCameraParamsError(
       uint64_t intrinsicId =
           stateInQuestion.sensors.at(SensorStates::Camera)
               .at(camIdx)
-              .at(okvis::Estimator::CameraSensorStates::Intrinsics)
+              .at(okvis::EstimatorBase::CameraSensorStates::Intrinsics)
               .id;
       std::shared_ptr<okvis::ceres::EuclideanParamBlock>
           intrinsicParamBlockPtr =
@@ -4595,7 +4595,7 @@ Eigen::VectorXd HybridFilter::computeCameraParamsError(
       uint64_t distortionId =
           stateInQuestion.sensors.at(SensorStates::Camera)
               .at(camIdx)
-              .at(okvis::Estimator::CameraSensorStates::Distortion)
+              .at(okvis::EstimatorBase::CameraSensorStates::Distortion)
               .id;
       std::shared_ptr<okvis::ceres::EuclideanParamBlock>
           distortionParamBlockPtr =
@@ -4610,7 +4610,7 @@ Eigen::VectorXd HybridFilter::computeCameraParamsError(
 
     uint64_t tdId = stateInQuestion.sensors.at(SensorStates::Camera)
                         .at(camIdx)
-                        .at(okvis::Estimator::CameraSensorStates::TD)
+                        .at(okvis::EstimatorBase::CameraSensorStates::TD)
                         .id;
     std::shared_ptr<okvis::ceres::ParameterBlock> tdParamBlockPtr =
         mapPtr_->parameterBlockPtr(tdId);
@@ -4621,7 +4621,7 @@ Eigen::VectorXd HybridFilter::computeCameraParamsError(
 
     uint64_t trId = stateInQuestion.sensors.at(SensorStates::Camera)
                         .at(camIdx)
-                        .at(okvis::Estimator::CameraSensorStates::TR)
+                        .at(okvis::EstimatorBase::CameraSensorStates::TR)
                         .id;
     std::shared_ptr<okvis::ceres::ParameterBlock> trParamBlockPtr =
         mapPtr_->parameterBlockPtr(trId);

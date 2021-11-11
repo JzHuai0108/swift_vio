@@ -1,4 +1,4 @@
-function options = SwiftVioOptions(isfilter, numCameras, stdCamIdx, projectionIntrinsicDim)
+function options = SwiftVioOptions(isfilter, numCameras, stdCamIdx, projectionIntrinsicDim, imumodel)
 % set variable and standard deviation indices in the swift_vio output.
 % isfilter: is the output from a filter or a smoother?
 % numCameras: how many cameras are in the setup?
@@ -7,6 +7,9 @@ function options = SwiftVioOptions(isfilter, numCameras, stdCamIdx, projectionIn
 %
 % Note this method assumes full calibration, and does not support reduced
 % camera intrinsic models.
+if nargin < 5
+    imumodel = 0; % 1 for BG_BA_TG_TS_TA, 0 for BG_BA
+end
 if nargin < 4
     projectionIntrinsicDim = 4;
 end
@@ -18,7 +21,6 @@ if nargin < 2
 end
 
 distortionIntrinsicDim = 4;
-imumodel = 0; % 1 for BG_BA_TG_TS_TA, 0 for BG_BA
 
 if isfilter
     if imumodel == 1

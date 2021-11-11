@@ -176,7 +176,7 @@ void SlidingWindowSmoother::setupSmoother(
 SlidingWindowSmoother::SlidingWindowSmoother(
     const BackendParams& vioParams,
     std::shared_ptr<okvis::ceres::Map> mapPtr)
-    : Estimator(mapPtr),
+    : EstimatorBase(mapPtr),
       backendParams_(vioParams),
       addLandmarkFactorsTimer("3.1 addLandmarkFactors", true),
       isam2UpdateTimer("3.2 isam2Update", true),
@@ -194,7 +194,7 @@ SlidingWindowSmoother::SlidingWindowSmoother(
 }
 
 SlidingWindowSmoother::SlidingWindowSmoother(const BackendParams& vioParams)
-    : Estimator(),
+    : EstimatorBase(),
       addLandmarkFactorsTimer("3.1 addLandmarkFactors", true),
       isam2UpdateTimer("3.2 isam2Update", true),
       computeCovarianceTimer("3.3 computeCovariance", true),
@@ -330,7 +330,7 @@ void SlidingWindowSmoother::addImuFactor() {
 }
 
 int SlidingWindowSmoother::addImu(const okvis::ImuParameters& imuParameters) {
-  int imuIndex = Estimator::addImu(imuParameters);
+  int imuIndex = EstimatorBase::addImu(imuParameters);
 
   imuParams_.set(imuParameters);
 
@@ -346,10 +346,10 @@ void SlidingWindowSmoother::addCameraExtrinsicFactor() {
   for (size_t i = 0; i < cameraNoiseParametersVec_.size(); ++i) {
     if (penultimateElementIter->second.sensors.at(SensorStates::Camera)
             .at(i)
-            .at(okvis::Estimator::CameraSensorStates::T_XCi)
+            .at(okvis::EstimatorBase::CameraSensorStates::T_XCi)
             .id != lastElementIter->second.sensors.at(SensorStates::Camera)
                        .at(i)
-                       .at(okvis::Estimator::CameraSensorStates::T_XCi)
+                       .at(okvis::EstimatorBase::CameraSensorStates::T_XCi)
                        .id) {
       // i.e. they are different estimated variables, so link them with a
       // temporal error term
@@ -375,12 +375,12 @@ void SlidingWindowSmoother::addCameraExtrinsicFactor() {
               gtsam::Symbol('C', penultimateElementIter->second.sensors
                                      .at(SensorStates::Camera)
                                      .at(i)
-                                     .at(okvis::Estimator::CameraSensorStates::T_XCi)
+                                     .at(okvis::EstimatorBase::CameraSensorStates::T_XCi)
                                      .id),
               gtsam::Symbol(
                   'C', lastElementIter->second.sensors.at(SensorStates::Camera)
                            .at(i)
-                           .at(okvis::Estimator::CameraSensorStates::T_XCi)
+                           .at(okvis::EstimatorBase::CameraSensorStates::T_XCi)
                            .id),
               from_id_Pose_to_id, betweenNoise_));
     }
@@ -388,7 +388,7 @@ void SlidingWindowSmoother::addCameraExtrinsicFactor() {
 }
 
 void SlidingWindowSmoother::addCameraSystem(const okvis::cameras::NCameraSystem& cameras) {
-  Estimator::addCameraSystem(cameras);
+  EstimatorBase::addCameraSystem(cameras);
   Eigen::VectorXd intrinsics;
   cameraRig_.getCameraGeometry(0u)->getIntrinsics(intrinsics);
   std::string distortionName = cameraRig_.getCameraGeometry(0u)->distortionType();
@@ -493,19 +493,19 @@ bool SlidingWindowSmoother::addStates(
   // initialize new sensor states
   // cameras:
   for (size_t i = 0; i < cameraNoiseParametersVec_.size(); ++i) {
-    okvis::Estimator::SpecificSensorStatesContainer cameraInfos(2);
-    cameraInfos.at(okvis::Estimator::CameraSensorStates::T_XCi).exists = true;
-    cameraInfos.at(okvis::Estimator::CameraSensorStates::Intrinsics).exists = false;
+    okvis::EstimatorBase::SpecificSensorStatesContainer cameraInfos(2);
+    cameraInfos.at(okvis::EstimatorBase::CameraSensorStates::T_XCi).exists = true;
+    cameraInfos.at(okvis::EstimatorBase::CameraSensorStates::Intrinsics).exists = false;
     if (((cameraNoiseParametersVec_.at(i)
               .sigma_c_relative_translation < 1e-12) ||
          (cameraNoiseParametersVec_.at(i)
               .sigma_c_relative_orientation < 1e-12)) &&
         (statesMap_.size() > 1)) {
       // use the same block...
-      cameraInfos.at(okvis::Estimator::CameraSensorStates::T_XCi).id =
+      cameraInfos.at(okvis::EstimatorBase::CameraSensorStates::T_XCi).id =
           lastElementIterator->second.sensors.at(SensorStates::Camera)
               .at(i)
-              .at(okvis::Estimator::CameraSensorStates::T_XCi)
+              .at(okvis::EstimatorBase::CameraSensorStates::T_XCi)
               .id;
     } else {
       const okvis::kinematics::Transformation T_SC = *multiFrame->T_SC(i);
@@ -517,7 +517,7 @@ bool SlidingWindowSmoother::addStates(
                                       okvis::ceres::Map::Pose6d)) {
         return false;
       }
-      cameraInfos.at(okvis::Estimator::CameraSensorStates::T_XCi).id = id;
+      cameraInfos.at(okvis::EstimatorBase::CameraSensorStates::T_XCi).id = id;
     }
     // update the states info
     statesMap_.rbegin()
@@ -528,7 +528,7 @@ bool SlidingWindowSmoother::addStates(
 
   // IMU states are automatically propagated.
   for (size_t i = 0; i < imuParametersVec_.size(); ++i) {
-    okvis::Estimator::SpecificSensorStatesContainer imuInfo(2);
+    okvis::EstimatorBase::SpecificSensorStatesContainer imuInfo(2);
     imuInfo.at(ImuSensorStates::SpeedAndBias).exists = true;
     uint64_t id = okvis::IdProvider::instance().newId();
     std::shared_ptr<okvis::ceres::SpeedAndBiasParameterBlock>
@@ -580,7 +580,7 @@ uint64_t SlidingWindowSmoother::getMinValidStateId() const {
 // Get a copy of all the landmarks as a PointMap.
 size_t SlidingWindowSmoother::getLandmarks(okvis::MapPointVector& landmarks) const {
   if (backendParams_.backendModality_ == BackendModality::STRUCTURELESS) {
-    std::lock_guard<std::mutex> l(Estimator::statesMutex_);
+    std::lock_guard<std::mutex> l(EstimatorBase::statesMutex_);
     LmkIdToLmkTypeMap lmk_id_to_lmk_type_map;
     size_t min_age = 2u;
     PointsWithIdMap points_with_id =
@@ -599,7 +599,7 @@ size_t SlidingWindowSmoother::getLandmarks(okvis::MapPointVector& landmarks) con
 //              << old_smart_factors_.size() << " smart factors!";
     return landmarks.size();
   } else {
-    return Estimator::getLandmarks(landmarks);
+    return EstimatorBase::getLandmarks(landmarks);
   }
 }
 
@@ -712,15 +712,15 @@ bool SlidingWindowSmoother::applyMarginalizationStrategy(okvis::MapPointVector& 
       if (iter->first < minValidStateId) {
         if (iter->second.sensors.at(SensorStates::Camera)
                 .at(i)
-                .at(okvis::Estimator::CameraSensorStates::T_XCi)
+                .at(okvis::EstimatorBase::CameraSensorStates::T_XCi)
                 .id != nextIter->second.sensors.at(SensorStates::Camera)
                            .at(i)
-                           .at(okvis::Estimator::CameraSensorStates::T_XCi)
+                           .at(okvis::EstimatorBase::CameraSensorStates::T_XCi)
                            .id) {
           mapPtr_->removeParameterBlock(
               it->second.sensors.at(SensorStates::Camera)
                   .at(i)
-                  .at(okvis::Estimator::CameraSensorStates::T_XCi)
+                  .at(okvis::EstimatorBase::CameraSensorStates::T_XCi)
                   .id);
           // The associated residual will be removed by ceres solver.
         }  // else pass

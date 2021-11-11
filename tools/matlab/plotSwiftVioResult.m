@@ -35,6 +35,9 @@ applyUmeyama = 0;
 if gt_file
     gt = readmatrix(gt_file, 'NumHeaderLines', 1);
     index= find(abs(gt(:,1) - startTime)<5e-2);
+    if isempty(index)
+        index = 1;
+    end
     gt = gt(index:end,:);
     if(endTime>gt(end,1))
         endTime = gt(end,1);

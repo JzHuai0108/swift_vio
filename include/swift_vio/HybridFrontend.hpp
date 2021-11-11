@@ -52,7 +52,7 @@ class HybridFrontend : public okvis::Frontend {
    * @warning This method is not threadsafe.
    * @warning This method uses the estimator. Make sure to not access it in
    * another thread.
-   * @param estimator       Estimator.
+   * @param estimator       EstimatorBase.
    * @param params          Configuration parameters.
    * @param[in, out] nframes     Multiframe including the descriptors of all the
    * keypoints.
@@ -60,7 +60,7 @@ class HybridFrontend : public okvis::Frontend {
    * @return True if successful.
    */
   bool dataAssociationAndInitialization(
-      okvis::Estimator& estimator,
+      okvis::EstimatorBase& estimator,
       const okvis::VioParameters& params,
       std::shared_ptr<okvis::MultiFrame> nframes, bool* asKeyframe) final;
  
@@ -85,13 +85,13 @@ class HybridFrontend : public okvis::Frontend {
    * @return True if it should be a new keyframe.
    */
   bool doWeNeedANewKeyframePosterior(
-      const okvis::Estimator& estimator,
+      const okvis::EstimatorBase& estimator,
       std::shared_ptr<okvis::MultiFrame> currentFrame);
 
 
 
   template <class CAMERA_GEOMETRY_T>
-  int matchToLastFrameKLT(okvis::Estimator& estimator,
+  int matchToLastFrameKLT(okvis::EstimatorBase& estimator,
                           const okvis::VioParameters& params,
                           std::shared_ptr<okvis::MultiFrame> nframes,
                           bool usePoseUncertainty = true,
@@ -113,7 +113,7 @@ class HybridFrontend : public okvis::Frontend {
    */
   template <class MATCHING_ALGORITHM>
   int matchToLastFrame(
-      okvis::Estimator& estimator,
+      okvis::EstimatorBase& estimator,
       const okvis::VioParameters& params, const uint64_t currentFrameId,
       bool& rotationOnly,
       bool usePoseUncertainty = true, bool removeOutliers = true);
@@ -133,7 +133,7 @@ class HybridFrontend : public okvis::Frontend {
    * @param[out] asKeyframe
    * @return
    */
-  int checkMotionByRansac2d2d(okvis::Estimator& estimator,
+  int checkMotionByRansac2d2d(okvis::EstimatorBase& estimator,
                               const okvis::VioParameters& params,
                               uint64_t currentFrameId, uint64_t olderFrameId,
                               bool *rotationOnly,

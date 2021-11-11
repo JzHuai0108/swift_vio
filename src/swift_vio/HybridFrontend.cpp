@@ -49,7 +49,7 @@ HybridFrontend::~HybridFrontend() {
 }
 
 bool HybridFrontend::dataAssociationAndInitialization(
-    okvis::Estimator& estimator,
+    okvis::EstimatorBase& estimator,
     const okvis::VioParameters& params,
     std::shared_ptr<okvis::MultiFrame> nframes,
     bool* asKeyframe) {
@@ -190,7 +190,7 @@ bool HybridFrontend::dataAssociationAndInitialization(
 
 
 bool HybridFrontend::doWeNeedANewKeyframePosterior(
-    const okvis::Estimator& estimator,
+    const okvis::EstimatorBase& estimator,
     std::shared_ptr<okvis::MultiFrame> currentFrame) {
   if (estimator.numFrames() < 2) {
     // just starting, so yes, we need this as a new keyframe
@@ -232,7 +232,7 @@ bool HybridFrontend::doWeNeedANewKeyframePosterior(
 // Match a new multiframe to the last frame.
 template <class CAMERA_GEOMETRY_T>
 int HybridFrontend::matchToLastFrameKLT(
-    okvis::Estimator& estimator,
+    okvis::EstimatorBase& estimator,
     const okvis::VioParameters& /*params*/,
     std::shared_ptr<okvis::MultiFrame> nframes,
     bool /*usePoseUncertainty*/, bool /*removeOutliers*/) {
@@ -293,7 +293,7 @@ int HybridFrontend::matchToLastFrameKLT(
 // Match a new multiframe to the last frame.
 template <class MATCHING_ALGORITHM>
 int HybridFrontend::matchToLastFrame(
-    okvis::Estimator& estimator,
+    okvis::EstimatorBase& estimator,
     const okvis::VioParameters& params, const uint64_t currentFrameId,
     bool& rotationOnly,
     bool usePoseUncertainty, bool removeOutliers) {
@@ -351,7 +351,7 @@ int HybridFrontend::matchToLastFrame(
   return retCtr;
 }
 
-int HybridFrontend::checkMotionByRansac2d2d(okvis::Estimator &estimator,
+int HybridFrontend::checkMotionByRansac2d2d(okvis::EstimatorBase &estimator,
                                             const okvis::VioParameters &params,
                                             uint64_t currentFrameId,
                                             uint64_t olderFrameId,

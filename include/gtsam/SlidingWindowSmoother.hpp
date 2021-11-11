@@ -11,7 +11,7 @@
 
 #include <gflags/gflags.h>
 
-#include <okvis/Estimator.hpp>
+#include <okvis/EstimatorBase.hpp>
 #include <okvis/timing/Timer.hpp>
 #include <swift_vio/memory.h>
 
@@ -90,7 +90,7 @@ class DebugVioInfo {
 /**
  * SlidingWindowSmoother builds upon gtsam FixedLagSmoother.
  */
-class SlidingWindowSmoother : public okvis::Estimator {
+class SlidingWindowSmoother : public okvis::EstimatorBase {
  public:
   OKVIS_DEFINE_EXCEPTION(Exception, std::runtime_error)
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
@@ -417,19 +417,19 @@ void findSlotsOfFactorsWithKey(
 }  // namespace swift_vio
 #else
 namespace swift_vio {
-class SlidingWindowSmoother : public okvis::Estimator {
+class SlidingWindowSmoother : public okvis::EstimatorBase {
  public:
   OKVIS_DEFINE_EXCEPTION(Exception, std::runtime_error)
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
-  SlidingWindowSmoother(const BackendParams& backendParams) : Estimator() {}
+  SlidingWindowSmoother(const BackendParams& backendParams) : EstimatorBase() {}
 
   /**
    * @brief Constructor if a ceres map is already available.
    * @param mapPtr Shared pointer to ceres map.
    */
   SlidingWindowSmoother(const BackendParams& backendParams,
-                        std::shared_ptr<okvis::ceres::Map> mapPtr) : Estimator(mapPtr) {}
+                        std::shared_ptr<okvis::ceres::Map> mapPtr) : EstimatorBase(mapPtr) {}
 };
 }  // namespace swift_vio
 #endif // #ifdef HAVE_GTSAM

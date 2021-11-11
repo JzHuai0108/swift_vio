@@ -171,7 +171,7 @@ public:
 
   /**
    * @brief Set and write full state including call calibration parameters to file.
-   * @warning Make sure this function uses similar format to Estimator.print().
+   * @warning Make sure this function uses similar format to EstimatorBase.print().
    * @remark This can be registered with the VioInterface.
    * @param t Timestamp of state.
    * @param T_WS The pose.
@@ -373,7 +373,7 @@ class Publisher : public StreamPublisher
 
   /**
    * @brief Set and write full state including call calibration parameters to file.
-   * @warning Make sure this function uses similar format to Estimator.print().
+   * @warning Make sure this function uses similar format to EstimatorBase.print().
    * @remark This can be registered with the VioInterface.
    * @param t Timestamp of state.
    * @param T_WS The pose.

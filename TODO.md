@@ -136,3 +136,6 @@ An comparison of the CMakeLists.txt between swift_vio and okvis_ros does not rev
 I believe that marginalization will not cause overconfident covariance for these parameters.
 To test, run HybridFilter or MSCKF in simulation to estimate camera extrinsic parameters, and compute their NEES.
 
+
+## Develop a keyframe-based frontend independent of the estimator, based on say FREAK descriptors
+## Simulation directly with ThreadedKFVio

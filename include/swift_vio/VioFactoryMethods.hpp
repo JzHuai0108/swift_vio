@@ -3,7 +3,7 @@
 
 #include <okvis/Frontend.hpp>
 
-#include <okvis/Estimator.hpp>
+#include <okvis/EstimatorBase.hpp>
 
 #include <loop_closure/LoopClosureMethod.hpp>
 #include <loop_closure/LoopClosureParameters.hpp>
@@ -16,7 +16,7 @@ std::shared_ptr<okvis::Frontend> createFrontend(
     int numCameras, const FrontendOptions& frontendOptions,
     EstimatorAlgorithm algorithm);
 
-std::shared_ptr<okvis::Estimator> createBackend(
+std::shared_ptr<okvis::EstimatorBase> createBackend(
     EstimatorAlgorithm algorithm,
     const BackendParams& backendParams,
     std::shared_ptr<okvis::ceres::Map> mapPtr);

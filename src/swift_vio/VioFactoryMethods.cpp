@@ -24,7 +24,7 @@ std::shared_ptr<okvis::Frontend> createFrontend(
       new HybridFrontend(numCameras, frontendOptions));
 }
 
-std::shared_ptr<okvis::Estimator> createBackend(
+std::shared_ptr<okvis::EstimatorBase> createBackend(
     EstimatorAlgorithm algorithm,
     const BackendParams& backendParams,
     std::shared_ptr<okvis::ceres::Map> mapPtr) {
@@ -32,27 +32,27 @@ std::shared_ptr<okvis::Estimator> createBackend(
     // we do not use make_shared because it may interfere with alignment, see
     // http://eigen.tuxfamily.org/bz/show_bug.cgi?id=1049
     case EstimatorAlgorithm::OKVIS:
-      return std::shared_ptr<okvis::Estimator>(new okvis::Estimator(mapPtr));
+      return std::shared_ptr<okvis::EstimatorBase>(new okvis::Estimator(mapPtr));
 
     case EstimatorAlgorithm::SlidingWindowSmoother:
-      return std::shared_ptr<okvis::Estimator>(
+      return std::shared_ptr<okvis::EstimatorBase>(
           new SlidingWindowSmoother(backendParams, mapPtr));
 
     case EstimatorAlgorithm::RiSlidingWindowSmoother:
-      return std::shared_ptr<okvis::Estimator>(
+      return std::shared_ptr<okvis::EstimatorBase>(
           new RiSlidingWindowSmoother(backendParams, mapPtr));
 
     case EstimatorAlgorithm::HybridFilter:
-      return std::shared_ptr<okvis::Estimator>(new HybridFilter(mapPtr));
+      return std::shared_ptr<okvis::EstimatorBase>(new HybridFilter(mapPtr));
 
     case EstimatorAlgorithm::CalibrationFilter:
-      return std::shared_ptr<okvis::Estimator>(new CalibrationFilter(mapPtr));
+      return std::shared_ptr<okvis::EstimatorBase>(new CalibrationFilter(mapPtr));
 
     case EstimatorAlgorithm::MSCKF:
-      return std::shared_ptr<okvis::Estimator>(new MSCKF(mapPtr));
+      return std::shared_ptr<okvis::EstimatorBase>(new MSCKF(mapPtr));
 
     case EstimatorAlgorithm::TFVIO:
-      return std::shared_ptr<okvis::Estimator>(new TFVIO(mapPtr));
+      return std::shared_ptr<okvis::EstimatorBase>(new TFVIO(mapPtr));
 
     default:
       LOG(ERROR) << "Unknown Estimator type!";

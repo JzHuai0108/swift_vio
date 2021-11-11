@@ -62,7 +62,7 @@ private:
   okvis::ImuParameters refImuParameters_;                                // IMU parameters for simulation
   okvis::ImuParameters initialImuParameters_;                            // IMU parameters to initialize the estimator.
 
-  std::shared_ptr<okvis::Estimator> estimator_;
+  std::shared_ptr<okvis::EstimatorBase> estimator_;
   swift_vio::InitialNavState refNavState_;                               // reference nav state at the start.
   swift_vio::InitialNavState initialNavState_;                           // nav state at the start to initialize the estimator.
   std::shared_ptr<SimulationFrontend> frontend_;
