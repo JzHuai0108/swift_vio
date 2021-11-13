@@ -12,6 +12,7 @@
 #include <vio/eigen_utils.h>
 
 #include <io_wrap/StreamHelper.hpp>
+#include <okvis/Estimator.hpp>
 #include <simul/VioSimTestSystem.hpp>
 #include <swift_vio/PointLandmarkModels.hpp>
 

@@ -68,10 +68,6 @@ class HybridFrontend : public okvis::Frontend {
  
   bool isDescriptorBasedMatching() const final;
 
-  void setLandmarkTriangulationParameters(
-      double triangulationTranslationThreshold,
-      double triangulationMaxDepth) final;
-
  private:
   feature_tracker::FeatureTracker featureTracker_;
 

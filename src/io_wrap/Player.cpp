@@ -57,7 +57,7 @@ void Player::Run() {
   }
   while (mFG->grabFrame(frame, frameTime) && frameTime > 0) {
     cv::Mat filtered;
-    if (vioParameters_.optimization.useMedianFilter) {
+    if (vioParameters_.frontendOptions.useMedianFilter) {
       cv::medianBlur(frame, filtered, 3);
     } else {
       filtered = frame;
@@ -118,7 +118,7 @@ void Player::RunBlocking() {
   while (mFG->grabFrame(frame, frameTime) && frameTime > 0) {
     vioInterface_->display();
     cv::Mat filtered;
-    if (vioParameters_.optimization.useMedianFilter) {
+    if (vioParameters_.frontendOptions.useMedianFilter) {
       cv::medianBlur(frame, filtered, 3);
     } else {
       filtered = frame;

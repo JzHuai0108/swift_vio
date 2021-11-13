@@ -50,6 +50,7 @@ class LCDFixture :public ::testing::Test {
   LCDFixture()
       : lcd_test_data_path_(FLAGS_test_data_path +
                             std::string("/ForLoopClosureDetector")),
+        frontendParams_(0, false, 0, 30),
         equalize_image_(false), epipolarThreshold_(3.0f),
         cameraSystem_(new okvis::cameras::NCameraSystem),
         frontend_(new okvis::Frontend(2, swift_vio::FrontendOptions())),
@@ -94,7 +95,6 @@ class LCDFixture :public ::testing::Test {
     ref1_to_cur1_pose_ = T_WB_list_[0].between(T_WB_list_[1]);
     ref2_to_cur2_pose_ = T_WB_list_[2].between(T_WB_list_[3]);
 
-    initializeFrontend();
     initializeData();
     LOG(INFO) << "LCDFixture ready!";
   }
@@ -116,18 +116,6 @@ class LCDFixture :public ::testing::Test {
   }
 
  protected:
-  void initializeFrontend() {
-    frontendParams_.detectionThreshold = 30;
-    frontend_->setBriskDetectionOctaves(frontendParams_.detectionOctaves);
-    frontend_->setBriskDetectionThreshold(frontendParams_.detectionThreshold);
-    frontend_->setBriskDetectionMaximumKeypoints(
-        frontendParams_.maxNoKeypoints);
-    frontend_->setKeyframeInsertionOverlapThreshold(
-        frontendParams_.keyframeInsertionOverlapThreshold);
-    frontend_->setKeyframeInsertionMatchingRatioThreshold(
-        frontendParams_.keyframeInsertionMatchingRatioThreshold);
-  }
-
   bool removeIntraMatchOutliers(std::shared_ptr<const okvis::MultiFrame> nframe,
                                 size_t camIdi, size_t camIdj,
                                 std::vector<int>* i_indices,
@@ -380,7 +368,7 @@ class LCDFixture :public ::testing::Test {
   // Data-related members
   std::string lcd_test_data_path_;
 
-  okvis::Optimization frontendParams_;
+  swift_vio::FrontendOptions frontendParams_;
   bool equalize_image_;
   float epipolarThreshold_;
   std::shared_ptr<okvis::cameras::NCameraSystem> cameraSystem_;

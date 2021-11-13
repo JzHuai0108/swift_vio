@@ -24,7 +24,7 @@ TEST(Player, VioDatasetPlayer) {
 
   swift_vio::InputData input;
   swift_vio::InitialNavState initialState;
-  okvis::Optimization optimization;
+  swift_vio::FrontendOptions frontendOptions;
   okvis::SensorsInformation sensors_information;
 
   input.videoFile = "";
@@ -32,14 +32,14 @@ TEST(Player, VioDatasetPlayer) {
   input.imageFolder = "";
   input.imuFile = "";
 
-  optimization.useMedianFilter = false;
+  frontendOptions.useMedianFilter = false;
 
   sensors_information.cameraRate = 20;
   sensors_information.imageDelay = 10;
 
   parameters.input = input;
   parameters.initialState = initialState;
-  parameters.optimization = optimization;
+  parameters.frontendOptions = frontendOptions;
   parameters.sensors_information = sensors_information;
 
   //  ros::NodeHandle nh("player_node");

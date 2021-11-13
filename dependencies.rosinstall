@@ -24,7 +24,7 @@
     uri: https://github.com/ethz-asl/numpy_eigen.git
 - git:
     local-name: aslam_splines
-    uri: https://bitbucket.org/JzHuai0108/aslam_splines.git
+    uri: JzHuai0108@bitbucket.org:JzHuai0108/aslam_splines.git
     version: a02be579727793b3a65f5789eb8222fe1ab578eb
 - git:
     local-name: vio_common

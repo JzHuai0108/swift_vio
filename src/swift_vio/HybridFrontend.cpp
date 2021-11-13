@@ -40,7 +40,10 @@ using namespace okvis;
 namespace swift_vio {
 HybridFrontend::HybridFrontend(size_t numCameras, const FrontendOptions& frontendOptions)
     : okvis::Frontend(numCameras, frontendOptions) {
-
+  swift_vio::Feature::optimization_config.translation_threshold =
+      frontendOptions.triangulationTranslationThreshold;
+  swift_vio::Feature::optimization_config.max_depth =
+      frontendOptions.triangulationMaxDepth;
 }
 
 HybridFrontend::~HybridFrontend() {
@@ -221,8 +224,8 @@ bool HybridFrontend::doWeNeedANewKeyframePosterior(
   }
 
   // take a decision
-  if (overlap > keyframeInsertionOverlapThreshold_
-      && ratio > keyframeInsertionMatchingRatioThreshold_)
+  if (overlap > frontendOptions_.keyframeInsertionOverlapThreshold
+      && ratio > frontendOptions_.keyframeInsertionMatchingRatioThreshold)
     return false;
   else
     return true;
@@ -487,8 +490,8 @@ int HybridFrontend::checkMotionByRansac2d2d(okvis::EstimatorBase &estimator,
     *asKeyframe = true;
   }
   if (isInitialized_) {
-    if (maxOverlap > keyframeInsertionOverlapThreshold_ &&
-        maxMatchRatio > keyframeInsertionMatchingRatioThreshold_) {
+    if (maxOverlap > frontendOptions_.keyframeInsertionOverlapThreshold &&
+        maxMatchRatio > frontendOptions_.keyframeInsertionMatchingRatioThreshold) {
 //      *asKeyframe = *asKeyframe;
     } else {
       *asKeyframe = true;
@@ -508,11 +511,4 @@ bool HybridFrontend::isDescriptorBasedMatching() const {
   return frontendOptions_.featureTrackingMethod != FramewiseKLT;
 }
 
-void HybridFrontend::setLandmarkTriangulationParameters(double triangulationTranslationThreshold,
-                                                      double triangulationMaxDepth) {
-  swift_vio::Feature::optimization_config.translation_threshold =
-      triangulationTranslationThreshold;
-  swift_vio::Feature::optimization_config.max_depth =
-      triangulationMaxDepth;
-}
 }  // namespace swift_vio

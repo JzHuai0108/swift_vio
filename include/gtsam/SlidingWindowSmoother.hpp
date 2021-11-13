@@ -120,11 +120,11 @@ class SlidingWindowSmoother : public okvis::EstimatorBase {
    */
   virtual void addImuFactor();
 
-  int addImu(const okvis::ImuParameters & imuParameters) override;
+  int addImu(const okvis::ImuParameters & imuParameters) final;
 
   void addCameraExtrinsicFactor();
 
-  void addCameraSystem(const okvis::cameras::NCameraSystem& cameras) override;
+  void addCameraSystem(const okvis::cameras::NCameraSystem& cameras) final;
   /**
    * @brief add  nav states, biases to the factor graph and record their ids
    * in statesMap_.
@@ -142,7 +142,7 @@ class SlidingWindowSmoother : public okvis::EstimatorBase {
   void optimize(size_t numIter, size_t numThreads = 1,
                         bool verbose = false) final;
 
-  size_t getLandmarks(okvis::MapPointVector& landmarks) const override;
+  size_t getLandmarks(okvis::MapPointVector& landmarks) const final;
 
   /**
    * @brief Remove unused landmarks and state variables to keep pace with the
@@ -163,7 +163,7 @@ class SlidingWindowSmoother : public okvis::EstimatorBase {
    * resized in this function.
    * @return true if covariance is successfully computed.
    */
-  bool computeCovariance(Eigen::MatrixXd* cov) const override;
+  bool computeCovariance(Eigen::MatrixXd* cov) const final;
 
   bool getStateStd(
       Eigen::Matrix<double, Eigen::Dynamic, 1>* stateStd) const final;

@@ -33,9 +33,11 @@ SimulationFrontend::SimulationFrontend(
                       Eigen::aligned_allocator<Eigen::Vector4d>>
         &homogeneousPoints,
     const std::vector<uint64_t> &lmIds, size_t numCameras, const SimFrontendOptions& options)
-    : isInitialized_(true), numCameras_(numCameras),
+    : VioFrontendInterface(numCameras),
       options_(options), homogeneousPoints_(homogeneousPoints),
-      lmIds_(lmIds), numNFrames_(0), numKeyframes_(0) {}
+      lmIds_(lmIds) {
+  isInitialized_ = true;
+}
 
 int SimulationFrontend::dataAssociationAndInitialization(
     okvis::EstimatorBase& estimator, const std::vector<std::unordered_map<size_t, size_t>>& keypointIndices,
@@ -127,9 +129,6 @@ bool SimulationFrontend::doWeNeedANewKeyframe(
   if (estimator.numFrames() < 2) {
     return true;
   }
-
-  if (!isInitialized_)
-    return false;
 
   okvis::kinematics::Transformation current_T_WS;
   estimator.get_T_WS(currentFrame->id(), current_T_WS);

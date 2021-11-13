@@ -3,7 +3,7 @@
 
 #include <okvis/Frontend.hpp>
 
-#include <okvis/EstimatorBase.hpp>
+#include <okvis/Estimator.hpp>
 
 #include <loop_closure/LoopClosureMethod.hpp>
 #include <loop_closure/LoopClosureParameters.hpp>

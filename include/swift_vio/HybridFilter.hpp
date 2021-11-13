@@ -140,7 +140,7 @@ class HybridFilter : public okvis::EstimatorBase, public BaseFilter {
   /**
    * @brief update imuRig_ and cameraRig_ with latest state estimates
    */
-  void updateSensorRigs() final;
+  void updateSensorRigs();
 
   /// @name Getters
   ///\{
@@ -380,9 +380,9 @@ class HybridFilter : public okvis::EstimatorBase, public BaseFilter {
   /// results is to save in the publisher loop
   bool printStatesAndStdevs(std::ostream &stream) const final;
 
-  std::vector<std::string> variableLabels() const override;
+  std::vector<std::string> variableLabels() const final;
 
-  std::vector<std::string> perturbationLabels() const override;
+  std::vector<std::string> perturbationLabels() const final;
 
   void printTrackLengthHistogram(std::ostream &stream) const final;
 

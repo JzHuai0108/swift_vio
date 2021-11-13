@@ -10,6 +10,7 @@
 
 #include <okvis/DenseMatcher.hpp>
 #include <okvis/EstimatorBase.hpp>
+#include <okvis/VioFrontendInterface.hpp>
 #include <okvis/assert_macros.hpp>
 #include <okvis/timing/Timer.hpp>
 #include <okvis/triangulation/ProbabilisticStereoTriangulator.hpp>
@@ -56,7 +57,7 @@ struct SimFrontendOptions {
 /**
  * @brief A frontend for simulation with predefined landmarks.
  */
-class SimulationFrontend {
+class SimulationFrontend : public okvis::VioFrontendInterface {
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
@@ -90,21 +91,26 @@ class SimulationFrontend {
       okvis::EstimatorBase& estimator, const std::vector<std::unordered_map<size_t, size_t>>& keypointIndices,
       std::shared_ptr<okvis::MultiFrame> nframes, bool* asKeyframe);
 
+  bool
+  detectAndDescribe(size_t /*cameraIndex*/,
+                    std::shared_ptr<okvis::MultiFrame> /*frameOut*/,
+                    const okvis::kinematics::Transformation & /*T_WC*/,
+                    const std::vector<cv::KeyPoint> * /*keypoints*/) final {
+    return true;
+  }
+
+  bool dataAssociationAndInitialization(
+      okvis::EstimatorBase & /*estimator*/,
+      const okvis::VioParameters & /*params*/,
+      std::shared_ptr<okvis::MultiFrame> /*nframes*/,
+      bool * /*asKeyframe*/) final {
+    return true;
+  }
   ///@}
 
-
-  /// @name Other getters
-  /// @{
-  int numKeyframes() const {
-    return numKeyframes_;
-  }
-  /// @}
-  
   static const double fourthRoot2_; // sqrt(sqrt(2))
 
  private:
-  bool isInitialized_;       ///< Is the pose initialised?
-  const size_t numCameras_;  ///< Number of cameras in the configuration.
 
   SimFrontendOptions options_;
   Eigen::AlignedDeque<AssociatedFrame> nframeList_;
@@ -116,8 +122,6 @@ class SimulationFrontend {
       homogeneousPoints_;
   std::vector<uint64_t> lmIds_;
 
-  std::atomic_int numNFrames_;
-  std::atomic_int numKeyframes_;
 
   struct LandmarkKeypointMatch {
     okvis::KeypointIdentifier currentKeypoint;

@@ -124,7 +124,7 @@ void Subscriber::imageCallback(const sensor_msgs::ImageConstPtr& msg, /*
   //                    const_cast<uint8_t*>(&msg->data[0]), msg->step);
   cv::Mat raw = convertImageMsgToMat(msg);
   cv::Mat filtered;
-  if (vioParameters_.optimization.useMedianFilter) {
+  if (vioParameters_.frontendOptions.useMedianFilter) {
     cv::medianBlur(raw, filtered, 3);
   } else {
     filtered = raw.clone();
@@ -275,7 +275,7 @@ void Subscriber::directFrameCallback(visensor::ViFrame::Ptr frame_ptr,
   }
 
   cv::Mat filtered;
-  if (vioParameters_.optimization.useMedianFilter) {
+  if (vioParameters_.frontendOptions.useMedianFilter) {
     cv::medianBlur(raw, filtered, 3);
   } else {
     filtered = raw.clone();

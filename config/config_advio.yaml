@@ -78,7 +78,6 @@ initial_state:
 numKeyframes: 5 # number of keyframes in optimisation window
 numImuFrames: 3 # number of frames linked by most recent nonlinear IMU error terms
 optimization:
-    triangulationMaxDepth: 1000.0
     algorithm: "HybridFilter"
     useEpipolarConstraint: false
     cameraObservationModelId: 0
@@ -87,6 +86,7 @@ frontend:
     stereoMatchWithEpipolarCheck: true
     epipolarDistanceThreshold: 2.5
     featureTrackingMethod: 0
+    triangulationMaxDepth: 1000.0
 
 point_landmark:
     landmarkModelId: 1
