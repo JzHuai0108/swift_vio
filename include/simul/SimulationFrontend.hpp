@@ -15,8 +15,6 @@
 #include <okvis/timing/Timer.hpp>
 #include <okvis/triangulation/ProbabilisticStereoTriangulator.hpp>
 
-#include <feature_tracker/FeatureTracker.h>
-
 #include <swift_vio/memory.h>
 
 /// \brief okvis Main namespace of this package.

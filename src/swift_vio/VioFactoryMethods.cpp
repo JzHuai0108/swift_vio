@@ -2,6 +2,7 @@
 
 #include <swift_vio/CalibrationFilter.hpp>
 #include <swift_vio/HybridFrontend.hpp>
+#include <swift_vio/KltFrontend.hpp>
 #include <swift_vio/MSCKF.hpp>
 #include <gtsam/RiSlidingWindowSmoother.hpp>
 #include <gtsam/SlidingWindowSmoother.hpp>
@@ -10,18 +11,22 @@
 #include <loop_closure/LoopClosureDetector.h>
 
 namespace swift_vio {
-std::shared_ptr<okvis::Frontend> createFrontend(
+std::shared_ptr<okvis::VioFrontendInterface> createFrontend(
     int numCameras, const FrontendOptions& frontendOptions,
     EstimatorAlgorithm algorithm) {
-  switch (algorithm) {
-    case EstimatorAlgorithm::OKVIS:
-      return std::shared_ptr<okvis::Frontend>(
+  if (algorithm == EstimatorAlgorithm::OKVIS) {
+      return std::shared_ptr<okvis::VioFrontendInterface>(
           new okvis::Frontend(numCameras, frontendOptions));
-    default:
-      break;
   }
-  return std::shared_ptr<okvis::Frontend>(
-      new HybridFrontend(numCameras, frontendOptions));
+
+  switch (static_cast<FeatureTrackingScheme>(frontendOptions.featureTrackingMethod)) {
+    case FeatureTrackingScheme::FramewiseKLT:
+      return std::shared_ptr<okvis::VioFrontendInterface>(
+            new swift_vio::KltFrontend(numCameras, frontendOptions));
+    default:
+      return std::shared_ptr<okvis::VioFrontendInterface>(
+            new swift_vio::HybridFrontend(numCameras, frontendOptions));
+  }
 }
 
 std::shared_ptr<okvis::EstimatorBase> createBackend(

@@ -1,6 +1,7 @@
 #include <Eigen/Core>
 #include <opencv2/core/eigen.hpp>
 #include <okvis/triangulation/ProbabilisticStereoTriangulator.hpp>
+#include <okvis/EstimatorBase.hpp>
 
 namespace swift_vio {
 template <class CAMERA_GEOMETRY_T>

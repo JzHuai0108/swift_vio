@@ -199,6 +199,7 @@ LIST(APPEND SOURCEFILES
     src/swift_vio/FilterHelper.cpp
     src/swift_vio/HybridFilter.cpp
     src/swift_vio/HybridFrontend.cpp
+    src/swift_vio/KltFrontend.cpp
     src/swift_vio/MotionAndStructureStats.cpp
     src/swift_vio/MSCKF.cpp
     src/swift_vio/PointLandmark.cpp

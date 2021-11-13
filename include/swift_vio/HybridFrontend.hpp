@@ -8,23 +8,19 @@
 #include <okvis/assert_macros.hpp>
 #include <okvis/timing/Timer.hpp>
 
-#include <feature_tracker/FeatureTracker.h>
-
 #include <boost/accumulators/accumulators.hpp>
 #include <boost/accumulators/statistics/density.hpp>
 #include <boost/accumulators/statistics/stats.hpp>
 
 namespace swift_vio {
 /**
- * @brief A frontend that uses BRISK descriptor based matching or
- * KLT feature tracking.
+ * @brief The frontend that supports framewise matching or keyframe-based matching (with epipolar check) using BRISK descriptors.
  *
  * As with okvis::Frontend, the HybridFrontend also initializes landmarks with
  * the (perhaps imprecisely calibrated) camera system.
  * These initial landmark positions will seed the landmarks in the smoothers,
  * but will not be used by filters which will triangulate landmarks based on feature tracks.
  *
- * The camera system of a MultiFrame may be updated in the loop for feature association.
  */
 class HybridFrontend : public okvis::Frontend {
  public:
@@ -35,7 +31,6 @@ class HybridFrontend : public okvis::Frontend {
 #else
   typedef okvis::timing::Timer TimerSwitchable;
 #endif
-  enum FeatureTrackingScheme {KeyframeDescriptorMatching = 0, FramewiseKLT, FramewiseDescriptorMatching};
 
   /**
    * @brief Constructor.
@@ -65,12 +60,8 @@ class HybridFrontend : public okvis::Frontend {
       std::shared_ptr<okvis::MultiFrame> nframes, bool* asKeyframe) final;
  
   ///@}
- 
-  bool isDescriptorBasedMatching() const final;
 
  private:
-  feature_tracker::FeatureTracker featureTracker_;
-
   /**
    * @brief Decision whether a new frame should be keyframe or not after the
    * currentFrame has matched to its previous frame, by examining
@@ -83,15 +74,6 @@ class HybridFrontend : public okvis::Frontend {
   bool doWeNeedANewKeyframePosterior(
       const okvis::EstimatorBase& estimator,
       std::shared_ptr<okvis::MultiFrame> currentFrame);
-
-
-
-  template <class CAMERA_GEOMETRY_T>
-  int matchToLastFrameKLT(okvis::EstimatorBase& estimator,
-                          const okvis::VioParameters& params,
-                          std::shared_ptr<okvis::MultiFrame> nframes,
-                          bool usePoseUncertainty = true,
-                          bool removeOutliers = true);
 
   /**
    * @brief Match a new multiframe to the last frame. This method differs from
@@ -113,27 +95,6 @@ class HybridFrontend : public okvis::Frontend {
       const okvis::VioParameters& params, const uint64_t currentFrameId,
       bool& rotationOnly,
       bool usePoseUncertainty = true, bool removeOutliers = true);
-
-  /**
-   * @brief Check the relative motion between current frame and an older frame,
-   * and record the relative motion in the estimator. If overlap area or
-   * matching ratio in the overlap area between the two frames does not meet
-   * thresholds, the current frame will be chosen as a keyframe, i.e.,
-   * asKeyframe is set true.
-   * @param estimator
-   * @param params
-   * @param currentFrameId
-   * @param olderFrameId
-   * @param[out] rotationOnly whether the relative motion between the two frames is only rotation?
-   * @param removeOutliers
-   * @param[out] asKeyframe
-   * @return
-   */
-  int checkMotionByRansac2d2d(okvis::EstimatorBase& estimator,
-                              const okvis::VioParameters& params,
-                              uint64_t currentFrameId, uint64_t olderFrameId,
-                              bool *rotationOnly,
-                              bool removeOutliers, bool* asKeyframe);
 };
 
 }  // namespace swift_vio

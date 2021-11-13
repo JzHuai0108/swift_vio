@@ -182,7 +182,7 @@ int main(int argc, char **argv) {
   std::shared_ptr<okvis::ceres::Map> mapPtr(new okvis::ceres::Map());
   std::shared_ptr<okvis::EstimatorBase> estimator = swift_vio::createBackend(
       parameters.optimization.algorithm, backendParams, mapPtr);
-  std::shared_ptr<okvis::Frontend> frontend = swift_vio::createFrontend(
+  std::shared_ptr<okvis::VioFrontendInterface> frontend = swift_vio::createFrontend(
       parameters.nCameraSystem.numCameras(), parameters.frontendOptions,
       parameters.optimization.algorithm);
   std::shared_ptr<swift_vio::LoopClosureDetectorParams> lcParams(
@@ -196,7 +196,8 @@ int main(int argc, char **argv) {
                     "harms accuracy esp. in a stereo setup.";
     lcParams->parseYAML(lcdConfigFilename);
   }
-  if (!frontend->isDescriptorBasedMatching()) {
+  if (parameters.frontendOptions.featureTrackingMethod ==
+      static_cast<int>(swift_vio::FeatureTrackingScheme::FramewiseKLT)) {
     lcParams->loop_closure_method_ = swift_vio::LoopClosureMethodType::Mock;
     LOG(WARNING)
         << "Loop closure module requires descriptors for keypoints to perform "

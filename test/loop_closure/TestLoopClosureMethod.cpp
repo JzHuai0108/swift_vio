@@ -25,8 +25,8 @@
 #include <swift_vio/TwoViewGeometry.hpp>
 
 #include <okvis/cameras/PinholeCamera.hpp>
+#include <okvis/Frontend.hpp>
 #include <okvis/triangulation/ProbabilisticStereoTriangulator.hpp>
-
 #include <okvis/Parameters.hpp>
 
 DEFINE_string(test_data_path, "test/data", "Path to data for unit tests.");
@@ -372,7 +372,7 @@ class LCDFixture :public ::testing::Test {
   bool equalize_image_;
   float epipolarThreshold_;
   std::shared_ptr<okvis::cameras::NCameraSystem> cameraSystem_;
-  std::shared_ptr<okvis::Frontend> frontend_;      ///< The frontend to detect and describe image keypoints.
+  std::shared_ptr<okvis::VioFrontendInterface> frontend_;      ///< The frontend to detect and describe image keypoints.
 
   // LCD members
   bool cut_matches_lowe_;

@@ -8,9 +8,6 @@
 #include <vector>
 
 #include <vio/Sample.h>
-
-#include <swift_vio/implementation/HybridFrontend.hpp>
-
 #include <okvis/IdProvider.hpp>
 
 // cameras and distortions

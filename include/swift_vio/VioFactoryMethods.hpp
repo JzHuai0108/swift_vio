@@ -1,7 +1,7 @@
 #ifndef INCLUDE_SWIFT_VIO_VIOFACTORY_METHODS_HPP_
 #define INCLUDE_SWIFT_VIO_VIOFACTORY_METHODS_HPP_
 
-#include <okvis/Frontend.hpp>
+#include <okvis/VioFrontendInterface.hpp>
 
 #include <okvis/Estimator.hpp>
 
@@ -12,7 +12,7 @@
 #include <loop_closure/LoopClosureDetectorParams.h>
 
 namespace swift_vio {
-std::shared_ptr<okvis::Frontend> createFrontend(
+std::shared_ptr<okvis::VioFrontendInterface> createFrontend(
     int numCameras, const FrontendOptions& frontendOptions,
     EstimatorAlgorithm algorithm);
 

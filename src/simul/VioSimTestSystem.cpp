@@ -2,6 +2,8 @@
 
 #include <gtsam/SlidingWindowSmoother.hpp>
 
+#include <okvis/IdProvider.hpp>
+
 #include <swift_vio/PointLandmarkModels.hpp>
 
 #include <swift_vio/StatAccumulator.h>
