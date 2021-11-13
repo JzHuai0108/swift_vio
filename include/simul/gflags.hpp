@@ -40,6 +40,8 @@ DECLARE_string(sim_distortion_type);
 
 DECLARE_string(sim_imu_yaml);
 
+DECLARE_string(sim_landmark_csv);
+
 DECLARE_string(sim_cam_imu_yaml);
 
 DECLARE_bool(simUseMahalanobis);

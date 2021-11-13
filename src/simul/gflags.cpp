@@ -86,3 +86,7 @@ DEFINE_string(
 DEFINE_string(sim_cam_imu_yaml, "camchain_imucam.yaml",
               "Camera chain parameters and camera-IMU parameters in OpenCV "
               "YAML 1.0 format used for simulating visual data.");
+
+DEFINE_string(
+    sim_landmark_csv, "",
+    "csv of landmarks which are used for simulation.");

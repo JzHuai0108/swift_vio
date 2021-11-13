@@ -397,6 +397,7 @@ void SimFromRealData::navStateAtStart(swift_vio::InitialNavState* initialStateAn
 
 
 SimFromSplineData::SimFromSplineData(const std::string &tumTrajFile,
+                                     const std::string &lmkCsv,
                                      const std::string &imuYaml,
                                      const okvis::ImuParameters &imuParameters,
                                      bool addImageNoise, bool addImuNoise) :
@@ -404,7 +405,10 @@ SimFromSplineData::SimFromSplineData(const std::string &tumTrajFile,
   translation_(new bsplines::EuclideanBSpline<kSplineOrder, 3, bsplines::NsecTimePolicy>()),
   rotation_(new bsplines::SO3BSpline<kSplineOrder, bsplines::NsecTimePolicy>()),
   dtCamera(1.0 / kCameraRate),
-  dtImu(1.0 / kImuRate) {
+  dtImu(1.0 / kImuRate), landmarkCsv(lmkCsv) {
+  if (!lmkCsv.empty()) {
+    loadLandmarks(lmkCsv);
+  }
   Eigen::Vector3d g_oldW;
   loadImuYaml(imuYaml, &imuParameters_, &g_oldW);
   imuParameters_.estimateGravityDirection = false;
@@ -485,6 +489,10 @@ SimFromSplineData::SimFromSplineData(const std::string &tumTrajFile,
 void SimFromSplineData::initializeLandmarkGrid(
     LandmarkGridType /*gridType*/, double maxDepth, double minDepth,
     const okvis::cameras::NCameraSystem *refCameraSystem) {
+  if (!landmarkCsv.empty()) {
+    CHECK_GT(homogeneousPoints_.size(), 0u) << "Failed to load any landmark from " << landmarkCsv << "!";
+    return;
+  }
   okvis::Duration dt(5.0 / kCameraRate);
   for (okvis::Time t = startTime_; t < finishTime_; t += dt) {
     std::shared_ptr<okvis::MultiFrame> mf(new okvis::MultiFrame());
@@ -529,6 +537,26 @@ void SimFromSplineData::generatePoints(const okvis::cameras::NCameraSystem *refC
   }
   homogeneousPoints_.insert(homogeneousPoints_.end(), newPoints.begin(), newPoints.end());
   lmIds_.insert(lmIds_.end(), newIds.begin(), newIds.end());
+}
+
+size_t SimFromSplineData::loadLandmarks(const std::string& lmkCsv) {
+  std::vector<vio::MaplabLandmarkPattern,
+              Eigen::aligned_allocator<vio::MaplabLandmarkPattern>>
+      landmarks;
+  vio::loadCsvData(lmkCsv, landmarks, 1);
+
+  size_t numPoints = landmarks.size();
+  homogeneousPoints_.reserve(numPoints);
+  lmIds_.reserve(numPoints);
+
+  for (size_t i = 0; i < numPoints; ++i) {
+      Eigen::Vector4d pt;
+      pt << landmarks.at(i).position, 1.0;
+      uint64_t id = okvis::IdProvider::instance().newId();
+      homogeneousPoints_.push_back(pt);
+      lmIds_.push_back(id);
+  }
+  return numPoints;
 }
 
 bool SimFromSplineData::rewind() {

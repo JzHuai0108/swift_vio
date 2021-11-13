@@ -214,8 +214,9 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
                       testSetting.visionParams.addImageNoise, testSetting.imuParams.addImuNoise));
   } else if (vio::endswith(testSetting.simDataPath, ".txt") || vio::endswith(testSetting.simDataPath, ".csv")) {
     std::string imuYaml = FLAGS_sim_imu_yaml;
+    std::string landmarkCsv = FLAGS_sim_landmark_csv;
     simData_ = std::shared_ptr<SimDataInterface>(
-        new SimFromSplineData(testSetting.simDataPath, imuYaml, refImuParameters_,
+        new SimFromSplineData(testSetting.simDataPath, landmarkCsv, imuYaml, refImuParameters_,
                             testSetting.visionParams.addImageNoise,
                             testSetting.imuParams.addImuNoise));
     refImuParameters_ = simData_->imuParameters();

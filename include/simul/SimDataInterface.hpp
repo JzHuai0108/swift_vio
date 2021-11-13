@@ -160,6 +160,10 @@ public:
   }
 };
 
+/**
+ * @brief Load and play VIO discrete time trajectory, landmarks, and observations, in maplab csv format.
+ * This class may add noise to the observations and IMU data.
+ */
 class SimFromRealData : public SimDataInterface {
 public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
@@ -203,6 +207,10 @@ private:
   vio::VimapContainer vimap_;
 };
 
+/**
+ * @brief Given a specified continuous-time curve, and predefined landmark grid,
+ * simulate IMU data, and landmark observations.
+ */
 class CurveData : public SimDataInterface {
 private:
   static const int kCameraIntervalRatio = 10; // #imu meas. for 1 camera nframe.
@@ -235,6 +243,11 @@ public:
   void navStateAtStart(swift_vio::InitialNavState* initialStateAndCov) const final;
 };
 
+/**
+ * @brief Given a discrete-time trajectory in TUM format, fit a spline to the trajectory,
+ * then either simulate the landmarks so that there are enough observations in each frame or load predefined landmarks,
+ * at last generate the landmark observations.
+ */
 class SimFromSplineData : public SimDataInterface {
 public:
   const int kCameraRate = 20;
@@ -248,18 +261,23 @@ private:
 
   okvis::Duration dtCamera;
   okvis::Duration dtImu;
+  std::string landmarkCsv;
 
 public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   /**
    * @brief SimFromSplineData
    * @param tumTrajFile traj file in TUM format.
+   * @param landmarkCsv landmark file has a header as the first line. Following lines have the format [id,x,y,z].
+   * The coordinate frame for x,y,z is the same as the world frame of the trajectory.
    * @param imuYaml
    * @param imuParameters
    * @param addImageNoise
    * @param addImuNoise
    */
-  SimFromSplineData(const std::string &tumTrajFile, const std::string &imuYaml,
+  SimFromSplineData(const std::string &tumTrajFile,
+                    const std::string &landmarkCsv,
+                    const std::string &imuYaml,
                     const okvis::ImuParameters &imuParameters,
                     bool addImageNoise, bool addImuNoise);
 
@@ -284,6 +302,14 @@ public:
   void generatePoints(
       const okvis::cameras::NCameraSystem *refCameraSystem,
       size_t camId, size_t numNewPoints, double maxDepth, double minDepth);
+
+  /**
+   * @brief load landmarks.
+   * The landmark ids are regenerated from IdProvider to avoid conflicts to Ids in estimators.
+   * @param lmkCsv
+   * @return number of landmarks.
+   */
+  size_t loadLandmarks(const std::string& lmkCsv);
 };
 
 void saveCameraParameters(
