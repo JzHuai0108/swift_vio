@@ -105,7 +105,7 @@ int KltFrontend::matchToLastFrameKLT(
     bool /*usePoseUncertainty*/, bool /*removeOutliers*/) {
   int retCtr = 0;
   if (estimator.numFrames() == 1) {
-    loadParameters<CAMERA_GEOMETRY_T>(nframes, estimator, &featureTracker_);
+    configureFeatureTracker<CAMERA_GEOMETRY_T>(nframes, estimator, &featureTracker_);
     featureTracker_.initialize();
   } else {
     uint64_t fIdB = nframes->id();

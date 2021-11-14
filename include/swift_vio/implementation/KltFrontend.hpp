@@ -5,7 +5,7 @@
 
 namespace swift_vio {
 template <class CAMERA_GEOMETRY_T>
-void loadParameters(const std::shared_ptr<okvis::MultiFrame> multiframe,
+void configureFeatureTracker(const std::shared_ptr<okvis::MultiFrame> multiframe,
                     const okvis::EstimatorBase& estimator,
                     feature_tracker::FeatureTracker* feature_tracker) {
   // Camera calibration parameters

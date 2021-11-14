@@ -152,8 +152,6 @@ bool HybridFrontend::dataAssociationAndInitialization(
   return true;
 }
 
-
-
 bool HybridFrontend::doWeNeedANewKeyframePosterior(
     const okvis::EstimatorBase& estimator,
     std::shared_ptr<okvis::MultiFrame> currentFrame) {
