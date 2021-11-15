@@ -26,8 +26,6 @@ using namespace okvis;
 namespace swift_vio {
 KltFrontend::KltFrontend(size_t numCameras, const FrontendOptions& frontendOptions)
     : VioFrontendInterface(numCameras), frontendOptions_(frontendOptions) {
-  swift_vio::Feature::optimization_config.translation_threshold =
-      frontendOptions.triangulationTranslationThreshold;
   swift_vio::Feature::optimization_config.max_depth =
       frontendOptions.triangulationMaxDepth;
 }

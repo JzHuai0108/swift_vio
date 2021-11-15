@@ -1,0 +1,271 @@
+/**
+ * @file SerialDescriptorFrontend.hpp
+ * @brief Header file for the SerialDescriptorFrontend class.
+ * @author 
+ */
+
+#ifndef INCLUDE_SWIFT_VIO_SERIAL_DESCRIPTOR_FRONTEND_HPP_
+#define INCLUDE_SWIFT_VIO_SERIAL_DESCRIPTOR_FRONTEND_HPP_
+
+#include <okvis/assert_macros.hpp>
+#include <okvis/DenseMatcher.hpp>
+#include <okvis/EstimatorBase.hpp>
+#include <okvis/VioFrontendInterface.hpp>
+#include <okvis/timing/Timer.hpp>
+
+namespace swift_vio {
+
+/**
+ * @brief A frontend using BRISK features
+ */
+class SerialDescriptorFrontend : public okvis::VioFrontendInterface {
+ public:
+  OKVIS_DEFINE_EXCEPTION(Exception, std::runtime_error)
+
+#ifdef DEACTIVATE_TIMERS
+  typedef okvis::timing::DummyTimer TimerSwitchable;
+#else
+  typedef okvis::timing::Timer TimerSwitchable;
+#endif
+
+  /**
+   * @brief Constructor.
+   * @param numCameras Number of cameras in the sensor configuration.
+   */
+  SerialDescriptorFrontend(size_t numCameras, const swift_vio::FrontendOptions& frontendOptions);
+  virtual ~SerialDescriptorFrontend() {
+  }
+
+  ///@{
+  /**
+   * @brief Detection and descriptor extraction on a per image basis.
+   * @remark This method is threadsafe.
+   * @param cameraIndex Index of camera to do detection and description.
+   * @param frameOut    Multiframe containing the frames.
+   *                    Resulting keypoints and descriptors are saved in here.
+   * @param T_WC        Pose of camera with index cameraIndex at image capture time.
+   * @param[in] keypoints If the keypoints are already available from a different source, provide them here
+   *                      in order to skip detection.
+   * @warning Using keypoints from a different source is not yet implemented.
+   * @return True if successful.
+   */
+  virtual bool detectAndDescribe(size_t cameraIndex,
+                                 std::shared_ptr<okvis::MultiFrame> frameOut,
+                                 const okvis::kinematics::Transformation& T_WC,
+                                 const std::vector<cv::KeyPoint> * keypoints);
+
+  /**
+   * @brief Matching as well as initialization of landmarks and state.
+   * @warning This method is not threadsafe.
+   * @warning This method uses the estimator. Make sure to not access it in another thread.
+   * @param estimator       EstimatorBase.
+   * @param params          Configuration parameters.
+   * @param framesInOut     Multiframe including the descriptors of all the keypoints.
+   * @param[out] asKeyframe Should the frame be a keyframe?
+   * @return True if successful.
+   */
+  virtual bool dataAssociationAndInitialization(
+      okvis::EstimatorBase& estimator,
+      const okvis::VioParameters & params,
+      std::shared_ptr<okvis::MultiFrame> framesInOut, bool* asKeyframe);
+
+  ///@}
+//  /// @name Getters related to the BRISK detector
+//  /// @{
+
+//  /// @brief Get the number of octaves of the BRISK detector.
+//  size_t getBriskDetectionOctaves() const {
+//    return frontendOptions_.detectionOctaves;
+//  }
+
+//  /// @brief Get the detection threshold of the BRISK detector.
+//  double getBriskDetectionThreshold() const {
+//    return frontendOptions_.detectionThreshold;
+//  }
+
+//  /// @brief Get the absolute threshold of the BRISK detector.
+//  double getBriskDetectionAbsoluteThreshold() const {
+//    return briskDetectionAbsoluteThreshold_;
+//  }
+
+//  /// @brief Get the maximum amount of keypoints of the BRISK detector.
+//  size_t getBriskDetectionMaximumKeypoints() const {
+//    return frontendOptions_.maxNoKeypoints;
+//  }
+
+//  ///@}
+//  /// @name Getters related to the BRISK descriptor
+//  /// @{
+
+//  /// @brief Get the rotation invariance setting of the BRISK descriptor.
+//  bool getBriskDescriptionRotationInvariance() const {
+//    return briskDescriptionRotationInvariance_;
+//  }
+
+//  /// @brief Get the scale invariance setting of the BRISK descriptor.
+//  bool getBriskDescriptionScaleInvariance() const {
+//    return briskDescriptionScaleInvariance_;
+//  }
+
+//  ///@}
+
+//  /// @name Other setters
+//  /// @{
+
+//  /// @brief Set the matching threshold.
+//  void setBriskMatchingThreshold(double threshold) {
+//    briskMatchingThreshold_ = threshold;
+//  }
+
+//  /// @}
+
+ protected:
+  /**
+   * @brief   feature detectors with the current settings.
+   *          The vector contains one for each camera to ensure that there are no problems with parallel detection.
+   * @warning Lock with featureDetectorMutexes_[cameraIndex] when using the detector.
+   */
+  std::vector<std::shared_ptr<cv::FeatureDetector> > featureDetectors_;
+  /**
+   * @brief   feature descriptors with the current settings.
+   *          The vector contains one for each camera to ensure that there are no problems with parallel detection.
+   * @warning Lock with featureDetectorMutexes_[cameraIndex] when using the descriptor.
+   */
+  std::vector<std::shared_ptr<cv::DescriptorExtractor> > descriptorExtractors_;
+  /// Mutexes for feature detectors and descriptors.
+  std::vector<std::unique_ptr<std::mutex> > featureDetectorMutexes_;
+
+  /// @name BRISK detection parameters
+  /// @{
+
+  double briskDetectionAbsoluteThreshold_;  ///< The set BRISK absolute detection threshold.
+
+  /// @}
+  /// @name BRISK descriptor extractor parameters
+  /// @{
+
+  bool briskDescriptionRotationInvariance_; ///< The set rotation invariance setting.
+  bool briskDescriptionScaleInvariance_;    ///< The set scale invariance setting.
+
+  ///@}
+  /// @name BRISK matching parameters
+  ///@{
+
+  double briskMatchingThreshold_; ///< The set BRISK matching threshold.
+
+  ///@}
+  std::unique_ptr<okvis::DenseMatcher> matcher_; ///< Matcher object.
+
+  swift_vio::FrontendOptions frontendOptions_;
+
+  /**
+   * @brief Decision whether a new frame should be keyframe or not.
+   * Determine keyframes by checking the ratio of the area covered by feature matches and that by all features,
+   * and checking the number of feature matches and the number of features in the area of matches.
+   * This method does not work well in standstill since feature matches cannot be well initialized into landmarks.
+   * @param estimator     const reference to the estimator.
+   * @param currentFrame  Keyframe candidate.
+   * @return True if it should be a new keyframe.
+   */
+  bool doWeNeedANewKeyframe(const okvis::EstimatorBase& estimator,
+                            std::shared_ptr<okvis::MultiFrame> currentFrame);  // based on some overlap area heuristics
+
+  /**
+   * @brief Match a new multiframe to existing keyframes
+   * @tparam MATCHING_ALGORITHM Algorithm to match new keypoints to existing landmarks
+   * @warning As this function uses the estimator it is not threadsafe
+   * @param      estimator              EstimatorBase.
+   * @param[in]  params                 Parameter struct.
+   * @param[in]  currentFrameId         ID of the current frame that should be matched against keyframes.
+   * @param[out] rotationOnly           Was the rotation only RANSAC motion model good enough to
+   *                                    explain the motion between the new frame and the keyframes?
+   * @param[in]  usePoseUncertainty     Use the pose uncertainty for the matching.
+   * @param[out] uncertainMatchFraction Return the fraction of uncertain matches. Set to nullptr if not interested.
+   * @param[in]  removeOutliers         Remove outliers during RANSAC.
+   * @return The number of matches in total.
+   */
+  template<class MATCHING_ALGORITHM>
+  int matchToKeyframes(okvis::EstimatorBase& estimator,
+                       const okvis::VioParameters& params,
+                       const uint64_t currentFrameId, bool& rotationOnly,
+                       bool usePoseUncertainty = true,
+                       double* uncertainMatchFraction = 0,
+                       bool removeOutliers = true);  // for wide-baseline matches (good initial guess)
+
+  /**
+   * @brief Match a new multiframe to the last frame.
+   * @tparam MATCHING_ALGORITHM Algorithm to match new keypoints to existing landmarks
+   * @warning As this function uses the estimator it is not threadsafe.
+   * @param estimator           EstimatorBase.
+   * @param params              Parameter struct.
+   * @param currentFrameId      ID of the current frame that should be matched against the last one.
+   * @param usePoseUncertainty  Use the pose uncertainty for the matching.
+   * @param removeOutliers      Remove outliers during RANSAC.
+   * @return The number of matches in total.
+   */
+  template<class MATCHING_ALGORITHM>
+  int matchToLastFrame(okvis::EstimatorBase& estimator,
+                       const okvis::VioParameters& params,
+                       const uint64_t currentFrameId,
+                       bool usePoseUncertainty = true,
+                       bool removeOutliers = true);
+
+  /**
+   * @brief Match the frames inside the multiframe to each other to initialise new landmarks.
+   * @tparam MATCHING_ALGORITHM Algorithm to match new keypoints to existing landmarks.
+   * @warning As this function uses the estimator it is not threadsafe.
+   * @param estimator   EstimatorBase.
+   * @param multiFrame  Multiframe containing the frames to match.
+   */
+  template<class MATCHING_ALGORITHM>
+  void matchStereo(okvis::EstimatorBase& estimator,
+                   std::shared_ptr<okvis::MultiFrame> multiFrame);
+
+  /**
+   * @brief Perform 3D/2D RANSAC.
+   * @warning As this function uses the estimator it is not threadsafe.
+   * @param estimator       EstimatorBase.
+   * @param nCameraSystem   Camera configuration and parameters.
+   * @param currentFrame    Frame with the new potential matches.
+   * @param removeOutliers  Remove observation of outliers in estimator.
+   * @return Number of inliers.
+   */
+  int runRansac3d2d(okvis::EstimatorBase& estimator,
+                    const okvis::cameras::NCameraSystem &nCameraSystem,
+                    std::shared_ptr<okvis::MultiFrame> currentFrame,
+                    bool removeOutliers);
+
+  /**
+   * @brief Perform 2D/2D RANSAC.
+   * @warning As this function uses the estimator it is not threadsafe.
+   * @param estimator         EstimatorBase.
+   * @param params            Parameter struct.
+   * @param currentFrameId    ID of the new multiframe containing matches with the frame with ID olderFrameId.
+   * @param olderFrameId      ID of the multiframe to which the current frame has been matched against.
+   * @param initializePose    If the pose has not yet been initialised should the function try to initialise it.
+   * @param removeOutliers    Remove observation of outliers in estimator.
+   * @param[out] rotationOnly Was the rotation only RANSAC model enough to explain the matches.
+   * @return Number of inliers.
+   */
+  int runRansac2d2d(okvis::EstimatorBase& estimator,
+                    const okvis::VioParameters& params, uint64_t currentFrameId,
+                    uint64_t olderFrameId, bool initializePose,
+                    bool removeOutliers, bool &rotationOnly);
+
+  /// (re)instantiates feature detectors and descriptor extractors. Used after settings changed or at startup.
+  void initialiseBriskFeatureDetectors();
+
+  template <class MATCHING_ALGORITHM>
+  void matchStereoWithEpipolarCheck(
+      okvis::EstimatorBase& estimator,
+      std::shared_ptr<okvis::MultiFrame> multiFrame);
+
+  void matchStereoWithEpipolarCheckSwitch(
+      okvis::cameras::NCameraSystem::DistortionType distortionType,
+      okvis::EstimatorBase& estimator,
+      std::shared_ptr<okvis::MultiFrame> framesInOut);
+};
+
+}  // namespace swift_vio
+
+#endif // INCLUDE_SWIFT_VIO_SERIAL_DESCRIPTOR_FRONTEND_HPP_

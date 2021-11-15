@@ -53,7 +53,6 @@ struct Feature {
    *    for 3d feature position optimization.
    */
   struct OptimizationConfig {
-    double translation_threshold;
     double huber_epsilon;
     double estimation_precision;
     double initial_damping;
@@ -64,7 +63,6 @@ struct Feature {
     double max_depth; // 10 is recommended for indoor, 1000 for outdoor
 
     OptimizationConfig():
-      translation_threshold(0.2),
       huber_epsilon(0.01),
       estimation_precision(5e-7),
       initial_damping(1e-3),
@@ -145,15 +143,6 @@ struct Feature {
   inline void generateInitialGuess(
       const okvis::kinematics::Transformation& T_c1_c2, const Eigen::Vector2d& z1,
       const Eigen::Vector2d& z2, Eigen::Vector3d& p) const;
-
-  /*
-   * @brief checkMotion Check the input camera poses to ensure
-   *    there is enough translation to triangulate the feature
-   *    positon.
-   * @return True if the translation between the input camera
-   *    poses is sufficient.
-   */
-  inline bool checkMotion() const;
 
   /*
    * @brief InitializePosition Intialize the feature position
@@ -288,35 +277,6 @@ void Feature::generateInitialGuess(
   p(1) = z1(1) * depth;
   p(2) = depth;
   return;
-}
-
-bool Feature::checkMotion() const {
-  okvis::kinematics::Transformation first_cam_pose = cam_states.front();
-  okvis::kinematics::Transformation last_cam_pose = cam_states.back();
-
-  // Get the direction of the feature when it is first observed.
-  // This direction is represented in the world frame.
-  Eigen::Vector3d feature_direction(
-      observations.front()(0),
-      observations.front()(1), 1.0);
-  feature_direction.normalize();
-  feature_direction = first_cam_pose.C()*feature_direction;
-
-  // Compute the translation between the first frame
-  // and the last frame. We assume the first frame and
-  // the last frame will provide the largest motion to
-  // speed up the checking process.
-  Eigen::Vector3d translation = last_cam_pose.r() -
-    first_cam_pose.r();
-  double parallel_translation =
-    translation.transpose()*feature_direction;
-  Eigen::Vector3d orthogonal_translation = translation -
-    parallel_translation*feature_direction;
-
-  if (orthogonal_translation.norm() >
-      optimization_config.translation_threshold)
-    return true;
-  else return false;
 }
 
 void Feature::setMaxDepth(double maxDepth) {

@@ -203,6 +203,7 @@ LIST(APPEND SOURCEFILES
     src/swift_vio/MotionAndStructureStats.cpp
     src/swift_vio/MSCKF.cpp
     src/swift_vio/PointLandmark.cpp
+    src/swift_vio/SerialDescriptorFrontend.cpp
     src/swift_vio/StatAccumulator.cpp
     src/swift_vio/TFVIO.cpp
     src/swift_vio/triangulate.cpp

@@ -39,8 +39,6 @@ using namespace okvis;
 namespace swift_vio {
 HybridFrontend::HybridFrontend(size_t numCameras, const FrontendOptions& frontendOptions)
     : okvis::Frontend(numCameras, frontendOptions) {
-  swift_vio::Feature::optimization_config.translation_threshold =
-      frontendOptions.triangulationTranslationThreshold;
   swift_vio::Feature::optimization_config.max_depth =
       frontendOptions.triangulationMaxDepth;
 }
