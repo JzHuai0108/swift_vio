@@ -1,4 +1,4 @@
-#include <swift_vio/HybridFrontend.hpp>
+#include <swift_vio/FramewiseDescriptorFrontend.hpp>
 
 #include <algorithm>
 #include <list>
@@ -7,7 +7,6 @@
 #include <string>
 #include <vector>
 
-#include <swift_vio/FeatureTriangulation.hpp>
 #include <swift_vio/FrameMatchingStats.hpp>
 #include <swift_vio/FrameTranslationOnlySacProblem.hpp>
 
@@ -37,18 +36,16 @@
 using namespace okvis;
 
 namespace swift_vio {
-HybridFrontend::HybridFrontend(size_t numCameras, const FrontendOptions& frontendOptions)
+FramewiseDescriptorFrontend::FramewiseDescriptorFrontend(size_t numCameras, const FrontendOptions& frontendOptions)
     : okvis::Frontend(numCameras, frontendOptions) {
-  swift_vio::Feature::optimization_config.max_depth =
-      frontendOptions.triangulationMaxDepth;
 }
 
-HybridFrontend::~HybridFrontend() {
-  LOG(INFO) << "HybridFrontend associated " << numNFrames_
+FramewiseDescriptorFrontend::~FramewiseDescriptorFrontend() {
+  LOG(INFO) << "Framewise descriptor matching frontend associated " << numNFrames_
             << " NFrames, and selected " << numKeyframes_ << " keyframes.";
 }
 
-bool HybridFrontend::dataAssociationAndInitialization(
+bool FramewiseDescriptorFrontend::dataAssociationAndInitialization(
     okvis::EstimatorBase& estimator,
     const okvis::VioParameters& params,
     std::shared_ptr<okvis::MultiFrame> nframes,
@@ -75,38 +72,6 @@ bool HybridFrontend::dataAssociationAndInitialization(
     double uncertainMatchFraction = 0;
     bool rotationOnly = false;
 
-    if (frontendOptions_.featureTrackingMethod ==
-        static_cast<int>(FeatureTrackingScheme::KeyframeDescriptorMatching)) {
-    TimerSwitchable matchKeyframesTimer("2.4.1 matchToKeyframes");
-#define DISTORTION_MODEL_CASE(camera_geometry_t)                               \
-  num3dMatches =                                                               \
-      matchToKeyframes<VioKeyframeWindowMatchingAlgorithm<camera_geometry_t>>( \
-          estimator, params, nframes->id(), rotationOnly, false,               \
-          &uncertainMatchFraction);
-
-    switch (distortionType) { DISTORTION_MODEL_NO_NODISTORTION_SWITCH_CASES }
-
-#undef DISTORTION_MODEL_CASE
-
-    matchKeyframesTimer.stop();
-    if (!isInitialized_) {
-      if (!rotationOnly) {
-        isInitialized_ = true;
-        LOG(INFO) << "Initialized frontend from keyframe matching.";
-      }
-    }
-
-    if (num3dMatches <= requiredMatches) {
-      LOG(WARNING) << "Tracking failure. Number of 3d2d-matches: " << num3dMatches;
-    }
-
-    // keyframe decision, at the moment only landmarks that match with keyframe are initialised
-    *asKeyframe = *asKeyframe || doWeNeedANewKeyframe(estimator, nframes);
-    if (*asKeyframe) {
-      LOG(INFO) << "Frame " << nframes->timestamp() << " as keyframe";
-    }
-    }
-
     TimerSwitchable matchToLastFrameTimer("2.4.2 matchToLastFrame");
     bool framewiseRotationOnly = false;
 #define DISTORTION_MODEL_CASE(camera_geometry_t)                               \
@@ -119,8 +84,7 @@ bool HybridFrontend::dataAssociationAndInitialization(
 #undef DISTORTION_MODEL_CASE
 
     matchToLastFrameTimer.stop();
-    if (frontendOptions_.featureTrackingMethod ==
-        static_cast<int>(FeatureTrackingScheme::FramewiseDescriptorMatching)) {
+
       if (!isInitialized_) {
         if (!framewiseRotationOnly) {
           isInitialized_ = true;
@@ -132,7 +96,7 @@ bool HybridFrontend::dataAssociationAndInitialization(
       }
       // At the moment, landmarks that match with the last frame are initialised.
       *asKeyframe = *asKeyframe || doWeNeedANewKeyframePosterior(estimator, nframes);
-    }
+
   } else {
     *asKeyframe = true;  // first frame needs to be keyframe
     LOG(INFO) << "First frame " << nframes->timestamp() << " as keyframe";
@@ -150,7 +114,7 @@ bool HybridFrontend::dataAssociationAndInitialization(
   return true;
 }
 
-bool HybridFrontend::doWeNeedANewKeyframePosterior(
+bool FramewiseDescriptorFrontend::doWeNeedANewKeyframePosterior(
     const okvis::EstimatorBase& estimator,
     std::shared_ptr<okvis::MultiFrame> currentFrame) {
   if (estimator.numFrames() < 2) {
@@ -191,7 +155,7 @@ bool HybridFrontend::doWeNeedANewKeyframePosterior(
 
 // Match a new multiframe to the last frame.
 template <class MATCHING_ALGORITHM>
-int HybridFrontend::matchToLastFrame(
+int FramewiseDescriptorFrontend::matchToLastFrame(
     okvis::EstimatorBase& estimator,
     const okvis::VioParameters& params, const uint64_t currentFrameId,
     bool& rotationOnly,
@@ -203,12 +167,6 @@ int HybridFrontend::matchToLastFrame(
 
   uint64_t lastFrameId = estimator.frameIdByAge(1);
 
-  if (frontendOptions_.featureTrackingMethod ==
-      static_cast<int>(FeatureTrackingScheme::KeyframeDescriptorMatching) &&
-      estimator.isKeyframe(lastFrameId)) {
-    // already done
-    return 0;
-  }
 
   int retCtr = 0;
 
@@ -242,10 +200,8 @@ int HybridFrontend::matchToLastFrame(
   // remove outliers
   rotationOnly = false;
   if (!isInitialized_) {
-    bool updateEstimatorPose = frontendOptions_.featureTrackingMethod ==
-        static_cast<int>(FeatureTrackingScheme::FramewiseDescriptorMatching);
     // For the KeyframeDescriptorMatching case, the pose update has been done in matchToKeyframes.
-    runRansac2d2d(estimator, params, currentFrameId, lastFrameId, updateEstimatorPose,
+    runRansac2d2d(estimator, params, currentFrameId, lastFrameId, true,
                   removeOutliers, rotationOnly);
   }
 

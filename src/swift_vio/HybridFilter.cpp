@@ -1,5 +1,6 @@
 #include <swift_vio/HybridFilter.hpp>
 
+#include <swift_vio/FeatureTriangulation.hpp>
 #include <glog/logging.h>
 
 #include <io_wrap/StreamHelper.hpp>
@@ -91,6 +92,8 @@ HybridFilter::~HybridFilter() {
 
 void HybridFilter::setPointLandmarkOptions(const swift_vio::PointLandmarkOptions& plOptions) {
   pointLandmarkOptions_ = plOptions;
+  swift_vio::Feature::optimization_config.max_depth =
+      plOptions.triangulationMaxDepth;
   landmarkParamizationPtr_ = createLandmarkLocalParameterization(pointLandmarkOptions_.landmarkModelId);
 }
 

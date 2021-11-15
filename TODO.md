@@ -78,7 +78,7 @@ Use a underlying trajectory parameterization to serve poses, and underlying vari
 Create factors with Jacobians that can be used for either filtering or optimization
 
 ## A mysterious issue
-I0911 23:19:01.549983   955 HybridFrontend.cpp:128] Initialized!
+I0911 23:19:01.549983   955 FramewiseDescriptorFrontend.cpp:128] Initialized!
 QObject::~QObject: Timers cannot be stopped from another thread
 terminate called after throwing an instance of 'boost::exception_detail::clone_impl<boost::exception_detail::error_info_injector<boost::lock_error> >'
   what():  boost: mutex lock failed in pthread_mutex_lock: Invalid argument

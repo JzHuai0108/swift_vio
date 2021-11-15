@@ -1,9 +1,11 @@
 #include <swift_vio/VioFactoryMethods.hpp>
 
 #include <swift_vio/CalibrationFilter.hpp>
-#include <swift_vio/HybridFrontend.hpp>
+#include <swift_vio/FramewiseDescriptorFrontend.hpp>
 #include <swift_vio/KltFrontend.hpp>
 #include <swift_vio/MSCKF.hpp>
+#include <swift_vio/SerialDescriptorFrontend.hpp>
+
 #include <gtsam/RiSlidingWindowSmoother.hpp>
 #include <gtsam/SlidingWindowSmoother.hpp>
 #include <swift_vio/TFVIO.hpp>
@@ -23,9 +25,15 @@ std::shared_ptr<okvis::VioFrontendInterface> createFrontend(
     case FeatureTrackingScheme::FramewiseKLT:
       return std::shared_ptr<okvis::VioFrontendInterface>(
             new swift_vio::KltFrontend(numCameras, frontendOptions));
+    case FeatureTrackingScheme::SingleThreadKeyframeDescMatching:
+      return std::shared_ptr<okvis::VioFrontendInterface>(
+            new swift_vio::SerialDescriptorFrontend(numCameras, frontendOptions));
+    case FeatureTrackingScheme::FramewiseDescriptorMatching:
+      return std::shared_ptr<okvis::VioFrontendInterface>(
+            new swift_vio::FramewiseDescriptorFrontend(numCameras, frontendOptions)); 
     default:
       return std::shared_ptr<okvis::VioFrontendInterface>(
-            new swift_vio::HybridFrontend(numCameras, frontendOptions));
+            new okvis::Frontend(numCameras, frontendOptions));
   }
 }
 

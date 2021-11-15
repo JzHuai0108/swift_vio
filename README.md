@@ -269,7 +269,7 @@ rosrun swift_vio swift_vio_node $SWIFT_VIO_WS/src/swift_vio/config/config_fpga_p
  --dump_output_option=0 --load_input_option=0 --output_dir=$HOME/Desktop/temp
 
 # In terminal 4
-rosbag play --pause --start=5.0 --rate=1.0 /path/to/euroc/MH_01_easy.bag /cam0/image_raw:=/camera0 /imu0:=/imu
+rosbag play --pause --start=5.0 --rate=1.0 /path/to/euroc/MH_01_easy.bag /cam0/image_raw:=/camera0 /cam1/image_raw:=/camera1 /imu0:=/imu
 
 ```
 

@@ -1,7 +1,6 @@
 #include <swift_vio/KltFrontend.hpp>
 #include <swift_vio/implementation/KltFrontend.hpp>
 
-#include <swift_vio/FeatureTriangulation.hpp>
 #include <swift_vio/FrameTranslationOnlySacProblem.hpp>
 
 // cameras and distortions
@@ -26,8 +25,6 @@ using namespace okvis;
 namespace swift_vio {
 KltFrontend::KltFrontend(size_t numCameras, const FrontendOptions& frontendOptions)
     : VioFrontendInterface(numCameras), frontendOptions_(frontendOptions) {
-  swift_vio::Feature::optimization_config.max_depth =
-      frontendOptions.triangulationMaxDepth;
 }
 
 KltFrontend::~KltFrontend() {

@@ -1,6 +1,6 @@
 
-#ifndef INCLUDE_OKVIS_HYBRID_FRONTEND_HPP_
-#define INCLUDE_OKVIS_HYBRID_FRONTEND_HPP_
+#ifndef INCLUDE_OKVIS_FRAMEWISE_DESCRIPTOR_FRONTEND_HPP_
+#define INCLUDE_OKVIS_FRAMEWISE_DESCRIPTOR_FRONTEND_HPP_
 
 #include <mutex>
 #include <okvis/DenseMatcher.hpp>
@@ -14,15 +14,15 @@
 
 namespace swift_vio {
 /**
- * @brief The frontend that supports framewise matching or keyframe-based matching (with epipolar check) using BRISK descriptors.
+ * @brief The frontend that supports framewise matching using BRISK descriptors.
  *
- * As with okvis::Frontend, the HybridFrontend also initializes landmarks with
+ * As with okvis::Frontend, the FramewiseDescriptorFrontend also initializes landmarks with
  * the (perhaps imprecisely calibrated) camera system.
  * These initial landmark positions will seed the landmarks in the smoothers,
  * but will not be used by filters which will triangulate landmarks based on feature tracks.
  *
  */
-class HybridFrontend : public okvis::Frontend {
+class FramewiseDescriptorFrontend : public okvis::Frontend {
  public:
   OKVIS_DEFINE_EXCEPTION(Exception, std::runtime_error)
 
@@ -36,8 +36,8 @@ class HybridFrontend : public okvis::Frontend {
    * @brief Constructor.
    * @param numCameras Number of cameras in the sensor configuration.
    */
-  HybridFrontend(size_t numCameras, const FrontendOptions& frontendOptions);
-  ~HybridFrontend() final;
+  FramewiseDescriptorFrontend(size_t numCameras, const FrontendOptions& frontendOptions);
+  ~FramewiseDescriptorFrontend() final;
 
   ///@{
  
@@ -98,4 +98,4 @@ class HybridFrontend : public okvis::Frontend {
 };
 
 }  // namespace swift_vio
-#endif  // INCLUDE_OKVIS_HYBRID_FRONTEND_HPP_
+#endif  // INCLUDE_OKVIS_FRAMEWISE_DESCRIPTOR_FRONTEND_HPP_

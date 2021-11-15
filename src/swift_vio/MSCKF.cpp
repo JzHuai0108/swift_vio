@@ -14,7 +14,6 @@
 #include <swift_vio/CameraObservationModel.h>
 #include <swift_vio/ceres/EpipolarFactor.hpp>
 #include <swift_vio/ceres/EuclideanParamBlock.hpp>
-#include <swift_vio/FeatureTriangulation.hpp>
 #include <swift_vio/FilterHelper.hpp>
 
 #include <swift_vio/PointLandmark.hpp>

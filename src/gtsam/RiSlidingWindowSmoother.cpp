@@ -20,8 +20,6 @@
 
 #include <loop_closure/GtsamWrap.hpp>
 
-#include <swift_vio/FeatureTriangulation.hpp>
-
 #include <okvis/IdProvider.hpp>
 #include <okvis/ceres/ImuError.hpp>
 

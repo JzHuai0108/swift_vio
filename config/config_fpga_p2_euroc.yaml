@@ -89,7 +89,6 @@ frontend:
     stereoMatchWithEpipolarCheck: true
     epipolarDistanceThreshold: 2.5
     featureTrackingMethod: 0
-    triangulationMaxDepth: 1000.0
 
 point_landmark:
     landmarkModelId: 1
@@ -98,6 +97,7 @@ point_landmark:
     maxHibernationFrames: 3
     maxInStateLandmarks: 50
     maxMarginalizedLandmarks: 50
+    triangulationMaxDepth: 1000.0
 
 pose_graph:
     maxOdometryConstraintForAKeyframe: 2
