@@ -220,11 +220,11 @@ def parse_args():
     parser.add_argument("dataset_code", type=str,
                         help="dataset code: euroc, uzh_fpv, tum_vi, tum_rs, advio, homebrew")
 
-    parser.add_argument("test_case", type=str,
+    parser.add_argument("--test_case", type=str, default="other",
                         help="test cases: tumrs_calibrated (TUM RS calibrated dataset 640), "
                              "tumrs_raw (TUM RS raw dataset 640), "
                              "euroc_stasis (EuRoC MH 5 sessions), "
-                             "others")
+                             "and other")
     parser.add_argument('--vio_config_yaml', type=str, default="",
                         help="path to vio template config yaml. Its content "
                              "will NOT be modified in running the program.")

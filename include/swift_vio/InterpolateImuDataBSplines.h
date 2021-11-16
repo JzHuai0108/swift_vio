@@ -45,7 +45,6 @@ void InterpolateIMUData(
   typedef Sophus::SE3Group<Scalar> SE3Type;
   typedef typename Sophus::SE3Group<Scalar>::Tangent Tangent;
 
-  std::cout << "Assigning control points" << std::endl;
   size_t lineNum = q02n.size();
   std::vector<SE3Type> bm12np1(lineNum + 2);  // b_-1^w, b_0^w, ..., b_(n+1)^w
   std::vector<Tangent> Omega02np1(lineNum +
@@ -75,8 +74,6 @@ void InterpolateIMUData(
   Omega02np1[lineNum] =
       SE3Type::log(bm12np1[lineNum].inverse() * bm12np1[lineNum + 1]);
 
-  std::cout << "take derivatives to compute acceleration and angular rate"
-            << std::endl;
   int dataCount = floor((*(times.rbegin()) - 1e-6 - times[0]) * outputFreq) +
                   1;  // how many output data, from t_0 up to close to t_n
   samplePoses.resize(dataCount);
@@ -92,8 +89,8 @@ void InterpolateIMUData(
   std::vector<Eigen::Matrix<Scalar, 4, 4>,
               Eigen::aligned_allocator<Eigen::Matrix<Scalar, 4, 4>>>
       dotDdotAs(6);
-  //$\dot{A_1}, \dot{A_2}, \dot{A_3}, \ddot{A_1}, \ddot{A_2}, \ddot{A_3}$
-  // where $p(t)=b_{i-3}*A_1*A_2*A_3$ for $t\in[t_i, t_{i+1})$
+  //\f$\dot{A_1}, \dot{A_2}, \dot{A_3}, \ddot{A_1}, \ddot{A_2}, \ddot{A_3}$
+  // where $p(t)=b_{i-3}*A_1*A_2*A_3$ for $t\in[t_i, t_{i+1})\f$
   SE3Type Ts2w;  // T_s^w
   std::vector<Eigen::Matrix<Scalar, 4, 4>,
               Eigen::aligned_allocator<Eigen::Matrix<Scalar, 4, 4>>>

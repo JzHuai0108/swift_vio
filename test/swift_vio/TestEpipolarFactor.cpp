@@ -119,7 +119,7 @@ TEST(EpipolarFactor, Jacobians) {
       std::static_pointer_cast<DistortedPinholeCameraGeometry>(
           cameraGeometry0);
   // create epipolar constraints from two view measurements and imu meas
-  for (int j = 0; j < numValidPoint; ++j) {
+  for (int j = 0; j < std::min(numValidPoint, 3); ++j) {
     const int distortionDim =
         DistortedPinholeCameraGeometry::distortion_t::NumDistortionIntrinsics;
     const int projIntrinsicDim = swift_vio::ProjectionOptFXY_CXY::kNumParams;

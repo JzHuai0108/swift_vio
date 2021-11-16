@@ -133,11 +133,6 @@ TEST(EpipolarJacobian, de_ddelta_BC) {
   }
 
   EXPECT_LT((de_ddelta_BC - de_ddelta_BC_anal).lpNorm<Eigen::Infinity>(), 5*eps);
-
-  std::cout << "de_ddelta_BC numeric:\n" << de_ddelta_BC << "\n";
-  std::cout << "de_ddelta_BC analytic:\n"
-            << de_ddelta_BC_anal << "\n";
-
 }
 
 
@@ -199,11 +194,6 @@ TEST(EpipolarJacobian, de_ddelta_GBj) {
   }
 
   EXPECT_LT((de_ddelta_GBj - de_ddelta_GBj_anal).lpNorm<Eigen::Infinity>(), 5*eps);
-
-  std::cout << "de_ddelta_GBj numeric:\n" << de_ddelta_GBj << "\n";
-  std::cout << "de_ddelta_GBj analytic:\n"
-            << de_ddelta_GBj_anal << "\n";
-
 }
 
 

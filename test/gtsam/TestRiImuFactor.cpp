@@ -48,12 +48,10 @@ class RiImuFactorTest : public ::testing::Test {
         f = boost::bind(&gtsam::RiImuFactor::evaluateError, riFactor_, _1, _2, _3,
                         boost::none, boost::none, boost::none);
 
-    LOG(INFO) << "gtsam computing numerical Jacobians for state i";
     EXPECT_TRUE(gtsam::assert_equal(
         gtsam::numericalDerivative31(f, extendedPosei_, extendedPosej, biasi_),
         aH1, 1e-4));
 
-    LOG(INFO) << "gtsam computing numerical Jacobians for state j";
     EXPECT_TRUE(gtsam::assert_equal(
         gtsam::numericalDerivative32(f, extendedPosei_, extendedPosej, biasi_),
         aH2, 1e-4));
@@ -73,7 +71,6 @@ class RiImuFactorTest : public ::testing::Test {
       delta = std::pow(10, std::floor(thresholdOrder));
     }
 
-    LOG(INFO) << "gtsam computing numerical Jacobians for Ba Bg at i with h " << delta;
     Eigen::Matrix<double, 9, 6> nH3 =
         gtsam::numericalDerivative33(f, extendedPosei_, extendedPosej, biasi_, delta);
     Eigen::Matrix<double, 9, 3> nHa = nH3.leftCols(3);
@@ -102,21 +99,19 @@ TEST_F(RiImuFactorTest, JacobiansNoisyStateJ) {
   const Eigen::VectorXd errorOrig =
       riFactor_.evaluateError(extendedPosei_, extendedPosej, biasi_);
   EXPECT_LT(errorOrig.lpNorm<Eigen::Infinity>(), 1e-7);
-  LOG(INFO) << "Check Jacobians for noisy state j";
   checkJacobians(extendedPosejNoisy, true);
 }
 
 TEST_F(RiImuFactorTest, JacobiansRandomStateJ) {
   gtsam::RiExtendedPose3 extendedPosej;
   extendedPosej.setRandom();
-  LOG(INFO) << "Check Jacobians for random state j";
   checkJacobians(extendedPosej, true);
 }
 
 TEST_F(RiImuFactorTest, JacobiansRandomStateJLin) {
   gtsam::RiExtendedPose3 extendedPosej;
   extendedPosej.setRandom();
-  LOG(INFO) << "Check Jacobians for random state j without redo propagation";
+  // Check Jacobians for random state j without redo propagation.
   checkJacobians(extendedPosej, false);
 }
 

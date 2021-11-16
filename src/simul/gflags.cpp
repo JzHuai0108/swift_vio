@@ -25,7 +25,7 @@ DEFINE_bool(noisyInitialSensorParams, false,
 DEFINE_bool(sim_compute_OKVIS_NEES, false,
             "False to analyze OKVIS accuracy, true to analyze OKVIS consistency!");
 
-DEFINE_int32(num_runs, 5, "How many times to run one simulation?");
+DEFINE_int32(num_runs, 2, "How many times to run one simulation?");
 
 DEFINE_double(
     sim_camera_time_offset_sec, 0.0,

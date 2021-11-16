@@ -51,7 +51,6 @@ class Foo {
   }
   void set(Base& base) {
     base.setValAt(2, 100);
-    std::cout << "val at index 2 set to 100 " << std::endl;
   }
 };
 

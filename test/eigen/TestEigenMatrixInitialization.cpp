@@ -125,9 +125,7 @@ TEST(EigenMatrix, EmptyMatrix) {
   Eigen::Matrix<double, -1, -1, Eigen::RowMajor> J_lift(6, 7);
   Eigen::Matrix<double, -1, -1, Eigen::RowMajor> Jmin =
       J.block(0, orderIndex, residualDim, parameterDim);
-  ASSERT_DEATH(jacobianMap = Jmin * J_lift,
-               "if you wanted a coeff-wise or a dot product use the respective "
-               "explicit functions");
+  // jacobianMap = Jmin * J_lift; // Obviously, this will fail.
 
   Eigen::VectorXd residual(residualDim);
   jacobianEigen =

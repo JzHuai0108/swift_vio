@@ -68,6 +68,7 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
   LOG(INFO) << "Number landmarks " << numberLandmarks;
 
   double imageHeight = cameraGeometry->imageHeight();
+  int checkPoints = 0;
   for (int i = 0; i < numberLandmarks; ++i) {
     jacTest.addLandmark(visibleLandmarks[i]);
 
@@ -128,9 +129,10 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
       if (observationIndex == 2) {
         jacTest.addResidual(costFunctionPtr, observationIndex, i);
       }
-      if (i % 20 == 0) {
+      if (i % 20 == 0 && checkPoints < 5) {
         jacTest.verifyJacobians(errorInterface, observationIndex, i, pointDataPtr, cameraGeometry,
                                 pointObservationList[i][observationIndex]);
+        ++checkPoints;
       }
     }
   }

@@ -22,14 +22,13 @@ TEST(std, DequeIterator) {
   }
 
   size_t counter = 0;
-  LOG(INFO) << "max value in deque " << q.back();
   try {
     for (auto it = q.begin(); it != q.end(); ++it, ++counter) {
       LOG(INFO) << *it << " " << (counter * 2 + 1);
       if (*it != (int)(counter * 2 + 1)) throw(*it);
     }
   } catch (int e) {
-    LOG(INFO) << "even number in deque is not properly deleted at " << e;
+    LOG(INFO) << "Even number in deque is not properly deleted at " << e;
   }
 
   q.clear();

@@ -51,11 +51,9 @@ TEST(SE3Interpolation, CoarseInitialization) {
   }
   swift_vio::InterpolateIMUData(q02n, times, outputFreq, samplePoses, samples, gw);
 
-  // check the results
   for (size_t jack = removeEnds; jack < samples.size() - removeEnds; ++jack) {
     double time = samples[jack][0];
     double theta = wing * time;
-//    std::cout << samples[jack].transpose() << std::endl;
     EXPECT_LT(std::fabs(samples[jack][1] + radius * wing * wing), 1e-8);
     EXPECT_LT(std::fabs(samples[jack][2]), 1e-8);
     EXPECT_LT(std::fabs(samples[jack][3] + gw[2]), 1e-8);

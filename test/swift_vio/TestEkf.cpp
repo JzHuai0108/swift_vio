@@ -65,7 +65,7 @@ public:
           std::pow(observationStddev[j][1], 2);
       validObservations++;
     }
-    LOG(INFO) << "Linearized observations " << validObservations;
+    LOG(INFO) << "#Linearized observations " << validObservations;
     return validObservations;
   }
 
@@ -262,6 +262,7 @@ TEST_F(BaseFilterTest, EkfUpdate) {
   simulateObservations(T_shift * T_WC_canon);
   setupFilter(false);
   filter.updateEkf(0, 6);
+  LOG(INFO) << "Initial T_WS q " << T_WS_init.q().coeffs().transpose();
   isRotationClose(T_WS_ref, filter.estimate(), 1e-2);
   isTranslationClose(T_WS_ref, filter.estimate(), 8e-2);
 

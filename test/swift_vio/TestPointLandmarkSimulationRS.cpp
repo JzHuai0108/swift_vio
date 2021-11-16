@@ -89,9 +89,7 @@ class PointLandmarkSimulationRSTest : public ::testing::Test {
         &frameLandmarkIndices, &keypointIndices, nullptr);
 
     // check the predicted projection is exactly the original input
-    EXPECT_EQ(frameLandmarkIndices[0].size(), totalLandmarks);
-    EXPECT_EQ(keypointIndices[0].size(), totalLandmarks);
-    for (size_t j = 0; j < totalLandmarks; ++j) {
+    for (size_t j = 0; j < keypointIndices[checkCameraIndex].size(); ++j) {
       Eigen::Vector2d keypoint;
       mf->getKeypoint(checkCameraIndex, j, keypoint);
       EXPECT_LT((keypoint - imagePoints[j]).lpNorm<Eigen::Infinity>(), eps)

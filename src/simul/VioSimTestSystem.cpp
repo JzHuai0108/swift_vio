@@ -503,9 +503,6 @@ void VioSimTestSystem::checkTriangulation(int landmarkModelId) {
     if ((hpWEst - hpW).lpNorm<Eigen::Infinity>() > 5e-4) {
       LOG(WARNING) << "Poor triangulation: ref " << hpW.transpose()
                    << " est " << hpWEst.transpose() << " diff " << (hpW - hpWEst).transpose();
-    } else {
-      LOG(INFO) << "Good triangulation: ref " << hpW.transpose()
-                   << " est " << hpWEst.transpose() << " diff " << (hpW - hpWEst).transpose();
     }
   }
 }
@@ -526,7 +523,7 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
   std::random_device rd;  //Will be used to obtain a seed for the random number engine
   std::mt19937 gen(rd()); //Standard mersenne_twister_engine seeded with rd()
   std::uniform_real_distribution<> dis(0.0, 1.0);
-
+  int checkedLmks = 0;
   for (auto iter = landmarkMap.begin(); iter != landmarkMap.end(); ++iter) {
     if (dis(gen) < 0.9) {
       continue;
@@ -554,8 +551,7 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
         pointDataPtr.get(), &selectedObservations, false);
 
     if (!status.triangulationOk) {
-      LOG(INFO) << "Failed to triangulate the checked landmark!";
-      return;
+      continue;
     }
 
     pointDataPtr->removeExtraObservations(selectedObservations, &imageNoiseStd2List);
@@ -585,18 +581,22 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
     if (result != resultRef) {
       LOG(WARNING) << "Different measurement Jacobian results.";
     }
-    const auto& anchorIds = pointDataPtr->anchorIds();
-    if (anchorIds.size()) {
-      LOG(INFO) << "Camera index: target " << pointDataPtr->cameraIndex(observationIndex)
-                << " host " << anchorIds[0].cameraIndex_;
-    }
+//    const auto& anchorIds = pointDataPtr->anchorIds();
+//    if (anchorIds.size()) {
+//      LOG(INFO) << "Camera index: target " << pointDataPtr->cameraIndex(observationIndex)
+//                << " host " << anchorIds[0].cameraIndex_;
+//    }
 
     ARE_MATRICES_CLOSE_IN_VALUE(residualAuto, residual, 1e-6);
 
     ARE_MATRICES_CLOSE_IN_VALUE(J_pfi_auto, J_pfi, 1e-6);
 
     ARE_MATRICES_CLOSE_IN_VALUE(J_x_auto, J_x, 1e-6);
+    ++checkedLmks;
   }
+
+  if (checkedLmks == 0)
+    LOG(WARNING) << "No landmarks are checked for computing Jacobians!";
 }
 
 void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,

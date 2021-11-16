@@ -158,25 +158,16 @@ TEST(CovarianceEstimation, Powell){
 
     options.max_num_iterations = 100;
     options.linear_solver_type = ceres::DENSE_QR;
-    options.minimizer_progress_to_stdout = true;
-
-    std::cout << "Initial x1 = " << x1
-              << ", x2 = " << x2
-              << ", x3 = " << x3
-              << ", x4 = " << x4
-              << "\n";
+    options.minimizer_progress_to_stdout = false;
 
     // Run the solver!
     Solver::Summary summary;
     Solve(options, &problem, &summary);
 
-    std::cout << summary.FullReport() << "\n";
-    std::cout << "Final x1 = " << x1
-              << ", x2 = " << x2
-              << ", x3 = " << x3
-              << ", x4 = " << x4
-              << "\n";
-
+    EXPECT_NEAR(x1, 0, 1e-3);
+    EXPECT_NEAR(x2, 0, 1e-4);
+    EXPECT_NEAR(x3, 0, 1e-4);
+    EXPECT_NEAR(x4, 0, 1e-4);
     ceres::Covariance::Options covOptions;
     ceres::Covariance covariance(covOptions);
     
@@ -193,11 +184,6 @@ TEST(CovarianceEstimation, Powell){
     covariance.GetCovarianceBlock(&x1, &x1, covariance_xx);
     covariance.GetCovarianceBlock(&x2, &x2, covariance_yy);
     covariance.GetCovarianceBlock(&x1, &x2, covariance_xy);
-
-    std::cout << "covariance x1 " << covariance_xx[0] << std::endl;
-    std::cout << "covariance x2 " << covariance_yy[0] << std::endl;
-    std::cout << "covariance x1_x2 " << covariance_xy[0] << std::endl;
-
 }
 
 inline Eigen::Matrix<double, 4, 1> computeResidual(const double * const x, const double * const y, 
@@ -214,8 +200,6 @@ TEST(CovarianceEstimation, Simple)
 {
     double initx = 3;
     double inity = 5;
-//    double truex = 2.0;
-//    double truey = 4.0;
     double x = initx;
     double y = inity;
     Problem problem;
@@ -258,7 +242,7 @@ TEST(CovarianceEstimation, Simple)
 
     options.max_num_iterations = 100;
     options.linear_solver_type = ceres::DENSE_QR;
-    options.minimizer_progress_to_stdout = true;
+    options.minimizer_progress_to_stdout = false;
 
     // Fix both
     Solver::Summary summary;

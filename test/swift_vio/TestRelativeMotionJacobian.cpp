@@ -46,13 +46,6 @@ TEST(RelativeMotionJacobian, de_ddelta_BC) {
   EXPECT_LT((dp_ddelta_BC - dp_ddelta_BC_anal).lpNorm<Eigen::Infinity>(), eps);
   EXPECT_LT((dtheta_ddelta_BC - dtheta_ddelta_BC_anal).lpNorm<Eigen::Infinity>(), eps);
 
-  std::cout << "dp_ddelta_BC numeric:\n" << dp_ddelta_BC << "\n";
-  std::cout << "dp_ddelta_BC analytic:\n"
-            << dp_ddelta_BC_anal << "\n";
-  std::cout << "dtheta_ddelta_BC numeric:\n" << dtheta_ddelta_BC << "\n";
-  std::cout << "dtheta_ddelta_BC analytic:\n"
-            << dtheta_ddelta_BC_anal << "\n";
-
   Eigen::Matrix3d dp_dt_CB_anal, dp_dt_CB;
   rmj.dp_dt_CB(&dp_dt_CB_anal);
   for (int i = 0; i < 3; ++i) {
@@ -67,9 +60,6 @@ TEST(RelativeMotionJacobian, de_ddelta_BC) {
   }
 
   EXPECT_LT((dp_dt_CB - dp_dt_CB_anal).lpNorm<Eigen::Infinity>(), eps);
-  std::cout << "dp_dt_CB numeric:\n" << dp_dt_CB << "\n";
-  std::cout << "dp_dt_CB analytic:\n"
-            << dp_dt_CB_anal << "\n";
 }
 
 TEST(RelativeMotionJacobian, de_ddelta_GBj) {
@@ -113,15 +103,6 @@ TEST(RelativeMotionJacobian, de_ddelta_GBj) {
 
   EXPECT_LT((dp_ddelta_GBj - dp_ddelta_GBj_anal).lpNorm<Eigen::Infinity>(), eps);
   EXPECT_LT((dtheta_ddelta_GBj - dtheta_ddelta_GBj_anal).lpNorm<Eigen::Infinity>(), eps);
-
-  std::cout << "dp_ddelta_GBj numeric:\n" << dp_ddelta_GBj << "\n";
-  std::cout << "dp_ddelta_GBj analytic:\n"
-            << dp_ddelta_GBj_anal << "\n";
-  std::cout << "dtheta_ddelta_GBj numeric:\n" << dtheta_ddelta_GBj << "\n";
-  std::cout << "dtheta_ddelta_GBj analytic:\n"
-            << dtheta_ddelta_GBj_anal << "\n";
-
-
 }
 
 TEST(RelativeMotionJacobian, de_ddelta_GBk) {
@@ -165,13 +146,4 @@ TEST(RelativeMotionJacobian, de_ddelta_GBk) {
 
   EXPECT_LT((dp_ddelta_GBk - dp_ddelta_GBk_anal).lpNorm<Eigen::Infinity>(), eps);
   EXPECT_LT((dtheta_ddelta_GBk - dtheta_ddelta_GBk_anal).lpNorm<Eigen::Infinity>(), eps);
-
-  std::cout << "dp_ddelta_GBk numeric:\n" << dp_ddelta_GBk << "\n";
-  std::cout << "dp_ddelta_GBk analytic:\n"
-            << dp_ddelta_GBk_anal << "\n";
-  std::cout << "dtheta_ddelta_GBk numeric:\n" << dtheta_ddelta_GBk << "\n";
-  std::cout << "dtheta_ddelta_GBk analytic:\n"
-            << dtheta_ddelta_GBk_anal << "\n";
-
-
 }

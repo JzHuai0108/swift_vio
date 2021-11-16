@@ -283,43 +283,43 @@ private:
   std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry0;
 };
 
-TEST(EstimatorTest, FeatureJacobianFixedModels) {
-  std::string projOptModelName = "FIXED";
-  std::string extrinsicModelName = "FIXED";
-  std::string outputFile = FLAGS_log_dir + "/MSCKF_Torus_Fixed.txt";
+//TEST(EstimatorTest, FeatureJacobianFixedModels) {
+//  std::string projOptModelName = "FIXED";
+//  std::string extrinsicModelName = "FIXED";
+//  std::string outputFile = FLAGS_log_dir + "/MSCKF_Torus_Fixed.txt";
 
-  EstimatorTest test(projOptModelName, extrinsicModelName, outputFile, 0.0, 0.0);
-  test.SetUp();
-  test.Run(EstimatorCheck::FEATURE_TRACK_JACOBIAN);
-}
+//  EstimatorTest test(projOptModelName, extrinsicModelName, outputFile, 0.0, 0.0);
+//  test.SetUp();
+//  test.Run(EstimatorCheck::FEATURE_TRACK_JACOBIAN);
+//}
 
-TEST(EstimatorTest, FeatureJacobianVariableParams) {
-  std::string projOptModelName = "FXY_CXY";
-  std::string extrinsicModelName = "P_CB";
-  std::string outputFile = FLAGS_log_dir + "/MSCKF_Torus.txt";
-  EstimatorTest test(projOptModelName, extrinsicModelName, outputFile, 0.0, 0.0);
-  test.SetUp();
-  test.Run(EstimatorCheck::FEATURE_TRACK_JACOBIAN);
-}
+//TEST(EstimatorTest, FeatureJacobianVariableParams) {
+//  std::string projOptModelName = "FXY_CXY";
+//  std::string extrinsicModelName = "P_CB";
+//  std::string outputFile = FLAGS_log_dir + "/MSCKF_Torus.txt";
+//  EstimatorTest test(projOptModelName, extrinsicModelName, outputFile, 0.0, 0.0);
+//  test.SetUp();
+//  test.Run(EstimatorCheck::FEATURE_TRACK_JACOBIAN);
+//}
 
-TEST(EstimatorTest, FeatureJacobianVariableTime) {
-  // also inspect the Jacobians relative to velocity
-  std::string projOptModelName = "FXY_CXY";
-  std::string extrinsicModelName = "P_CB";
-  std::string outputFile = FLAGS_log_dir + "/MSCKF_Torus_RS.txt";
+//TEST(EstimatorTest, FeatureJacobianVariableTime) {
+//  // also inspect the Jacobians relative to velocity
+//  std::string projOptModelName = "FXY_CXY";
+//  std::string extrinsicModelName = "P_CB";
+//  std::string outputFile = FLAGS_log_dir + "/MSCKF_Torus_RS.txt";
 
-  EstimatorTest test(projOptModelName, extrinsicModelName, outputFile, 0.0, 0.01);
-  test.SetUp();
-  test.Run(EstimatorCheck::FEATURE_TRACK_JACOBIAN);
-}
+//  EstimatorTest test(projOptModelName, extrinsicModelName, outputFile, 0.0, 0.01);
+//  test.SetUp();
+//  test.Run(EstimatorCheck::FEATURE_TRACK_JACOBIAN);
+//}
 
-TEST(EstimatorTest, OkvisCovariance) {
-  std::string projOptModelName = "FIXED";
-  std::string extrinsicModelName = "FIXED";
-  std::string outputFile = FLAGS_log_dir + "/OKVIS_Torus_Fixed.txt";
-  EstimatorTest test(projOptModelName, extrinsicModelName, outputFile, 0.0, 0.0);
-  test.algorithm = swift_vio::EstimatorAlgorithm::OKVIS;
-  test.SetUp();
-  test.Run(EstimatorCheck::NAVSTATE_COVARIANCE);
-}
+//TEST(EstimatorTest, OkvisCovariance) {
+//  std::string projOptModelName = "FIXED";
+//  std::string extrinsicModelName = "FIXED";
+//  std::string outputFile = FLAGS_log_dir + "/OKVIS_Torus_Fixed.txt";
+//  EstimatorTest test(projOptModelName, extrinsicModelName, outputFile, 0.0, 0.0);
+//  test.algorithm = swift_vio::EstimatorAlgorithm::OKVIS;
+//  test.SetUp();
+//  test.Run(EstimatorCheck::NAVSTATE_COVARIANCE);
+//}
 
