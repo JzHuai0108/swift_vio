@@ -184,7 +184,7 @@ struct SimEstimatorParameters {
   std::string toString() const {
     std::stringstream ss;
     ss << "estimator_algorithm "
-       << swift_vio::EstimatorAlgorithmIdToName(estimator_algorithm) << " #runs "
+       << estimator_algorithm << " #runs "
        << numRuns << "\ncamera observation model id "
        << cameraObservationModelId << " landmark model id " << landmarkModelId
        << " use epipolar constraint? " << useEpipolarConstraint

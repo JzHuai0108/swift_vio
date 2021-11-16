@@ -33,8 +33,8 @@ class SerialDescriptorFrontend : public okvis::VioFrontendInterface {
    * @param numCameras Number of cameras in the sensor configuration.
    */
   SerialDescriptorFrontend(size_t numCameras, const swift_vio::FrontendOptions& frontendOptions);
-  virtual ~SerialDescriptorFrontend() {
-  }
+
+  virtual ~SerialDescriptorFrontend();
 
   ///@{
   /**

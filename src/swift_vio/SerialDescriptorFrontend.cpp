@@ -52,6 +52,11 @@ SerialDescriptorFrontend::SerialDescriptorFrontend(size_t numCameras, const swif
   initialiseBriskFeatureDetectors();
 }
 
+SerialDescriptorFrontend::~SerialDescriptorFrontend() {
+  LOG(INFO) << "SerialDescriptorFrontend associated " << numNFrames_
+            << " NFrames, and selected " << numKeyframes_ << " keyframes.";
+}
+
 // Detection and descriptor extraction on a per image basis.
 bool SerialDescriptorFrontend::detectAndDescribe(size_t cameraIndex,
                                  std::shared_ptr<okvis::MultiFrame> frameOut,
@@ -59,18 +64,6 @@ bool SerialDescriptorFrontend::detectAndDescribe(size_t cameraIndex,
                                  const std::vector<cv::KeyPoint> */*keypointsExternal*/) {
   OKVIS_ASSERT_TRUE_DBG(Exception, cameraIndex < numCameras_, "Camera index exceeds number of cameras.");
   std::lock_guard<std::mutex> lock(*featureDetectorMutexes_[cameraIndex]);
-
-//  frameOut->setDetector(cameraIndex, featureDetectors_[cameraIndex]);
-//  frameOut->setExtractor(cameraIndex, descriptorExtractors_[cameraIndex]);
-
-//  frameOut->detect(cameraIndex);
-
-  // ExtractionDirection == gravity direction in camera frame
-//  Eigen::Vector3d g_in_W(0, 0, -1);
-//  Eigen::Vector3d extractionDirection = T_WC.inverse().C() * g_in_W;
-//  frameOut->describe(cameraIndex, extractionDirection);
-
-  // set detector/extractor to nullpointer? TODO
 
   std::vector<cv::KeyPoint> keypoints;
   featureDetectors_[cameraIndex]->detect(frameOut->image(cameraIndex),

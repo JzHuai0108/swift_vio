@@ -197,7 +197,7 @@ int main(int argc, char **argv) {
     lcParams->parseYAML(lcdConfigFilename);
   }
   if (parameters.frontendOptions.featureTrackingMethod ==
-      static_cast<int>(swift_vio::FeatureTrackingScheme::FramewiseKLT)) {
+      swift_vio::FeatureTrackingScheme::FramewiseKLT) {
     lcParams->loop_closure_method_ = swift_vio::LoopClosureMethodType::Mock;
     LOG(WARNING)
         << "Loop closure module requires descriptors for keypoints to perform "

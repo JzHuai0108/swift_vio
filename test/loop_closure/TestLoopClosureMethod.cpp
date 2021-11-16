@@ -50,22 +50,17 @@ class LCDFixture :public ::testing::Test {
   LCDFixture()
       : lcd_test_data_path_(FLAGS_test_data_path +
                             std::string("/ForLoopClosureDetector")),
-        frontendParams_(0, false, 0, 30),
+        frontendParams_(
+            swift_vio::FeatureTrackingScheme::KeyframeDescriptorMatching, false,
+            0, 30),
         equalize_image_(false), epipolarThreshold_(3.0f),
         cameraSystem_(new okvis::cameras::NCameraSystem),
         frontend_(new okvis::Frontend(2, swift_vio::FrontendOptions())),
         cut_matches_lowe_(true),
         lcd_params_(new swift_vio::LoopClosureDetectorParams()),
-        ref1_to_cur1_pose_(),
-        ref2_to_cur2_pose_(),
-        id_ref1_(0),
-        id_cur1_(1),
-        id_ref2_(2),
-        id_cur2_(3),
-        timestamp_ref1_(1000),
-        timestamp_cur1_(2000),
-        timestamp_ref2_(3000),
-        timestamp_cur2_(4000) {
+        ref1_to_cur1_pose_(), ref2_to_cur2_pose_(), id_ref1_(0), id_cur1_(1),
+        id_ref2_(2), id_cur2_(3), timestamp_ref1_(1000), timestamp_cur1_(2000),
+        timestamp_ref2_(3000), timestamp_cur2_(4000) {
     lcd_params_->parseYAML(lcd_test_data_path_+"/testLCDParameters.yaml");
     FLAGS_vocabulary_path =
         FLAGS_test_data_path +

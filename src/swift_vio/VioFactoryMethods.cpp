@@ -21,7 +21,7 @@ std::shared_ptr<okvis::VioFrontendInterface> createFrontend(
           new okvis::Frontend(numCameras, frontendOptions));
   }
 
-  switch (static_cast<FeatureTrackingScheme>(frontendOptions.featureTrackingMethod)) {
+  switch (frontendOptions.featureTrackingMethod) {
     case FeatureTrackingScheme::FramewiseKLT:
       return std::shared_ptr<okvis::VioFrontendInterface>(
             new swift_vio::KltFrontend(numCameras, frontendOptions));
