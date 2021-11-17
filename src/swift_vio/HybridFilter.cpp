@@ -2359,29 +2359,35 @@ void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
         it->second.quality = 0.0;
       }
       it->second.initialized = true;
-    } else {  // update landmark positions for visualization
-      if (it->second.observations.size() < 3u) {
-        it->second.pointHomog[3] = 0.0;
-        continue;
-      }
+    } else {  // update landmark positions for visualization.
+      constexpr bool showPrematureLandmarks = false;
+      if (showPrematureLandmarks) {
+        if (it->second.observations.size() < 3u) {
+          it->second.pointHomog[3] = 0.0;
+          continue;
+        }
 
-      Eigen::AlignedVector<Eigen::Vector2d> obsInPixel;
-      std::vector<uint64_t> frameIds;
-      std::vector<double> keypointNoises;
+        Eigen::AlignedVector<Eigen::Vector2d> obsInPixel;
+        std::vector<uint64_t> frameIds;
+        std::vector<double> keypointNoises;
 
-      swift_vio::PointLandmark pointLandmark(
-          it->first,
-          okvis::ceres::HomogeneousPointLocalParameterization::kModelId,
-          &homogeneousLandmarkParamization_);
-      swift_vio::PointSharedData psd;
-      swift_vio::TriangulationStatus status = triangulateMapPoint(
-          it->second, obsInPixel, pointLandmark, keypointNoises, &psd, nullptr, false);
-      if (status.triangulationOk) {
-        it->second.initialized = true;
-        it->second.quality = 1.0;
-        it->second.pointHomog = pointLandmark.estimate();
+        swift_vio::PointLandmark pointLandmark(
+            it->first,
+            okvis::ceres::HomogeneousPointLocalParameterization::kModelId,
+            &homogeneousLandmarkParamization_);
+        swift_vio::PointSharedData psd;
+        swift_vio::TriangulationStatus status =
+            triangulateMapPoint(it->second, obsInPixel, pointLandmark,
+                                keypointNoises, &psd, nullptr, false);
+        if (status.triangulationOk) {
+          it->second.initialized = true;
+          it->second.quality = 1.0;
+          it->second.pointHomog = pointLandmark.estimate();
+        } else {
+          it->second.quality = 0.0;
+        }
       } else {
-        it->second.quality = 0.0;
+        it->second.pointHomog[3] = 0.0; // hide unused feature tracks.
       }
     }
   }
