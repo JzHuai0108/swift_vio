@@ -3124,9 +3124,14 @@ void HybridFilter::updateStates(
       numNavImuCamStates + 9 * statesMap_.size();
   CHECK_LT((deltaX.head<9>() - deltaX.segment<9>(numNavImuCamPoseStates - 9))
                .lpNorm<Eigen::Infinity>(),
-           1e-8)
+           1e-7)
       << "Correction to the current states from head and tail should be "
-         "identical!";
+         "identical!\nHead pose velocity: "
+      << deltaX.head<9>().transpose() << "\nTail pose vel:"
+      << deltaX.segment<9>(numNavImuCamPoseStates - 9).transpose()
+      << "\nThis issue is usually caused by numerical imprecision. See more "
+         "info "
+         "by searching keywords 'duplicate rows for the same variable'";
 
   std::map<uint64_t, States>::reverse_iterator lastElementIterator =
       statesMap_.rbegin();
@@ -3329,7 +3334,7 @@ void HybridFilter::removeExtraneousStatesAtStart(const std::vector<uint64_t> &st
   if (statesToRemove.size() < 2u) { // delete two states in one run.
     return;
   }
-  LOG(INFO) << "Remove observations of " << statesToRemove.size() << " states!";
+  LOG(INFO) << "Remove " << statesToRemove.size() << " states!";
   for (okvis::PointMap::iterator it = landmarksMap_.begin();
        it != landmarksMap_.end();) {
     okvis::MapPoint &mapPoint = it->second;
@@ -3400,11 +3405,11 @@ bool HybridFilter::tryToInitialize(
   // We keep intact the first few frames and the last frame even they are not keyframes.
   const auto lastIt = --statesMap_.end();
   int frameCount = 0;
-  for (auto it = statesMap_.begin(); it != statesMap_.end(); ++it, ++frameCount) {
+  for (auto it = statesMap_.begin(); it != lastIt; ++it, ++frameCount) {
     if (it->second.isKeyframe) {
       ++keyframeCount;
     } else {
-      if (frameCount >= optimizationOptions_.numImuFrames && it != lastIt) {
+      if (frameCount >= optimizationOptions_.numImuFrames) {
         nonkeyframes.push_back(it->first);
       }
     }
@@ -3422,7 +3427,7 @@ bool HybridFilter::tryToInitialize(
   float disparityAtStart = 0.f; // accumulate disparity in the first few frames.
   float accumTime = 0.f;
   int count = 0;
-  int numCheckFrames = optimizationOptions_.numImuFrames - 1; // minus 1 for the relative motion.
+  int numCheckFrames = std::min(3, optimizationOptions_.numImuFrames - 1); // minus 1 for the relative motion.
   for (const auto &dtdv : meanDisparity) {
     LOG(INFO) << "dt " << dtdv.first << ", optic flow " << dtdv.second;
     accumTime += dtdv.first.toSec();
@@ -3432,17 +3437,41 @@ bool HybridFilter::tryToInitialize(
       break;
     }
   }
+  // record the potential static session before removing states.
+  okvis::Time staticStart = statesMap_.begin()->second.timestamp;
+  auto endIt = statesMap_.begin();
+  std::advance(endIt, numCheckFrames);
+  okvis::Time staticEnd = endIt->second.timestamp;
+
+  // remove redundant states and frames to avoid low disparity landmark matches.
+  int numStates = static_cast<int>(statesMap_.size());
+  int toRemove = numStates - (pointLandmarkOptions_.minTrackLengthForMsckf + 1);
+  if (toRemove > 0) {
+    nonkeyframes.clear();
+    frameCount = 0;
+    auto lastIt = --statesMap_.end();
+    // skip the first and last frame.
+    for (auto it = ++statesMap_.begin(); it != lastIt; ++it, ++frameCount) {
+      if (it->second.isKeyframe) {
+        continue;
+      } else {
+        if (frameCount >= toRemove) {
+          break;
+        } else {
+          nonkeyframes.push_back(it->first);
+        }
+      }
+    }
+    removeExtraneousStatesAtStart(nonkeyframes);
+  }
+  LOG(INFO) << "Remaining states " << statesMap_.size();
 
   // initialize the biases according to the disparity.
   // If the beginning frames have small disparities, then initialize biases by average IMU data.
   // Otherwise, we keep intact the biases initialized from external input which are usually zeros.
   float motionDisparityTol = 3.f; // of unit pixels.
   if (disparityAtStart < motionDisparityTol) {
-    LOG(INFO) << "Small disparity at start. Resetting velocity and biases!";
-    okvis::Time staticStart = statesMap_.begin()->second.timestamp;
-    auto endIt = statesMap_.begin();
-    std::advance(endIt, numCheckFrames);
-    okvis::Time staticEnd = endIt->second.timestamp;
+    LOG(INFO) << "Small disparity at start. Update velocity by differencing and biases by averaging!";
     okvis::kinematics::Transformation T_WB0;
     get_T_WS(statesMap_.begin()->first, T_WB0);
     Eigen::Vector3d gravityB =
@@ -3487,8 +3516,6 @@ bool HybridFilter::tryToInitialize(
   } else {
     LOG(INFO) << "Large disparity at start. Keep intact velocity and biases!";
   }
-
-  removeExtraneousStatesAtStart(nonkeyframes);
 
   modal_ = RunningNonlinEst;
   LOG(INFO) << "Backend initiailized!";
@@ -3662,6 +3689,14 @@ void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
     updateStatesTimer.stop();
     updateCovarianceTimer.start();
     updater.updateCovariance(&covariance_);
+    // Ensure the duplicate rows for the same variable are the same.
+//    int latestVelocityIndex = startIndexOfClonedStatesFast() + 9 * statesMap_.size() - 3;
+//    int covDim = covariance_.rows();
+//    covariance_.block(6, 0, 3, covDim) = (covariance_.block(6, 0, 3, covDim) + covariance_.block(latestVelocityIndex, 0, 3, covDim)) * 0.5;
+//    covariance_.block(latestVelocityIndex, 0, 3, covDim) = covariance_.block(6, 0, 3, covDim);
+
+//    covariance_.block(0, 6, covDim, 3) = (covariance_.block(0, 6, covDim, 3) + covariance_.block(0, latestVelocityIndex, covDim, 3)) * 0.5;
+//    covariance_.block(0, latestVelocityIndex, covDim, 3) = covariance_.block(0, 6, covDim, 3);
     updateCovarianceTimer.stop();
   }
 
@@ -3722,6 +3757,31 @@ void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
       }
       double depth = it->second.pointHomog[2];
       if (depth < 1e-6) {
+        it->second.quality = 0.0;
+      }
+      it->second.initialized = true;
+    } else {  // update landmark positions for visualization
+      if (it->second.observations.size() < 3u) {
+        it->second.pointHomog[3] = 0.0;
+        continue;
+      }
+
+      Eigen::AlignedVector<Eigen::Vector2d> obsInPixel;
+      std::vector<uint64_t> frameIds;
+      std::vector<double> keypointNoises;
+
+      swift_vio::PointLandmark pointLandmark(
+          it->first,
+          okvis::ceres::HomogeneousPointLocalParameterization::kModelId,
+          &homogeneousLandmarkParamization_);
+      swift_vio::PointSharedData psd;
+      swift_vio::TriangulationStatus status = triangulateMapPoint(
+          it->second, obsInPixel, pointLandmark, keypointNoises, &psd, nullptr, false);
+      if (status.triangulationOk) {
+        it->second.initialized = true;
+        it->second.quality = 1.0;
+        it->second.pointHomog = pointLandmark.estimate();
+      } else {
         it->second.quality = 0.0;
       }
     }

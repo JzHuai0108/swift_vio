@@ -110,6 +110,7 @@ class HybridFilter : public okvis::EstimatorBase, public BaseFilter {
   /**
    * @brief remove extraneous states at the start of estimation.
    * These states are not keyframes and not the latest frame.
+   * @param statesToRemove
    */
   void removeExtraneousStatesAtStart(const std::vector<uint64_t> &statesToRemove);
 

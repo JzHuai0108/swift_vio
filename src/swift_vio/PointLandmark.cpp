@@ -142,7 +142,7 @@ TriangulationStatus PointLandmark::initialize(
   setEstimate(hp);
 
   TriangulationStatus status;
-  status.triangulationOk = feature.is_initialized;
+  status.triangulationOk = feature.is_initialized && feature.is_chi2_small;
   status.chi2Small = feature.is_chi2_small;
   status.flipped = feature.is_flipped;
   status.raysParallel = feature.is_parallel;
