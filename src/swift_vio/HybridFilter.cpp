@@ -2042,9 +2042,10 @@ bool HybridFilter::tryToInitialize(
   std::advance(endIt, numCheckFrames);
   okvis::Time staticEnd = endIt->second.timestamp;
 
-  // remove redundant states and frames to avoid low disparity landmark matches.
+  // remove redundant states and frames to avoid low disparity landmark matches used in update.
   int numStates = static_cast<int>(statesMap_.size());
-  int toRemove = numStates - (pointLandmarkOptions_.minTrackLengthForMsckf + 1);
+  const int toRemove = numStates - pointLandmarkOptions_.minTrackLengthForMsckf;
+  // Do not modify toRemove which ensures that the first MSCKF update uses landmarks of sufficient parallax.
   if (toRemove > 0) {
     nonkeyframes.clear();
     frameCount = 0;
@@ -2063,7 +2064,6 @@ bool HybridFilter::tryToInitialize(
     }
     removeExtraneousStatesAtStart(nonkeyframes);
   }
-  LOG(INFO) << "Remaining states " << statesMap_.size();
 
   // initialize the biases according to the disparity.
   // If the beginning frames have small disparities, then initialize biases by average IMU data.
