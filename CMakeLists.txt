@@ -197,7 +197,9 @@ LIST(APPEND SOURCEFILES
     src/swift_vio/CalibrationFilter.cpp
     src/swift_vio/EkfUpdater.cpp
     src/swift_vio/FeatureTriangulation.cpp
+    src/swift_vio/FilterEpipolarMeasurement.cpp
     src/swift_vio/FilterHelper.cpp
+    src/swift_vio/FilterJacobians.cpp
     src/swift_vio/FramewiseDescriptorFrontend.cpp
     src/swift_vio/HybridFilter.cpp
     src/swift_vio/KltFrontend.cpp
