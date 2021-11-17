@@ -222,20 +222,6 @@ class SerialDescriptorFrontend : public okvis::VioFrontendInterface {
                    std::shared_ptr<okvis::MultiFrame> multiFrame);
 
   /**
-   * @brief Perform 3D/2D RANSAC.
-   * @warning As this function uses the estimator it is not threadsafe.
-   * @param estimator       EstimatorBase.
-   * @param nCameraSystem   Camera configuration and parameters.
-   * @param currentFrame    Frame with the new potential matches.
-   * @param removeOutliers  Remove observation of outliers in estimator.
-   * @return Number of inliers.
-   */
-  int runRansac3d2d(okvis::EstimatorBase& estimator,
-                    const okvis::cameras::NCameraSystem &nCameraSystem,
-                    std::shared_ptr<okvis::MultiFrame> currentFrame,
-                    bool removeOutliers);
-
-  /**
    * @brief Perform 2D/2D RANSAC.
    * @warning As this function uses the estimator it is not threadsafe.
    * @param estimator         EstimatorBase.
@@ -251,6 +237,10 @@ class SerialDescriptorFrontend : public okvis::VioFrontendInterface {
                     const okvis::VioParameters& params, uint64_t currentFrameId,
                     uint64_t olderFrameId, bool initializePose,
                     bool removeOutliers, bool &rotationOnly);
+
+  int runRansacFundamentalMat(okvis::EstimatorBase& estimator,
+                    const okvis::VioParameters& params, uint64_t currentFrameId,
+                    uint64_t olderFrameId, bool removeOutliers);
 
   /// (re)instantiates feature detectors and descriptor extractors. Used after settings changed or at startup.
   void initialiseBriskFeatureDetectors();

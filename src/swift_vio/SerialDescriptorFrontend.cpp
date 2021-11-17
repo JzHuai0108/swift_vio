@@ -12,10 +12,10 @@
 
 #include <glog/logging.h>
 
-#include <okvis/ceres/ImuError.hpp>
+#include <feature_tracker/KeyframeDescriptorMatchingAlgorithm.hpp>
 
+#include <okvis/ceres/ImuError.hpp>
 #include <okvis/StereoMatchingAlgorithm.hpp>
-#include <okvis/VioKeyframeWindowMatchingAlgorithm.hpp>
 
 #include <okvis/IdProvider.hpp>
 
@@ -109,12 +109,11 @@ bool SerialDescriptorFrontend::dataAssociationAndInitialization(
     double uncertainMatchFraction = 0;
     bool rotationOnly = false;
 
-    // match to last keyframe
     TimerSwitchable matchKeyframesTimer("2.4.1 matchToKeyframes");
 
 #define DISTORTION_MODEL_CASE(camera_geometry_t)                               \
   num3dMatches =                                                               \
-      matchToKeyframes<okvis::VioKeyframeWindowMatchingAlgorithm<camera_geometry_t>>(    \
+      matchToKeyframes<KeyframeDescriptorMatchingAlgorithm<camera_geometry_t>>(    \
           estimator, params, framesInOut->id(), rotationOnly, false,           \
           &uncertainMatchFraction);
 
@@ -141,7 +140,7 @@ bool SerialDescriptorFrontend::dataAssociationAndInitialization(
     TimerSwitchable matchToLastFrameTimer("2.4.2 matchToLastFrame");
 
 #define DISTORTION_MODEL_CASE(camera_geometry_t)                               \
-  matchToLastFrame<okvis::VioKeyframeWindowMatchingAlgorithm<camera_geometry_t>>(     \
+  matchToLastFrame<KeyframeDescriptorMatchingAlgorithm<camera_geometry_t>>(     \
       estimator, params, framesInOut->id(), false);
 
     switch (distortionType) { DISTORTION_MODEL_NO_NODISTORTION_SWITCH_CASES }
@@ -278,8 +277,7 @@ int SerialDescriptorFrontend::matchToKeyframes(okvis::EstimatorBase& estimator,
     // remove outliers
     // only do RANSAC 3D2D with most recent KF
     if (kfcounter == 0 && isInitialized_)
-      runRansac3d2d(estimator, params.nCameraSystem,
-                    estimator.multiFrame(currentFrameId), removeOutliers);
+      runRansacFundamentalMat(estimator, params, currentFrameId, olderFrameId, removeOutliers);
 
     bool rotationOnly_tmp = false;
     // do RANSAC 2D2D for initialization only
@@ -340,8 +338,11 @@ int SerialDescriptorFrontend::matchToLastFrame(okvis::EstimatorBase& estimator,
 
   // remove outliers
   bool rotationOnly = false;
-  runRansac2d2d(estimator, params, currentFrameId, lastFrameId, false,
-                removeOutliers, rotationOnly);
+  if (!isInitialized_)
+    runRansac2d2d(estimator, params, currentFrameId, lastFrameId, false,
+                  removeOutliers, rotationOnly);
+  else
+    runRansacFundamentalMat(estimator, params, currentFrameId, lastFrameId, removeOutliers);
 
   return retCtr;
 }
@@ -385,76 +386,6 @@ void SerialDescriptorFrontend::matchStereoWithEpipolarCheck(
       multiFrame->setLandmarkId(im, k, okvis::IdProvider::instance().newId());
     }
   }
-}
-
-// Perform 3D/2D RANSAC.
-int SerialDescriptorFrontend::runRansac3d2d(okvis::EstimatorBase& estimator,
-                            const okvis::cameras::NCameraSystem& nCameraSystem,
-                            std::shared_ptr<okvis::MultiFrame> currentFrame,
-                            bool removeOutliers) {
-  if (estimator.numFrames() < 2) {
-    // nothing to match against, we are just starting up.
-    return 1;
-  }
-
-  /////////////////////
-  //   KNEIP RANSAC
-  /////////////////////
-  int numInliers = 0;
-
-  // absolute pose adapter for Kneip toolchain
-  opengv::absolute_pose::FrameNoncentralAbsoluteAdapter adapter(estimator,
-                                                                nCameraSystem,
-                                                                currentFrame);
-
-  size_t numCorrespondences = adapter.getNumberCorrespondences();
-  if (numCorrespondences < 5)
-    return numCorrespondences;
-
-  // create a RelativePoseSac problem and RANSAC
-  opengv::sac::Ransac<
-      opengv::sac_problems::absolute_pose::FrameAbsolutePoseSacProblem> ransac;
-  std::shared_ptr<
-      opengv::sac_problems::absolute_pose::FrameAbsolutePoseSacProblem> absposeproblem_ptr(
-      new opengv::sac_problems::absolute_pose::FrameAbsolutePoseSacProblem(
-          adapter,
-          opengv::sac_problems::absolute_pose::FrameAbsolutePoseSacProblem::Algorithm::GP3P));
-  ransac.sac_model_ = absposeproblem_ptr;
-  ransac.threshold_ = 9;
-  ransac.max_iterations_ = 50;
-  // initial guess not needed...
-  // run the ransac
-  ransac.computeModel(0);
-
-  // assign transformation
-  numInliers = ransac.inliers_.size();
-  if (numInliers >= 10) {
-
-    // kick out outliers:
-    std::vector<bool> inliers(numCorrespondences, false);
-    for (size_t k = 0; k < ransac.inliers_.size(); ++k) {
-      inliers.at(ransac.inliers_.at(k)) = true;
-    }
-
-    for (size_t k = 0; k < numCorrespondences; ++k) {
-      if (!inliers[k]) {
-        // get the landmark id:
-        size_t camIdx = adapter.camIndex(k);
-        size_t keypointIdx = adapter.keypointIndex(k);
-        uint64_t lmId = currentFrame->landmarkId(camIdx, keypointIdx);
-
-        // reset ID:
-        currentFrame->setLandmarkId(camIdx, keypointIdx, 0);
-
-        // remove observation
-        if (removeOutliers) {
-          estimator.removeObservation(lmId, currentFrame->id(), camIdx,
-                                      keypointIdx);
-        }
-      }
-    }
-  }
-  return numInliers;
 }
 
 // Perform 2D/2D RANSAC.
@@ -622,6 +553,85 @@ int SerialDescriptorFrontend::runRansac2d2d(okvis::EstimatorBase& estimator,
     return -1;
   }
 
+  return 0;
+}
+
+int SerialDescriptorFrontend::runRansacFundamentalMat(
+    okvis::EstimatorBase &estimator, const okvis::VioParameters &params,
+    uint64_t currentFrameId, uint64_t olderFrameId,
+    bool removeOutliers) {
+  const size_t numCameras = params.nCameraSystem.numCameras();
+  size_t totalInlierNumber = 0;
+  bool rel_pose_success = false;
+
+  // run relative RANSAC
+  for (size_t im = 0; im < numCameras; ++im) {
+    // relative pose adapter for Kneip toolchain
+    opengv::relative_pose::FrameRelativeAdapter adapter(
+        estimator, params.nCameraSystem, olderFrameId, im, currentFrameId, im);
+
+    size_t numCorrespondences = adapter.getNumberCorrespondences();
+
+    if (numCorrespondences < 10)
+      continue; // won't generate meaningful results. let's hope the few
+                // correspondences we have are all inliers!!
+
+    // create a RelativePoseSac problem and RANSAC
+    typedef opengv::sac_problems::relative_pose::FrameRelativePoseSacProblem
+        FrameRelativePoseSacProblem;
+    opengv::sac::Ransac<FrameRelativePoseSacProblem> rel_pose_ransac;
+    std::shared_ptr<FrameRelativePoseSacProblem> rel_pose_problem_ptr(
+        new FrameRelativePoseSacProblem(
+            adapter, FrameRelativePoseSacProblem::STEWENIUS));
+    rel_pose_ransac.sac_model_ = rel_pose_problem_ptr;
+    rel_pose_ransac.threshold_ = 9; //(1.0 - cos(0.5/600));
+    rel_pose_ransac.max_iterations_ = 50;
+
+    // run the ransac
+    rel_pose_ransac.computeModel(0);
+
+    // assess success
+    int rel_pose_inliers = rel_pose_ransac.inliers_.size();
+//    float rel_pose_ratio = float(rel_pose_inliers) / float(numCorrespondences);
+
+    // decide on success and fill inliers
+    std::vector<bool> inliers(numCorrespondences, false);
+
+    if (rel_pose_inliers > 10) {
+      rel_pose_success = true;
+    }
+    totalInlierNumber += rel_pose_inliers;
+    for (size_t k = 0; k < rel_pose_ransac.inliers_.size(); ++k) {
+      inliers.at(rel_pose_ransac.inliers_.at(k)) = true;
+    }
+
+    if (!rel_pose_success) {
+      continue;
+    }
+
+    // otherwise: kick out outliers!
+    std::shared_ptr<okvis::MultiFrame> multiFrame =
+        estimator.multiFrame(currentFrameId);
+
+    for (size_t k = 0; k < numCorrespondences; ++k) {
+      size_t idxB = adapter.getMatchKeypointIdxB(k);
+      if (!inliers[k]) {
+
+        uint64_t lmId = multiFrame->landmarkId(im, idxB);
+        // reset ID:
+        multiFrame->setLandmarkId(im, idxB, 0);
+        // remove observation
+        if (removeOutliers) {
+          if (lmId != 0 && estimator.isLandmarkAdded(lmId)) {
+            estimator.removeObservation(lmId, currentFrameId, im, idxB);
+          }
+        }
+      }
+    }
+  }
+
+  if (rel_pose_success)
+    return totalInlierNumber;
   return 0;
 }
 

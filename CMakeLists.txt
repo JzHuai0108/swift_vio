@@ -174,6 +174,7 @@ add_definitions(-fPIC -march=native -Wextra -Winit-self -Woverloaded-virtual
 
 LIST(APPEND SOURCEFILES
     src/feature_tracker/FeatureTracker.cpp
+    src/feature_tracker/KeyframeDescriptorMatchingAlgorithm.cpp
 
     src/gtsam/VioBackEndParams.cpp
     src/gtsam/ImuFactorTestHelpers.cpp

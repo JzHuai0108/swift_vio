@@ -7,12 +7,13 @@
 #include <string>
 #include <vector>
 
+#include <okvis/VioKeyframeWindowMatchingAlgorithm.hpp>
+
 #include <swift_vio/FrameMatchingStats.hpp>
 #include <swift_vio/FrameTranslationOnlySacProblem.hpp>
 
 #include <okvis/CameraModelSwitch.hpp>
 #include <okvis/StereoMatchingAlgorithm.hpp>
-#include <okvis/VioKeyframeWindowMatchingAlgorithm.hpp>
 #include <okvis/ceres/ImuError.hpp>
 
 // cameras and distortions
@@ -76,7 +77,7 @@ bool FramewiseDescriptorFrontend::dataAssociationAndInitialization(
     bool framewiseRotationOnly = false;
 #define DISTORTION_MODEL_CASE(camera_geometry_t)                               \
   num3dMatches =                                                               \
-      matchToLastFrame<VioKeyframeWindowMatchingAlgorithm<camera_geometry_t>>( \
+      matchToLastFrame<okvis::VioKeyframeWindowMatchingAlgorithm<camera_geometry_t>>( \
           estimator, params, nframes->id(), framewiseRotationOnly, false);
 
     switch (distortionType) { DISTORTION_MODEL_NO_NODISTORTION_SWITCH_CASES }
@@ -200,7 +201,6 @@ int FramewiseDescriptorFrontend::matchToLastFrame(
   // remove outliers
   rotationOnly = false;
   if (!isInitialized_) {
-    // For the KeyframeDescriptorMatching case, the pose update has been done in matchToKeyframes.
     runRansac2d2d(estimator, params, currentFrameId, lastFrameId, true,
                   removeOutliers, rotationOnly);
   }
