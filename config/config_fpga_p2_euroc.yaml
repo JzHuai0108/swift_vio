@@ -84,11 +84,13 @@ optimization:
     computeOkvisNees: 0
     useMahalanobisGating: 1
     maxProjectionErrorTol: 7
+    delayFilterInitByFrames: 3
 
 frontend:
     stereoMatchWithEpipolarCheck: true
     epipolarDistanceThreshold: 2.5
     featureTrackingMethod: 0
+    numThreads: 4
 
 point_landmark:
     landmarkModelId: 1

@@ -782,6 +782,9 @@ private:
   std::deque<PointLandmark> orderedLandmarks_;
 
   Eigen::AlignedUnorderedMap<uint64_t, okvis::SpeedAndBiases> speedAndBiasHistory_;
+
+  // How many frames have passed since movement occurred?
+  int delayInitFrames_;
 };
 
 /**

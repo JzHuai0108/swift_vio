@@ -2211,6 +2211,8 @@ bool HybridFilter::tryToInitialize(
   updateCovarianceIndex();
 
   if (translationOccurred) {
+    ++delayInitFrames_;
+    if (delayInitFrames_ > optimizationOptions_.delayFilterInitByFrames) {
       restoreSpeedAndBiases();
       updatePositionVelocityLin();
 
@@ -2233,6 +2235,9 @@ bool HybridFilter::tryToInitialize(
       modal_ = RunningNonlinEst;
       LOG(INFO) << "Backend initialized!";
       return true;
+    }
+  } else {
+    delayInitFrames_ = 0;
   }
   return false;
 }
