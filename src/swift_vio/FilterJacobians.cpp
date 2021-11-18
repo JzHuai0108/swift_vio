@@ -1094,7 +1094,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
   return status;
 }
 
-bool HybridFilter::featureJacobian(
+FeatureJacobianStatus HybridFilter::featureJacobian(
     const okvis::MapPoint &mp, swift_vio::PointLandmark *pointLandmark,
     Eigen::MatrixXd &H_oi, Eigen::Matrix<double, Eigen::Dynamic, 1> &r_oi,
     Eigen::MatrixXd &R_oi, Eigen::Matrix<double, Eigen::Dynamic, 3> *pH_fi,
@@ -1102,13 +1102,14 @@ bool HybridFilter::featureJacobian(
   // all observations for this feature point
   Eigen::AlignedVector<Eigen::Vector2d> obsInPixel;
   std::vector<double> imageNoiseStd; // std noise in pixels
-
+  FeatureJacobianStatus jacobianStatus;
   std::shared_ptr<swift_vio::PointSharedData> pointDataPtr(new swift_vio::PointSharedData());
-  swift_vio::TriangulationStatus status = triangulateMapPoint(
+  jacobianStatus.triangulationStatus = triangulateMapPoint(
       mp, obsInPixel, *pointLandmark, imageNoiseStd,
       pointDataPtr.get(), orderedCulledFrameIds, optimizationOptions_.useEpipolarConstraint);
-  if (!status.triangulationOk) {
-    return false;
+
+  if (!jacobianStatus.triangulationStatus.triangulationOk) {
+    return jacobianStatus;
   }
 
   if (orderedCulledFrameIds) {
@@ -1170,7 +1171,8 @@ bool HybridFilter::featureJacobian(
   }
   if (numValidObs < pointLandmarkOptions_.minTrackLengthForMsckf) {
     computeHTimer.stop();
-    return false;
+    jacobianStatus.triangulationStatus.lackObservations = true;
+    return jacobianStatus;
   }
 
   // Now we stack the Jacobians and marginalize the point position related
@@ -1195,7 +1197,7 @@ bool HybridFilter::featureJacobian(
     R_oi = Ri;
     *pH_fi = H_fi;
   } else {
-    int columnRankHf = status.raysParallel ? 2 : 3;
+    int columnRankHf = jacobianStatus.triangulationStatus.raysParallel ? 2 : 3;
     // 2nx(2n-ColumnRank), n==numValidObs
     Eigen::MatrixXd nullQ = FilterHelper::leftNullspaceWithRankCheck(H_fi, columnRankHf);
 
@@ -1208,7 +1210,8 @@ bool HybridFilter::featureJacobian(
   vJ_pfi.clear();
   vJ_X.clear();
   computeHTimer.stop();
-  return true;
+  jacobianStatus.successful = true;
+  return jacobianStatus;
 }
 
 bool HybridFilter::slamFeatureJacobian(const okvis::MapPoint &mp,

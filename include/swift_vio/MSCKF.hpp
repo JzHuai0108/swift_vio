@@ -48,7 +48,7 @@ class MSCKF : public HybridFilter {
   void optimize(size_t numIter, size_t numThreads = 1,
                 bool verbose = false) final;
 
-  bool
+  FeatureJacobianStatus
   featureJacobian(const okvis::MapPoint &mp, swift_vio::PointLandmark *pointLandmark,
                   Eigen::MatrixXd &H_oi,
                   Eigen::Matrix<double, Eigen::Dynamic, 1> &r_oi,
@@ -56,7 +56,7 @@ class MSCKF : public HybridFilter {
                   Eigen::Matrix<double, Eigen::Dynamic, 3> *pH_fi = nullptr,
                   std::vector<uint64_t> *involved_frame_ids = nullptr) const override;
 
-  bool featureJacobianGeneric(
+  FeatureJacobianStatus featureJacobianGeneric(
       const okvis::MapPoint &mp, swift_vio::PointLandmark *pointLandmark,
       Eigen::MatrixXd &H_oi,
       Eigen::Matrix<double, Eigen::Dynamic, 1> &r_oi, Eigen::MatrixXd &R_oi,

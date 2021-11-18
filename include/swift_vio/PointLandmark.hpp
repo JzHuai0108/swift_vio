@@ -23,7 +23,14 @@ enum class MeasurementJacobianStatus {
   Successful = 0,
   GeneralProjectionFailed = 1,
   MainAnchorProjectionFailed = 2,
-  AssociateAnchorProjectionFailed = 3,
+  AssociateAnchorProjectionFailed = 3
+};
+
+struct FeatureJacobianStatus {
+  TriangulationStatus triangulationStatus;
+  bool successful;
+
+  FeatureJacobianStatus() : successful(false) {}
 };
 
 void decideAnchors(

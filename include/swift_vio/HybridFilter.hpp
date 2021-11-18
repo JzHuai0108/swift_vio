@@ -341,9 +341,9 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
    * H_oi is of size e.g., (2n-3)x(13+9(m-1)-3);
    * otherwise, H_oi is of size 2nx(13+9(m-1)-3).
    * @param involved_frame_ids frames for which to compute Jacobians.
-   * @return true if succeeded in computing the residual and Jacobians
+   * @return Jacobian status for the feature track.
    */
-  virtual bool
+  virtual FeatureJacobianStatus
   featureJacobian(const okvis::MapPoint &mp,
                   swift_vio::PointLandmark *pointLandmark,
                   Eigen::MatrixXd &H_oi,
@@ -377,6 +377,9 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
 
   void updateStates(const Eigen::Matrix<double, Eigen::Dynamic, 1> &deltaX) override;
 
+  /**
+   * @brief initializeLandmarksInFilter
+   */
   void initializeLandmarksInFilter();
 
   /// print out the most recent state vector and the stds of its elements.
@@ -733,9 +736,9 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
    * @param Hi de_dX.
    * @param ri residual 0 - \hat{e}
    * @param Ri cov(\hat{e})
-   * @return true if Jacobian is computed successfully
+   * @return Jacobian status for the feature track.
    */
-  bool featureJacobianEpipolar(
+  FeatureJacobianStatus featureJacobianEpipolar(
       const okvis::MapPoint &mp,
       Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> *Hi,
       Eigen::Matrix<double, Eigen::Dynamic, 1> *ri,

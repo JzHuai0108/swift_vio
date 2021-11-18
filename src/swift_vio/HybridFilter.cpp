@@ -765,9 +765,9 @@ int HybridFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t numImuF
     Eigen::Matrix<double, Eigen::Dynamic, 1> r_oi;  //(nObsDim, 1)
     Eigen::MatrixXd R_oi;                           //(nObsDim, nObsDim)
 
-    bool isValidJacobian =
+    FeatureJacobianStatus status =
         featureJacobian(it->second, &landmark, H_oi, r_oi, R_oi, nullptr, &involved_cam_state_ids);
-    if (!isValidJacobian) {
+    if (!status.successful) {
       // Do we use epipolar constraints for the marginalized feature
       // observations when they do not exhibit enough disparity? It is probably
       // a overkill.
@@ -2313,9 +2313,9 @@ void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
     Eigen::MatrixXd H_oi;                          //(2n-3, dimH_o[1])
     Eigen::Matrix<double, Eigen::Dynamic, 1> r_oi; //(2n-3, 1)
     Eigen::MatrixXd R_oi;                          //(2n-3, 2n-3)
-    bool isValidJacobian =
+    FeatureJacobianStatus jacStatus =
         featureJacobian(mapPoint, &landmark, H_oi, r_oi, R_oi);
-    if (!isValidJacobian) {
+    if (!jacStatus.successful) {
       mapPoint.setMeasurementFate(
           FeatureTrackStatus::kComputingJacobiansFailed);
       continue;
@@ -2552,9 +2552,10 @@ void HybridFilter::initializeLandmarksInFilter() {
       swift_vio::PointLandmark pointLandmark(
           pit->first, pointLandmarkOptions_.landmarkModelId,
           landmarkParamizationPtr_.get());
-      bool isValidJacobian =
+      FeatureJacobianStatus jacStatus =
           featureJacobian(pit->second, &pointLandmark, H_i, r_i, R_i, &H_fi);
-      if (!isValidJacobian) {
+      if (!jacStatus.successful || jacStatus.triangulationStatus.raysParallel) {
+        // We do not initialize points at infinity to the state vector which causes numerical problems.
         pit->second.setMeasurementFate(
             FeatureTrackStatus::kComputingJacobiansFailed);
         continue;

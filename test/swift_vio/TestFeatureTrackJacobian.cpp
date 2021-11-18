@@ -26,12 +26,12 @@ int examinLandmarkStackedJacobian(const okvis::MapPoint& mapPoint,
   Eigen::MatrixXd H_oi[2];
   Eigen::Matrix<double, Eigen::Dynamic, 1> r_oi[2];
   Eigen::MatrixXd R_oi[2];
-  bool jacOk1 =
+  swift_vio::FeatureJacobianStatus jacStatus1 =
       estimator->featureJacobian(mapPoint, &pointLandmark, H_oi[0], r_oi[0], R_oi[0], nullptr);
-  bool jacOk2 =
+  swift_vio::FeatureJacobianStatus jacStatus2 =
       estimator->featureJacobianGeneric(mapPoint, &pointLandmark, H_oi[1], r_oi[1], R_oi[1]);
-  EXPECT_EQ(jacOk1, jacOk2) << "featureJacobian status";
-  if (jacOk1 && jacOk2) {
+  EXPECT_EQ(jacStatus1.successful, jacStatus2.successful) << "featureJacobian status";
+  if (jacStatus1.successful && jacStatus2.successful) {
     Eigen::MatrixXd information = R_oi[0].inverse();
     Eigen::LLT<Eigen::MatrixXd> lltOfInformation(information);
     Eigen::MatrixXd squareRootInformation =

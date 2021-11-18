@@ -240,12 +240,13 @@ bool HybridFilter::hasLowDisparity(
                                                raySigma);
 }
 
-bool HybridFilter::featureJacobianEpipolar(
+FeatureJacobianStatus HybridFilter::featureJacobianEpipolar(
     const okvis::MapPoint& mp,
     Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic>* Hi,
     Eigen::Matrix<double, Eigen::Dynamic, 1>* ri,
     Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic>* Ri,
     RetrieveObsSeqType seqType) const {
+  FeatureJacobianStatus jacStatus;
   const int camIdx = 0;
   std::shared_ptr<const okvis::cameras::CameraBase> tempCameraGeometry =
       cameraRig_.getCameraGeometry(camIdx);
@@ -292,7 +293,8 @@ bool HybridFilter::featureJacobianEpipolar(
   swift_vio::removeUnsetMatrices<Eigen::Matrix3d>(&cov_fij, projectStatus);
   size_t numValidDirectionJac = pointDataPtr->numObservations();
   if (numValidDirectionJac < 2u) { // A two view constraint requires at least two obs
-      return false;
+      jacStatus.triangulationStatus.lackObservations = true;
+      return jacStatus;
   }
 
   propagatePoseAndVelocityForMapPoint(pointDataPtr.get());
@@ -359,6 +361,7 @@ bool HybridFilter::featureJacobianEpipolar(
 
   Ri->resize(numConstraints, numConstraints);
   *Ri = H_fi * cov_fi * H_fi.transpose();
-  return true;
+  jacStatus.successful = true;
+  return jacStatus;
 }
 }  // namespace swift_vio

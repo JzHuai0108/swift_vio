@@ -128,8 +128,8 @@ int TFVIO::computeStackedJacobianAndResidual(
     Eigen::Matrix<double, Eigen::Dynamic, 1> ri;
     Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> Ri;
 
-    bool isValidJacobian = featureJacobianEpipolar(it->second, &Hi, &ri, &Ri, seqType);
-    if (!isValidJacobian) {
+    FeatureJacobianStatus jacStatus = featureJacobianEpipolar(it->second, &Hi, &ri, &Ri, seqType);
+    if (!jacStatus.successful) {
       continue;
     }
 

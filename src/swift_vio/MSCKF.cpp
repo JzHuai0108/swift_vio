@@ -37,14 +37,13 @@ MSCKF::MSCKF() {}
 
 MSCKF::~MSCKF() {}
 
-bool MSCKF::featureJacobianGeneric(
+FeatureJacobianStatus MSCKF::featureJacobianGeneric(
     const okvis::MapPoint &mp, swift_vio::PointLandmark *pointLandmark, Eigen::MatrixXd &H_oi,
     Eigen::Matrix<double, Eigen::Dynamic, 1> &r_oi, Eigen::MatrixXd &R_oi,
     Eigen::Matrix<double, Eigen::Dynamic, 3> * /*pH_fi*/,
     std::vector<uint64_t> *orderedCulledFrameIds) const {
-  const int camIdx = 0;
-  std::shared_ptr<const okvis::cameras::CameraBase> tempCameraGeometry =
-      cameraRig_.getCameraGeometry(camIdx);
+  FeatureJacobianStatus jacStatus;
+
   // dimension of variables used in computing feature Jacobians, including
   // camera intrinsics and all cloned states except the most recent one
   // in which the marginalized observations should never occur.
@@ -60,12 +59,12 @@ bool MSCKF::featureJacobianGeneric(
 
   std::shared_ptr<swift_vio::PointSharedData> pointDataPtr(new swift_vio::PointSharedData());
   pointLandmark->setModelId(pointLandmarkOptions_.landmarkModelId);
-  swift_vio::TriangulationStatus status = triangulateMapPoint(
+  jacStatus.triangulationStatus = triangulateMapPoint(
       mp, obsInPixel, *pointLandmark, vRi,
       pointDataPtr.get(), orderedCulledFrameIds, optimizationOptions_.useEpipolarConstraint);
-  if (!status.triangulationOk) {
+  if (!jacStatus.triangulationStatus.triangulationOk) {
     computeHTimer.stop();
-    return false;
+    return jacStatus;
   }
   if (orderedCulledFrameIds) {
     pointDataPtr->removeExtraObservations(*orderedCulledFrameIds, &vRi);
@@ -109,7 +108,7 @@ bool MSCKF::featureJacobianGeneric(
           status == swift_vio::MeasurementJacobianStatus::
                         MainAnchorProjectionFailed) {
         computeHTimer.stop();
-        return false;
+        return jacStatus;
       }
       ++itFrameIds;
       itRoi += 2;
@@ -126,7 +125,8 @@ bool MSCKF::featureJacobianGeneric(
   }
   if (numValidObs < pointLandmarkOptions_.minTrackLengthForMsckf) {
     computeHTimer.stop();
-    return false;
+    jacStatus.triangulationStatus.lackObservations = true;
+    return jacStatus;
   }
 
   // Now we stack the Jacobians and marginalize the point position related
@@ -146,7 +146,7 @@ bool MSCKF::featureJacobianGeneric(
   }
 
   if (optimizationOptions_.cameraObservationModelId != okvis::ceres::EpipolarFactorBase::kModelId) {
-    int columnRankHf = status.raysParallel ? 2 : 3;
+    int columnRankHf = jacStatus.triangulationStatus.raysParallel ? 2 : 3;
     // (rDim * n) x ((rDim * n)-columnRankHf), n==numValidObs
     Eigen::MatrixXd nullQ =
         FilterHelper::leftNullspaceWithRankCheck(H_fi, columnRankHf);
@@ -163,10 +163,11 @@ bool MSCKF::featureJacobianGeneric(
   vJ_pfi.clear();
   vJ_X.clear();
   computeHTimer.stop();
-  return true;
+  jacStatus.successful = true;
+  return jacStatus;
 }
 
-bool MSCKF::featureJacobian(
+FeatureJacobianStatus MSCKF::featureJacobian(
     const okvis::MapPoint &mp, swift_vio::PointLandmark *pointLandmark,
     Eigen::MatrixXd &H_oi, Eigen::Matrix<double, Eigen::Dynamic, 1> &r_oi,
     Eigen::MatrixXd &R_oi, Eigen::Matrix<double, Eigen::Dynamic, 3> *pH_fi,
@@ -228,13 +229,13 @@ int MSCKF::computeStackedJacobianAndResidual(
     H_oi.resize(0, featureVariableDimen);
     Eigen::Matrix<double, Eigen::Dynamic, 1> r_oi;  //(nObsDim, 1)
     Eigen::MatrixXd R_oi;                           //(nObsDim, nObsDim)
-    bool isValidJacobian = featureJacobian(mapPoint, &pointLandmark, H_oi, r_oi, R_oi);
-    if (!isValidJacobian) {
-      isValidJacobian = optimizationOptions_.useEpipolarConstraint
-                            ? featureJacobianEpipolar(mapPoint, &H_oi, &r_oi,
-                                                      &R_oi, ENTIRE_TRACK)
-                            : isValidJacobian;
-      if (!isValidJacobian) {
+    FeatureJacobianStatus jacStatus = featureJacobian(mapPoint, &pointLandmark, H_oi, r_oi, R_oi);
+    if (!jacStatus.successful) {
+      if (optimizationOptions_.useEpipolarConstraint) {
+        jacStatus = featureJacobianEpipolar(mapPoint, &H_oi, &r_oi, &R_oi,
+                                            ENTIRE_TRACK);
+      }
+      if (!jacStatus.successful) {
         mapPoint.status.measurementFate = FeatureTrackStatus::kComputingJacobiansFailed;
         ++culledPoints[0];
         continue;
