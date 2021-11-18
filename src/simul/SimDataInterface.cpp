@@ -408,6 +408,8 @@ SimFromSplineData::SimFromSplineData(const std::string &tumTrajFile,
   dtImu(1.0 / kImuRate), landmarkCsv(lmkCsv) {
   if (!lmkCsv.empty()) {
     loadLandmarks(lmkCsv);
+  } else {
+    LOG(WARNING) << "Do you forget to set --sim_landmark_csv?";
   }
   Eigen::Vector3d g_oldW;
   loadImuYaml(imuYaml, &imuParameters_, &g_oldW);

@@ -38,17 +38,17 @@ void checkNEES(const Eigen::Matrix<double, 6, 1> &nees) {
 //  int landmarkModelId = 0;
 //  double landmarkRadius = 5;
 //  simul::SimImuParameters imuParams(
-//      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
-//      FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
+//      FLAGS_sim_trajectory_label, true, FLAGS_noisy_initial_speed,
+//      FLAGS_noisy_initial_sensor_params, FLAGS_fix_Imu_intrinsic_params,
 //      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
 //      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c, FLAGS_sim_imu_noise_factor,
 //      FLAGS_sim_imu_bias_noise_factor, "BG_BA");
 //  simul::SimVisionParameters visionParams(
 //      true, false, simul::SimCameraModelType::EUROC,
 //      simul::CameraOrientation::Forward, "RadialTangentialDistortion", "FIXED",
-//      {"FIXED"}, FLAGS_fixCameraInternalParams, 0.0, 0.0,
+//      {"FIXED"}, FLAGS_fix_camera_internal_params, 0.0, 0.0,
 //      FLAGS_sim_camera_time_offset_sec, FLAGS_sim_frame_readout_time_sec,
-//      FLAGS_noisyInitialSensorParams, simul::LandmarkGridType::FourWalls,
+//      FLAGS_noisy_initial_sensor_params, simul::LandmarkGridType::FourWalls,
 //      landmarkRadius);
 //  simul::SimEstimatorParameters estimatorParams(
 //      "DeadreckoningM", swift_vio::EstimatorAlgorithm::MSCKF, FLAGS_num_runs,
@@ -65,16 +65,16 @@ void checkNEES(const Eigen::Matrix<double, 6, 1> &nees) {
 //  int landmarkModelId = 0;
 //  double landmarkRadius = 5;
 //  simul::SimImuParameters imuParams(
-//      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
-//      FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
+//      FLAGS_sim_trajectory_label, true, FLAGS_noisy_initial_speed,
+//      FLAGS_noisy_initial_sensor_params, FLAGS_fix_Imu_intrinsic_params,
 //      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
 //      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
 //      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA");
 //  simul::SimVisionParameters visionParams(
 //      true, false, simul::SimCameraModelType::EUROC,
 //      simul::CameraOrientation::Forward, "RadialTangentialDistortion", "FIXED", {"FIXED"},
-//      FLAGS_fixCameraInternalParams, 0.0, 0.0, FLAGS_sim_camera_time_offset_sec,
-//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisyInitialSensorParams,
+//      FLAGS_fix_camera_internal_params, 0.0, 0.0, FLAGS_sim_camera_time_offset_sec,
+//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
 //      simul::LandmarkGridType::FourWalls, landmarkRadius);
 //  simul::SimEstimatorParameters estimatorParams(
 //      "DeadreckoningO", swift_vio::EstimatorAlgorithm::OKVIS, FLAGS_num_runs,
@@ -93,16 +93,16 @@ TEST(HybridFilterMono, TrajectoryLabel) {
   int landmarkModelId = FLAGS_sim_landmark_model;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
-      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
-      FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
+      FLAGS_sim_trajectory_label, true, FLAGS_noisy_initial_speed,
+      FLAGS_noisy_initial_sensor_params, FLAGS_fix_Imu_intrinsic_params,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
       FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
   simul::SimVisionParameters visionParams(
       true, true, simul::SimCameraModelType::EUROC,
       simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_CB"},
-      FLAGS_fixCameraInternalParams, 2e-2, 1e-2, FLAGS_sim_camera_time_offset_sec,
-      FLAGS_sim_frame_readout_time_sec, FLAGS_noisyInitialSensorParams,
+      FLAGS_fix_camera_internal_params, 2e-2, 1e-2, FLAGS_sim_camera_time_offset_sec,
+      FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
       simul::LandmarkGridType::FourWalls, landmarkRadius);
   simul::SimEstimatorParameters estimatorParams(
       "HybridFilter", swift_vio::EstimatorAlgorithm::HybridFilter, FLAGS_num_runs,
@@ -119,16 +119,16 @@ TEST(HybridFilter, TrajectoryLabel) {
   int landmarkModelId = FLAGS_sim_landmark_model;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
-      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
-      FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
+      FLAGS_sim_trajectory_label, true, FLAGS_noisy_initial_speed,
+      FLAGS_noisy_initial_sensor_params, FLAGS_fix_Imu_intrinsic_params,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
       FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
   simul::SimVisionParameters visionParams(
       true, true, simul::SimCameraModelType::EUROC,
       simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_CB", "P_BC_Q_BC"},
-      FLAGS_fixCameraInternalParams, 2e-2, 1e-2, FLAGS_sim_camera_time_offset_sec,
-      FLAGS_sim_frame_readout_time_sec, FLAGS_noisyInitialSensorParams,
+      FLAGS_fix_camera_internal_params, 2e-2, 1e-2, FLAGS_sim_camera_time_offset_sec,
+      FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
       simul::LandmarkGridType::FourWalls, landmarkRadius);
   simul::SimEstimatorParameters estimatorParams(
       "HybridFilter", swift_vio::EstimatorAlgorithm::HybridFilter, FLAGS_num_runs,
@@ -145,16 +145,16 @@ TEST(HybridFilter, TrajectoryLabel) {
 //  int landmarkModelId = FLAGS_sim_landmark_model;
 //  double landmarkRadius = 5;
 //  simul::SimImuParameters imuParams(
-//      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
-//      FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
+//      FLAGS_sim_trajectory_label, true, FLAGS_noisy_initial_speed,
+//      FLAGS_noisy_initial_sensor_params, FLAGS_fix_Imu_intrinsic_params,
 //      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
 //      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
 //      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
 //  simul::SimVisionParameters visionParams(
 //      true, true, simul::SimCameraModelType::EUROC,
 //      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_CB"},
-//      FLAGS_fixCameraInternalParams, 2e-2, 1e-2, FLAGS_sim_camera_time_offset_sec,
-//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisyInitialSensorParams,
+//      FLAGS_fix_camera_internal_params, 2e-2, 1e-2, FLAGS_sim_camera_time_offset_sec,
+//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
 //      simul::LandmarkGridType::FourWalls, landmarkRadius);
 //  simul::SimEstimatorParameters estimatorParams(
 //      "MSCKF", swift_vio::EstimatorAlgorithm::MSCKF, FLAGS_num_runs,
@@ -171,16 +171,16 @@ TEST(HybridFilter, TrajectoryLabel) {
 //  int landmarkModelId = FLAGS_sim_landmark_model;
 //  double landmarkRadius = 5;
 //  simul::SimImuParameters imuParams(
-//      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
-//      FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
+//      FLAGS_sim_trajectory_label, true, FLAGS_noisy_initial_speed,
+//      FLAGS_noisy_initial_sensor_params, FLAGS_fix_Imu_intrinsic_params,
 //      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
 //      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
 //      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
 //  simul::SimVisionParameters visionParams(
 //      true, true, simul::SimCameraModelType::EUROC,
 //      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_CB", "P_BC_Q_BC"},
-//      FLAGS_fixCameraInternalParams, 2e-2, 1e-2, FLAGS_sim_camera_time_offset_sec,
-//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisyInitialSensorParams,
+//      FLAGS_fix_camera_internal_params, 2e-2, 1e-2, FLAGS_sim_camera_time_offset_sec,
+//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
 //      simul::LandmarkGridType::FourWalls, landmarkRadius);
 //  simul::SimEstimatorParameters estimatorParams(
 //      "MSCKF", swift_vio::EstimatorAlgorithm::MSCKF, FLAGS_num_runs,
@@ -197,16 +197,16 @@ TEST(HybridFilter, TrajectoryLabel) {
 //  int landmarkModelId = FLAGS_sim_landmark_model;
 //  double landmarkRadius = 5;
 //  simul::SimImuParameters imuParams(
-//      "Ball", true, FLAGS_noisyInitialSpeed,
-//      FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
+//      "Ball", true, FLAGS_noisy_initial_speed,
+//      FLAGS_noisy_initial_sensor_params, FLAGS_fix_Imu_intrinsic_params,
 //      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
 //      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
 //      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
 //  simul::SimVisionParameters visionParams(
 //      true, true, simul::SimCameraModelType::EUROC,
 //      simul::CameraOrientation::Forward, "RadialTangentialDistortion", "FXY_CXY", {"P_CB"},
-//      FLAGS_fixCameraInternalParams, 2e-2, 0.0, FLAGS_sim_camera_time_offset_sec,
-//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisyInitialSensorParams,
+//      FLAGS_fix_camera_internal_params, 2e-2, 0.0, FLAGS_sim_camera_time_offset_sec,
+//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
 //      simul::LandmarkGridType::FourWalls, landmarkRadius);
 //  simul::SimEstimatorParameters estimatorParams(
 //      "MSCKF", swift_vio::EstimatorAlgorithm::MSCKF, FLAGS_num_runs,
@@ -223,16 +223,16 @@ TEST(HybridFilter, TrajectoryLabel) {
 //  int landmarkModelId = FLAGS_sim_landmark_model;
 //  double landmarkRadius = 50;
 //  simul::SimImuParameters imuParams(
-//      "Circle", true, FLAGS_noisyInitialSpeed,
-//      FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
+//      "Circle", true, FLAGS_noisy_initial_speed,
+//      FLAGS_noisy_initial_sensor_params, FLAGS_fix_Imu_intrinsic_params,
 //      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
 //      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
 //      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
 //  simul::SimVisionParameters visionParams(
 //      true, true, simul::SimCameraModelType::EUROC,
 //      simul::CameraOrientation::Forward, "RadialTangentialDistortion", "FXY_CXY", {"P_CB"},
-//      FLAGS_fixCameraInternalParams, 2e-2, 0.0, FLAGS_sim_camera_time_offset_sec,
-//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisyInitialSensorParams,
+//      FLAGS_fix_camera_internal_params, 2e-2, 0.0, FLAGS_sim_camera_time_offset_sec,
+//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
 //      simul::LandmarkGridType::Cylinder, landmarkRadius);
 //  simul::SimEstimatorParameters estimatorParams(
 //      "MSCKF", swift_vio::EstimatorAlgorithm::MSCKF, FLAGS_num_runs,
@@ -250,15 +250,15 @@ TEST(HybridFilter, TrajectoryLabel) {
 //  int landmarkModelId = 0;
 //  double landmarkRadius = 5;
 //  simul::SimImuParameters imuParams(
-//      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
-//      FLAGS_noisyInitialSensorParams, true,
+//      FLAGS_sim_trajectory_label, true, FLAGS_noisy_initial_speed,
+//      FLAGS_noisy_initial_sensor_params, true,
 //      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
 //      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
 //      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA");
 //  simul::SimVisionParameters visionParams(
 //      true, true, simul::SimCameraModelType::EUROC,
 //      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FIXED", {"FIXED", "FIXED"},
-//      true, 2e-2, 0.0, 0.0, 0.0, FLAGS_noisyInitialSensorParams,
+//      true, 2e-2, 0.0, 0.0, 0.0, FLAGS_noisy_initial_sensor_params,
 //      simul::LandmarkGridType::FourWalls, landmarkRadius);
 
 //  simul::SimEstimatorParameters estimatorParams(
@@ -276,16 +276,16 @@ TEST(HybridFilter, TrajectoryLabel) {
 //  int landmarkModelId = 0;
 //  double landmarkRadius = 5;
 //  simul::SimImuParameters imuParams(
-//      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
-//      FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
+//      FLAGS_sim_trajectory_label, true, FLAGS_noisy_initial_speed,
+//      FLAGS_noisy_initial_sensor_params, FLAGS_fix_Imu_intrinsic_params,
 //      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
 //      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
 //      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA");
 //  simul::SimVisionParameters visionParams(
 //      true, true, simul::SimCameraModelType::EUROC,
 //      simul::CameraOrientation::Forward, "RadialTangentialDistortion", "FIXED", {"FIXED"},
-//      FLAGS_fixCameraInternalParams, 0.0, 0.0, FLAGS_sim_camera_time_offset_sec,
-//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisyInitialSensorParams,
+//      FLAGS_fix_camera_internal_params, 0.0, 0.0, FLAGS_sim_camera_time_offset_sec,
+//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
 //      simul::LandmarkGridType::FourWalls, landmarkRadius);
 //  simul::SimEstimatorParameters estimatorParams(
 //      "SlidingWindowSmoother", swift_vio::EstimatorAlgorithm::SlidingWindowSmoother, FLAGS_num_runs,
@@ -302,16 +302,16 @@ TEST(HybridFilter, TrajectoryLabel) {
 //  int landmarkModelId = 0;
 //  double landmarkRadius = 5;
 //  simul::SimImuParameters imuParams(
-//      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
-//      FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
+//      FLAGS_sim_trajectory_label, true, FLAGS_noisy_initial_speed,
+//      FLAGS_noisy_initial_sensor_params, FLAGS_fix_Imu_intrinsic_params,
 //      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
 //      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
 //      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA");
 //  simul::SimVisionParameters visionParams(
 //      true, true, simul::SimCameraModelType::EUROC,
 //      simul::CameraOrientation::Forward, "RadialTangentialDistortion", "FIXED", {"FIXED"},
-//      FLAGS_fixCameraInternalParams, 0.0, 0.0, FLAGS_sim_camera_time_offset_sec,
-//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisyInitialSensorParams,
+//      FLAGS_fix_camera_internal_params, 0.0, 0.0, FLAGS_sim_camera_time_offset_sec,
+//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
 //      simul::LandmarkGridType::FourWalls, landmarkRadius);
 //  simul::SimEstimatorParameters estimatorParams(
 //      "RiSlidingWindowSmoother", swift_vio::EstimatorAlgorithm::RiSlidingWindowSmoother, FLAGS_num_runs,
@@ -329,16 +329,16 @@ TEST(HybridFilter, TrajectoryLabel) {
 //  int landmarkModelId = 0;
 //  double landmarkRadius = 5;
 //  simul::SimImuParameters imuParams(
-//      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
-//      FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
+//      FLAGS_sim_trajectory_label, true, FLAGS_noisy_initial_speed,
+//      FLAGS_noisy_initial_sensor_params, FLAGS_fix_Imu_intrinsic_params,
 //      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
 //      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
 //      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
 //  simul::SimVisionParameters visionParams(
 //      true, true, simul::SimCameraModelType::EUROC,
 //      simul::CameraOrientation::Forward, "RadialTangentialDistortion", "FXY_CXY", {"P_CB"},
-//      FLAGS_fixCameraInternalParams, 2e-2, 0.0, FLAGS_sim_camera_time_offset_sec,
-//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisyInitialSensorParams,
+//      FLAGS_fix_camera_internal_params, 2e-2, 0.0, FLAGS_sim_camera_time_offset_sec,
+//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
 //      simul::LandmarkGridType::FourWalls, landmarkRadius);
 //  simul::SimEstimatorParameters estimatorParams(
 //      "TFVIO", swift_vio::EstimatorAlgorithm::TFVIO, FLAGS_num_runs,
@@ -355,16 +355,16 @@ TEST(HybridFilter, TrajectoryLabel) {
 //  int landmarkModelId = 0;
 //  double landmarkRadius = 5;
 //  simul::SimImuParameters imuParams(
-//      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
-//      FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
+//      FLAGS_sim_trajectory_label, true, FLAGS_noisy_initial_speed,
+//      FLAGS_noisy_initial_sensor_params, FLAGS_fix_Imu_intrinsic_params,
 //      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
 //      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
 //      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
 //  simul::SimVisionParameters visionParams(
 //      true, true, simul::SimCameraModelType::EUROC,
 //      simul::CameraOrientation::Forward, "RadialTangentialDistortion", "FXY_CXY", {"P_CB", "P_BC_Q_BC"},
-//      FLAGS_fixCameraInternalParams, 2e-2, 1e-2, FLAGS_sim_camera_time_offset_sec,
-//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisyInitialSensorParams,
+//      FLAGS_fix_camera_internal_params, 2e-2, 1e-2, FLAGS_sim_camera_time_offset_sec,
+//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
 //      simul::LandmarkGridType::FourWalls, landmarkRadius);
 //  simul::SimEstimatorParameters estimatorParams(
 //      "MSCKFWithEuclidean", swift_vio::EstimatorAlgorithm::MSCKF, FLAGS_num_runs,
@@ -381,16 +381,16 @@ TEST(HybridFilter, TrajectoryLabel) {
 //  int landmarkModelId = 2;
 //  double landmarkRadius = 5;
 //  simul::SimImuParameters imuParams(
-//      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
-//      FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
+//      FLAGS_sim_trajectory_label, true, FLAGS_noisy_initial_speed,
+//      FLAGS_noisy_initial_sensor_params, FLAGS_fix_Imu_intrinsic_params,
 //      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
 //      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
 //      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
 //  simul::SimVisionParameters visionParams(
 //      true, true, simul::SimCameraModelType::EUROC,
 //      simul::CameraOrientation::Forward, "RadialTangentialDistortion", "FXY_CXY", {"P_CB"},
-//      FLAGS_fixCameraInternalParams, 2e-2, 0.0, FLAGS_sim_camera_time_offset_sec,
-//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisyInitialSensorParams,
+//      FLAGS_fix_camera_internal_params, 2e-2, 0.0, FLAGS_sim_camera_time_offset_sec,
+//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
 //      simul::LandmarkGridType::FourWalls, landmarkRadius);
 //  simul::SimEstimatorParameters estimatorParams(
 //      "MSCKFWithPAP", swift_vio::EstimatorAlgorithm::MSCKF, FLAGS_num_runs,
@@ -407,16 +407,16 @@ TEST(HybridFilter, TrajectoryLabel) {
 //  int landmarkModelId = 2;
 //  double landmarkRadius = 5;
 //  simul::SimImuParameters imuParams(
-//      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
-//      FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
+//      FLAGS_sim_trajectory_label, true, FLAGS_noisy_initial_speed,
+//      FLAGS_noisy_initial_sensor_params, FLAGS_fix_Imu_intrinsic_params,
 //      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
 //      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
 //      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
 //  simul::SimVisionParameters visionParams(
 //      true, true, simul::SimCameraModelType::EUROC,
 //      simul::CameraOrientation::Forward, "RadialTangentialDistortion", "FXY_CXY", {"P_CB"},
-//      FLAGS_fixCameraInternalParams, 2e-2, 0.0, FLAGS_sim_camera_time_offset_sec,
-//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisyInitialSensorParams,
+//      FLAGS_fix_camera_internal_params, 2e-2, 0.0, FLAGS_sim_camera_time_offset_sec,
+//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
 //      simul::LandmarkGridType::FourWalls, landmarkRadius);
 //  simul::SimEstimatorParameters estimatorParams(
 //      "MSCKFWithReprojectionErrorPAP", swift_vio::EstimatorAlgorithm::MSCKF, FLAGS_num_runs,
@@ -433,16 +433,16 @@ TEST(HybridFilter, TrajectoryLabel) {
 //  int landmarkModelId = 2;
 //  double landmarkRadius = 5;
 //  simul::SimImuParameters imuParams(
-//      "Squircle", true, FLAGS_noisyInitialSpeed,
-//      FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
+//      "Squircle", true, FLAGS_noisy_initial_speed,
+//      FLAGS_noisy_initial_sensor_params, FLAGS_fix_Imu_intrinsic_params,
 //      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
 //      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
 //      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
 //  simul::SimVisionParameters visionParams(
 //      true, true, simul::SimCameraModelType::EUROC,
 //      simul::CameraOrientation::Forward, "RadialTangentialDistortion", "FXY_CXY", {"P_CB"},
-//      FLAGS_fixCameraInternalParams, 2e-2, 0.0, FLAGS_sim_camera_time_offset_sec,
-//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisyInitialSensorParams,
+//      FLAGS_fix_camera_internal_params, 2e-2, 0.0, FLAGS_sim_camera_time_offset_sec,
+//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
 //      simul::LandmarkGridType::FourWalls, landmarkRadius);
 //  simul::SimEstimatorParameters estimatorParams(
 //      "MSCKFWithPAP", swift_vio::EstimatorAlgorithm::MSCKF, FLAGS_num_runs,
@@ -459,16 +459,16 @@ TEST(HybridFilter, TrajectoryLabel) {
 //  int landmarkModelId = 2;
 //  double landmarkRadius = 5;
 //  simul::SimImuParameters imuParams(
-//      "Squircle", true, FLAGS_noisyInitialSpeed,
-//      FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
+//      "Squircle", true, FLAGS_noisy_initial_speed,
+//      FLAGS_noisy_initial_sensor_params, FLAGS_fix_Imu_intrinsic_params,
 //      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
 //      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
 //      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
 //  simul::SimVisionParameters visionParams(
 //      true, true, simul::SimCameraModelType::EUROC,
 //      simul::CameraOrientation::Right, "RadialTangentialDistortion", "FXY_CXY", {"P_CB"},
-//      FLAGS_fixCameraInternalParams, 2e-2, 0.0, FLAGS_sim_camera_time_offset_sec,
-//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisyInitialSensorParams,
+//      FLAGS_fix_camera_internal_params, 2e-2, 0.0, FLAGS_sim_camera_time_offset_sec,
+//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
 //      simul::LandmarkGridType::FourWalls, landmarkRadius);
 //  simul::SimEstimatorParameters estimatorParams(
 //      "MSCKFWithPAP", swift_vio::EstimatorAlgorithm::MSCKF, FLAGS_num_runs,
@@ -485,16 +485,16 @@ TEST(HybridFilter, TrajectoryLabel) {
 //  int landmarkModelId = FLAGS_sim_landmark_model;
 //  double landmarkRadius = 5;
 //  simul::SimImuParameters imuParams(
-//      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
-//      FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
+//      FLAGS_sim_trajectory_label, true, FLAGS_noisy_initial_speed,
+//      FLAGS_noisy_initial_sensor_params, FLAGS_fix_Imu_intrinsic_params,
 //      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
 //      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
 //      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
 //  simul::SimVisionParameters visionParams(
 //      true, true, simul::SimCameraModelType::EUROC,
 //      simul::CameraOrientation::Forward, "RadialTangentialDistortion", "FXY_CXY", {"P_CB"},
-//      FLAGS_fixCameraInternalParams, 2e-2, 0.0, FLAGS_sim_camera_time_offset_sec,
-//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisyInitialSensorParams,
+//      FLAGS_fix_camera_internal_params, 2e-2, 0.0, FLAGS_sim_camera_time_offset_sec,
+//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
 //      simul::LandmarkGridType::FourWalls, landmarkRadius);
 //  simul::SimEstimatorParameters estimatorParams(
 //      "MSCKFWithEpipolarConstraint", swift_vio::EstimatorAlgorithm::MSCKF, FLAGS_num_runs,
@@ -511,17 +511,17 @@ TEST(HybridFilter, TrajectoryLabel) {
 //  int landmarkModelId = FLAGS_sim_landmark_model;
 //  double landmarkRadius = 50;
 //  simul::SimImuParameters imuParams(
-//      "Circle", true, FLAGS_noisyInitialSpeed,
-//      FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
+//      "Circle", true, FLAGS_noisy_initial_speed,
+//      FLAGS_noisy_initial_sensor_params, FLAGS_fix_Imu_intrinsic_params,
 //      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
 //      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
 //      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
 //  simul::SimVisionParameters visionParams(
 //      true, true, simul::SimCameraModelType::EUROC,
 //      simul::CameraOrientation::Forward, "RadialTangentialDistortion", "FXY_CXY", {"P_CB"},
-//      FLAGS_fixCameraInternalParams,
+//      FLAGS_fix_camera_internal_params,
 //      2e-2, 0.0, FLAGS_sim_camera_time_offset_sec,
-//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisyInitialSensorParams,
+//      FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
 //      simul::LandmarkGridType::Cylinder, landmarkRadius);
 //  simul::SimEstimatorParameters estimatorParams(
 //      "MSCKFWithEpipolarConstraint", swift_vio::EstimatorAlgorithm::MSCKF, FLAGS_num_runs,

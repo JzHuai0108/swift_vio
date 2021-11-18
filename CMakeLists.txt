@@ -296,10 +296,13 @@ add_executable(swift_vio_node_synchronous src/apps/swift_vio_node_synchronous.cp
     src/apps/VioSystemWrap.cpp)
 target_link_libraries(swift_vio_node_synchronous ${PROJECT_NAME})
 
-add_executable(time_rotation_calibrator src/apps/time_rotation_calibrator.cpp src/swift_vio/TimeAndRotationCalibrator.cpp)
-target_link_libraries(time_rotation_calibrator okvis_util okvis_time okvis_timing okvis_common okvis_kinematics okvis_ceres)
+add_executable(time_rotation_calibrator src/apps/time_rotation_calibrator.cpp
+    src/swift_vio/TimeAndRotationCalibrator.cpp)
+target_link_libraries(time_rotation_calibrator okvis_util okvis_time okvis_timing
+    okvis_common okvis_kinematics okvis_ceres)
 
-add_executable(debug_estimator_exception src/apps/debug_estimator_exception.cpp src/swift_vio/customized_terminate.cpp)
+add_executable(debug_estimator_exception src/apps/debug_estimator_exception.cpp
+    src/swift_vio/customized_terminate.cpp src/simul/gflags.cpp)
 target_link_libraries(debug_estimator_exception ${PROJECT_NAME})
 
 add_executable(calibration_filter src/apps/calibration_filter.cpp)

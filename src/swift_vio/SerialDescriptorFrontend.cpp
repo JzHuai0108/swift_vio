@@ -36,13 +36,13 @@
 
 /// \brief okvis Main namespace of this package.
 namespace swift_vio {
-SerialDescriptorFrontend::SerialDescriptorFrontend(size_t numCameras, const swift_vio::FrontendOptions& frontendOptions)
-    : VioFrontendInterface(numCameras),
-      briskDetectionAbsoluteThreshold_(800.0),
+SerialDescriptorFrontend::SerialDescriptorFrontend(
+    size_t numCameras, const swift_vio::FrontendOptions &frontendOptions)
+    : VioFrontendInterface(numCameras), briskDetectionAbsoluteThreshold_(800.0),
       briskDescriptionRotationInvariance_(true),
-      briskDescriptionScaleInvariance_(false),
-      briskMatchingThreshold_(60.0),
-      matcher_(std::unique_ptr<okvis::DenseMatcher>(new okvis::DenseMatcher(1))), // use only one thread to reduce randomness
+      briskDescriptionScaleInvariance_(false), briskMatchingThreshold_(60.0),
+      matcher_(std::unique_ptr<okvis::DenseMatcher>(
+          new okvis::DenseMatcher(frontendOptions.numThreads))),
       frontendOptions_(frontendOptions) {
   // create mutexes for feature detectors and descriptor extractors
   for (size_t i = 0; i < numCameras_; ++i) {

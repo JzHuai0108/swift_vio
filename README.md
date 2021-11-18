@@ -167,7 +167,7 @@ rosrun swift_vio swift_vio_test --gtest_filter="*Eigen*"
 
 # test HybridFilter
 rosrun swift_vio swift_vio_test --log_dir="/swift_vio_sim" \
- --gtest_filter="*HybridFilter.TrajectoryLabel*" --num_runs=10 --noisyInitialSensorParams=true \
+ --gtest_filter="*HybridFilter.TrajectoryLabel*" --num_runs=10 --noisy_initial_sensor_params=true \
  --sim_camera_time_offset_sec=0.5 --sim_frame_readout_time_sec=0.03 --sim_trajectory_label=WavyCircle
 ```
 
@@ -210,7 +210,7 @@ Parameters of the second group are typically configured through yaml.
 |---|---|---|
 |  load_input_option |  0 subscribe to rostopics, 1 load video and IMU csv |  1 |
 | dump_output_option | 0 only publish to rostopics, 1 also save nav states to csv, 2, also save nav states and extrinsic parameters, 3 also save nav states and all calibration parameters to csv. | 3 |
-| use_IEKF | true iterated EKF, false EKF. For filters only | false |
+| use_Iekf | true iterated EKF, false EKF. For filters only | false |
 | max_inc_tol | the maximum infinity norm of the filter correction. 10.0 for outdoors, 2.0 for indoors, though its value should be insensitive | 2.0 |
 | head_tail | Use the fixed head and receding tail observations or the entire feature track to compose two-view constraints in TFVIO | false |
 | image_noise_cov_multiplier | Scale up the image observation noise cov for TFVIO. 9 is recommended for the two-view constraint scheme based on an entire feature track, 25 is recommended for the two-view head_tail constraint scheme | 9 |

@@ -163,12 +163,12 @@ void VioSimTestSystem::createEstimator(const TestSetting &testSetting) {
   optimOptions.computeOkvisNees = testSetting.estimatorParams.computeOkvisNees;
   optimOptions.numKeyframes = 5;
   optimOptions.numImuFrames = 3;
-  optimOptions.useMahalanobisGating = FLAGS_simUseMahalanobis;
+  optimOptions.useMahalanobisGating = FLAGS_sim_use_Mahalanobis;
   estimator_->setOptimizationOptions(optimOptions);
 
   swift_vio::PointLandmarkOptions plOptions;
-  plOptions.minTrackLengthForSlam = FLAGS_minTrackLengthForSlam;
-  plOptions.maxHibernationFrames = FLAGS_maxHibernationFrames;
+  plOptions.minTrackLengthForSlam = FLAGS_min_track_length_for_Slam;
+  plOptions.maxHibernationFrames = FLAGS_max_hibernation_frames;
   plOptions.maxInStateLandmarks = 80;
   plOptions.landmarkModelId = testSetting.estimatorParams.landmarkModelId;
   estimator_->setPointLandmarkOptions(plOptions);
@@ -265,7 +265,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
     ss << run;
     std::string outputFile = pathEstimatorTrajectory + "_" + ss.str() + ".txt";
 
-    SimFrontendOptions frontendOptions(60, FLAGS_maxMatchKeyframes);
+    SimFrontendOptions frontendOptions(60, FLAGS_max_match_keyframes);
     frontendOptions.useTrueLandmarkPosition_ =
         testSetting.visionParams.useTrueLandmarkPosition;
     frontend_.reset(new SimulationFrontend(
@@ -331,7 +331,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
           estimator_->addStates(mf, imuSegment, asKeyframe);
         }
         ++frameCount;
-        if (FLAGS_allKeyframe) {
+        if (FLAGS_all_keyframe) {
           asKeyframe = true;
         }
 
@@ -365,7 +365,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
         Eigen::VectorXd normalizedSquaredError =
             computeNormalizedErrors(errors, covariance);
 
-        if (errors.head<3>().lpNorm<Eigen::Infinity>() > FLAGS_maxPositionRmse) {
+        if (errors.head<3>().lpNorm<Eigen::Infinity>() > FLAGS_max_position_Rmse) {
           runSuccessful = false;
         }
 
@@ -648,7 +648,7 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
       ss << run;
       std::string outputFile = pathEstimatorTrajectory + "_" + ss.str() + ".txt";
 
-      SimFrontendOptions frontendOptions(60, FLAGS_maxMatchKeyframes);
+      SimFrontendOptions frontendOptions(60, FLAGS_max_match_keyframes);
       frontendOptions.useTrueLandmarkPosition_ =
           testSetting.visionParams.useTrueLandmarkPosition;
       frontend_.reset(new SimulationFrontend(
@@ -729,7 +729,7 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
           }
 
           ++frameCount;
-          if (FLAGS_allKeyframe) {
+          if (FLAGS_all_keyframe) {
             asKeyframe = true;
           }
 
@@ -772,7 +772,7 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
           Eigen::VectorXd normalizedSquaredError =
               computeNormalizedErrors(errors, covariance);
 
-          if (errors.head<3>().lpNorm<Eigen::Infinity>() > FLAGS_maxPositionRmse) {
+          if (errors.head<3>().lpNorm<Eigen::Infinity>() > FLAGS_max_position_Rmse) {
             runSuccessful = false;
           }
 

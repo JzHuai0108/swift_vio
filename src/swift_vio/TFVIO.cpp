@@ -14,7 +14,7 @@
 #include <swift_vio/PointLandmarkModels.hpp>
 #include <swift_vio/EkfUpdater.h>
 
-DECLARE_bool(use_IEKF);
+DECLARE_bool(use_Iekf);
 DEFINE_int32(
     two_view_obs_seq_type, 0,
     "0 the entire feature track of a landmark is used to "
@@ -204,7 +204,7 @@ void TFVIO::optimize(size_t /*numIter*/, size_t /*numThreads*/, bool verbose) {
   trackingRate_ = static_cast<double>(numTracked) /
                   static_cast<double>(landmarksMap_.size());
 
-  if (FLAGS_use_IEKF) {
+  if (FLAGS_use_Iekf) {
     updateIekf(navAndImuParamsDim, featureVariableDimen);
   } else {
     updateEkf(navAndImuParamsDim, featureVariableDimen);

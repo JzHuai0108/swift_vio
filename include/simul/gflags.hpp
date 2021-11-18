@@ -4,13 +4,13 @@
 
 DECLARE_string(sim_data_path);
 
-DECLARE_bool(fixCameraInternalParams);
+DECLARE_bool(fix_camera_internal_params);
 
-DECLARE_bool(fixImuIntrinsicParams);
+DECLARE_bool(fix_Imu_intrinsic_params);
 
-DECLARE_bool(noisyInitialSpeed);
+DECLARE_bool(noisy_initial_speed);
 
-DECLARE_bool(noisyInitialSensorParams);
+DECLARE_bool(noisy_initial_sensor_params);
 
 DECLARE_bool(sim_compute_OKVIS_NEES);
 
@@ -44,16 +44,16 @@ DECLARE_string(sim_landmark_csv);
 
 DECLARE_string(sim_cam_imu_yaml);
 
-DECLARE_bool(simUseMahalanobis);
+DECLARE_bool(sim_use_Mahalanobis);
 
-DECLARE_int32(minTrackLengthForSlam);
+DECLARE_int32(min_track_length_for_Slam);
 
-DECLARE_int32(maxHibernationFrames);
+DECLARE_int32(max_hibernation_frames);
 
-DECLARE_int32(maxMatchKeyframes);
+DECLARE_int32(max_match_keyframes);
 
-DECLARE_bool(allKeyframe);
+DECLARE_bool(all_keyframe);
 
-DECLARE_double(maxPositionRmse);
+DECLARE_double(max_position_Rmse);
 
 #endif // SIMUL_GFLAGS_HPP

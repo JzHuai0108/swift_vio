@@ -47,8 +47,8 @@ int main(int argc, char ** argv) {
   int landmarkModelId = FLAGS_sim_landmark_model;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
-      FLAGS_sim_trajectory_label, true, FLAGS_noisyInitialSpeed,
-      FLAGS_noisyInitialSensorParams, FLAGS_fixImuIntrinsicParams,
+      FLAGS_sim_trajectory_label, true, FLAGS_noisy_initial_speed,
+      FLAGS_noisy_initial_sensor_params, FLAGS_fix_Imu_intrinsic_params,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
       FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
@@ -56,9 +56,9 @@ int main(int argc, char ** argv) {
       true, true, simul::SimCameraModelType::EUROC,
       simul::CameraOrientation::Forward,
       FLAGS_sim_distortion_type, "FXY_CXY", {"P_CB", "P_BC_Q_BC"},
-      FLAGS_fixCameraInternalParams, 2e-2, 1e-2,
+      FLAGS_fix_camera_internal_params, 2e-2, 1e-2,
       FLAGS_sim_camera_time_offset_sec, FLAGS_sim_frame_readout_time_sec,
-      FLAGS_noisyInitialSensorParams, simul::LandmarkGridType::FourWalls,
+      FLAGS_noisy_initial_sensor_params, simul::LandmarkGridType::FourWalls,
       landmarkRadius);
   simul::SimEstimatorParameters estimatorParams(
       "HybridFilter", swift_vio::EstimatorAlgorithm::HybridFilter, FLAGS_num_runs,

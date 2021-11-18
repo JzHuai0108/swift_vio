@@ -58,7 +58,7 @@ int main(int argc, char **argv) {
   simul::SimVisionParameters visionParams(
       addImageNoise, true, simul::SimCameraModelType::EUROC,
       simul::CameraOrientation::Forward, "RadialTangentialDistortion", "FXY_CXY", {"P_BC_Q_BC"},
-      false, 2e-2, 1e-2, 0.0, 0.0, FLAGS_noisyInitialSensorParams,
+      false, 2e-2, 1e-2, 0.0, 0.0, FLAGS_noisy_initial_sensor_params,
       simul::LandmarkGridType::FourWalls, landmarkRadius, true);
   simul::SimEstimatorParameters estimatorParams(
       "CalibrationFilter", swift_vio::EstimatorAlgorithm::CalibrationFilter, FLAGS_num_runs,

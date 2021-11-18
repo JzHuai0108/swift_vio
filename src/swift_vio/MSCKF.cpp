@@ -24,7 +24,7 @@
 DECLARE_bool(use_first_estimate);
 DECLARE_bool(use_RK4);
 
-DEFINE_bool(use_IEKF, false,
+DEFINE_bool(use_Iekf, false,
             "use iterated EKF in optimization, empirically IEKF cost at"
             "least twice as much time as EKF");
 
@@ -293,7 +293,7 @@ void MSCKF::optimize(size_t /*numIter*/, size_t /*numThreads*/, bool verbose) {
   trackingRate_ = static_cast<double>(numTracked) /
       static_cast<double>(landmarksMap_.size());
 
-  if (FLAGS_use_IEKF) {
+  if (FLAGS_use_Iekf) {
     updateIekf(navAndImuParamsDim, featureVariableDimen);
   } else {
     updateEkf(navAndImuParamsDim, featureVariableDimen);

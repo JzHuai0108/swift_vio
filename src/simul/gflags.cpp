@@ -4,19 +4,19 @@ DEFINE_string(sim_data_path, "",
               "Case 1 Directory of VIO data in maplab csv format generated from "
               "real data; Case 2 trajectory (T_WB) text file in TUM format!");
 
-DEFINE_bool(fixCameraInternalParams, true,
+DEFINE_bool(fix_camera_internal_params, true,
             "Set the variance of the camera internal parameters (including intrinsics and temporal parameters) zero."
             " Otherwise, these parameters will be estimated by the filter.");
 
-DEFINE_bool(fixImuIntrinsicParams, true,
+DEFINE_bool(fix_Imu_intrinsic_params, true,
             "Set the variance of the IMU augmented intrinsic parameters zero."
             " Otherwise, these parameters will be estimated by the filter.");
 
 DEFINE_bool(
-    noisyInitialSpeed, true,
+    noisy_initial_speed, true,
     "add noise to the initial value of velocity which is used to initialize an estimator.");
 
-DEFINE_bool(noisyInitialSensorParams, false,
+DEFINE_bool(noisy_initial_sensor_params, false,
             "add noise to the initial value of sensor parameters, including "
             "camera extrinsic, intrinsic "
             "and temporal parameters, and IMU parameters except for biases "
@@ -56,23 +56,23 @@ DEFINE_int32(sim_landmark_model, 1,
              "inverse depth point, 2 for parallax angle parameterization");
 
 
-DEFINE_int32(minTrackLengthForSlam, 6,
+DEFINE_int32(min_track_length_for_Slam, 6,
              "A feature has to meet the min track length to be included in the "
              "state vector.");
 
-DEFINE_int32(maxHibernationFrames, 3,
+DEFINE_int32(max_hibernation_frames, 3,
              "A feature hibernate longer than or equal to this will be removed from the state vector.");
 
-DEFINE_int32(maxMatchKeyframes, 3, "Max number of keyframes to match the current frame bundle to.");
+DEFINE_int32(max_match_keyframes, 3, "Max number of keyframes to match the current frame bundle to.");
 
-DEFINE_bool(allKeyframe, false,
+DEFINE_bool(all_keyframe, false,
             "Treat all frames as keyframes. Paradoxically, this means using no "
             "keyframe scheme.");
 
-DEFINE_bool(simUseMahalanobis, false,
+DEFINE_bool(sim_use_Mahalanobis, false,
             "Use Mahalanobis gating test to remove outliers.");
 
-DEFINE_double(maxPositionRmse, 100, "If the final position RMSE is greater, then the run will be considered failed.");
+DEFINE_double(max_position_Rmse, 100, "If the final position RMSE is greater, then the run will be considered failed.");
 
 DEFINE_string(
     sim_distortion_type, "RadialTangentialDistortion",
