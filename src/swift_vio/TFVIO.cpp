@@ -56,10 +56,7 @@ bool TFVIO::applyMarginalizationStrategy(okvis::MapPointVector& removedLandmarks
       for (std::map<okvis::KeypointIdentifier, uint64_t>::const_iterator it =
                mapPoint.observations.begin();
            it != mapPoint.observations.end(); ++it) {
-        if (it->second) {
-          mapPtr_->removeResidualBlock(
-              reinterpret_cast<::ceres::ResidualBlockId>(it->second));
-        }
+        // Note that filters do not need remove residual blocks.
 
         // TODO(jhuai): Nullifying recorded landmark id in a multiframe increases coupling and
         // is unnecessary if the frontend checks whether the landmark exists in the backend

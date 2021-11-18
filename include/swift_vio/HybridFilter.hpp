@@ -8,6 +8,7 @@
 #include <ceres/ceres.h>
 #include <okvis/kinematics/Transformation.hpp>
 
+#include <okvis/Estimator.hpp>
 #include <okvis/FrameTypedefs.hpp>
 #include <okvis/Measurements.hpp>
 #include <okvis/MultiFrame.hpp>
@@ -54,7 +55,7 @@ enum RetrieveObsSeqType {
  B: Body, defined by the IMU model, e.g., Imu_BG_BA, usually defined close to S.
  Its relation to the camera frame is modeled by the extrinsic model, e.g., Extrinsic_p_CB.
  */
-class HybridFilter : public okvis::EstimatorBase, public BaseFilter {
+class HybridFilter : public okvis::Estimator, public BaseFilter {
  public:
   OKVIS_DEFINE_EXCEPTION(Exception, std::runtime_error)
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
@@ -107,15 +108,17 @@ class HybridFilter : public okvis::EstimatorBase, public BaseFilter {
       size_t camId,
       std::vector<std::pair<okvis::Duration, float>> *framewiseDisparity) const;
 
-  /**
-   * @brief remove extraneous states at the start of estimation.
-   * These states are not keyframes and not the latest frame.
-   * @param statesToRemove
-   */
-  void removeExtraneousStatesAtStart(const std::vector<uint64_t> &statesToRemove);
 
   /**
-   * @brief try to initialize the filter for running nonlinear estimation
+   * @brief tryToInitialize with simple heuristics by checking disparity at the start.
+   * @param multiFrame
+   * @param translated
+   * @return
+   */
+  bool tryToInitializeWithHeuristics(std::shared_ptr<const okvis::MultiFrame> multiFrame, bool translated);
+
+  /**
+   * @brief try to initialize the filter with nonlinear optimization at start.
    * by removing redundant frames and observations, and resetting covariance properly.
    * @param translated has the platform translated according to say the frontend?
    * @return ready for running nonlinear estimation.
@@ -556,6 +559,30 @@ class HybridFilter : public okvis::EstimatorBase, public BaseFilter {
   static const int kClonedStateMinimalDimen = 9;
 
  protected:
+  /**
+   * @brief remove extraneous states at the start of estimation.
+   * These states are not keyframes and not the latest frame.
+   * @param statesToRemove
+   */
+  void removeExtraneousStatesAtStart(const std::vector<uint64_t> &statesToRemove);
+
+  /**
+   * @brief recordSpeedAndBiases
+   * @return
+   */
+  void recordSpeedAndBiases();
+
+  /**
+   * @brief add back marginalized speed and biases to existing states for pose propagation.
+   * @return
+   */
+  size_t restoreSpeedAndBiases();
+
+  /**
+   * @brief update position velocity linearization points with current states.
+   */
+  void updatePositionVelocityLin();
+
   void findRedundantCamStates(
       std::vector<uint64_t>* toRemoveStateIds,
       size_t numImuFrames);
@@ -751,8 +778,8 @@ private:
   // landmark parameters estimated by the filter, ordered according to the covariance matrix.
   std::deque<PointLandmark> orderedLandmarks_;
 
+  Eigen::AlignedUnorderedMap<uint64_t, okvis::SpeedAndBiases> speedAndBiasHistory_;
 };
-
 
 /**
  * @brief compute the Jacobians of T_BCi relative to extrinsic parameters.

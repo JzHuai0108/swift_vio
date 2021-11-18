@@ -7,6 +7,7 @@
 
 #include <okvis/assert_macros.hpp>
 
+#include <okvis/ceres/Map.hpp>
 #include <okvis/ceres/PoseError.hpp>
 #include <okvis/ceres/PoseLocalParameterization.hpp>
 #include <okvis/ceres/PoseParameterBlock.hpp>
@@ -44,7 +45,7 @@ DEFINE_bool(use_first_estimate, true,
 namespace swift_vio {
 // Constructor if a ceres map is already available.
 HybridFilter::HybridFilter(std::shared_ptr<okvis::ceres::Map> mapPtr)
-    : okvis::EstimatorBase(mapPtr),
+    : okvis::Estimator(mapPtr),
       triangulateTimer("3.1.1.1 triangulateMapPoint", true),
       computeHTimer("3.1.1 featureJacobian", true),
       updateLandmarksTimer("3.1.5 updateLandmarks", true),
@@ -55,7 +56,7 @@ HybridFilter::HybridFilter(std::shared_ptr<okvis::ceres::Map> mapPtr)
 
 // The default constructor.
 HybridFilter::HybridFilter()
-    : okvis::EstimatorBase(),
+    : okvis::Estimator(),
       triangulateTimer("3.1.1.1 triangulateMapPoint", true),
       computeHTimer("3.1.1 featureJacobian", true),
       updateLandmarksTimer("3.1.5 updateLandmarks", true),
@@ -78,34 +79,43 @@ void HybridFilter::setPointLandmarkOptions(const swift_vio::PointLandmarkOptions
 void HybridFilter::addImuAugmentedStates(const okvis::Time stateTime,
                                          int imu_id,
                                          okvis::EstimatorBase::SpecificSensorStatesContainer* imuInfo) {
-  imuInfo->at(ImuSensorStates::TG).exists = true;
-  imuInfo->at(ImuSensorStates::TS).exists = true;
-  imuInfo->at(ImuSensorStates::TA).exists = true;
+  imuInfo->at(ImuSensorStates::TG).exists = false;
+  imuInfo->at(ImuSensorStates::TS).exists = false;
+  imuInfo->at(ImuSensorStates::TA).exists = false;
+  int imuModelId = imuRig_.getModelId(0);
   // Use the same block for those parameters that are assumed constant and updated in the filter.
   if (statesMap_.size() > 1) {
     std::map<uint64_t, States>::reverse_iterator lastElementIterator =
         statesMap_.rbegin();
     lastElementIterator++;
-    const okvis::EstimatorBase::SpecificSensorStatesContainer& prevImuInfo =
+    const okvis::EstimatorBase::SpecificSensorStatesContainer &prevImuInfo =
         lastElementIterator->second.sensors.at(SensorStates::Imu).at(imu_id);
-    imuInfo->at(ImuSensorStates::TG).id =
-        prevImuInfo.at(ImuSensorStates::TG).id;
-    imuInfo->at(ImuSensorStates::TS).id =
-        prevImuInfo.at(ImuSensorStates::TS).id;
-    imuInfo->at(ImuSensorStates::TA).id =
-        prevImuInfo.at(ImuSensorStates::TA).id;
-    imuInfo->at(ImuSensorStates::SpeedAndBias).startIndexInCov =
-        prevImuInfo.at(ImuSensorStates::SpeedAndBias).startIndexInCov;
-    imuInfo->at(ImuSensorStates::TG).startIndexInCov =
-        prevImuInfo.at(ImuSensorStates::TG).startIndexInCov;
-    imuInfo->at(ImuSensorStates::TS).startIndexInCov =
-        prevImuInfo.at(ImuSensorStates::TS).startIndexInCov;
-    imuInfo->at(ImuSensorStates::TA).startIndexInCov =
-        prevImuInfo.at(ImuSensorStates::TA).startIndexInCov;
+    switch (imuModelId) {
+    case Imu_BG_BA_TG_TS_TA::kModelId:
+      imuInfo->at(ImuSensorStates::TG).id =
+          prevImuInfo.at(ImuSensorStates::TG).id;
+      imuInfo->at(ImuSensorStates::TS).id =
+          prevImuInfo.at(ImuSensorStates::TS).id;
+      imuInfo->at(ImuSensorStates::TA).id =
+          prevImuInfo.at(ImuSensorStates::TA).id;
+      imuInfo->at(ImuSensorStates::SpeedAndBias).startIndexInCov =
+          prevImuInfo.at(ImuSensorStates::SpeedAndBias).startIndexInCov;
+      imuInfo->at(ImuSensorStates::TG).startIndexInCov =
+          prevImuInfo.at(ImuSensorStates::TG).startIndexInCov;
+      imuInfo->at(ImuSensorStates::TS).startIndexInCov =
+          prevImuInfo.at(ImuSensorStates::TS).startIndexInCov;
+      imuInfo->at(ImuSensorStates::TA).startIndexInCov =
+          prevImuInfo.at(ImuSensorStates::TA).startIndexInCov;
+      imuInfo->at(ImuSensorStates::TG).exists = true;
+      imuInfo->at(ImuSensorStates::TS).exists = true;
+      imuInfo->at(ImuSensorStates::TA).exists = true;
+      break;
+    default:
+      break;
+    }
   } else {
     Eigen::VectorXd imuAugmentedParams =
         imuRig_.getImuAugmentedParams();
-    int imuModelId = imuRig_.getModelId(0);
     switch (imuModelId) {
       case Imu_BG_BA_TG_TS_TA::kModelId: {
         Eigen::Matrix<double, 9, 1> TG = imuAugmentedParams.head<9>();
@@ -128,6 +138,9 @@ void HybridFilter::addImuAugmentedStates(const okvis::Time stateTime,
             new okvis::ceres::ShapeMatrixParamBlock(TA, id, stateTime));
         mapPtr_->addParameterBlock(taBlockPtr, okvis::ceres::Map::Trivial);
         imuInfo->at(ImuSensorStates::TA).id = id;
+        imuInfo->at(ImuSensorStates::TG).exists = true;
+        imuInfo->at(ImuSensorStates::TS).exists = true;
+        imuInfo->at(ImuSensorStates::TA).exists = true;
       } break;
       case Imu_BG_BA::kModelId:
         break;
@@ -480,6 +493,9 @@ bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
   }
 
   addCovForClonedStates();
+  if (!isWellInitialized()) {
+    Estimator::addPriorAndRelativeTerms(imuMeasurements);
+  }
   return true;
 }
 
@@ -806,7 +822,6 @@ int HybridFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t numImuF
   for (okvis::PointMap::iterator it = landmarksMap_.begin();
        it != landmarksMap_.end();) {
     okvis::MapPoint& mapPoint = it->second;
-    bool removeAllEpipolarConstraints = false;
     std::map<okvis::KeypointIdentifier, uint64_t>::iterator obsIter =
         mapPoint.observations.begin();
     for (uint64_t stateId : toRemoveStateIds) {
@@ -824,36 +839,8 @@ int HybridFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t numImuF
         auto mfp = multiFramePtrMap_.find(kpi.frameId);
         mfp->second->setLandmarkId(kpi.cameraIndex, kpi.keypointIndex, 0);
 
-        if (obsIter->second) {
-          mapPtr_->removeResidualBlock(
-              reinterpret_cast<::ceres::ResidualBlockId>(obsIter->second));
-        } else {
-//          if (obsIter == mapPoint.observations.begin()) {
-            // this is a head obs for epipolar constraints, remove all of them
-//            removeAllEpipolarConstraints = true;
-//          }  // else pass. This can happen if we removed an epipolar
-             // constraint in a previous step and up to now the landmark has not
-             // been initialized so its observations are not converted to
-             // reprojection errors.
-        }
+        // Note that filters do not need remove residual blocks.
         obsIter = mapPoint.observations.erase(obsIter);
-      }
-    }
-    if (removeAllEpipolarConstraints) {
-      for (std::map<okvis::KeypointIdentifier, uint64_t>::iterator obsIter =
-               mapPoint.observations.begin();
-           obsIter != mapPoint.observations.end(); ++obsIter) {
-        if (obsIter->second) {
-          ::ceres::ResidualBlockId rid =
-              reinterpret_cast<::ceres::ResidualBlockId>(obsIter->second);
-          std::shared_ptr<const okvis::ceres::ErrorInterface> err =
-              mapPtr_->errorInterfacePtr(rid);
-          OKVIS_ASSERT_EQ(Exception, err->residualDim(), 1,
-                          "Head obs not associated to a residual means that "
-                          "the following are all epipolar constraints");
-          mapPtr_->removeResidualBlock(rid);
-          obsIter->second = 0u;
-        }
       }
     }
     if (mapPoint.observations.size() == 0u) {
@@ -904,14 +891,11 @@ void HybridFilter::removeAnchorlessLandmarks(
           mapPoint.observations;
       for (auto iter = observationList.begin(); iter != observationList.end();
            ++iter) {
-        if (iter->second) {
-          mapPtr_->removeResidualBlock(
-              reinterpret_cast<::ceres::ResidualBlockId>(iter->second));
-        }
+        // Note that filters do not need remove residual blocks.
 
         // TODO(jhuai): Nullifying recorded landmark id in a multiframe increases coupling and
         // is unnecessary if the frontend checks whether the landmark exists in the backend
-        // when adding a new observation to the landmark. This condition is probably satisfied.
+        // when adding a new observation to the landmark.
         const okvis::KeypointIdentifier &kpi = iter->first;
         auto mfp = multiFramePtrMap_.find(kpi.frameId);
         mfp->second->setLandmarkId(kpi.cameraIndex, kpi.keypointIndex, 0);
@@ -1136,10 +1120,7 @@ bool HybridFilter::applyMarginalizationStrategy(okvis::MapPointVector& removedLa
           pit->second.observations;
       for (auto iter = observationList.begin(); iter != observationList.end();
            ++iter) {
-        if (iter->second) {
-          mapPtr_->removeResidualBlock(
-              reinterpret_cast<::ceres::ResidualBlockId>(iter->second));
-        }
+        // Note that filters do not need remove residual blocks.
 
         // TODO(jhuai): Nullifying recorded landmark id in a multiframe increases coupling and
         // is unnecessary if the frontend checks whether the landmark exists in the backend
@@ -1808,23 +1789,7 @@ void HybridFilter::updateStates(
   }
 
   if (!FLAGS_use_first_estimate) {
-    for (auto iter = statesMap_.begin(); iter != statesMap_.end(); ++iter) {
-      std::shared_ptr<okvis::ceres::PoseParameterBlock> poseParamBlockPtr =
-          std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
-              mapPtr_->parameterBlockPtr(iter->first));
-      iter->second.positionVelocityLin->head<3>() =
-          poseParamBlockPtr->estimate().r();
-      uint64_t SBId = iter->second.sensors.at(SensorStates::Imu)
-                          .at(imuIdx)
-                          .at(ImuSensorStates::SpeedAndBias)
-                          .id;
-      std::shared_ptr<okvis::ceres::SpeedAndBiasParameterBlock>
-          sbParamBlockPtr = std::static_pointer_cast<
-              okvis::ceres::SpeedAndBiasParameterBlock>(
-              mapPtr_->parameterBlockPtr(SBId));
-      iter->second.positionVelocityLin->tail<3>() =
-          sbParamBlockPtr->estimate().head<3>();
-    }
+    updatePositionVelocityLin();
   }
 
   // update feature states.
@@ -1956,10 +1921,6 @@ void HybridFilter::removeExtraneousStatesAtStart(const std::vector<uint64_t> &st
         auto mfp = multiFramePtrMap_.find(kpi.frameId);
         mfp->second->setLandmarkId(kpi.cameraIndex, kpi.keypointIndex, 0);
 
-        if (obsIter->second) {
-          mapPtr_->removeResidualBlock(
-              reinterpret_cast<::ceres::ResidualBlockId>(obsIter->second));
-        }
         obsIter = mapPoint.observations.erase(obsIter);
       }
     }
@@ -1990,7 +1951,7 @@ void HybridFilter::removeExtraneousStatesAtStart(const std::vector<uint64_t> &st
   updateCovarianceIndex();
 }
 
-bool HybridFilter::tryToInitialize(
+bool HybridFilter::tryToInitializeWithHeuristics(
     std::shared_ptr<const okvis::MultiFrame> multiFrame, bool translationOccurred) {
   OKVIS_ASSERT_LE(Exception, (int)modal_, (int)Initializing,
                   "Why trying to initialize again?");
@@ -2081,8 +2042,8 @@ bool HybridFilter::tryToInitialize(
     swift_vio::initBiasesFromStaticImu(imuMeas, gravityB, &biases);
 
     // reset the velocity and biases in the state parameter blocks.
-    auto lastStateIt = statesMap_.begin();
-    auto it = ++statesMap_.begin();
+    Eigen::AlignedMap<uint64_t, States>::iterator lastStateIt = statesMap_.begin();
+    Eigen::AlignedMap<uint64_t, States>::iterator it = ++statesMap_.begin();
 
     okvis::Time lastStateTime = lastStateIt->second.timestamp;
     okvis::kinematics::Transformation T_WBa;
@@ -2097,6 +2058,10 @@ bool HybridFilter::tryToInitialize(
     velBgBa.segment<3>(3) = biases.measurement.gyroscopes;
     velBgBa.tail<3>() = biases.measurement.accelerometers;
     setSpeedAndBias(lastStateIt->first, 0u, velBgBa);
+
+    // also update the linearization points
+    lastStateIt->second.positionVelocityLin->tail<3>() = velBgBa.head<3>();
+
     LOG(INFO) << "time " << lastStateIt->second.timestamp << " vel bg ba " << velBgBa.transpose();
     for (; it != statesMap_.end(); ++it) {
       okvis::kinematics::Transformation T_WBb;
@@ -2108,6 +2073,8 @@ bool HybridFilter::tryToInitialize(
       velBgBa.segment<3>(3) = biases.measurement.gyroscopes;
       velBgBa.tail<3>() = biases.measurement.accelerometers;
       setSpeedAndBias(it->first, 0u, velBgBa);
+      it->second.positionVelocityLin->tail<3>() = velBgBa.head<3>();
+
       LOG(INFO) << "time " << it->second.timestamp << " vel bg ba " << velBgBa.transpose();
       T_WBa = T_WBb;
       lastStateTime = it->second.timestamp;
@@ -2117,8 +2084,157 @@ bool HybridFilter::tryToInitialize(
   }
 
   modal_ = RunningNonlinEst;
-  LOG(INFO) << "Backend initiailized!";
+  LOG(INFO) << "Backend initialized!";
   return true;
+}
+
+void HybridFilter::recordSpeedAndBiases() {
+  const int imuIdx = 0;
+  for (auto iter = statesMap_.begin(); iter != statesMap_.end(); ++iter) {
+    if (iter->second.sensors.at(SensorStates::Imu)
+            .at(imuIdx)
+            .at(ImuSensorStates::SpeedAndBias)
+            .exists) {
+      uint64_t SBId = iter->second.sensors.at(SensorStates::Imu)
+                          .at(imuIdx)
+                          .at(ImuSensorStates::SpeedAndBias)
+                          .id;
+      std::shared_ptr<okvis::ceres::SpeedAndBiasParameterBlock>
+          sbParamBlockPtr = std::static_pointer_cast<
+              okvis::ceres::SpeedAndBiasParameterBlock>(
+              mapPtr_->parameterBlockPtr(SBId));
+      speedAndBiasHistory_[iter->first] = sbParamBlockPtr->estimate();
+    }
+  }
+}
+
+size_t HybridFilter::restoreSpeedAndBiases() {
+  const int imuIdx = 0;
+  size_t numRecovered = 0u;
+  for (auto iter = statesMap_.begin(); iter != statesMap_.end(); ++iter) {
+    bool found = iter->second.sensors.at(SensorStates::Imu)
+                     .at(imuIdx)
+                     .at(ImuSensorStates::SpeedAndBias)
+                     .exists;
+    if (!found) {
+      uint64_t SBId = okvis::IdProvider::instance().newId();
+      auto recIt = speedAndBiasHistory_.find(iter->first);
+      std::shared_ptr<okvis::ceres::SpeedAndBiasParameterBlock>
+          speedAndBiasParameterBlock(
+              new okvis::ceres::SpeedAndBiasParameterBlock(
+                  recIt->second, SBId, iter->second.timestamp));
+
+      mapPtr_->addParameterBlock(speedAndBiasParameterBlock);
+      iter->second.sensors.at(SensorStates::Imu)
+          .at(imuIdx)
+          .at(ImuSensorStates::SpeedAndBias)
+          .exists = true;
+      iter->second.sensors.at(SensorStates::Imu)
+          .at(imuIdx)
+          .at(ImuSensorStates::SpeedAndBias)
+          .id = SBId;
+      ++numRecovered;
+    }
+  }
+  return numRecovered;
+}
+
+void HybridFilter::updatePositionVelocityLin() {
+  const int imuIdx = 0;
+  for (auto iter = statesMap_.begin(); iter != statesMap_.end(); ++iter) {
+    std::shared_ptr<okvis::ceres::PoseParameterBlock> poseParamBlockPtr =
+        std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
+            mapPtr_->parameterBlockPtr(iter->first));
+    iter->second.positionVelocityLin->head<3>() =
+        poseParamBlockPtr->estimate().r();
+    uint64_t SBId = iter->second.sensors.at(SensorStates::Imu)
+                        .at(imuIdx)
+                        .at(ImuSensorStates::SpeedAndBias)
+                        .id;
+    std::shared_ptr<okvis::ceres::SpeedAndBiasParameterBlock>
+        sbParamBlockPtr = std::static_pointer_cast<
+            okvis::ceres::SpeedAndBiasParameterBlock>(
+            mapPtr_->parameterBlockPtr(SBId));
+    iter->second.positionVelocityLin->tail<3>() =
+        sbParamBlockPtr->estimate().head<3>();
+  }
+}
+
+bool HybridFilter::tryToInitialize(
+    std::shared_ptr<const okvis::MultiFrame> multiFrame,
+    bool translationOccurred) {
+  OKVIS_ASSERT_LE(Exception, (int)modal_, (int)Initializing,
+                  "Why trying to initialize again?");
+  OKVIS_ASSERT_EQ(Exception, multiFrame->id(), currentFrameId(),
+                  "Inconsistent multiframe in the estimator: current frame id "
+                      << currentFrameId() << " received frame id "
+                      << multiFrame->id());
+  okvis::Estimator::optimize(5, 2, false);
+
+  recordSpeedAndBiases();
+
+  std::vector<uint64_t> oldStateIds;
+  oldStateIds.reserve(statesMap_.size());
+  for (auto iter = statesMap_.begin(); iter != statesMap_.end(); ++iter) {
+    oldStateIds.push_back(iter->first);
+  }
+
+  okvis::MapPointVector transferredLandmarks;
+  okvis::Estimator::applyMarginalizationStrategy(transferredLandmarks);
+
+  size_t oldIter = 0u;
+  for (auto iter = statesMap_.begin(); iter != statesMap_.end();) {
+    if (iter->first == oldStateIds[oldIter]) {
+      ++iter;
+      ++oldIter;
+    } else {
+      OKVIS_ASSERT_GT(Exception, iter->first, oldStateIds[oldIter],
+                      "Old states should contain all latest states!");
+      oldStateIds[oldIter] = 0u;
+      ++oldIter;
+    }
+  }
+
+  // remove redundant entries of covariance.
+  int stateOrder = 0;
+  for (auto frameId : oldStateIds) {
+    if (frameId == 0u) {
+      int stateStartIdInCov = startIndexOfClonedStatesFast() +
+                              kClonedStateMinimalDimen * stateOrder;
+      int stateEndIdInCov = stateStartIdInCov + kClonedStateMinimalDimen;
+
+      FilterHelper::pruneSquareMatrix(stateStartIdInCov, stateEndIdInCov,
+                                      &covariance_);
+    }
+    ++stateOrder;
+  }
+  updateCovarianceIndex();
+
+  if (translationOccurred) {
+      restoreSpeedAndBiases();
+      updatePositionVelocityLin();
+
+      // is there redundant camera observations?
+
+      mapPtr_->removeAllResidualBlocks();
+      speedAndBiasHistory_.clear();
+
+      // migrate landmarks.
+      for (okvis::PointMap::iterator it = landmarksMap_.begin();
+           it != landmarksMap_.end(); ++it) {
+        if (it->second.status.inState) {
+          it->second.setMeasurementType(
+              FeatureTrackStatus::MeasurementType::kSlamInitialization);
+          it->second.status.inState = false;
+        }
+      }
+      initializeLandmarksInFilter();
+
+      modal_ = RunningNonlinEst;
+      LOG(INFO) << "Backend initialized!";
+      return true;
+  }
+  return false;
 }
 
 void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
@@ -2551,7 +2667,7 @@ void HybridFilter::initializeLandmarksInFilter() {
     orderedLandmarks_.insert(orderedLandmarks_.end(), landmarksToAdd.begin(),
                        landmarksToAdd.end());
 
-    // TODO(jhuai): For now, we add homogeneous point parameter block to satisfy setLandmark
+    // For now, we add homogeneous point parameter block to satisfy setLandmark
     // which potentially needs point blocks to be registered in the map.
     // This would be unnecessary if the frontend refers to the backendInterface
     // instead of the concrete EstimatorBase class.
