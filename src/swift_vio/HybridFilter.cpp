@@ -2363,7 +2363,6 @@ void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
       constexpr bool showPrematureLandmarks = false;
       if (showPrematureLandmarks) {
         if (it->second.observations.size() < 3u) {
-          it->second.pointHomog[3] = 0.0;
           continue;
         }
 
@@ -2380,14 +2379,11 @@ void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
             triangulateMapPoint(it->second, obsInPixel, pointLandmark,
                                 keypointNoises, &psd, nullptr, false);
         if (status.triangulationOk) {
-          it->second.initialized = true;
           it->second.quality = 1.0;
           it->second.pointHomog = pointLandmark.estimate();
         } else {
           it->second.quality = 0.0;
         }
-      } else {
-        it->second.pointHomog[3] = 0.0; // hide unused feature tracks.
       }
     }
   }
