@@ -2227,10 +2227,9 @@ void HybridFilter::zeroVelocityUpdateCovariance(
   DefaultEkfUpdater updater(covariance_,
                             state.global.at(GlobalStates::T_WS).startIndexInCov,
                             kClonedStateMinimalDimen);
-  Eigen::MatrixXd H(kClonedStateMinimalDimen, kClonedStateMinimalDimen);
-  H.setIdentity();
-  Eigen::Matrix<double, -1, 1> r(kClonedStateMinimalDimen);
-  r.setZero();
+  Eigen::MatrixXd H = Eigen::MatrixXd::Identity(
+      kClonedStateMinimalDimen, kClonedStateMinimalDimen);
+  Eigen::Matrix<double, -1, 1> r = Eigen::Matrix<double, -1, 1>::Zero(kClonedStateMinimalDimen);
   updater.computeCorrection(
       H, r,
       navStateCov

@@ -123,6 +123,8 @@ def apply_config_to_swiftvio_yaml(config_dict, vio_yaml, debug_output_dir):
     sed_cmd += sed_line_with_parameter(config_dict, "sigma_aw_c", padding, vio_yaml)
 
     sed_cmd += sed_line_with_parameter(config_dict, "stereoMatchWithEpipolarCheck", padding, vio_yaml)
+    sed_cmd += sed_line_with_parameter(config_dict, "featureTrackingMethod", padding, vio_yaml)
+    sed_cmd += sed_line_with_parameter(config_dict, "numThreads", padding, vio_yaml)
 
     if "threshold" in config_dict.keys():
         find_and_replace(vio_yaml, "  threshold:", padding + "threshold: {}".format(
