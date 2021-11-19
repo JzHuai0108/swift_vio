@@ -1,9 +1,9 @@
-function plotSimulationScenario(data_dir, scene, anchorIndex, export_fig_path)
+function drawSimulationScenario(data_dir, scene, anchorIndex, export_fig_path)
 % to generate the figures for the iros 2020 paper
-% plot_simulation_scenario('/results/simulation', 'Dot')
-% plot_simulation_scenario('/results/simulation', 'Motionless')
-% plot_simulation_scenario('/results/simulation', 'Squircle')
-% plot_simulation_scenario('/results/simulation', 'WavyCircle')
+% drawSimulationScenario('/results/simulation', 'Dot')
+% drawSimulationScenario('/results/simulation', 'Motionless')
+% drawSimulationScenario('/results/simulation', 'Squircle')
+% drawSimulationScenario('/results/simulation', 'WavyCircle')
 if nargin < 4
     export_fig_path = '/tools/export_fig/';
 end

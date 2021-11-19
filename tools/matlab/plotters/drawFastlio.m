@@ -1,7 +1,7 @@
 % visualize the fastlio2 output relative to the ground truth for one NCLT
 % dataset. The fastlio2 output uses the IMU as the body frame.
 close all;
-path = '/home/jhuai/Downloads/fastlio/';
+path = '/Downloads/fastlio/';
 % The ground truth provided by NCLT dataset.
 gteuler = readmatrix([path, 'groundtruth_2013-01-10.csv']);
 

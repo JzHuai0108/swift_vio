@@ -1,6 +1,6 @@
-function plotSwiftVioResult(vio_file, options, gt_file, outputPath)
+function drawSwiftVioResult(vio_file, options, gt_file, outputPath)
 if nargin < 2
-    disp('Usage:plotSwiftVioResult swift_vio.csv options [gt_file] [outputPath]');
+    disp('Usage:drawSwiftVioResult swift_vio.csv options [gt_file] [outputPath]');
     return;
 end
 if nargin < 3

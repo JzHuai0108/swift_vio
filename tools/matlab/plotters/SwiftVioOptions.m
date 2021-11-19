@@ -4,11 +4,12 @@ function options = SwiftVioOptions(isfilter, numCameras, stdCamIdx, projectionIn
 % numCameras: how many cameras are in the setup?
 % stdCamIdx: to show which camera (1-based index), as we only support
 % drawing uncertainties for one camera.
-%
+% projectionIntrinsicDim: dimension of the projection intrinsics.
+% imumodel 1 for BG_BA_TG_TS_TA, 0 for BG_BA
 % Note this method assumes full calibration, and does not support reduced
 % camera intrinsic models.
 if nargin < 5
-    imumodel = 0; % 1 for BG_BA_TG_TS_TA, 0 for BG_BA
+    imumodel = 0;
 end
 if nargin < 4
     projectionIntrinsicDim = 4;
