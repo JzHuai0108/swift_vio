@@ -740,10 +740,11 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
       Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> *Ri,
       RetrieveObsSeqType seqType) const;
 
-  mutable okvis::timing::Timer triangulateTimer;
-  mutable okvis::timing::Timer computeHTimer;
-  okvis::timing::Timer updateLandmarksTimer;
-
+  mutable TimerSwitchable triangulateTimer;
+  mutable TimerSwitchable computeHTimer;
+  TimerSwitchable updateLandmarksTimer;
+  okvis::timing::Timer optimizerCovarianceTimer;
+  okvis::timing::Timer zeroVelocityUpdateTimer;
 
   std::vector<size_t>
       mTrackLengthAccumulator;  // histogram of the track lengths, start from

@@ -49,6 +49,8 @@ HybridFilter::HybridFilter(std::shared_ptr<okvis::ceres::Map> mapPtr)
       triangulateTimer("3.1.1.1 triangulateMapPoint", true),
       computeHTimer("3.1.1 featureJacobian", true),
       updateLandmarksTimer("3.1.5 updateLandmarks", true),
+      optimizerCovarianceTimer("1.1 optimizerCovariance", true),
+      zeroVelocityUpdateTimer("1.2 zeroVelocityUpdateAtStart", true),
       mTrackLengthAccumulator(100, 0u), minCulledFrames_(3u),
       modal_(Initializing), delayInitFrames_(0),
       cameraExtrinsicAdaptedToOptimizer_(false) {}
@@ -58,6 +60,8 @@ HybridFilter::HybridFilter()
     : okvis::Estimator(), triangulateTimer("3.1.1.1 triangulateMapPoint", true),
       computeHTimer("3.1.1 featureJacobian", true),
       updateLandmarksTimer("3.1.5 updateLandmarks", true),
+      optimizerCovarianceTimer("1.1 optimizerCovariance", true),
+      zeroVelocityUpdateTimer("1.2 zeroVelocityUpdateAtStart", true),
       mTrackLengthAccumulator(100, 0u), minCulledFrames_(3u),
       modal_(Initializing), delayInitFrames_(0),
       cameraExtrinsicAdaptedToOptimizer_(false) {}
