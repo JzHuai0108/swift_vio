@@ -110,7 +110,8 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
 
 
   /**
-   * @brief tryToInitialize with simple heuristics by checking disparity at the start.
+   * @brief tryToInitialize with simple heuristics by checking disparity at the start, and
+   * and update state and covariance with zero velocity update (ZUPT).
    * @param multiFrame
    * @param translated
    * @return
@@ -118,7 +119,8 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
   bool tryToInitializeWithHeuristics(std::shared_ptr<const okvis::MultiFrame> multiFrame, bool translated);
 
   /**
-   * @brief try to initialize the filter with nonlinear optimization at start.
+   * @brief try to initialize the filter with nonlinear optimization at start, and
+   * update covariance with ZUPT.
    * by removing redundant frames and observations, and resetting covariance properly.
    * @param translated has the platform translated according to say the frontend?
    * @return ready for running nonlinear estimation.
@@ -649,6 +651,17 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
 
   void initializeCameraParamBlocks(okvis::Time stateEpoch, size_t cameraIndex,
                                    okvis::EstimatorBase::SpecificSensorStatesContainer *cameraInfos);
+
+  /**
+   * @brief update covariance given observations of T_WB, v_WB of state at poseId and their covariance.
+   * @param poseId
+   * @param T_WB
+   * @param v_WB
+   * @param navStateCov
+   */
+  void zeroVelocityUpdateCovariance(
+      uint64_t poseId, const okvis::kinematics::Transformation &T_WB,
+      const Eigen::Vector3d &v_WB, const Eigen::MatrixXd &navStateCov);
 
   // epipolar measurement used by filters for computing Jacobians
   // https://en.cppreference.com/w/cpp/language/nested_types

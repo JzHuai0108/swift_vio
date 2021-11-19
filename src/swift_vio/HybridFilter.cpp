@@ -1982,6 +1982,7 @@ bool HybridFilter::tryToInitializeWithHeuristics(
   LOG(INFO) << "#Keyframes " << keyframeCount << " dud nonkeyframes " << nonkeyframes.size();
   if (!translationOccurred) {
     removeExtraneousStatesAtStart(nonkeyframes);
+    // TODO(jhuai): update states and covariance with ZUPT.
     return false;
   }
 
@@ -2219,6 +2220,24 @@ void HybridFilter::adaptCameraExtrinsicParamBlock(bool adaptToOptimizer) {
   }
 }
 
+void HybridFilter::zeroVelocityUpdateCovariance(
+    uint64_t poseId, const okvis::kinematics::Transformation &/*T_WB*/,
+    const Eigen::Vector3d &/*v_WB*/, const Eigen::MatrixXd &navStateCov) {
+  const auto &state = statesMap_.at(poseId);
+  DefaultEkfUpdater updater(covariance_,
+                            state.global.at(GlobalStates::T_WS).startIndexInCov,
+                            kClonedStateMinimalDimen);
+  Eigen::MatrixXd H(kClonedStateMinimalDimen, kClonedStateMinimalDimen);
+  H.setIdentity();
+  Eigen::Matrix<double, -1, 1> r(kClonedStateMinimalDimen);
+  r.setZero();
+  updater.computeCorrection(
+      H, r,
+      navStateCov
+          .topLeftCorner<kClonedStateMinimalDimen, kClonedStateMinimalDimen>());
+  updater.updateCovariance(&covariance_);
+}
+
 bool HybridFilter::tryToInitialize(
     std::shared_ptr<const okvis::MultiFrame> multiFrame,
     bool translationOccurred) {
@@ -2331,6 +2350,34 @@ bool HybridFilter::tryToInitialize(
     }
   } else {
     delayInitFrames_ = 0;
+
+    okvis::kinematics::Transformation T_WB_dummy;
+    Eigen::Vector3d v_WB_dummy;
+    Eigen::Matrix<double, 6, 6> poseVariance;
+    Eigen::Matrix3d velocityVariance;
+    Eigen::MatrixXd navStateCov;
+
+    // Exact covariance computation is too costly, taking about 0.15 sec.
+  //  optimizerCovarianceTimer.start();
+  //  mapPtr_->computeNavStateCovariance(currentFrameId(),
+  //                                     statesMap_.rbegin()
+  //                                         ->second.sensors.at(SensorStates::Imu)
+  //                                         .at(0u)
+  //                                         .at(ImuSensorStates::SpeedAndBias)
+  //                                         .id,
+  //                                     marginalizationResidualId_, &navStateCov);
+  //  optimizerCovarianceTimer.stop();
+
+    // Coarse covariance
+    navStateCov.resize(9, 9);
+    navStateCov.setIdentity();
+    navStateCov.diagonal()[6] = 0.1;
+    navStateCov.diagonal()[7] = 0.1;
+    navStateCov.diagonal()[8] = 0.1;
+
+    zeroVelocityUpdateTimer.start();
+    zeroVelocityUpdateCovariance(statesMap_.rbegin()->first, T_WB_dummy, v_WB_dummy, navStateCov);
+    zeroVelocityUpdateTimer.stop();
   }
   return false;
 }
@@ -2785,7 +2832,8 @@ void HybridFilter::initializeLandmarksInFilter() {
               new okvis::ceres::HomogeneousPointParameterBlock(hpW, landmark.id()));
       if (!mapPtr_->addParameterBlock(pointParameterBlock,
                                       okvis::ceres::Map::HomogeneousPoint)) {
-        LOG(WARNING) << "Failed to add block for landmark " << landmark.id();
+//        LOG(WARNING) << "Failed to add block for landmark " << landmark.id()
+//                     << ". This is OK at the start!";
         continue;
       }
     }
