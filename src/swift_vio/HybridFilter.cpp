@@ -49,21 +49,18 @@ HybridFilter::HybridFilter(std::shared_ptr<okvis::ceres::Map> mapPtr)
       triangulateTimer("3.1.1.1 triangulateMapPoint", true),
       computeHTimer("3.1.1 featureJacobian", true),
       updateLandmarksTimer("3.1.5 updateLandmarks", true),
-      mTrackLengthAccumulator(100, 0u),
-      minCulledFrames_(3u),
-      modal_(Initializing) {
-}
+      mTrackLengthAccumulator(100, 0u), minCulledFrames_(3u),
+      modal_(Initializing), delayInitFrames_(0),
+      cameraExtrinsicAdaptedToOptimizer_(false) {}
 
 // The default constructor.
 HybridFilter::HybridFilter()
-    : okvis::Estimator(),
-      triangulateTimer("3.1.1.1 triangulateMapPoint", true),
+    : okvis::Estimator(), triangulateTimer("3.1.1.1 triangulateMapPoint", true),
       computeHTimer("3.1.1 featureJacobian", true),
       updateLandmarksTimer("3.1.5 updateLandmarks", true),
-      mTrackLengthAccumulator(100, 0u),
-      minCulledFrames_(3u),
-      modal_(Initializing) {
-}
+      mTrackLengthAccumulator(100, 0u), minCulledFrames_(3u),
+      modal_(Initializing), delayInitFrames_(0),
+      cameraExtrinsicAdaptedToOptimizer_(false) {}
 
 HybridFilter::~HybridFilter() {
   LOG(INFO) << "Destructing HybridFilter";
@@ -207,6 +204,9 @@ void HybridFilter::initializeCameraParamBlocks(
   }
   mapPtr_->addParameterBlock(extrinsicsParameterBlockPtr, okvis::ceres::Map::Pose6d);
   cameraInfos->at(okvis::EstimatorBase::CameraSensorStates::T_XCi).id = id;
+  if (fixCameraExtrinsicParams_[cameraIndex]) {
+    mapPtr_->setParameterBlockConstant(id);
+  }
 
   Eigen::VectorXd allIntrinsics;
   cameraRig_.getCameraGeometry(cameraIndex)->getIntrinsics(allIntrinsics);
@@ -2160,6 +2160,61 @@ void HybridFilter::updatePositionVelocityLin() {
   }
 }
 
+void HybridFilter::adaptCameraExtrinsicParamBlock(bool adaptToOptimizer) {
+  if (adaptToOptimizer != cameraExtrinsicAdaptedToOptimizer_) {
+    if (adaptToOptimizer) {
+      for (size_t camIdx = 0u; camIdx < cameraRig_.numberCameras(); ++camIdx) {
+        const auto &state = statesMap_.rbegin()->second;
+        uint64_t extrinsicId =
+            state.sensors.at(SensorStates::Camera)
+                .at(camIdx)
+                .at(okvis::EstimatorBase::CameraSensorStates::T_XCi)
+                .id;
+        mapPtr_->setParameterBlockConstant(extrinsicId);
+        switch (cameraRig_.getExtrinsicOptMode(camIdx)) {
+        case Extrinsic_p_C0C_q_C0C::kModelId: {
+
+          std::shared_ptr<okvis::ceres::PoseParameterBlock>
+              extrinsicParamBlockPtr =
+                  std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
+                      mapPtr_->parameterBlockPtr(extrinsicId));
+
+          extrinsicParamBlockPtr->setEstimate(
+              cameraRig_.getCameraExtrinsic(camIdx));
+        } break;
+        default:
+          break;
+        }
+      }
+      cameraExtrinsicAdaptedToOptimizer_ = true;
+    } else { // adapt to filter.
+      for (size_t camIdx = 0u; camIdx < cameraRig_.numberCameras(); ++camIdx) {
+        const auto &state = statesMap_.rbegin()->second;
+        switch (cameraRig_.getExtrinsicOptMode(camIdx)) {
+        case Extrinsic_p_C0C_q_C0C::kModelId: {
+          uint64_t extrinsicId =
+              state.sensors.at(SensorStates::Camera)
+                  .at(camIdx)
+                  .at(okvis::EstimatorBase::CameraSensorStates::T_XCi)
+                  .id;
+          std::shared_ptr<okvis::ceres::PoseParameterBlock>
+              extrinsicParamBlockPtr =
+                  std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
+                      mapPtr_->parameterBlockPtr(extrinsicId));
+
+          extrinsicParamBlockPtr->setEstimate(
+              cameraRig_.getCameraExtrinsic(0u).inverse() *
+              extrinsicParamBlockPtr->estimate());
+        } break;
+        default:
+          break;
+        }
+      }
+      cameraExtrinsicAdaptedToOptimizer_ = false;
+    }
+  }
+}
+
 bool HybridFilter::tryToInitialize(
     std::shared_ptr<const okvis::MultiFrame> multiFrame,
     bool translationOccurred) {
@@ -2169,6 +2224,8 @@ bool HybridFilter::tryToInitialize(
                   "Inconsistent multiframe in the estimator: current frame id "
                       << currentFrameId() << " received frame id "
                       << multiFrame->id());
+  adaptCameraExtrinsicParamBlock(true);
+
   okvis::Estimator::optimize(5, 2, false);
 
   recordSpeedAndBiases();
@@ -2215,7 +2272,7 @@ bool HybridFilter::tryToInitialize(
     if (delayInitFrames_ > optimizationOptions_.delayFilterInitByFrames) {
       restoreSpeedAndBiases();
       updatePositionVelocityLin();
-
+      adaptCameraExtrinsicParamBlock(false);
       // remove residual blocks which are not needed by the filter.
       for (okvis::PointMap::iterator it = landmarksMap_.begin();
            it != landmarksMap_.end(); ++it) {
@@ -2249,14 +2306,19 @@ bool HybridFilter::tryToInitialize(
             }
           }
           if (anchorCameraId >= 0) {
+            // By default, the anchor frame for an AIDP point is the current Nframe.
+            // So we make sure a landmark is observed in the anchor before initializing it.
             it->second.setMeasurementType(
                 FeatureTrackStatus::MeasurementType::kSlamInitialization);
           } else {
+            // This landmark's position will not be used so we discard it.
             mapPtr_->removeParameterBlock(it->second.id);
           }
           it->second.status.inState = false;
         }
       }
+
+      // TODO(jhuai): use landmarks' nonlin opt estimates to initialize landmarks for filter.
       initializeLandmarksInFilter();
 
       modal_ = RunningNonlinEst;

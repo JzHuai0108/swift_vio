@@ -141,11 +141,6 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
    */
   bool applyMarginalizationStrategy(okvis::MapPointVector &removedLandmarks) override;
 
-  /**
-   * @brief update imuRig_ and cameraRig_ with latest state estimates
-   */
-  void updateSensorRigs();
-
   /// @name Getters
   ///\{
 
@@ -772,6 +767,24 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
   Modal modal_;
 
 private:
+  /**
+   * @brief adapt camera extrinsic parameter blocks when initializing with
+   * nonlinear optimization. This is necessary because nonlinear optimizer
+   * assumes the camera extrinsics are T_BCi, but the filter has T_XCi in
+   * several flavors.
+   * This function assumes that there is only one copy of the
+   * set of camera extrinsic blocks.
+   * @param adaptToOptimizer If true, adapt the camera extrinsic blocks to the
+   * nonlinear optimizer for initialization, otherwise, adapt these blocks to
+   * the filter for nonlinear estimation.
+   */
+  void adaptCameraExtrinsicParamBlock(bool adaptToOptimizer);
+
+  /**
+   * @brief update imuRig_ and cameraRig_ with latest state estimates
+   */
+  void updateSensorRigs();
+
   bool hasLandmarkParameterBlock(uint64_t landmarkId) const;
 
   bool removeLandmarkParameterBlock(uint64_t landmarkId);
@@ -785,6 +798,10 @@ private:
 
   // How many frames have passed since movement occurred?
   int delayInitFrames_;
+
+  // Has the camera extrinsic blocks been adapted to the nonlinear optimizer for
+  // initialization?
+  bool cameraExtrinsicAdaptedToOptimizer_;
 };
 
 /**
