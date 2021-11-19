@@ -2525,7 +2525,7 @@ void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
     vR_i.push_back(R_i);
     numSlamObservations += r_i.size();
   }
-  VLOG(0) << "Used #MSCKF landmarks " << numMsckfLandmarks << " out of "
+  VLOG(2) << "Used #MSCKF landmarks " << numMsckfLandmarks << " out of "
           << msckfLandmarks.size() << " candidates. "
           << "Used #observation rows " << numSlamObservations
           << " out of #SLAM landmarks " << slamLandmarks.size();
