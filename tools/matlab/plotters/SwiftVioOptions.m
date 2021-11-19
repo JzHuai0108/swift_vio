@@ -53,8 +53,8 @@ options.trueq_XC = [1, 0, 0, 0];
 options.trueTimeOffset = 0;
 options.trueReadoutTime = 0;
 
-options.xlim = [-2, 302];
-options.camIntrinsicXlim = [-2, 302];
+options.xlim = [];
+options.camIntrinsicXlim = [];
 
 padding = 2;
 options.r = padding + (1:3);
