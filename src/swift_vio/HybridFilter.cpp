@@ -2216,17 +2216,44 @@ bool HybridFilter::tryToInitialize(
       restoreSpeedAndBiases();
       updatePositionVelocityLin();
 
-      // is there redundant camera observations?
-
+      // remove residual blocks which are not needed by the filter.
+      for (okvis::PointMap::iterator it = landmarksMap_.begin();
+           it != landmarksMap_.end(); ++it) {
+        for (auto observationIter = it->second.observations.rbegin();
+             observationIter != it->second.observations.rend();
+             ++observationIter) {
+          if (observationIter->second) {
+            mapPtr_->removeResidualBlock(
+                reinterpret_cast<::ceres::ResidualBlockId>(
+                    observationIter->second));
+            observationIter->second = 0;
+          }
+        }
+      }
       mapPtr_->removeAllResidualBlocks();
       speedAndBiasHistory_.clear();
 
       // migrate landmarks.
+      uint64_t currFrameId = currentFrameId();
       for (okvis::PointMap::iterator it = landmarksMap_.begin();
            it != landmarksMap_.end(); ++it) {
         if (it->second.status.inState) {
-          it->second.setMeasurementType(
-              FeatureTrackStatus::MeasurementType::kSlamInitialization);
+          int anchorCameraId = -1;
+          for (auto observationIter = it->second.observations.rbegin();
+               observationIter != it->second.observations.rend();
+               ++observationIter) {
+            if (observationIter->first.frameId == currFrameId) {
+              anchorCameraId = observationIter->first.cameraIndex;
+            } else {
+              break;
+            }
+          }
+          if (anchorCameraId >= 0) {
+            it->second.setMeasurementType(
+                FeatureTrackStatus::MeasurementType::kSlamInitialization);
+          } else {
+            mapPtr_->removeParameterBlock(it->second.id);
+          }
           it->second.status.inState = false;
         }
       }
