@@ -255,7 +255,7 @@ int MSCKF::computeStackedJacobianAndResidual(
     ++mTrackLengthAccumulator[mapPoint.observations.size()];
     ++numMarginalizedLandmarks;
   }
-  VLOG(2) << "Used #MSCKF landmarks " << numMarginalizedLandmarks << " out of "
+  VLOG(1) << "Used #MSCKF landmarks " << numMarginalizedLandmarks << " out of "
           << msckfLandmarks.size() << " candidates.";
   if (dimH_o[0] == 0) {
     return 0;

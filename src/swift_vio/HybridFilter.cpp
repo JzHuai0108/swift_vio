@@ -1978,11 +1978,23 @@ bool HybridFilter::tryToInitializeWithHeuristics(
       }
     }
   }
-
   LOG(INFO) << "#Keyframes " << keyframeCount << " dud nonkeyframes " << nonkeyframes.size();
   if (!translationOccurred) {
     removeExtraneousStatesAtStart(nonkeyframes);
-    // TODO(jhuai): update states and covariance with ZUPT.
+
+    okvis::kinematics::Transformation T_WB_dummy;
+    Eigen::Vector3d v_WB_dummy;
+    Eigen::MatrixXd navStateCov;
+
+    navStateCov.resize(9, 9);
+    navStateCov.setIdentity();
+    navStateCov.diagonal()[6] = 0.1;
+    navStateCov.diagonal()[7] = 0.1;
+    navStateCov.diagonal()[8] = 0.1;
+
+    zeroVelocityUpdateTimer.start();
+    zeroVelocityUpdateCovariance(statesMap_.rbegin()->first, T_WB_dummy, v_WB_dummy, navStateCov);
+    zeroVelocityUpdateTimer.stop();
     return false;
   }
 
@@ -2011,7 +2023,7 @@ bool HybridFilter::tryToInitializeWithHeuristics(
   // remove redundant states and frames to avoid low disparity landmark matches used in update.
   int numStates = static_cast<int>(statesMap_.size());
   const int toRemove = numStates - pointLandmarkOptions_.minTrackLengthForMsckf;
-  // Do not modify toRemove which ensures that the first MSCKF update uses landmarks of sufficient parallax.
+  // Do not decrease toRemove which ensures that the first MSCKF update uses landmarks of sufficient parallax.
   if (toRemove > 0) {
     nonkeyframes.clear();
     frameCount = 0;
@@ -2034,7 +2046,7 @@ bool HybridFilter::tryToInitializeWithHeuristics(
   // initialize the biases according to the disparity.
   // If the beginning frames have small disparities, then initialize biases by average IMU data.
   // Otherwise, we keep intact the biases initialized from external input which are usually zeros.
-  float motionDisparityTol = 3.f; // of unit pixels.
+  float motionDisparityTol = 5.f; // of unit pixels.
   if (disparityAtStart < motionDisparityTol) {
     LOG(INFO) << "Small disparity at start. Update velocity by differencing and biases by averaging!";
     okvis::kinematics::Transformation T_WB0;
@@ -2237,9 +2249,10 @@ void HybridFilter::zeroVelocityUpdateCovariance(
   updater.updateCovariance(&covariance_);
 }
 
-bool HybridFilter::tryToInitialize(
+bool HybridFilter::tryToInitializeWithOptimizer(
     std::shared_ptr<const okvis::MultiFrame> multiFrame,
-    bool translationOccurred) {
+    bool translationOccurred,
+    bool structureless) {
   OKVIS_ASSERT_LE(Exception, (int)modal_, (int)Initializing,
                   "Why trying to initialize again?");
   OKVIS_ASSERT_EQ(Exception, multiFrame->id(), currentFrameId(),
@@ -2312,37 +2325,40 @@ bool HybridFilter::tryToInitialize(
       mapPtr_->removeAllResidualBlocks();
       speedAndBiasHistory_.clear();
 
-      // migrate landmarks.
-      uint64_t currFrameId = currentFrameId();
-      for (okvis::PointMap::iterator it = landmarksMap_.begin();
-           it != landmarksMap_.end(); ++it) {
-        if (it->second.status.inState) {
-          int anchorCameraId = -1;
-          for (auto observationIter = it->second.observations.rbegin();
-               observationIter != it->second.observations.rend();
-               ++observationIter) {
-            if (observationIter->first.frameId == currFrameId) {
-              anchorCameraId = observationIter->first.cameraIndex;
-            } else {
-              break;
+      if (!structureless) {
+        // migrate landmarks.
+        uint64_t currFrameId = currentFrameId();
+        for (okvis::PointMap::iterator it = landmarksMap_.begin();
+             it != landmarksMap_.end(); ++it) {
+          if (it->second.status.inState) {
+            int anchorCameraId = -1;
+            for (auto observationIter = it->second.observations.rbegin();
+                 observationIter != it->second.observations.rend();
+                 ++observationIter) {
+              if (observationIter->first.frameId == currFrameId) {
+                anchorCameraId = observationIter->first.cameraIndex;
+              } else {
+                break;
+              }
             }
+            if (anchorCameraId >= 0) {
+              // By default, the anchor frame for an AIDP point is the current
+              // Nframe. So we make sure a landmark is observed in the anchor
+              // before initializing it.
+              it->second.setMeasurementType(
+                  FeatureTrackStatus::MeasurementType::kSlamInitialization);
+            } else {
+              // This landmark's position will not be used so we discard it.
+              mapPtr_->removeParameterBlock(it->second.id);
+            }
+            it->second.status.inState = false;
           }
-          if (anchorCameraId >= 0) {
-            // By default, the anchor frame for an AIDP point is the current Nframe.
-            // So we make sure a landmark is observed in the anchor before initializing it.
-            it->second.setMeasurementType(
-                FeatureTrackStatus::MeasurementType::kSlamInitialization);
-          } else {
-            // This landmark's position will not be used so we discard it.
-            mapPtr_->removeParameterBlock(it->second.id);
-          }
-          it->second.status.inState = false;
         }
+
+        // TODO(jhuai): use landmarks' nonlin opt estimates to initialize
+        // landmarks for filter.
+        initializeLandmarksInFilter();
       }
-
-      // TODO(jhuai): use landmarks' nonlin opt estimates to initialize landmarks for filter.
-      initializeLandmarksInFilter();
-
       modal_ = RunningNonlinEst;
       LOG(INFO) << "Backend initialized!";
       return true;
@@ -2352,8 +2368,6 @@ bool HybridFilter::tryToInitialize(
 
     okvis::kinematics::Transformation T_WB_dummy;
     Eigen::Vector3d v_WB_dummy;
-    Eigen::Matrix<double, 6, 6> poseVariance;
-    Eigen::Matrix3d velocityVariance;
     Eigen::MatrixXd navStateCov;
 
     // Exact covariance computation is too costly, taking about 0.15 sec.
@@ -2379,6 +2393,11 @@ bool HybridFilter::tryToInitialize(
     zeroVelocityUpdateTimer.stop();
   }
   return false;
+}
+
+bool HybridFilter::tryToInitialize(std::shared_ptr<const okvis::MultiFrame> multiFrame,
+                                    bool translated) {
+  return tryToInitializeWithHeuristics(multiFrame, translated);
 }
 
 void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
@@ -2524,7 +2543,7 @@ void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
     vR_i.push_back(R_i);
     numSlamObservations += r_i.size();
   }
-  VLOG(2) << "Used #MSCKF landmarks " << numMsckfLandmarks << " out of "
+  VLOG(1) << "Used #MSCKF landmarks " << numMsckfLandmarks << " out of "
           << msckfLandmarks.size() << " candidates. "
           << "Used #observation rows " << numSlamObservations
           << " out of #SLAM landmarks " << slamLandmarks.size();

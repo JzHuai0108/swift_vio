@@ -2139,7 +2139,7 @@ PointsWithIdMap SlidingWindowSmoother::getMapLmkIdsTo3dPointsInTimeHorizon(
         if (gsf->measured().size() >= min_age) {
           // Triangulation result from smart factor is valid and
           // we have observed the lmk at least min_age times.
-          VLOG(20) << "Adding lmk with id: " << lmk_id
+          VLOG(2) << "Adding lmk with id: " << lmk_id
                    << " to list of lmks in time horizon";
           // Check that we have not added this lmk already...
           CHECK(points_with_id.find(lmk_id) == points_with_id.end());
@@ -2149,19 +2149,19 @@ PointsWithIdMap SlidingWindowSmoother::getMapLmkIdsTo3dPointsInTimeHorizon(
           }
           nr_valid_smart_lmks++;
         } else {
-          VLOG(20) << "Rejecting lmk with id: " << lmk_id
+          VLOG(2) << "Rejecting lmk with id: " << lmk_id
                    << " from list of lmks in time horizon: "
                    << "not enough measurements, " << gsf->measured().size()
                    << ", vs min_age of " << min_age << ".";
         }  // gsf->measured().size() >= min_age ?
       } else {
-        VLOG(20) << "Rejecting lmk with id: " << lmk_id
+        VLOG(2) << "Rejecting lmk with id: " << lmk_id
                  << " from list of lmks in time horizon:\n"
                  << "triangulation result is not valid (result= {" << result
                  << "}).";
       }  // result.valid()?
     } else {
-      VLOG(20) << "Triangulation result for smart factor of lmk with id "
+      VLOG(2) << "Triangulation result for smart factor of lmk with id "
                << lmk_id << " is not initialized...";
     }  // result.is_initialized()?
 

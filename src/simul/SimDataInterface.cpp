@@ -617,8 +617,8 @@ void SimFromSplineData::addFeaturesToNFrame(
   size_t camId = 0;
   for (const auto & pts : *keypointIndexForLandmarks) {
     if (pts.size() < kNumPointInFrame) {
-      LOG(WARNING) << "Inadequate landmarks observed in camera " << camId << " of frame at "
-                   << multiFrame->timestamp(camId) << ": " << pts.size() << " < " << kNumPointInFrame << "!";
+      VLOG(0) << "Inadequate landmarks observed in camera " << camId << " of frame at "
+              << multiFrame->timestamp(camId) << ": " << pts.size() << " < " << kNumPointInFrame << "!";
     }
     ++camId;
   }

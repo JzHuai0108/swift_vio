@@ -122,10 +122,17 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
    * @brief try to initialize the filter with nonlinear optimization at start, and
    * update covariance with ZUPT.
    * by removing redundant frames and observations, and resetting covariance properly.
+   * Because the optimizer requires good calibration, this will not work well when the initial calibration is poor.
    * @param translated has the platform translated according to say the frontend?
+   * @param structureless If true, we will not add landmarks in the state vector like MSCKF.
    * @return ready for running nonlinear estimation.
    */
-  bool tryToInitialize(std::shared_ptr<const okvis::MultiFrame> multiFrame, bool translated) override;
+  bool tryToInitializeWithOptimizer(
+      std::shared_ptr<const okvis::MultiFrame> multiFrame, bool translated,
+      bool structureless);
+
+  bool tryToInitialize(std::shared_ptr<const okvis::MultiFrame> multiFrame,
+                       bool translated) override;
 
   /**
    * @brief optimize
