@@ -1,21 +1,32 @@
-function drawSwiftVioResult(vio_file, options, gt_file, outputPath)
+function drawSwiftVioResult(vio_file, options, gt_file, export_fig_path, outputPath)
 if nargin < 2
-    disp('Usage:drawSwiftVioResult swift_vio.csv options [gt_file] [outputPath]');
+    disp(['Usage:drawSwiftVioResult swift_vio.csv options [gt_file] ' ...
+          '[export_fig_path] [outputPath]\n' ...
+          'If export_fig_path is not found, not figure will be saved' ...
+          'as image files.\mThis can be efficient for preview.']);
     return;
 end
+
 if nargin < 3
     gt_file = '';
 end
+
 if nargin < 4
+    export_fig_path = '';
+end
+if isfolder(export_fig_path)
+    addpath(export_fig_path);
+    saveFigures = true;
+else
+    disp(['export_fig_path: ', export_fig_path, ...
+          ' is not a valid folder, so figures will not be saved.']);
+    saveFigures = false;
+end
+
+if nargin < 5 || isempty(outputPath)
     [outputPath, ~, ~] = fileparts(vio_file);
     disp(['outputPath is set to ', outputPath]);
 end
-
-if options.export_fig_path
-    addpath(options.export_fig_path);
-end
-
-addpath('kinematics');
 
 close all;
 
@@ -126,11 +137,13 @@ ylabel('y[m]');
 zlabel('z[m]');
 axis equal;
 grid on;
+if saveFigures
 outputfig = [outputPath, '/p_GB.pdf'];
 if exist(outputfig, 'file')==2
     delete(outputfig);
 end
 export_fig(outputfig);
+end
 
 if(~isempty(gt))
     % compute total distance, max error, rmse
@@ -183,11 +196,12 @@ if ~isempty(options.xlim) xlim(options.xlim); end
 xlabel('time[sec]');
 ylabel('q xyz[1]');
 grid on;
+if saveFigures
 outputfig = [outputPath, '/qxyz_GB.pdf'];
 if exist(outputfig, 'file')==2
     delete(outputfig);
 end
-export_fig(outputfig);
+export_fig(outputfig); end
 
 if options.v_std(1) > size(data, 2)
     figure;
@@ -208,33 +222,34 @@ else
     end
     if ~isempty(options.xlim) xlim(options.xlim); end
     ylabel('v_{GB}[m/s]');
-    
+    if saveFigures
     outputfig = [outputPath, '/v_GB.pdf'];
     if exist(outputfig, 'file')==2
         delete(outputfig);
     end
-    export_fig(outputfig);
+    export_fig(outputfig); end
 end
 
-plotImuBiases(data, options, outputPath);
+plotImuBiases(data, options, outputPath, saveFigures);
 
 if ~isempty(options.p_camera)
     figure;
     drawMeanAndStdBound(data, options.p_camera, options.p_camera_std, 100.0);
     if ~isempty(options.xlim) xlim(options.xlim); end
     ylabel('p_{camera}[cm]');
+    if saveFigures
     outputfig = [outputPath, '/p_camera.pdf'];
     if exist(outputfig, 'file')==2
         delete(outputfig);
     end
-    export_fig(outputfig);
+    export_fig(outputfig); end
 end
 
-plotCameraIntrinsics(data, options, outputPath);
+plotCameraIntrinsics(data, options, outputPath, saveFigures);
 
-plotTemporalParameters(data, options, outputPath);
+plotTemporalParameters(data, options, outputPath, saveFigures);
 
-plotImuIntrinsicParameters(data, options, outputPath);
+plotImuIntrinsicParameters(data, options, outputPath, saveFigures);
 
 averageSwiftVioVariableEstimates(original_data, options, ...
     [outputPath, '/avg_estimates.txt'], options.avg_since_start, ...
@@ -242,7 +257,7 @@ averageSwiftVioVariableEstimates(original_data, options, ...
 
 end
 
-function plotImuBiases(data, options, outputPath)
+function plotImuBiases(data, options, outputPath, saveFigures)
 if options.b_g_std(end) > size(data, 2)
     figure;
     plot(data(:,1), data(:, options.b_g(1)) * 180 / pi, '-r');
@@ -265,25 +280,27 @@ else
     drawMeanAndStdBound(data, options.b_g, options.b_g_std, 180/pi);
     if ~isempty(options.xlim) xlim(options.xlim); end
     ylabel(['b_g[' char(176) '/s]']);
+    if saveFigures
     outputfig = [outputPath, '/b_g.pdf'];
     if exist(outputfig, 'file')==2
         delete(outputfig);
     end
-    export_fig(outputfig);
+    export_fig(outputfig); end
     
     figure;
     drawMeanAndStdBound(data, options.b_a, options.b_a_std, 1.0);
     if ~isempty(options.xlim) xlim(options.xlim); end
     ylabel('b_a[m/s^2]');
+    if saveFigures
     outputfig = [outputPath, '/b_a.pdf'];
     if exist(outputfig, 'file')==2
         delete(outputfig);
     end
-    export_fig(outputfig);
+    export_fig(outputfig); end
 end
 end
 
-function plotCameraIntrinsics(data, options, outputPath)
+function plotCameraIntrinsics(data, options, outputPath, saveFigures)
 if ~isempty(options.fxy_cxy) && options.fxy_cxy_std(end) < size(data, 2)
     figure;
     data(:, options.fxy_cxy) = data(:, options.fxy_cxy) - ...
@@ -295,11 +312,12 @@ if ~isempty(options.fxy_cxy) && options.fxy_cxy_std(end) < size(data, 2)
         '3\sigma_c_x','3\sigma_c_y');
     ylabel(['deviation from nominal values ($f_x$, $f_y$), ', ...
         '($c_x$, $c_y$)[px]'], 'Interpreter', 'Latex');
+    if saveFigures
     outputfig = [outputPath, '/fxy_cxy.pdf'];
     if exist(outputfig, 'file')==2
         delete(outputfig);
     end
-    export_fig(outputfig);
+    export_fig(outputfig); end
 end
 
 if ~isempty(options.k1_k2) && options.k1_k2_std(end) < size(data, 2)
@@ -308,11 +326,12 @@ if ~isempty(options.k1_k2) && options.k1_k2_std(end) < size(data, 2)
     if ~isempty(options.camIntrinsicXlim) xlim(options.camIntrinsicXlim); end
     ylabel('k_1 and k_2[1]');
     legend('k_1','k_2', '3\sigma_{k_1}', '3\sigma_{k_2}');
+    if saveFigures
     outputfig = [outputPath, '/k1_k2.pdf'];
     if exist(outputfig, 'file')==2
         delete(outputfig);
     end
-    export_fig(outputfig);
+    export_fig(outputfig); end
 end
 
 if ~isempty(options.p1_p2) && options.p1_p2_std(end) < size(data, 2)
@@ -322,15 +341,16 @@ if ~isempty(options.p1_p2) && options.p1_p2_std(end) < size(data, 2)
     if ~isempty(options.camIntrinsicXlim) xlim(options.camIntrinsicXlim); end
     ylabel('p_1 and p_2[0.01]');
     legend('p_1','p_2', '3\sigma_{p_1}', '3\sigma_{p_2}');
+    if saveFigures
     outputfig = [outputPath, '/p1_p2.pdf'];
     if exist(outputfig, 'file')==2
         delete(outputfig);
     end
-    export_fig(outputfig);
+    export_fig(outputfig); end
 end
 end
 
-function plotImuIntrinsicParameters(data, options, outputPath)
+function plotImuIntrinsicParameters(data, options, outputPath, saveFigures)
 % It will modify data by subtracting reference values from data
 if ~isempty(options.T_g) && options.T_g_std(end) < size(data, 2)
     figure;
@@ -340,22 +360,24 @@ if ~isempty(options.T_g) && options.T_g_std(end) < size(data, 2)
         options.T_g_std);
     if ~isempty(options.xlim) xlim(options.xlim); end
     ylabel('$\mathbf{T}_g$[1]' , 'Interpreter', 'Latex');
+    if saveFigures
     outputfig = [outputPath, '/T_g.pdf'];
     if exist(outputfig, 'file')==2
         delete(outputfig);
     end
-    export_fig(outputfig);
+    export_fig(outputfig); end
     
     figure;
     drawMeanAndStdBound(data, options.T_s, ...
         options.T_s_std);
     if ~isempty(options.xlim) xlim(options.xlim); end
     ylabel('$\mathbf{T}_s$[1]' , 'Interpreter', 'Latex');
+    if saveFigures
     outputfig = [outputPath, '/T_s.pdf'];
     if exist(outputfig, 'file')==2
         delete(outputfig);
     end
-    export_fig(outputfig);
+    export_fig(outputfig); end
     
     figure;
     data(:, options.T_a_diag) = data(:, options.T_a_diag) ...
@@ -364,15 +386,16 @@ if ~isempty(options.T_g) && options.T_g_std(end) < size(data, 2)
         options.T_a_std);
     if ~isempty(options.xlim) xlim(options.xlim); end
     ylabel('$\mathbf{T}_a$[1]' , 'Interpreter', 'Latex');
+    if saveFigures
     outputfig = [outputPath, '/T_a.pdf'];
     if exist(outputfig, 'file')==2
         delete(outputfig);
     end
-    export_fig(outputfig);
+    export_fig(outputfig); end
 end
 end
 
-function plotTemporalParameters(data, options, outputPath)
+function plotTemporalParameters(data, options, outputPath, saveFigures)
 if ~isempty(options.td) && options.td_std < size(data, 2)
     figure;
     drawMeanAndStdBound(data, options.td, ...
@@ -380,11 +403,12 @@ if ~isempty(options.td) && options.td_std < size(data, 2)
     if ~isempty(options.xlim) xlim(options.xlim); end
     legend('t_d', '3\sigma_t_d');
     ylabel('$t_d$[ms]', 'Interpreter', 'Latex');
+    if saveFigures
     outputfig = [outputPath, '/t_d.pdf'];
     if exist(outputfig, 'file')==2
         delete(outputfig);
     end
-    export_fig(outputfig);
+    export_fig(outputfig); end
 end
 
 if ~isempty(options.tr) && options.tr_std <= size(data, 2)
@@ -394,10 +418,11 @@ if ~isempty(options.tr) && options.tr_std <= size(data, 2)
     if ~isempty(options.xlim) xlim(options.xlim); end
     legend('t_r', '3\sigma_{t_r}');
     ylabel('$t_r$[ms]', 'Interpreter', 'Latex');
+    if saveFigures
     outputfig = [outputPath, '/t_r.pdf'];
     if exist(outputfig, 'file')==2
         delete(outputfig);
     end
-    export_fig(outputfig);
+    export_fig(outputfig); end
 end
 end

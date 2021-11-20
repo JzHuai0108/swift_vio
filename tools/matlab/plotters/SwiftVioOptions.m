@@ -43,7 +43,6 @@ else
     variableDimList = [3, 4, 3, 3, 3];
 end
 
-options.export_fig_path = '';
 options.avg_since_start = 10;
 options.avg_trim_end = 10;
 options.trueCamProjectionIntrinsics = zeros(1, projectionIntrinsicDim);
