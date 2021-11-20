@@ -633,8 +633,8 @@ void SimFromSplineData::navStateAtStart(swift_vio::InitialNavState* initialState
   initialStateAndCov->q_WS = ref_T_WS_list_.front().q();
   initialStateAndCov->v_WS = ref_v_WS_list_.front();
   initialStateAndCov->std_p_WS = Eigen::Vector3d(0.1, 0.1, 0.1);
-  initialStateAndCov->std_q_WS = Eigen::Vector3d(3 * M_PI / 180, 3 * M_PI / 180, M_PI / 180);
-  initialStateAndCov->std_v_WS = Eigen::Vector3d(0.1, 0.1, 0.1);
+  initialStateAndCov->std_q_WS = Eigen::Vector3d(M_PI / 180, M_PI / 180, M_PI / 180);
+  initialStateAndCov->std_v_WS = Eigen::Vector3d(0.02, 0.02, 0.02);
   initialStateAndCov->initializeToCustomPose = true;
 }
 

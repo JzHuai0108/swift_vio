@@ -87,6 +87,8 @@ void VioSimTestSystem::createSensorSystem(const TestSetting &testSetting) {
           camId, testSetting.visionParams.projOptModelName);
       refCameraSystem_->setExtrinsicOptMode(
           camId, testSetting.visionParams.extrinsicModelNames[camId]);
+      refCameraSystem_->setImageDelay(camId, testSetting.visionParams.timeOffset);
+      refCameraSystem_->setReadoutTime(camId, testSetting.visionParams.readoutTime);
     }
   }
 
@@ -221,6 +223,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
         new SimFromSplineData(testSetting.simDataPath, landmarkCsv, imuYaml, refImuParameters_,
                             testSetting.visionParams.addImageNoise,
                             testSetting.imuParams.addImuNoise));
+    // refImuParameters has been updated by loading data from imuYaml.
     refImuParameters_ = simData_->imuParameters();
   } else {
     std::string imuYaml = FLAGS_sim_imu_yaml;
@@ -228,6 +231,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
         new SimFromRealData(testSetting.simDataPath, imuYaml, refImuParameters_,
                             testSetting.visionParams.addImageNoise,
                             testSetting.imuParams.addImuNoise));
+    // refImuParameters has been updated by loading data from imuYaml.
     refImuParameters_ = simData_->imuParameters();
   }
 
