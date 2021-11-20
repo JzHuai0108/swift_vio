@@ -152,6 +152,16 @@ class RunOneVioMethod(object):
                            custom_vio_config, custom_lcd_config, output_dir_trial):
         """create vio command for a variety of estimator depending on the algo_code"""
         if self.algo_code_flags["algo_code"] == "VINSMono":
+            sed_cmd = r'sed -i "/{}/c\{}: {}" {};'.format(
+                "output_path", "output_path",
+                output_dir_trial, custom_vio_config)
+            debug_output_dir = os.path.dirname(output_dir_trial)
+            out_stream = open(os.path.join(debug_output_dir, "sed_out.log"), 'a')
+            err_stream = open(os.path.join(debug_output_dir, "sed_err.log"), 'a')
+            utility_functions.subprocess_cmd(sed_cmd, out_stream, err_stream)
+            out_stream.close()
+            err_stream.close()
+
             setup_bash_file = os.path.join(self.catkin_ws, "devel/setup.bash")
             src_cmd = "cd {}\nsource {}\n".format(self.catkin_ws, setup_bash_file)
             exe_cmd = "roslaunch vins_estimator {} config_path:={} output_dir:={} " \
@@ -159,6 +169,37 @@ class RunOneVioMethod(object):
                       "rviz_file:={}/src/VINS-Mono/config/vins_rviz_config.rviz".format(
                           self.algo_code_flags["launch_file"], custom_vio_config,
                           output_dir_trial, bag_fullname, self.catkin_ws)
+            cmd = src_cmd + exe_cmd
+
+            # We put all commands in a bash script because source
+            # command is unavailable when running in python subprocess.
+            src_wrap = os.path.join(output_dir_trial, "source_wrap.sh")
+            with open(src_wrap, 'w') as stream:
+                stream.write('#!/bin/bash\n')
+                stream.write('{}\n'.format(cmd))
+            return "chmod +x {wrap};{wrap}".format(wrap=src_wrap)
+        elif self.algo_code_flags["algo_code"] == "VINSFusion":
+            sed_cmd = r'sed -i "/{}/c\{}: {}" {};'.format(
+                "output_path", "output_path",
+                output_dir_trial, custom_vio_config)
+            for id in range(2):
+                sed_cmd += r'sed -i "/cam{}_calib/c\cam{}_calib: {}" {};'.format(
+                    id, id, os.path.join(os.path.dirname(self.vio_config_template),
+                                         self.algo_code_flags["cam{}_calib".format(id)]),
+                    custom_vio_config)
+            debug_output_dir = os.path.dirname(output_dir_trial)
+            out_stream = open(os.path.join(debug_output_dir, "sed_out.log"), 'a')
+            err_stream = open(os.path.join(debug_output_dir, "sed_err.log"), 'a')
+            utility_functions.subprocess_cmd(sed_cmd, out_stream, err_stream)
+            out_stream.close()
+            err_stream.close()
+
+            setup_bash_file = os.path.join(self.catkin_ws, "devel/setup.bash")
+            src_cmd = "cd {}\nsource {}\n".format(self.catkin_ws, setup_bash_file)
+            exe_cmd = "roslaunch vins {} config_path:={} bag_file:={} bag_start:=0 bag_duration:=10000 " \
+                      "show_rviz:=false loop_closure:=true".format(
+                          self.algo_code_flags["launch_file"], custom_vio_config,
+                          bag_fullname)
             cmd = src_cmd + exe_cmd
 
             # We put all commands in a bash script because source
@@ -258,7 +299,7 @@ class RunOneVioMethod(object):
         return rc, msg
 
     def create_convert_command(self, output_dir_mission, output_dir_trial, index_str, pose_conversion_script):
-        if self.algo_code_flags["algo_code"] == "VINSMono":
+        if self.algo_code_flags["algo_code"] in ["VINSMono", "VINSFusion"]:
             vio_estimate_csv = os.path.join(output_dir_trial, 'vins_result_no_loop.csv')
             converted_vio_file = os.path.join(
                 output_dir_mission, "stamped_traj_estimate{}.txt".format(index_str))

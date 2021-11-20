@@ -243,9 +243,34 @@ def tumvi_calibrated_vinsmono_options():
     return algo_option_templates, config_name_to_diffs
 
 
-def tumvi_raw_vinsmono_options():
+def tumvi_calibrated_vinsfusion_options():
     algo_option_templates = {
-        'VINS': {"algo_code": "VINSMono",
+        'VINSFusion': {"algo_code": "VINSFusion",
+                       "acc_n": 0.08,
+                       "gyr_n": 0.008,
+                       "acc_w": 0.0004,
+                       "gyr_w": 2.0e-5,
+                       "loop_closure": 1,
+                       "output_path": "",
+                       "launch_file": "tum.launch",
+                       "cam0_calib": "cam0_kb8.yaml",
+                       "cam1_calib": "cam1_kb8.yaml",
+                       "estimate_extrinsic": 0,
+                       "estimate_td": 0},
+    }
+
+    config_name_to_diffs = {
+        ('VINSFusion', 'VINSFusion'): {},
+    }
+    return algo_option_templates, config_name_to_diffs
+
+
+def tumvi_raw_vinsmono_options(algo_code):
+    if algo_code not in ["VINSMono", "VINSFusion"]:
+        print("Passed wrong algo_code '{}' to tumvi_raw_vinsmono_options".format(algo_code))
+        return
+    algo_option_templates = {
+        'VINS': {"algo_code": algo_code,
                  "acc_n": 0.04,
                  "gyr_n": 0.004,
                  "acc_w": 0.0004,
@@ -253,6 +278,8 @@ def tumvi_raw_vinsmono_options():
                  "loop_closure": 0,
                  "output_path": "",
                  "launch_file": "tum.launch",
+                 "cam0_calib": "cam0_kb8_inaccurate.yaml",
+                 "cam1_calib": "cam1_kb8_inaccurate.yaml",
                  "estimate_extrinsic": 1,
                  "estimate_td": 1},
     }

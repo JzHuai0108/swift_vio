@@ -75,6 +75,8 @@ if __name__ == '__main__':
         algo_option_templates, config_name_to_diffs = tumvi_calib_options.tumvi_calibrated_swiftvio_options()
     elif args.test_case == "tumvi_calibrated_vinsmono":
         algo_option_templates, config_name_to_diffs = tumvi_calib_options.tumvi_calibrated_vinsmono_options()
+    elif args.test_case == "tumvi_calibrated_vinsfusion":
+        algo_option_templates, config_name_to_diffs = tumvi_calib_options.tumvi_calibrated_vinsfusion_options()
     elif args.test_case == "tumvi_calibrated_openvins":
         algo_option_templates, config_name_to_diffs = tumvi_calib_options.tumvi_calibrated_openvins_options()
     elif args.test_case == "tumvi_openvins_calib_cam":
@@ -82,7 +84,9 @@ if __name__ == '__main__':
     elif args.test_case == "tumvi_raw":
         algo_option_templates, config_name_to_diffs = tumvi_calib_options.tumvi_raw_swiftvio_options()
     elif args.test_case == "tumvi_raw_vinsmono":
-        algo_option_templates, config_name_to_diffs = tumvi_calib_options.tumvi_raw_vinsmono_options()
+        algo_option_templates, config_name_to_diffs = tumvi_calib_options.tumvi_raw_vinsmono_options("VINSMono")
+    elif args.test_case == "tumvi_raw_vinsfusion":
+        algo_option_templates, config_name_to_diffs = tumvi_calib_options.tumvi_raw_vinsmono_options("VINSFusion")
     elif args.test_case == "tumvi_raw_openvins":
         algo_option_templates, config_name_to_diffs = tumvi_calib_options.tumvi_raw_openvins_options()
     elif args.test_case == "euroc_stasis":

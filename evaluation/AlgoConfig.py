@@ -141,6 +141,7 @@ def apply_config_to_swiftvio_yaml(config_dict, vio_yaml, debug_output_dir):
 
 
 def apply_config_to_vinsmono_yaml(config_dict, vio_yaml, debug_output_dir):
+    """This function works for vinsfusion too."""
     padding = ''
     sed_cmd = ""
     sed_cmd += sed_line_with_parameter(config_dict, "acc_n", padding, vio_yaml)
@@ -149,7 +150,6 @@ def apply_config_to_vinsmono_yaml(config_dict, vio_yaml, debug_output_dir):
     sed_cmd += sed_line_with_parameter(config_dict, "gyr_w", padding, vio_yaml)
     sed_cmd += sed_line_with_parameter(config_dict, "loop_closure", padding, vio_yaml)
 
-    sed_cmd += sed_line_with_parameter(config_dict, "vins_output_dir", padding, vio_yaml)
     sed_cmd += sed_line_with_parameter(config_dict, "estimate_extrinsic", padding, vio_yaml)
     sed_cmd += sed_line_with_parameter(config_dict, "estimate_td", padding, vio_yaml)
 
@@ -161,10 +161,13 @@ def apply_config_to_vinsmono_yaml(config_dict, vio_yaml, debug_output_dir):
 
 
 def apply_config_to_yaml(config_dict, vio_yaml, debug_output_dir):
-    if config_dict["algo_code"] == "VINSMono":
+    if config_dict["algo_code"] in ["VINSMono", "VINSFusion"]:
         return apply_config_to_vinsmono_yaml(config_dict, vio_yaml, debug_output_dir)
     elif config_dict["algo_code"] in ["HybridFilter", "MSCKF", "OKVIS"]:
         return apply_config_to_swiftvio_yaml(config_dict, vio_yaml, debug_output_dir)
+    else:
+        # MSKCFMono, OpenVINS, ROVIO use launch files rather than yamls.
+        pass
 
 
 def apply_config_to_lcd_yaml(config_dict, lcd_yaml, debug_output_dir):
