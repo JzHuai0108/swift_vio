@@ -357,4 +357,10 @@ void MSCKF::optimize(size_t /*numIter*/, size_t /*numThreads*/, bool verbose) {
     LOG(INFO) << mapPtr_->summary.FullReport();
   }
 }
+
+bool MSCKF::tryToInitialize(std::shared_ptr<const okvis::MultiFrame> multiFrame,
+                            bool translated) {
+  return HybridFilter::tryToInitializeWithOptimizer(multiFrame, translated,
+                                                    true);
+}
 }  // namespace swift_vio

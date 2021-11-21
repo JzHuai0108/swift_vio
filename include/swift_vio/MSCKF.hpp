@@ -67,6 +67,9 @@ class MSCKF : public HybridFilter {
       Eigen::MatrixXd *T_H, Eigen::Matrix<double, Eigen::Dynamic, 1> *r_q,
       Eigen::MatrixXd *R_q) final;
 
+  bool tryToInitialize(std::shared_ptr<const okvis::MultiFrame> multiFrame,
+                       bool translated) final;
+
 };
 }  // namespace swift_vio
 

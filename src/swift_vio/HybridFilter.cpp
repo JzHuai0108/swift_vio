@@ -2325,7 +2325,16 @@ bool HybridFilter::tryToInitializeWithOptimizer(
       mapPtr_->removeAllResidualBlocks();
       speedAndBiasHistory_.clear();
 
-      if (!structureless) {
+      if (structureless) {
+        for (okvis::PointMap::iterator it = landmarksMap_.begin();
+             it != landmarksMap_.end(); ++it) {
+          if (it->second.status.inState) {
+            // This landmark's position will not be used so we discard it.
+            mapPtr_->removeParameterBlock(it->second.id);
+            it->second.status.inState = false;
+          }
+        }
+      } else {
         // migrate landmarks.
         uint64_t currFrameId = currentFrameId();
         for (okvis::PointMap::iterator it = landmarksMap_.begin();
