@@ -126,29 +126,30 @@ void VioSimTestSystem::createEstimator(const TestSetting &testSetting) {
     initialCameraNoiseParameters_.sigma_tr = 0;
   }
 
-  initialImuParameters_ = refImuParameters_;
+  // IMU parameters to initialize the estimator.
+  okvis::ImuParameters initialImuParameters = refImuParameters_;
   if (testSetting.imuParams.noisyInitialSensorParams && testSetting.imuParams.imuModel == "BG_BA_TG_TS_TA") {
-    initialImuParameters_.Tg0 =
+    initialImuParameters.Tg0 =
         refImuParameters_.Tg0 +
         vio::Sample::gaussian(refImuParameters_.sigma_TGElement, 9);
-    initialImuParameters_.Ts0 =
+    initialImuParameters.Ts0 =
         refImuParameters_.Ts0 +
         vio::Sample::gaussian(refImuParameters_.sigma_TSElement, 9);
-    initialImuParameters_.Ta0 =
+    initialImuParameters.Ta0 =
         refImuParameters_.Ta0 +
         vio::Sample::gaussian(refImuParameters_.sigma_TAElement, 9);
   }
 
   if (testSetting.imuParams.noisyInitialGravityDirection) {
-    Eigen::Vector3d refGravity = initialImuParameters_.gravityDirection();
+    Eigen::Vector3d refGravity = initialImuParameters.gravityDirection();
     Eigen::Vector3d noisyGravity = refGravity;
-    initialImuParameters_.setGravityDirection(noisyGravity);
+    initialImuParameters.setGravityDirection(noisyGravity);
   }
 
   if (testSetting.imuParams.fixImuIntrinsicParams) {
-    initialImuParameters_.sigma_TGElement = 0;
-    initialImuParameters_.sigma_TSElement = 0;
-    initialImuParameters_.sigma_TAElement = 0;
+    initialImuParameters.sigma_TGElement = 0;
+    initialImuParameters.sigma_TSElement = 0;
+    initialImuParameters.sigma_TAElement = 0;
   }
 
   evaluationCallback_.reset(new swift_vio::VioEvaluationCallback());
@@ -175,7 +176,7 @@ void VioSimTestSystem::createEstimator(const TestSetting &testSetting) {
   plOptions.landmarkModelId = testSetting.estimatorParams.landmarkModelId;
   estimator_->setPointLandmarkOptions(plOptions);
 
-  estimator_->addImu(initialImuParameters_);
+  estimator_->addImu(initialImuParameters);
   estimator_->addCameraSystem(*initialCameraSystem_);
   for (size_t j = 0u; j < initialCameraSystem_->numCameras(); ++j) {
     estimator_->addCameraParameterStds(initialCameraNoiseParameters_);
@@ -328,6 +329,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
         if (!hasStarted) {
           hasStarted = true;
           estimator_->setInitialNavState(initialNavState_);
+          estimator_->setInitializationStatus(okvis::EstimatorBase::InitializationStatus::RunningNonlinEst);
           asKeyframe = true;
           estimator_->addStates(mf, imuSegment, asKeyframe);
         } else {
@@ -706,6 +708,7 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
           if (!hasStarted) {
             hasStarted = true;
             estimator_->setInitialNavState(initialNavState_);
+            estimator_->setInitializationStatus(okvis::EstimatorBase::InitializationStatus::RunningNonlinEst);
             asKeyframe = true;
             estimator_->addStates(mf, imuSegment, asKeyframe);
           } else {

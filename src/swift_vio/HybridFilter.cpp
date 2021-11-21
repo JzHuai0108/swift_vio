@@ -52,7 +52,7 @@ HybridFilter::HybridFilter(std::shared_ptr<okvis::ceres::Map> mapPtr)
       optimizerCovarianceTimer("1.1 optimizerCovariance", true),
       zeroVelocityUpdateTimer("1.2 zeroVelocityUpdateAtStart", true),
       mTrackLengthAccumulator(100, 0u), minCulledFrames_(3u),
-      modal_(Initializing), delayInitFrames_(0),
+      delayInitFrames_(0),
       cameraExtrinsicAdaptedToOptimizer_(false) {}
 
 // The default constructor.
@@ -63,7 +63,7 @@ HybridFilter::HybridFilter()
       optimizerCovarianceTimer("1.1 optimizerCovariance", true),
       zeroVelocityUpdateTimer("1.2 zeroVelocityUpdateAtStart", true),
       mTrackLengthAccumulator(100, 0u), minCulledFrames_(3u),
-      modal_(Initializing), delayInitFrames_(0),
+      delayInitFrames_(0),
       cameraExtrinsicAdaptedToOptimizer_(false) {}
 
 HybridFilter::~HybridFilter() {
@@ -1837,7 +1837,7 @@ Eigen::Vector4d HybridFilter::anchoredInverseDepthToWorldCoordinates(
 }
 
 bool HybridFilter::isWellInitialized() const {
-  return modal_ == RunningNonlinEst;
+  return initStatus_ == okvis::EstimatorBase::InitializationStatus::RunningNonlinEst;
 }
 
 void HybridFilter::computeKeypointOpticFlow(
@@ -1957,7 +1957,7 @@ void HybridFilter::removeExtraneousStatesAtStart(const std::vector<uint64_t> &st
 
 bool HybridFilter::tryToInitializeWithHeuristics(
     std::shared_ptr<const okvis::MultiFrame> multiFrame, bool translationOccurred) {
-  OKVIS_ASSERT_LE(Exception, (int)modal_, (int)Initializing,
+  OKVIS_ASSERT_LE(Exception, (int)initStatus_, (int)InitializationStatus::Ongoing,
                   "Why trying to initialize again?");
   OKVIS_ASSERT_EQ(Exception, multiFrame->id(), currentFrameId(),
                   "Inconsistent multiframe in the estimator: current frame id "
@@ -2100,7 +2100,7 @@ bool HybridFilter::tryToInitializeWithHeuristics(
     LOG(INFO) << "Large disparity at start. Keep intact velocity and biases!";
   }
 
-  modal_ = RunningNonlinEst;
+  initStatus_ = okvis::EstimatorBase::InitializationStatus::RunningNonlinEst;
   LOG(INFO) << "Backend initialized!";
   return true;
 }
@@ -2253,7 +2253,7 @@ bool HybridFilter::tryToInitializeWithOptimizer(
     std::shared_ptr<const okvis::MultiFrame> multiFrame,
     bool translationOccurred,
     bool structureless) {
-  OKVIS_ASSERT_LE(Exception, (int)modal_, (int)Initializing,
+  OKVIS_ASSERT_LE(Exception, (int)initStatus_, (int)InitializationStatus::Ongoing,
                   "Why trying to initialize again?");
   OKVIS_ASSERT_EQ(Exception, multiFrame->id(), currentFrameId(),
                   "Inconsistent multiframe in the estimator: current frame id "
@@ -2359,7 +2359,7 @@ bool HybridFilter::tryToInitializeWithOptimizer(
         // landmarks for filter.
         initializeLandmarksInFilter();
       }
-      modal_ = RunningNonlinEst;
+      initStatus_ = okvis::EstimatorBase::InitializationStatus::RunningNonlinEst;
       LOG(INFO) << "Backend initialized!";
       return true;
     }

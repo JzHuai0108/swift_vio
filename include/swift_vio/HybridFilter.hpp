@@ -60,8 +60,6 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
   OKVIS_DEFINE_EXCEPTION(Exception, std::runtime_error)
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
-  enum Modal {Initializing = 0, RunningNonlinEst};
-
   /**
    * @brief The default constructor.
    */
@@ -784,8 +782,6 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
   okvis::ceres::HomogeneousPointLocalParameterization homogeneousLandmarkParamization_;
 
   swift_vio::NormalVectorParameterization normalVectorParameterization_;
-
-  Modal modal_;
 
 private:
   /**

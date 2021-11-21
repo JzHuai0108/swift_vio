@@ -59,8 +59,7 @@ private:
   okvis::CameraNoiseParameters refCameraNoiseParameters_;       // camera noise parameters for simulation
   okvis::CameraNoiseParameters initialCameraNoiseParameters_;   // camera noise parameters to initialize the estimator.
 
-  okvis::ImuParameters refImuParameters_;                                // IMU parameters for simulation
-  okvis::ImuParameters initialImuParameters_;                            // IMU parameters to initialize the estimator.
+  okvis::ImuParameters refImuParameters_;                                // IMU parameters for simulation                     
 
   std::shared_ptr<okvis::EstimatorBase> estimator_;
   swift_vio::InitialNavState refNavState_;                               // reference nav state at the start.
