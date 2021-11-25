@@ -131,8 +131,8 @@ void initCameraNoiseParams(
   cameraNoiseParams->sigma_c_relative_translation = 0;
   cameraNoiseParams->sigma_c_relative_orientation = 0;
 
-  cameraNoiseParams->sigma_focal_length = 5;
-  cameraNoiseParams->sigma_principal_point = 5;
+  cameraNoiseParams->sigma_focal_length = 2;
+  cameraNoiseParams->sigma_principal_point = 2;
   cameraNoiseParams->sigma_distortion =
       std::vector<double>{5e-2, 5e-2, 5e-2, 5e-2, 5e-2};
   cameraNoiseParams->sigma_td = 1e-2;

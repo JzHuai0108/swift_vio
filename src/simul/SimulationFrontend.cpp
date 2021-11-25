@@ -162,19 +162,14 @@ int SimulationFrontend::addMatchToEstimator(
         continue;
       }
       CHECK_EQ(lmIdPrevious, landmarkMatch.landmarkId);
-      size_t numObs = estimator.numObservations(lmIdPrevious);
-      double sam = vio::Sample::uniform();
-      if (sam >
-          static_cast<double>(numObs) / static_cast<double>(options_.maxTrackLength_)) {
-        currFrames->setLandmarkId(landmarkMatch.currentKeypoint.cameraIndex,
-                                  landmarkMatch.currentKeypoint.keypointIndex,
-                                  lmIdPrevious);
-        estimator.addObservation<CAMERA_GEOMETRY_T>(
-            lmIdPrevious, currFrames->id(),
-            landmarkMatch.currentKeypoint.cameraIndex,
-            landmarkMatch.currentKeypoint.keypointIndex);
-        ++trackedFeatures;
-      } // else pass
+      currFrames->setLandmarkId(landmarkMatch.currentKeypoint.cameraIndex,
+                                landmarkMatch.currentKeypoint.keypointIndex,
+                                lmIdPrevious);
+      estimator.addObservation<CAMERA_GEOMETRY_T>(
+          lmIdPrevious, currFrames->id(),
+          landmarkMatch.currentKeypoint.cameraIndex,
+          landmarkMatch.currentKeypoint.keypointIndex);
+      ++trackedFeatures;
     } else {
       // This happens when either both observations are not associated to any landmark yet, or
       // a landmark added earlier has been marginalized from the estimator but
