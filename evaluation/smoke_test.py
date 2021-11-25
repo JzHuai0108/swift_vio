@@ -92,6 +92,10 @@ if __name__ == '__main__':
             "algo_code": "SlidingWindowSmoother",
             "extra_gflags": "--publish_via_ros=false",
             "monocular_input": 1, },
+        'RIFLS': {
+            "algo_code": "RiSlidingWindowSmoother",
+            "extra_gflags": "--publish_via_ros=false",
+            "monocular_input": 1, },
         'MSCKF_aidp': {"algo_code": "MSCKF",
                        "extra_gflags": "--publish_via_ros=false",
                        "numKeyframes": 7,
