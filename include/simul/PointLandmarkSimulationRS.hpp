@@ -1,9 +1,11 @@
 #ifndef INCLUDE_SWIFT_VIO_POINT_LANDMARK_SIMULATION_HPP
 #define INCLUDE_SWIFT_VIO_POINT_LANDMARK_SIMULATION_HPP
 
+#ifdef HAVE_BSPLINES
 #include <bsplines/SO3BSpline.hpp>
 #include <bsplines/EuclideanBSpline.hpp>
 #include <bsplines/NsecTimePolicy.hpp>
+#endif
 
 #include <okvis/MultiFrame.hpp>
 #include <okvis/cameras/NCameraSystem.hpp>
@@ -61,6 +63,7 @@ class PointLandmarkSimulationRS
       std::vector<std::unordered_map<size_t, size_t>>* keypointIndices,
       const double* imageNoiseMag);
 
+#ifdef HAVE_BSPLINES
   template <int N>
   static okvis::cameras::CameraBase::ProjectionStatus projectLandmark(
       std::shared_ptr<const bsplines::EuclideanBSpline<N, 3, bsplines::NsecTimePolicy>> transTraj,
@@ -194,6 +197,7 @@ class PointLandmarkSimulationRS
         keypointIndices->emplace_back(frameKeypointIndices);
     }
   }
+#endif
 };
 }  // namespace simul
 #endif // INCLUDE_SWIFT_VIO_POINT_LANDMARK_SIMULATION_HPP

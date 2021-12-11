@@ -9,9 +9,11 @@
 #include <swift_vio/imu/BoundedImuDeque.hpp>
 
 #include <vio/VimapContainer.h>
+#ifdef HAVE_BSPLINES
 #include <bsplines/SO3BSpline.hpp>
 #include <bsplines/EuclideanBSpline.hpp>
 #include <bsplines/NsecTimePolicy.hpp>
+#endif
 
 namespace simul {
 
@@ -243,6 +245,7 @@ public:
   void navStateAtStart(swift_vio::InitialNavState* initialStateAndCov) const final;
 };
 
+#ifdef HAVE_BSPLINES
 /**
  * @brief Given a discrete-time trajectory in TUM format, fit a spline to the trajectory,
  * then either simulate the landmarks so that there are enough observations in each frame or load predefined landmarks,
@@ -311,6 +314,7 @@ public:
    */
   size_t loadLandmarks(const std::string& lmkCsv);
 };
+#endif
 
 void saveCameraParameters(
     std::shared_ptr<okvis::cameras::NCameraSystem> cameraSystem,

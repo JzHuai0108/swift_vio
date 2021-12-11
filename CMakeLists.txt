@@ -1,12 +1,12 @@
 cmake_minimum_required(VERSION 2.8.3)
 project(swift_vio)
 
-IF(NOT CMAKE_BUILD_TYPE)
-  SET(CMAKE_BUILD_TYPE Release)
-ENDIF()
-IF(CMAKE_BUILD_TYPE MATCHES Release)
-  ADD_DEFINITIONS(-DNDEBUG)
-ENDIF()
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+if(CMAKE_BUILD_TYPE MATCHES Release)
+  add_definitions(-DNDEBUG)
+endif()
 
 message(STATUS "Building ${PROJECT_NAME} with ${CMAKE_BUILD_TYPE}")
 
@@ -39,7 +39,7 @@ endif()
 
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/thirdparty/okvis/cmake")
 
-LIST(APPEND ROS_DEPENDENT_PACKAGES
+list(APPEND ROS_DEPENDENT_PACKAGES
   rosbag
   roscpp
   sensor_msgs
@@ -49,15 +49,16 @@ LIST(APPEND ROS_DEPENDENT_PACKAGES
   geometry_msgs
   image_geometry
   tf
-  vio_common
+  vio_common)
+
+list(APPEND BSPLINE_PACKAGES
   bsplines
   sm_common
   sm_eigen
   sm_kinematics
   sm_timing
   sparse_block_matrix
-  eigen_catkin
-)
+  eigen_catkin)
 
 if($ENV{ROS_DISTRO} STREQUAL "melodic")
   LIST(APPEND ROS_DEPENDENT_PACKAGES
@@ -73,8 +74,9 @@ else()
   message($ENV{ROS_DISTRO})
 endif()
 
-find_package(catkin REQUIRED  
-  ${ROS_DEPENDENT_PACKAGES}
+find_package(catkin
+  COMPONENTS ${ROS_DEPENDENT_PACKAGES}
+  OPTIONAL_COMPONENTS ${BSPLINE_PACKAGES}
 )
 
 catkin_package(
@@ -83,6 +85,12 @@ catkin_package(
     INCLUDE_DIRS include
     LIBRARIES ${PROJECT_NAME}
 )
+
+if(bsplines_FOUND)
+  add_definitions(-DHAVE_BSPLINES)
+else()
+  message(WARNING "bsplines not found. Simulation with B Spline fitting will be disabled!")
+endif()
 
 # The configure step fails at catkin_package() if this directory
 # doesn't exist yet. Create it at configure time!
@@ -110,7 +118,7 @@ include_directories(
 )
 
 # https://github.com/Crascit/DownloadProject/blob/master/CMakeLists.txt
-if (CMAKE_VERSION VERSION_LESS 3.2)
+if(CMAKE_VERSION VERSION_LESS 3.2)
     set(UPDATE_DISCONNECTED_IF_AVAILABLE "")
 else()
     set(UPDATE_DISCONNECTED_IF_AVAILABLE "UPDATE_DISCONNECTED 1")
@@ -172,7 +180,7 @@ endif()
 add_definitions(-fPIC -march=native -Wextra -Winit-self -Woverloaded-virtual
                 -Wnon-virtual-dtor -Wsign-promo -Wno-long-long -std=c++0x)
 
-LIST(APPEND SOURCEFILES
+list(APPEND SOURCEFILES
     src/feature_tracker/FeatureTracker.cpp
     src/feature_tracker/KeyframeDescriptorMatchingAlgorithm.cpp
 

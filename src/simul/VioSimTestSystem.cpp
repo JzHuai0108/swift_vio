@@ -220,12 +220,14 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
   } else if (vio::endswith(testSetting.simDataPath, ".txt") || vio::endswith(testSetting.simDataPath, ".csv")) {
     std::string imuYaml = FLAGS_sim_imu_yaml;
     std::string landmarkCsv = FLAGS_sim_landmark_csv;
+#ifdef HAVE_BSPLINES
     simData_ = std::shared_ptr<SimDataInterface>(
         new SimFromSplineData(testSetting.simDataPath, landmarkCsv, imuYaml, refImuParameters_,
                             testSetting.visionParams.addImageNoise,
                             testSetting.imuParams.addImuNoise));
     // refImuParameters has been updated by loading data from imuYaml.
     refImuParameters_ = simData_->imuParameters();
+#endif
   } else {
     std::string imuYaml = FLAGS_sim_imu_yaml;
     simData_ = std::shared_ptr<SimDataInterface>(

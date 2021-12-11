@@ -10,9 +10,9 @@
 #include <swift_vio/ProjParamOptModels.hpp>
 
 #include <simul/PointLandmarkSimulationRS.hpp>
-
+#ifdef HAVE_BSPLINES
 #include <bsplines/BSplineFitter.hpp>
-
+#endif
 #include <gflags/gflags.h>
 
 DEFINE_int32(sim_start_index, 0, "start index in real data");
@@ -395,7 +395,7 @@ void SimFromRealData::navStateAtStart(swift_vio::InitialNavState* initialStateAn
   initialStateAndCov->initializeToCustomPose = true;
 }
 
-
+#ifdef HAVE_BSPLINES
 SimFromSplineData::SimFromSplineData(const std::string &tumTrajFile,
                                      const std::string &lmkCsv,
                                      const std::string &imuYaml,
@@ -637,6 +637,7 @@ void SimFromSplineData::navStateAtStart(swift_vio::InitialNavState* initialState
   initialStateAndCov->std_v_WS = Eigen::Vector3d(0.02, 0.02, 0.02);
   initialStateAndCov->initializeToCustomPose = true;
 }
+#endif
 
 CurveData::CurveData(SimulatedTrajectoryType trajectoryType,
                      const okvis::ImuParameters& imuParameters,
