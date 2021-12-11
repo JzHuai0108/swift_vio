@@ -12,9 +12,8 @@ source devel/setup.bash
 cmd="roslaunch swift_vio $LAUNCH_FILE \
     config_filename:=$SWIFT_VIO_TEMPLATE \
     output_dir:=$VIO_OUTPUT_DIR/ \
-    image_topic:="cam0/image_raw" \
+    image_topic0:="cam0/image_raw" \
     bag_file:=$BAG_FILE \
-    image_noise_cov_multiplier:=$IMAGE_NOISE_FACTOR \
     start_into_bag:=$START_INTO_SESSION \
     play_rate:=$PLAY_RATE"
 echo "$cmd"

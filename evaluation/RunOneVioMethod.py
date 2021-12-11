@@ -67,9 +67,6 @@ class RunOneVioMethod(object):
     def get_sync_exe(self):
         return os.path.join(self.catkin_ws, "devel/lib/swift_vio/swift_vio_node_synchronous")
 
-    def get_async_launch_file(self):
-        return os.path.join(self.catkin_ws, "src/swift_vio/launch/swift_vio_node_rosbag.launch")
-
     def create_vio_config_yaml(self, output_dir_mission):
         """for each data mission, create a vio config yaml"""
         if not os.path.isfile(self.vio_config_template):
@@ -127,7 +124,7 @@ class RunOneVioMethod(object):
         src_cmd = "cd {}\nsource {}\n".format(self.catkin_ws, setup_bash_file)
 
         launch_file = "swift_vio_node_rosbag.launch"
-        arg_topics = "image_topic:={} image_topic1:={} imu_topic:={}".format(
+        arg_topics = "image_topic0:={} image_topic1:={} imu_topic:={}".format(
             dataset_parameters.ROS_TOPICS[dataset_code][0],
             dataset_parameters.ROS_TOPICS[dataset_code][1],
             dataset_parameters.ROS_TOPICS[dataset_code][2])

@@ -1,4 +1,26 @@
-## Debug the project with QtCreator
+To debug or develop the codebase, we recommend to install and use linter and QtCreator.
+
+## Install static code analysis tool linter
+The below instructions installs linter which requres python2 following the
+guide at [here](https://github.com/ethz-asl/linter/tree/master).
+
+```
+sudo pip2 install yapf requests pylint
+sudo apt install clang-format-6.0
+cd $SLAM_TOOL_PATH
+git clone https://github.com/JzHuai0108/linter.git
+cd linter
+git fetch origin
+git checkout -b feature/onespacecppcomment
+
+echo ". $(realpath setup_linter.sh)" >> ~/.bashrc
+bash
+
+cd swift_vio_ws/src/swift_vio
+init_linter_git_hooks
+```
+
+## Develop with QtCreator
 
 Follow the below steps
 

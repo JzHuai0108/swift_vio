@@ -1,19 +1,39 @@
-README                        {#mainpage}
+README
 ======
 
 Welcome to SWIFT VIO, short for Sliding WIndow FilTers for Visual Inertial Odometry.
-There are several sliding window filters and smoothers inside swift_vio for visual inertial odometry.
-The underlying data structures are largely borrowed from OKVIS.
+There are several sliding window filters and smoothers within swift_vio for visual inertial odometry.
 
-* HybridFilter implements a keyframe-based hybrid of MSCKF and EKF-SLAM.
-* MSCKF implements a keyframe-based MSCKF.
-* SlidingWindowSmoother implements a fixed-lag smoother based on gtsam (without using keyframes).
-* Estimator is modified from the OKVIS sliding window smoother.
+* HybridFilter implements a keyframe-based sliding window filter, which can be viewed as a hybrid of MSCKF and EKF-SLAM enhanced by the keyframe scheme.
+* MSCKF implements a keyframe-based multi-state constraint Kalman filter.
+* SlidingWindowSmoother implements a fixed-lag smoother based on gtsam. Being fixed-lag, it does not use keyframes.
+* RiSlidingWindowSmoother is a fixed-lag smoother that uses the right invariant errors.
+* Estimator is basically the original sliding window smoother in OKVIS. Slight changes have been made to decouple the estimation backend and feature association frontend.
 
-## Build dependencies
+All estimators are derived from the EstimatorBase which keeps the necessary data structures largely borrowed from OKVIS.
 
-This is a catkin package that wraps the pure CMake project.
-You will need to install the following dependencies,
+Table of Contents
+- [README](#readme)
+  - [Installation Guide](#installation-guide)
+    - [Dependencies](#dependencies)
+    - [Build swift_vio](#build-swift_vio)
+    - [Run Tests](#run-tests)
+  - [Process Datasets](#process-datasets)
+    - [Process Data from ROS Topics](#process-data-from-ros-topics)
+    - [Process a ROS Bag Synchronously](#process-a-ros-bag-synchronously)
+    - [Process Smartphone Data](#process-smartphone-data)
+  - [Input and Output Description](#input-and-output-description)
+    - [Parameter Description](#parameter-description)
+    - [Configuration Files](#configuration-files)
+    - [Coordinate Frames](#coordinate-frames)
+  - [Development](#development)
+
+
+## Installation Guide
+
+### Dependencies
+
+This catkin package requires the following dependencies,
 
 * ROS (currently supported: kinetic, and melodic). 
 Read the ROS installation [instructions](http://wiki.ros.org/melodic/Installation/Ubuntu).
@@ -36,14 +56,15 @@ sudo apt-get install libboost-dev libboost-filesystem-dev
 sudo apt-get install python-catkin-tools
 ```
 
-* gtest (**No operation required**)
+* gtest (**No action is required**)
 
-The ros melodic desktop distro will install the source files for the three packages by default: googletest libgtest-dev google-mock.
+The ros melodic desktop distro will install the source files for the three packages by default, googletest libgtest-dev, and google-mock.
 The googletest package includes source for both googletest and googlemock.
 *You do not need to cmake and install gtest libraries to /usr/lib.*.
 
-* supplant Eigen on Ubuntu 16
-The system wide Eigen library in Ubuntu 18 is OK for swift_vio.
+* Eigen (**For Ubuntu 16**)
+
+The system wide Eigen library in Ubuntu >= 18 is OK for swift_vio.
 However, in Ubuntu 16, the system wide Eigen library (usually of version 3.2) does not 
 meet the requirements of ceres solver used by swift_vio.
 Therefore, a newer Eigen library (newer than 3.3.4) should be downloaded from 
@@ -63,7 +84,7 @@ cmake .. -DCMAKE_INSTALL_PREFIX="$HOME/slam_devel"
 make install
 ```
 
-* gtsam (optional)
+* gtsam (Optional)
 
 ```
 sudo apt-get install libtbb-dev
@@ -75,36 +96,37 @@ git checkout 6c85850147751d45cf9c595f1a7e623d239305fc
 mkdir build
 cd build
 
-# In Ubuntu 16, to circumvent the incompatible system-wide Eigen, passing the local Eigen by EIGEN_INCLUDE_DIR is needed.
 # GTSAM can be installed locally, e.g., at $HOME/slam_devel, but 
 # /usr/local is recommended as it has no issue when debugging swift_vio in QtCreator.
 
 cmake -DCMAKE_INSTALL_PREFIX=/usr/local -DCMAKE_BUILD_TYPE=Release \
   -DGTSAM_TANGENT_PREINTEGRATION=OFF -DGTSAM_POSE3_EXPMAP=ON -DGTSAM_ROT3_EXPMAP=ON \
   -DGTSAM_USE_SYSTEM_EIGEN=ON ..
-# -DEIGEN3_INCLUDE_DIR=$HOME/slam_devel/include/eigen3 -DEIGEN_INCLUDE_DIR=$HOME/slam_devel/include/eigen3 # in Ubuntu 16
+# -DEIGEN3_INCLUDE_DIR=$HOME/slam_devel/include/eigen3 -DEIGEN_INCLUDE_DIR=$HOME/slam_devel/include/eigen3 # for Ubuntu 16
+
+# In Ubuntu 16, to circumvent the incompatible system-wide Eigen, passing the local Eigen by EIGEN_INCLUDE_DIR is needed.
 
 make -j $(nproc) check # (optional, runs unit tests)
 make -j $(nproc) install
 ```
 
-## Build the project
+### Build swift_vio
 
 ```
 cd swift_vio_ws/
 
-export ROS_VERSION=melodic # kinetic
+export ROS_VERSION=melodic # alternatively, kinetic
 catkin init
 catkin config --merge-devel # Necessary for catkin_tools >= 0.4.
 catkin config --extend /opt/ros/$ROS_VERSION
 catkin config --cmake-args -DUSE_ROS=ON -DBUILD_TESTS=ON \
  -DGTSAM_DIR=/usr/local/lib/cmake/GTSAM
-# -DEIGEN3_INCLUDE_DIR=$HOME/slam_devel/include/eigen3 -DEIGEN_INCLUDE_DIR=$HOME/slam_devel/include/eigen3 # in Ubuntu 16
+# -DEIGEN3_INCLUDE_DIR=$HOME/slam_devel/include/eigen3 -DEIGEN_INCLUDE_DIR=$HOME/slam_devel/include/eigen3 # for Ubuntu 16
 
 # Clone the repository and its dependencies.
 cd src
 
-git clone --recursive git@bitbucket.org:JzHuai0108/swift_vio.git
+git clone --recursive https://bitbucket.org:JzHuai0108/swift_vio.git
 
 wstool init
 wstool merge swift_vio/dependencies.rosinstall
@@ -117,41 +139,45 @@ catkin build swift_vio -DUSE_ROS=ON -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release 
 
 ```
 
-### 1. CMAKE_PREFIX_PATH
-After opening and building the project with QtCreator (see Section Debug the Project with QtCreator),
-the following warning and associated errors may come up when the project is built again by catkin in a terminal.
+Explanations of these command arguments are given below.
 
+* USE_ROS=ON
+The argument is only needed by vio_common to build in ROS mode.
+
+* BUILD_TESTS=ON
+Gtests for OKVIS modules will be built.
+Gtests for catkin packages will be built in Section [Run Tests](#run-tests).
+
+* CMAKE_PREFIX_PATH
+After opening and building the project with QtCreator (see [the Development guide](./doc/Develop.md)),
+the following warning and associated errors may come up when the project is built again by catkin in a terminal.
 "WARNING: Your workspace is configured to explicitly extend a workspace which
 yields a CMAKE_PREFIX_PATH which is different from the cached CMAKE_PREFIX_PATH
 used last time this workspace was built."
+To resolve these errors, CMAKE_PREFIX_PATH needs to be specified.
 
-To suppress these errors, CMAKE_PREFIX_PATH needs to be specified.
+* DO_TIMING=ON
+Add this cmake flag to compute timing statistics.
 
-### 2. CATKIN_ENABLE_TESTING
-BUILD_TESTS=ON tells the program to build tests which depends on gmock and gtest. 
-If the program is built outside a catkin environment, then we will automatically download and build gmock and gtest.
-Otherwise, if the program is built by catkin, the ros stack provides gmock and gtest. 
-Additional build of gmock and gtest will cause the error 
-"add_library cannot create imported target "gmock" because another target with the same name already exists."
-To tell if we are in catkin, CATKIN_ENABLE_TESTING=ON can be used. 
-But since this the default value in catkin, we do not need to specify it.
+* USE_SANITIZER=Address
+For debugging tricky memory related bugs, use this option.
+But it noticeably slow down the compilation and running.
 
-### 3. DO_TIMING
-Add this cmake flag to enable timing statistics.
-
-### 4. Error "ceres-solver/include/ceres/jet.h:887:8: error: ‘ScalarBinaryOpTraits’ is not a class template".
+* Build Error "ceres-solver/include/ceres/jet.h:887:8: error: ‘ScalarBinaryOpTraits’ is not a class template".
 This error arises when the system wide Eigen, e.g., on Ubuntu 16, is incompatible with ceres solver 14.0 
 which requires Eigen version >= 3.3.
-You need to pass EIGEN_INCLUDE_DIR and EIGEN3_INCLUDE_DIR to this package and also eschew PCL 
+You need to pass EIGEN_INCLUDE_DIR and EIGEN3_INCLUDE_DIR in building this package and 
+give up the point cloud library (PCL)
 which depends on system wide Eigen.
+The latter has been taken care in [CMakeLists.txt](CMakeLists.txt).
 In the end, the workspace should be clear of traces of system wide Eigen. That is, 
-no /usr/include/eigen3 should appear when searching in the workspace.
+no /usr/include/eigen3 should appear when searching in files of the workspace.
 
-## Build and run tests
+### Run Tests
+You may build and run tests to check the quality of the code.
 
-* To build all tests
+* To build all tests of swift_vio,
 ```
-catkin build swift_vio --catkin-make-args run_tests # or
 catkin build --make-args tests -- swift_vio
 ```
 
@@ -179,7 +205,7 @@ make check
 ```
 
 * To run integration tests,
-Download the evaluation workhorse [rpg_trajectory_evaluation](https://github.com/uzh-rpg/rpg_trajectory_evaluation.git), 
+Download the evaluation workhorse [rpg_trajectory_evaluation](git@github.com:JzHuai0108/rpg_trajectory_evaluation.git), 
 and install its dependencies,
 ```
 pip2 install --upgrade pyyaml
@@ -191,90 +217,50 @@ you also need to install the python3 counterparts,
 pip3 install numpy matplotlib colorama pyyaml ruamel.yaml
 ```
 
-For tests, download the EuRoC dataset and optionally the UZH-FPV dataset.
+For tests, download the EuRoC dataset.
+Then run swift_vio/evaluation/smoke_test.py which tests the estimators with one data session from the EuRoC dataset.
+Finally, run swift_vio/evaluation/main_evaluation.py which tests the program with multiple data sessions from the EuRoC dataset.
+
+## Process Datasets
+
+Download a [EuRoC dataset](http://projects.asl.ethz.ch/datasets/doku.php?id=kmavvisualinertialdatasets), for instance MH_01_easy. 
+
+### Process Data from ROS Topics
+
+In terminal 1,
 ```
-swift_vio/evaluation/smoke_test.py tests the program with one data session from EuRoC dataset.
-swift_vio/evaluation/main_evaluation.py tests the program with multiple data session from EuRoC and UZH-FPV dataset.
-```
-
-## Example running cases
-
-### Parameter description
-The parameters are divided into two groups, those that depend on operating system and file system, 
-and those that are intrinsic to the program.
-Parameters belonging to the first group are typically passed through command line gflags.
-Parameters of the second group are typically configured through yaml.
-
-**List of parameters through command line**
-|  Command line arguments | Description | Default |
-|---|---|---|
-|  load_input_option |  0 subscribe to rostopics, 1 load video and IMU csv |  1 |
-| dump_output_option | 0 only publish to rostopics, 1 also save nav states to csv, 2, also save nav states and extrinsic parameters, 3 also save nav states and all calibration parameters to csv. | 3 |
-| use_Iekf | true iterated EKF, false EKF. For filters only | false |
-| max_inc_tol | the maximum infinity norm of the filter correction. 10.0 for outdoors, 2.0 for indoors, though its value should be insensitive | 2.0 |
-| head_tail | Use the fixed head and receding tail observations or the entire feature track to compose two-view constraints in TFVIO | false |
-| image_noise_cov_multiplier | Scale up the image observation noise cov for TFVIO. 9 is recommended for the two-view constraint scheme based on an entire feature track, 25 is recommended for the two-view head_tail constraint scheme | 9 |
-
-**Parameters through config yaml**
-Remark: set sigma_{param} to zero to disable estimating "param" in filtering methods.
-
-| Configuration parameters | Description | Default |
-|---|---|---|
-| extrinsic_opt_mode | For HybridFilter and TFVIO. "P_CB", estimate camera extrinsic translation, used with IMU TgTsTa 27 dim model [2]; "P_BC_R_BC", estimate camera extrinsics, used with say IMU BgBa model; "", fixed camera extrinsics | "" |
-| projection_opt_mode | For HybridFilter and TFVIO. "FXY_CXY", estimate fx fy cx cy; "FX_CXY", estimate fx=fy, cx, cy; "FX", estimate fx=fy; "", camera projection intrinsic parameters are fixed | "" |
-| down_scale | divide up the configured image width, image height, fx, fy, cx, cy by this divisor | 1 |
-| distortion_type | "radialtangential", "equidistant", "radialtangential8", "fov" | REQUIRED |
-| camera_rate | For processing data loaded from a video and an IMU csv, it determines the play speed. For debug mode, half of the normal camera rate is recommended, e.g., 15 Hz | 30 for Release, 15 for Debug |
-| image_readout_time | time to read out an entire frame, i.e., the rolling shutter skew. 0 for global shutter, ~0.030 for rolling shutter | 0 |
-| sigma_absolute_translation | The standard deviation [m] of the camera extrinsics translation. With OKVIS, e.g. 1.0e-10 for online-calib; With HybridFilter or TFVIO, 5e-2 for online extrinsic translation calib, 0 to fix the translation. |  0 |
-| sigma_absolute_orientation | The standard deviation [rad] of the camera extrinsics orientation. With OKVIS, e.g. 1.0e-3 for online-calib; With HybridFilter or TFVIO and extrinsic_opt_mode is "P_BC_R_BC", 5e-2 for online extrinsic orientation calib, 0 to fix the extrinsic orientation | 0 |
-| sigma_c_relative_translation | For OKVIS only, the std. dev. [m] of the cam. extr. transl. change between frames, e.g. 1.0e-6 for adaptive online calib (not less for numerics) | 0 |
-| sigma_c_relative_orientation | For OKVIS only, the std. dev. [rad] of the cam. extr. orient. change between frames, e.g. 1.0e-6 for adaptive online calib (not less for numerics) | 0 |
-| timestamp_tolerance | stereo frame out-of-sync tolerance [s] | 0.2/camera_rate, e.g., 0.005 |
-| sigma_focal_length | For HybridFilter and TFVIO only, set to say 5.0 to estimate focal lengths, set to 0 to fix them | 0.0 |
-| sigma_principal_point | For HybridFilter and TFVIO only, set to say 5.0 to estimate cx, cy, set to 0 to fix them | 0.0 |
-| sigma_distortion | For HybridFilter and TFVIO only, set to nonzeros to estimate distortion parameters, set to 0s to fix them. Adapt to distortion types, e.g., [0.01, 0.003, 0.0, 0.0] for "radialtangential", e.g., [0.01] for "fov" | [0.0] * k |
-| imageDelay | Used e.g., when loading data from a video and an IMU csv, image frame time in the video clock - imageDelay = frame time in the IMU clock | 0.0 |
-| sigma_td | For HybridFilter and TFVIO only, set to say 5e-3 sec to estimate time delay between the camera and IMU, set to 0 to fix the delay as imageDelay | 0.0 |
-| sigma_tr | For HybridFilter and TFVIO only, set to say 5e-3 sec to estimate the rolling shutter readout time, set to 0 to fix the readout time as image_readout_time | 0.0 |
-| sigma_TGElement | For HybridFilter and TFVIO only, set to say 5e-3 to estimate the Tg matrix for gyros, set to 0 to fix the matrix as Identity | 0 |
-| sigma_TSElement | For HybridFilter and TFVIO only, set to say 1e-3 to estimate the gravity sensitivity Ts matrix for gyros, set to 0 to fix the matrix as Zero | 0 |
-| sigma_TAElement | For HybridFilter and TFVIO only, set to say 5e-3 to estimate the Ta matrix for accelerometers, set to 0 to fix the matrix as Identity | 0 |
-| numKeyframes | For OKVIS, number of keyframes in optimisation window | 5 |
-| numImuFrames | For OKVIS, number of average frames in optimisation window, 3 recommended; For HybridFilter and TFVIO, numKeyframes + numImuFrames is the maximum allowed cloned states in the entire state vector, 30 recommended for their sum. | 2 |
-| featureTrackingMethod | 0 BRISK brute force in OKVIS with 3d2d RANSAC, 1 KLT back-to-back, 2 BRISK back-to-back | 0 |
-
-### Process measurements from rostopics
-
-1. Download a dataset of your choice from [here](
-   http://projects.asl.ethz.ch/datasets/doku.php?id=kmavvisualinertialdatasets). 
-   Assuming you downloaded MH_01_easy/. 
-   You will find a corresponding calibration / estimator configuration in the 
-   okvis/config folder.
-
-2. Process a rosbag.
-
-```
-# In terminal 1
 roscore
+```
 
-# In terminal 2
+In terminal 2,
+```
 export SWIFT_VIO_WS=/path/to/swift_vio_ws
 rosrun rviz rviz -d $SWIFT_VIO_WS/src/swift_vio/config/rviz.rviz
+```
 
-# In terminal 3
+In terminal 3,
+```
 export SWIFT_VIO_WS=/path/to/swift_vio_ws
 source $SWIFT_VIO_WS/devel/setup.bash
 rosrun swift_vio swift_vio_node $SWIFT_VIO_WS/src/swift_vio/config/config_fpga_p2_euroc.yaml \
  --dump_output_option=0 --load_input_option=0 --output_dir=$HOME/Desktop/temp
-
-# In terminal 4
-rosbag play --pause --start=5.0 --rate=1.0 /path/to/euroc/MH_01_easy.bag /cam0/image_raw:=/camera0 /cam1/image_raw:=/camera1 /imu0:=/imu
-
 ```
 
-3. Process the zip synchronously.
+In terminal 4
+```
+rosbag play --pause --start=0.0 --rate=1.0 /path/to/euroc/MH_01_easy.bag /cam0/image_raw:=/camera0 /cam1/image_raw:=/camera1 /imu0:=/imu
+```
 
+### Process a ROS Bag Synchronously
+In terminal 1
+```
+roscore
+```
+In terminal 2
+```
+rosrun rviz rviz -d $SWIFT_VIO_WS/src/swift_vio/config/rviz.rviz
+```
+In terminal 3
 ```
 SWIFT_VIO_WS=/path/to/swift_vio_ws
 cd $SWIFT_VIO_WS
@@ -283,63 +269,88 @@ rosrun swift_vio swift_vio_node_synchronous $SWIFT_VIO_WS/src/swift_vio/config/c
  --bagname=/path/to/euroc/MH_01_easy.bag --camera_topics="/cam0/image_raw,/cam1/image_raw" --imu_topic="/imu0" \
  --dump_output_option=3 --output_dir=$HOME/Desktop/temp
 
-rosrun rviz rviz -d $SWIFT_VIO_WS/src/swift_vio/config/rviz.rviz
 ```
+These commands are wrapped in the [launch file](./launch/swift_vio_node_rosbag.launch) which can be invoked by
+```
+cd $SWIFT_VIO_WS
+source devel/setup.bash
+roslaunch swift_vio swift_vio_node_rosbag.launch bag_file:=/path/to/euroc/MH_01_easy.bag
+```
+Note that you have to pass the proper ROS parameters by reading the launch file, see also 
+[a bash script](./tools/bash/process_rosbag.sh).
 
-## Outputs and frames
+### Process Smartphone Data
+You may use the [MarsLogger program](https://github.com/OSUPCVLab/mobile-ar-sensor-logger) to collect visual inertial data,
+then convert these data into a ROS bag, and process the rosbag with swift_vio. See more instructions at [here](https://github.com/OSUPCVLab/mobile-ar-sensor-logger/wiki).
+
+## Input and Output Description
+
+### Parameter Description
+The parameters are divided into two groups, those that depend on the operating system and the file system, 
+and those that are specific to the program.
+Parameters belonging to the first group are typically passed through command line gflags.
+Parameters of the second group are typically configured through yaml.
+
+**List of parameters through command line**
+|  Command line arguments | Description | Default |
+|---|---|---|
+|  load_input_option |  0 subscribe to rostopics, 1 load video and IMU csv |  1 |
+| dump_output_option | 0 only publish to rostopics, 1 also save nav states to csv, 2, also save nav states and extrinsic parameters, 3 also save nav states and all calibration parameters to csv. | 3 |
+| use_Iekf | true iterated EKF, false EKF. For MSCKF only | false |
+| max_inc_tol | the maximum infinity norm of the filter correction. 10.0 for outdoors, 2.0 for indoors, though its value should be insensitive | 2.0 |
+
+**Parameters through config yaml**
+Remark: set sigma_{param} to zero to disable estimating "param" in filtering methods.
+
+| Configuration parameters | Description | Default |
+|---|---|---|
+| extrinsic_opt_mode | For filters. "P_CB", estimate camera extrinsic translation, used with IMU TgTsTa 27 dim model; "P_BC_R_BC", estimate camera extrinsics, used with IMU BgBa model; "", fixed camera extrinsics | "" |
+| projection_opt_mode | For filters. "FXY_CXY", estimate fx fy cx cy; "FX_CXY", estimate fx, cx, cy with fx = fy; "FX", estimate fx with fx = fy; "", camera projection intrinsic parameters are fixed | "" |
+| down_scale | divide the configured image width, image height, fx, fy, cx, cy by this divisor | 1 |
+| distortion_type | "radialtangential", "equidistant", "radialtangential8", "fov" | REQUIRED |
+| camera_rate | For processing data loaded from a video and an IMU csv, it determines the play speed. In debug mode, half of the normal camera rate is recommended, e.g., 15 Hz | 30 for Release, 15 for Debug |
+| image_readout_time | time to read out an entire frame, i.e., the rolling shutter skew. 0 for global shutter, about 0.030 for rolling shutter | 0 |
+| sigma_absolute_translation | The standard deviation [m] of the camera extrinsics translation. With OKVIS, e.g. 1.0e-10 for online-calib; With filters, 5e-2 for online extrinsic translation calib, 0 to fix the translation. |  0 |
+| sigma_absolute_orientation | The standard deviation [rad] of the camera extrinsics orientation. With OKVIS, e.g. 1.0e-3 for online-calib; With filters with extrinsic_opt_mode == "P_BC_R_BC", 5e-2 for online extrinsic orientation calib, 0 to fix the extrinsic orientation | 0 |
+| sigma_c_relative_translation | For OKVIS only, the std. dev. [m] of the cam. extr. transl. change between frames, e.g. 1.0e-6 for adaptive online calib (not less for numerics) | 0 |
+| sigma_c_relative_orientation | For OKVIS only, the std. dev. [rad] of the cam. extr. orient. change between frames, e.g. 1.0e-6 for adaptive online calib (not less for numerics) | 0 |
+| timestamp_tolerance | stereo frame out-of-sync tolerance [s] | 0.2/camera_rate, e.g., 0.005 |
+| sigma_focal_length | For filters only, set to say 5.0 to estimate focal lengths, set to 0 to fix them | 0.0 |
+| sigma_principal_point | For filters only, set to say 5.0 to estimate cx, cy, set to 0 to fix them | 0.0 |
+| sigma_distortion | For filters only, set to nonzeros to estimate distortion parameters, set to 0s to fix them. Adapt to distortion types, e.g., [0.01, 0.003, 0.0, 0.0] for "radialtangential", e.g., [0.01] for "fov" | [0.0] * k |
+| imageDelay | Used when data is loaded from a video and an IMU csv, image frame time in the video clock - imageDelay = frame time in the IMU clock | 0.0 |
+| sigma_td | For filters only, set to say 5e-3 sec to estimate time delay between the camera and IMU, set to 0 to fix the delay | 0.0 |
+| sigma_tr | For filters only, set to say 5e-3 sec to estimate the rolling shutter readout time, set to 0 to fix the readout time as image_readout_time | 0.0 |
+| sigma_TGElement | For filters only, set to say 5e-3 to estimate the Tg matrix for gyros, set to 0 to fix the matrix as Identity | 0 |
+| sigma_TSElement | For filters only, set to say 1e-3 to estimate the gravity sensitivity Ts matrix for gyros, set to 0 to fix the matrix as Zero | 0 |
+| sigma_TAElement | For filters only, set to say 5e-3 to estimate the Ta matrix for accelerometers, set to 0 to fix the matrix as Identity | 0 |
+| numKeyframes | Number of keyframes in estimation window | 5 |
+| numImuFrames | Number of ordinary frames in estimation window, 3 for OKVIS Estimator, 5 for filters. | 3 |
+| featureTrackingMethod | 0 BRISK brute force matching with the keyframe scheme, 1 KLT back-to-back framewise tracking, 2 BRISK back-to-back framewise brute force matching | 0 |
+
+### Configuration Files
+
+The /config/ folder contains example configuration files. Please read the [description](#parameter-description)
+of parameters in the yaml file, about balancing efficiency and accuracy,
+enabling online calibration.
+
+### Coordinate Frames
 
 In terms of coordinate frames and notation, 
 
-* W denotes the OKVIS World frame (z up), 
+* W denotes the World frame (z up), 
 * C\_i denotes the i-th camera frame, 
 * S denotes the IMU sensor frame,
 * B denotes a (user-specified) body frame.
 
 For swift_vio, S and B are often used interchangeably.
 
-The output of the okvis library is the pose T\_WS as a position r\_WS and quaternion 
+The output is the pose T\_WS as a position r\_WS and quaternion 
 q\_WS, followed by the velocity in World frame v\_W and gyro biases (b_g) as well as 
-accelerometer biases (b_a). See the example application to get an idea on how to
-use the estimator and its outputs (callbacks returning states).
+accelerometer biases (b_a).
 
-The swift_vio_node ROS application will publish a configurable state -- see just below.
+## Development
 
-## Configuration files
-
-The okvis/config folder contains example configuration files. Please read the
-documentation of the individual parameters in the yaml file carefully. 
-You have various options to trade-off accuracy and computational expense as well 
-as to enable online calibration. You also have various options concerning the
-things that will get published -- in particular weather or not landmarks should
-be published (may be important to turn off for on-bard operation). Moreover, you 
-can specify how the body frame is specified (T_BS) or define a custom World frame.
-In other words, the final pose published will be 
-T\_Wc\_B = T\_Wc\_W * T\_WS * T\_BS^(-1) . You have the option to express the
-velocity as well as the rotation rates in either B, S, or Wc. 
-
-## Run with data captured by a smartphone
-
-* camera intrinsics can be read from the data sheet.
-* camera extrinsics relative to the IMU can be set to the conventional value.
-* The IMU noise parameters can be set roughly.
-
-
-## Static program analysis with linter
-The below instructions installs linter which requres python2 following the
-guide at [here](https://github.com/ethz-asl/linter/tree/master).
-
-```
-sudo pip2 install yapf requests pylint
-sudo apt install clang-format-6.0
-cd $SLAM_TOOL_PATH
-git clone https://github.com/JzHuai0108/linter.git
-cd linter
-git fetch origin
-git checkout -b feature/onespacecppcomment
-
-echo ". $(realpath setup_linter.sh)" >> ~/.bashrc
-bash
-
-cd swift_vio_ws/src/swift_vio
-init_linter_git_hooks
-```
+If you feel like contributing to the codebase,
+you can set up the code cleaning tool linter,
+and the QtCreator develop environment as described in [the doc](doc/Develop.md).
