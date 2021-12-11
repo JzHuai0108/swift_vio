@@ -192,9 +192,16 @@ rosrun swift_vio swift_vio_test
 rosrun swift_vio swift_vio_test --gtest_filter="*Eigen*"
 
 # test HybridFilter
-rosrun swift_vio swift_vio_test --log_dir="/swift_vio_sim" \
- --gtest_filter="*HybridFilter.TrajectoryLabel*" --num_runs=10 --noisy_initial_sensor_params=true \
- --sim_camera_time_offset_sec=0.5 --sim_frame_readout_time_sec=0.03 --sim_trajectory_label=WavyCircle
+rosrun swift_vio swift_vio_test --log_dir="/swift_vio_sim/hf_calib_all" \
+  --gtest_filter="*HybridFilter.TrajectoryLabel*" --num_runs=10 --noisy_initial_sensor_params=true \
+ --sim_camera_time_offset_sec=0.5 --sim_frame_readout_time_sec=0.02 --sim_trajectory_label=WavyCircle \
+ --fix_Imu_intrinsic_params=0 --fix_camera_internal_params=0 -v=-1
+
+# test MSCKF
+rosrun swift_vio swift_vio_test --log_dir="/swift_vio_sim/msckf_calib_all" \
+  --gtest_filter="*MSCKF.TrajectoryLabel*" --num_runs=10 --noisy_initial_sensor_params=true \
+ --sim_camera_time_offset_sec=0.5 --sim_frame_readout_time_sec=0.02 --sim_trajectory_label=WavyCircle \
+ --fix_Imu_intrinsic_params=0 --fix_camera_internal_params=0 -v=-1
 ```
 
 * To test RPGO,
@@ -243,13 +250,17 @@ In terminal 3,
 export SWIFT_VIO_WS=/path/to/swift_vio_ws
 source $SWIFT_VIO_WS/devel/setup.bash
 rosrun swift_vio swift_vio_node $SWIFT_VIO_WS/src/swift_vio/config/config_fpga_p2_euroc.yaml \
- --dump_output_option=0 --load_input_option=0 --output_dir=$HOME/Desktop/temp
+ --dump_output_option=3 --load_input_option=0 --output_dir=$HOME/Desktop/temp
 ```
 
 In terminal 4
 ```
 rosbag play --pause --start=0.0 --rate=1.0 /path/to/euroc/MH_01_easy.bag /cam0/image_raw:=/camera0 /cam1/image_raw:=/camera1 /imu0:=/imu
 ```
+
+To run with *monocular* camera input, set *monocular_input: true* in config_fpga_p2_euroc.yaml.
+
+To calibrate the *IMU intrinsic parameters*, use [config_fpga_p2_euroc_calib_Imu.yaml](config/config_fpga_p2_euroc_calib_Imu.yaml) instead of config_fpga_p2_euroc.yaml.
 
 ### Process a ROS Bag Synchronously
 In terminal 1
@@ -345,9 +356,12 @@ In terms of coordinate frames and notation,
 
 For swift_vio, S and B are often used interchangeably.
 
-The output is the pose T\_WS as a position r\_WS and quaternion 
-q\_WS, followed by the velocity in World frame v\_W and gyro biases (b_g) as well as 
-accelerometer biases (b_a).
+The primary output is the pose T\_WS as a position r\_WS and quaternion 
+q\_WS, the velocity in World frame v\_W, gyro biases (b_g),
+accelerometer biases (b_a), along with many calibration parameters, 
+as well as their standard deviations.
+
+To parse the output csv file when --dump_output_option=3, refer to the [matlab script](./tools/matlab/plotters/drawSwiftVioResult.m).
 
 ## Development
 
