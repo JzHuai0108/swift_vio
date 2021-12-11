@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+import math
 
 def euroc_stasis_swiftvio_options():
     """
@@ -73,6 +74,54 @@ def euroc_stasis_openvins_options():
             "use_stereo": 'false',
             "max_slam": "75",
             "max_slam_in_update": "25",
+        },
+        ('SLAM-Mono-02deg', 'OpenVINS'): {
+            "max_cameras": 1,
+            "use_stereo": 'false',
+            "max_slam": "75",
+            "max_slam_in_update": "25",
+            "extrinsic_direction": 0,
+            "extrinsic_increment": 0.2 * math.pi / 180
+        },
+        ('SLAM-Mono-04deg', 'OpenVINS'): {
+            "max_cameras": 1,
+            "use_stereo": 'false',
+            "max_slam": "75",
+            "max_slam_in_update": "25",
+            "extrinsic_direction": 0,
+            "extrinsic_increment": 0.4 * math.pi / 180
+        },
+        ('SLAM-Mono-08deg', 'OpenVINS'): {
+            "max_cameras": 1,
+            "use_stereo": 'false',
+            "max_slam": "75",
+            "max_slam_in_update": "25",
+            "extrinsic_direction": 0,
+            "extrinsic_increment": 0.8 * math.pi / 180
+        },
+        ('SLAM-Mono-1cm', 'OpenVINS'): {
+            "max_cameras": 1,
+            "use_stereo": 'false',
+            "max_slam": "75",
+            "max_slam_in_update": "25",
+            "extrinsic_direction": 3,
+            "extrinsic_increment": 1e-2
+        },
+        ('SLAM-Mono-2cm', 'OpenVINS'): {
+            "max_cameras": 1,
+            "use_stereo": 'false',
+            "max_slam": "75",
+            "max_slam_in_update": "25",
+            "extrinsic_direction": 3,
+            "extrinsic_increment": 2e-2
+        },
+        ('SLAM-Mono-5cm', 'OpenVINS'): {
+            "max_cameras": 1,
+            "use_stereo": 'false',
+            "max_slam": "75",
+            "max_slam_in_update": "25",
+            "extrinsic_direction": 3,
+            "extrinsic_increment": 5e-2
         },
     }
     return algo_option_templates, config_name_to_diffs

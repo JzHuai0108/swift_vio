@@ -11,6 +11,8 @@ void StatAccumulator::accumulate() {
     cumulativeStat = stat;
   } else {
     for (size_t j = 0u; j < cumulativeStat.size(); ++j) {
+      OKVIS_ASSERT_EQ(std::runtime_error, cumulativeStat[j].timeStamp, 
+          stat[j].timeStamp, "Timestamp should be equal for NEES stats!");
       cumulativeStat[j].measurement += stat[j].measurement;
     }
   }

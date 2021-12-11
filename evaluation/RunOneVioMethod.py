@@ -240,6 +240,8 @@ class RunOneVioMethod(object):
             exe_cmd += append_ros_arg_if_exist(self.algo_code_flags, "max_slam")
             exe_cmd += append_ros_arg_if_exist(self.algo_code_flags, "max_slam_in_update")
             exe_cmd += append_ros_arg_if_exist(self.algo_code_flags, "use_klt")
+            exe_cmd += append_ros_arg_if_exist(self.algo_code_flags, "extrinsic_direction")
+            exe_cmd += append_ros_arg_if_exist(self.algo_code_flags, "extrinsic_increment")
 
             cmd = src_cmd + exe_cmd
             # We put all commands in a bash script because source

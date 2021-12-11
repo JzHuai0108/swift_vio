@@ -36,11 +36,11 @@ def find_all_bags_with_gt(data_dir, dataset_code):
 
         # exclude V2_03
         for index, bagname in enumerate(full_bag_list):
-            if 'V2_03_difficult' in bagname:
-                continue
-            else:
-                bag_list.append(bagname)
-                gt_list.append(full_gt_list[index])
+            # if 'V2_03_difficult' in bagname:
+            #     continue
+            # else:
+            bag_list.append(bagname)
+            gt_list.append(full_gt_list[index])
     elif dataset_code == "uzh_fpv":
         bag_list = dir_utility_functions.find_bags_with_gt(data_dir, 'snapdragon_with_gt.bag')
         gt_list = dir_utility_functions.get_gt_file_for_bags(bag_list)
