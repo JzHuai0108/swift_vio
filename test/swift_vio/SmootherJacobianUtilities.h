@@ -381,8 +381,8 @@ public:
 
   /**
    * @brief computeReprojectionWithPapResidual mimics Evaluate() of
-   * ReprojectionErrorWithPap.
-   * @warning Only use it with ReprojectionErrorWithPap.
+   * RsReprojectionErrorPap.
+   * @warning Only use it with RsReprojectionErrorPap.
    * @param residual
    * @param de_dPap
    * @return residual computation Ok or not?

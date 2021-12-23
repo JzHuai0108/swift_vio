@@ -3,8 +3,8 @@
 
 #include <okvis/IdProvider.hpp>
 
-#include <swift_vio/ceres/RSCameraReprojectionError.hpp>
-#include <swift_vio/ceres/ReprojectionErrorWithPap.hpp>
+#include <swift_vio/ceres/RsReprojectionErrorAidp.hpp>
+#include <swift_vio/ceres/RsReprojectionErrorPap.hpp>
 #include <swift_vio/ceres/RsReprojectionError.hpp>
 
 namespace swift_vio {
@@ -75,7 +75,7 @@ uint64_t CameraObservationJacobianTest::addNavStatesAndExtrinsic(
   problem_->SetParameterBlockConstant(extrinsicsParameterBlock->parameters());
 
   if (coo_.cameraObservationModelId ==
-      okvis::ceres::RSCameraReprojectionErrorBase::kModelId) {
+      okvis::ceres::RsReprojectionErrorAidpBase::kModelId) {
     std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicsParameterBlockh(
         new okvis::ceres::PoseParameterBlock(T_BC, nextBlockIndex_++,
                                              startEpoch));
@@ -100,7 +100,7 @@ uint64_t CameraObservationJacobianTest::addCameraParameterBlocks(
     const Eigen::VectorXd &intrinsicParams, okvis::Time startEpoch, double tr,
     double timeOffset) {
   if (coo_.cameraObservationModelId ==
-      okvis::ceres::RSCameraReprojectionErrorBase::kModelId ||
+      okvis::ceres::RsReprojectionErrorAidpBase::kModelId ||
       coo_.cameraObservationModelId ==
             okvis::ceres::RsReprojectionErrorBase::kModelId) {
     std::shared_ptr<okvis::ceres::EuclideanParamBlock> intrinsicParamBlock(
@@ -258,7 +258,7 @@ void CameraObservationJacobianTest::createLandmarksAndObservations(
     if (coo_.cameraObservationModelId ==
             okvis::ceres::ChordalDistanceBase::kModelId ||
         coo_.cameraObservationModelId ==
-            okvis::ceres::ReprojectionErrorWithPapBase::kModelId) {
+            okvis::ceres::RsReprojectionErrorPapBase::kModelId) {
       Eigen::AlignedVector<okvis::kinematics::Transformation> T_BCs{T_BC};
       std::vector<size_t> camIndices(true_T_WB_list.size(), 0u);
       Eigen::AlignedVector<okvis::kinematics::Transformation> T_WCa_list{
@@ -266,7 +266,7 @@ void CameraObservationJacobianTest::createLandmarksAndObservations(
       status = pl->initialize(true_T_WB_list, observationsxy1, T_BCs,
                               T_WCa_list, camIndices, anchorObsIndices);
     } else if (coo_.cameraObservationModelId ==
-               okvis::ceres::RSCameraReprojectionErrorBase::kModelId) {
+               okvis::ceres::RsReprojectionErrorAidpBase::kModelId) {
       status.triangulationOk = true;
       pl->setEstimate(hpCm / hpCm[2]);
     } else if (coo_.cameraObservationModelId ==
@@ -330,7 +330,7 @@ uint64_t CameraObservationJacobianTest::addImuAugmentedParameterBlocks(
 
   std::shared_ptr<okvis::ceres::ParameterBlock> taBlockPtr;
   if (coo_.cameraObservationModelId ==
-      okvis::ceres::RSCameraReprojectionErrorBase::kModelId) {
+      okvis::ceres::RsReprojectionErrorAidpBase::kModelId) {
     Eigen::Matrix<double, 6, 1> scaleAndMisalignment;
     scaleAndMisalignment << 1, 1, 1, 0, 0, 0;
     taBlockPtr.reset(new okvis::ceres::EuclideanParamBlockSized<6>(
@@ -375,7 +375,7 @@ void CameraObservationJacobianTest::addResidual(
   if (coo_.cameraObservationModelId ==
           okvis::ceres::ChordalDistanceBase::kModelId ||
       coo_.cameraObservationModelId ==
-          okvis::ceres::ReprojectionErrorWithPapBase::kModelId) {
+          okvis::ceres::RsReprojectionErrorPapBase::kModelId) {
     switch (observationIndex) {
     case 0: // main
       problem_->AddResidualBlock(
@@ -447,7 +447,7 @@ void CameraObservationJacobianTest::addResidual(
         speedAndBiasBlocks_[observationIndex]->parameters(),
         unitgWBlock_->parameters());
   } else if (coo_.cameraObservationModelId ==
-             okvis::ceres::RSCameraReprojectionErrorBase::kModelId) {
+             okvis::ceres::RsReprojectionErrorAidpBase::kModelId) {
     if (observationIndex > hostIndex) {
       problem_->AddResidualBlock(
           costFunctionPtr.get(), NULL,
@@ -482,7 +482,7 @@ void CameraObservationJacobianTest::verifyJacobians(
   if (coo_.cameraObservationModelId ==
           okvis::ceres::ChordalDistanceBase::kModelId ||
       coo_.cameraObservationModelId ==
-          okvis::ceres::ReprojectionErrorWithPapBase::kModelId) {
+          okvis::ceres::RsReprojectionErrorPapBase::kModelId) {
     verifyJacobiansPAP(costFunctionPtr, observationIndex, landmarkIndex,
                        pointDataPtr, cameraGeometry, imagePoint);
   } else if (coo_.cameraObservationModelId ==
@@ -490,7 +490,7 @@ void CameraObservationJacobianTest::verifyJacobians(
     verifyJacobiansHPP(costFunctionPtr, observationIndex, landmarkIndex,
                        pointDataPtr, cameraGeometry, imagePoint);
   } else if (coo_.cameraObservationModelId ==
-             okvis::ceres::RSCameraReprojectionErrorBase::kModelId) {
+             okvis::ceres::RsReprojectionErrorAidpBase::kModelId) {
     if (observationIndex > hostIndex) {
       verifyJacobiansAIDP(costFunctionPtr, observationIndex, landmarkIndex,
                           pointDataPtr, cameraGeometry, imagePoint, hostIndex);
@@ -1076,10 +1076,10 @@ void CameraObservationJacobianTest::verifyJacobiansAIDP(
       duv_sb_minimal.data(),        duv_Tg_minimal.data(),
       duv_Ts_minimal.data(),        duv_Ta_minimal.data()};
 
-  std::shared_ptr<const okvis::ceres::RSCameraReprojectionError<
+  std::shared_ptr<const okvis::ceres::RsReprojectionErrorAidp<
       DistortedPinholeCameraGeometry>>
       costFuncPtr = std::static_pointer_cast<
-          const okvis::ceres::RSCameraReprojectionError<
+          const okvis::ceres::RsReprojectionErrorAidp<
               DistortedPinholeCameraGeometry>>(errorPtr);
 
   costFuncPtr->EvaluateWithMinimalJacobians(parameters, residuals.data(),

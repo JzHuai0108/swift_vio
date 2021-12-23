@@ -3,7 +3,7 @@
 #include <simul/gflags.hpp>
 #include <simul/VioSimTestSystem.hpp>
 #include <swift_vio/ceres/RsReprojectionError.hpp>
-#include <swift_vio/ceres/RSCameraReprojectionError.hpp>
+#include <swift_vio/ceres/RsReprojectionErrorAidp.hpp>
 
 DECLARE_string(log_dir); // FLAGS_log_dir can be passed in commandline as --log_dir=/some/log/dir
 
@@ -402,7 +402,7 @@ TEST(MSCKF, TrajectoryLabel) {
 //  simSystem.run(testSetting, FLAGS_log_dir);
 //}
 
-//TEST(MSCKFWithReprojectionErrorPAP, TrajectoryLabel) {
+//TEST(MSCKFWithRsReprojectionErrorPap, TrajectoryLabel) {
 //  int cameraObservationModelId = 3;
 //  int landmarkModelId = 2;
 //  double landmarkRadius = 5;
@@ -419,7 +419,7 @@ TEST(MSCKF, TrajectoryLabel) {
 //      FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
 //      simul::LandmarkGridType::FourWalls, landmarkRadius);
 //  simul::SimEstimatorParameters estimatorParams(
-//      "MSCKFWithReprojectionErrorPAP", swift_vio::EstimatorAlgorithm::MSCKF, FLAGS_num_runs,
+//      "MSCKFWithRsReprojectionErrorPap", swift_vio::EstimatorAlgorithm::MSCKF, FLAGS_num_runs,
 //      cameraObservationModelId, landmarkModelId, false);
 //  swift_vio::BackendParams backendParams;
 //  simul::TestSetting testSetting(imuParams, visionParams,
@@ -534,7 +534,7 @@ TEST(MSCKF, TrajectoryLabel) {
 //}
 
 TEST(HybridFilter, triangulateMapPointAIDP) {
-  int cameraObservationModelId = okvis::ceres::RSCameraReprojectionErrorBase::kModelId;
+  int cameraObservationModelId = okvis::ceres::RsReprojectionErrorAidpBase::kModelId;
   int landmarkModelId = 1;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
@@ -560,7 +560,7 @@ TEST(HybridFilter, triangulateMapPointAIDP) {
 }
 
 TEST(HybridFilter, triangulateMapPointHPP) {
-  int cameraObservationModelId = okvis::ceres::RSCameraReprojectionErrorBase::kModelId;
+  int cameraObservationModelId = okvis::ceres::RsReprojectionErrorAidpBase::kModelId;
   int landmarkModelId = 0;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(
@@ -586,7 +586,7 @@ TEST(HybridFilter, triangulateMapPointHPP) {
 }
 
 TEST(HybridFilter, measurementJacobianAIDP) {
-  int cameraObservationModelId = okvis::ceres::RSCameraReprojectionErrorBase::kModelId;
+  int cameraObservationModelId = okvis::ceres::RsReprojectionErrorAidpBase::kModelId;
   int landmarkModelId = 1;
   double landmarkRadius = 5;
   simul::SimImuParameters imuParams(

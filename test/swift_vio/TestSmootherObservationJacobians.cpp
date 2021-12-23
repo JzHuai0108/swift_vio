@@ -4,7 +4,7 @@
  * @date
  *
  * @brief  Test Jacobians of camera observations used by sliding window smoothers based on ceres solver.
- * These observations include ReprojectionErrorWithPap and ChordalDistance which
+ * These observations include RsReprojectionErrorPap and ChordalDistance which
  *  uses PointSharedData and host and target frames.
  */
 
@@ -12,7 +12,7 @@
 #include <gtest/gtest.h>
 
 #include "SmootherJacobianUtilities.h"
-#include <swift_vio/ceres/ReprojectionErrorWithPap.hpp>
+#include <swift_vio/ceres/RsReprojectionErrorPap.hpp>
 
 namespace {
 void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
@@ -110,12 +110,12 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
           errorInterface = std::static_pointer_cast<okvis::ceres::ErrorInterface>(localCostFunctionPtr);
           break;
         }
-        case okvis::ceres::ReprojectionErrorWithPapBase::kModelId: {
-          std::shared_ptr<okvis::ceres::ReprojectionErrorWithPap<swift_vio::DistortedPinholeCameraGeometry,
+        case okvis::ceres::RsReprojectionErrorPapBase::kModelId: {
+          std::shared_ptr<okvis::ceres::RsReprojectionErrorPap<swift_vio::DistortedPinholeCameraGeometry,
                                                  swift_vio::ProjectionOptFXY_CXY,
                                                  swift_vio::Extrinsic_p_CB>>
               localCostFunctionPtr(
-                  new okvis::ceres::ReprojectionErrorWithPap<
+                  new okvis::ceres::RsReprojectionErrorPap<
                       swift_vio::DistortedPinholeCameraGeometry,
                       swift_vio::ProjectionOptFXY_CXY, swift_vio::Extrinsic_p_CB>(
                       cameraGeometry, pointObservationList[i][observationIndex],
@@ -140,9 +140,9 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
 }
 }  // namespace
 
-TEST(CeresErrorTerms, ReprojectionErrorWithPapNoiseFree) {
+TEST(CeresErrorTerms, RsReprojectionErrorPapNoiseFree) {
   setupPoseOptProblem(false, false, false,
-                      okvis::ceres::ReprojectionErrorWithPapBase::kModelId);
+                      okvis::ceres::RsReprojectionErrorPapBase::kModelId);
 }
 
 TEST(CeresErrorTerms, ChordalDistanceNoiseFree) {
@@ -154,9 +154,9 @@ TEST(CeresErrorTerms, ChordalDistance_R_WC_NoiseFree) {
                       true);
 }
 
-TEST(CeresErrorTerms, ReprojectionErrorWithPapNoisy) {
+TEST(CeresErrorTerms, RsReprojectionErrorPapNoisy) {
   setupPoseOptProblem(true, true, true,
-                      okvis::ceres::ReprojectionErrorWithPapBase::kModelId);
+                      okvis::ceres::RsReprojectionErrorPapBase::kModelId);
 }
 
 TEST(CeresErrorTerms, ChordalDistanceNoisy) {

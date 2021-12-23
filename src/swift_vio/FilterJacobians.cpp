@@ -3,8 +3,8 @@
 #include <okvis/CameraModelSwitch.hpp>
 
 #include <swift_vio/ceres/ChordalDistance.hpp>
-#include <swift_vio/ceres/ReprojectionErrorWithPap.hpp>
-#include <swift_vio/ceres/RSCameraReprojectionError.hpp>
+#include <swift_vio/ceres/RsReprojectionErrorPap.hpp>
+#include <swift_vio/ceres/RsReprojectionErrorAidp.hpp>
 #include <swift_vio/ceres/RsReprojectionError.hpp>
 
 #include <swift_vio/FilterHelper.hpp>
@@ -495,7 +495,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
     break;
   }
 
-  case okvis::ceres::RSCameraReprojectionErrorBase::kModelId: {
+  case okvis::ceres::RsReprojectionErrorAidpBase::kModelId: {
     // create cost function.
     std::shared_ptr<const okvis::ImuMeasurementDeque> imuMeasDequePtr =
         targetState.imuReadingWindow;
@@ -510,7 +510,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
     std::shared_ptr<const CameraGeometry> targetCamera =                       \
         std::static_pointer_cast<const CameraGeometry>(baseCameraGeometry);    \
     observationError.reset(                                                    \
-        new okvis::ceres::RSCameraReprojectionError<CameraGeometry>(           \
+        new okvis::ceres::RsReprojectionErrorAidp<CameraGeometry>(           \
             obs, obsCov, targetCamera, imuMeasDequePtr,                        \
             imuParametersVec_.at(0), stateEpoch, imageTime));                  \
   }
@@ -915,7 +915,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
     break;
   }
 
-  case okvis::ceres::ReprojectionErrorWithPapBase::kModelId: {
+  case okvis::ceres::RsReprojectionErrorPapBase::kModelId: {
     int distortionDim;
     switch (distortionType) {
 #define DISTORTION_MODEL_CASE(CameraGeometry)                                  \
@@ -923,7 +923,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
     std::shared_ptr<const CameraGeometry> targetCamera =                       \
         std::static_pointer_cast<const CameraGeometry>(baseCameraGeometry);    \
     observationError.reset(                                                    \
-        new okvis::ceres::ReprojectionErrorWithPap<                            \
+        new okvis::ceres::RsReprojectionErrorPap<                            \
             CameraGeometry, ProjectionOptFXY_CXY, Extrinsic_p_BC_q_BC>(        \
             targetCamera, obs, obsCov, observationIndex, pointDataPtr));       \
     distortionDim = CameraGeometry::distortion_t::NumDistortionIntrinsics;     \
@@ -935,7 +935,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
     }
     OKVIS_ASSERT_TRUE(
         Exception, false,
-        "ReprojectionErrorWithPap Jacobian computation is not maintained!");
+        "RsReprojectionErrorPap Jacobian computation is not maintained!");
 
     std::vector<int> anchorObservationIndices =
         pointDataPtr->anchorObservationIds();
@@ -966,7 +966,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
         anchorSpeedAndBiasBlockPtrs[0]->parameters(),
         anchorSpeedAndBiasBlockPtrs[1]->parameters()};
 
-    const int krd = okvis::ceres::ReprojectionErrorWithPapBase::kNumResiduals;
+    const int krd = okvis::ceres::RsReprojectionErrorPapBase::kNumResiduals;
     const int kPoseNumber = 3;
     // The elements are de_dTWBj, de_dTWBmi, de_dTWBai.
     std::vector<Eigen::Matrix<double, krd, 7, Eigen::RowMajor>,

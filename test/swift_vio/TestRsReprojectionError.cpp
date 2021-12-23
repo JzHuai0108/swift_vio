@@ -8,7 +8,7 @@
 #include <swift_vio/ceres/CameraTimeParamBlock.hpp>
 #include <swift_vio/ceres/EuclideanParamBlock.hpp>
 #include <swift_vio/ceres/EuclideanParamBlockSized.hpp>
-#include <swift_vio/ceres/RSCameraReprojectionError.hpp>
+#include <swift_vio/ceres/RsReprojectionErrorAidp.hpp>
 #include <swift_vio/ceres/RsReprojectionError.hpp>
 
 #include <okvis/FrameTypedefs.hpp>
@@ -128,13 +128,13 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
                                   cameraGeometry, pointObservationList[i][j]);
         }
       } else if (coo.cameraObservationModelId ==
-                 okvis::ceres::RSCameraReprojectionErrorBase::kModelId) {
+                 okvis::ceres::RsReprojectionErrorAidpBase::kModelId) {
         std::shared_ptr<::ceres::CostFunction> costFunctionPtr;
         std::shared_ptr<okvis::ceres::ErrorInterface> errorInterface;
 
-        std::shared_ptr<okvis::ceres::RSCameraReprojectionError<
+        std::shared_ptr<okvis::ceres::RsReprojectionErrorAidp<
             swift_vio::DistortedPinholeCameraGeometry>>
-            localCostFunctionPtr(new okvis::ceres::RSCameraReprojectionError<
+            localCostFunctionPtr(new okvis::ceres::RsReprojectionErrorAidp<
                                  swift_vio::DistortedPinholeCameraGeometry>(
                 pointObservationList[i][j], swift_vio::kCovariance,
                 cameraGeometry, imuMeasDequePtr, imuParameters,
@@ -168,12 +168,12 @@ TEST(CeresErrorTerms, RsReprojectionErrorNoisy) {
                       okvis::ceres::RsReprojectionErrorBase::kModelId);
 }
 
-TEST(CeresErrorTerms, RSCameraReprojectionErrorNoiseFree) {
+TEST(CeresErrorTerms, RsReprojectionErrorAidpNoiseFree) {
   setupPoseOptProblem(false, false, false,
-                      okvis::ceres::RSCameraReprojectionErrorBase::kModelId);
+                      okvis::ceres::RsReprojectionErrorAidpBase::kModelId);
 }
 
-TEST(CeresErrorTerms, RSCameraReprojectionErrorNoisy) {
+TEST(CeresErrorTerms, RsReprojectionErrorAidpNoisy) {
   setupPoseOptProblem(true, true, true,
-                      okvis::ceres::RSCameraReprojectionErrorBase::kModelId);
+                      okvis::ceres::RsReprojectionErrorAidpBase::kModelId);
 }
