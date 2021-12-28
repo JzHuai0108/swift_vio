@@ -316,8 +316,15 @@ void SimFromRealData::addFeaturesToNFrame(
     keypoints.reserve(corners.corner_ids.size());
     for (size_t i = 0u; i < corners.corner_ids.size(); ++i) {
       const Eigen::Vector2d &uv = corners.corners.at(i);
-      keypointIndexForLandmarks->at(corners.cam_id)
-          .at(corners.corner_ids.at(i)) = i;
+      int cornerid = corners.corner_ids.at(i);
+      const auto iter = keypointIndexForLandmarks->at(corners.cam_id).find(cornerid);
+      if (iter == keypointIndexForLandmarks->at(corners.cam_id).end()) {
+        keypointIndexForLandmarks->at(corners.cam_id)[cornerid] = i;
+      } else {
+        LOG(WARNING) << "Two keypoints " << iter->second << " and " << i
+                     << " for one corner " << cornerid << "!";
+      }
+
       if (addImageNoise_) {
         keypoints.emplace_back(uv[0] + d(gen), uv[1] + d(gen),
                                corners.radii[i]);
