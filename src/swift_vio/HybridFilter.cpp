@@ -2101,7 +2101,7 @@ bool HybridFilter::tryToInitializeWithHeuristics(
   }
 
   initStatus_ = okvis::EstimatorBase::InitializationStatus::RunningNonlinEst;
-  LOG(INFO) << "Backend initialized!";
+  LOG(INFO) << "Backend initialized with heuristics!";
   return true;
 }
 
@@ -2369,7 +2369,7 @@ bool HybridFilter::tryToInitializeWithOptimizer(
         initializeLandmarksInFilter();
       }
       initStatus_ = okvis::EstimatorBase::InitializationStatus::RunningNonlinEst;
-      LOG(INFO) << "Backend initialized!";
+      LOG(INFO) << "Backend initialized from an optimizer!";
       return true;
     }
   } else {
@@ -2402,6 +2402,12 @@ bool HybridFilter::tryToInitializeWithOptimizer(
     zeroVelocityUpdateTimer.stop();
   }
   return false;
+}
+
+bool HybridFilter::tryToInitializeNaive() {
+  initStatus_ = okvis::EstimatorBase::InitializationStatus::RunningNonlinEst;
+  LOG(INFO) << "Backend initialized naively!";
+  return true;
 }
 
 bool HybridFilter::tryToInitialize(std::shared_ptr<const okvis::MultiFrame> multiFrame,

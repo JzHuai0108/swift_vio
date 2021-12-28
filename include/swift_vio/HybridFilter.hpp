@@ -129,6 +129,12 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
       std::shared_ptr<const okvis::MultiFrame> multiFrame, bool translated,
       bool structureless);
 
+  /**
+   * @brief Just turn on the nonlinear estimator.
+   * @return
+   */
+  bool tryToInitializeNaive();
+
   bool tryToInitialize(std::shared_ptr<const okvis::MultiFrame> multiFrame,
                        bool translated) override;
 

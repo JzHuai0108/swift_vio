@@ -16,7 +16,9 @@
 namespace swift_vio {
 
 /**
- * @brief A frontend using BRISK features
+ * @deprecated
+ * @brief A frontend which was aimed to run in a single thread.
+ * This frontend also tried to support alternative feature detectors and descriptors.
  */
 class SerialDescriptorFrontend : public okvis::VioFrontendInterface {
  public:
