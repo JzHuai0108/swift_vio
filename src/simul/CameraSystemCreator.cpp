@@ -229,11 +229,26 @@ loadCameraSystemYaml(const std::string &camChainYaml) {
       new okvis::cameras::NCameraSystem());
   for (camIdx = 0; camIdx < numCameras; ++camIdx) {
     const cv::FileNode &camNode = file["cam" + std::to_string(camIdx)];
-    cv::Mat T_mat;
+    okvis::kinematics::Transformation T_CS;
+    okvis::kinematics::Transformation T_SC;
     Eigen::MatrixXd T_eigen(4, 4);
     T_eigen.setIdentity();
-    bool status = okvis::parseMatrixInYaml(camNode["T_cam_imu"], &T_eigen, 4, 4);
-    LOG_IF(INFO, !status) << "Unable to parse T_cam_imu for camera " << camIdx;
+    bool status1 =
+        okvis::parseMatrixInYaml(camNode["T_cam_imu"], &T_eigen, 4, 4);
+    if (!status1) {
+      bool status2 =
+          okvis::parseMatrixInYaml(camNode["T_imu_cam"], &T_eigen, 4, 4);
+      if (status2) {
+        T_SC.set(T_eigen);
+        T_CS = T_SC.inverse();
+      } else {
+        LOG(WARNING) << "Unable to parse T_cam_imu or T_imu_cam for camera "
+                     << camIdx;
+      }
+    } else {
+      T_CS.set(T_eigen);
+      T_SC = T_CS.inverse();
+    }
 
     const cv::FileNode &resolutionNode = camNode["resolution"];
     std::vector<int> imageDimension{static_cast<int>(resolutionNode[0]),
@@ -270,8 +285,6 @@ loadCameraSystemYaml(const std::string &camChainYaml) {
           static_cast<std::string>(camNode["projection_opt_mode"]);
     }
 
-    okvis::kinematics::Transformation T_CS(T_eigen);
-    okvis::kinematics::Transformation T_SC = T_CS.inverse();
     std::shared_ptr<okvis::kinematics::Transformation> T_SC_ptr(
         new okvis::kinematics::Transformation(T_SC.r(), T_SC.q().normalized()));
 
@@ -424,7 +437,7 @@ void loadInitialCameraImuParams(
     const cv::FileNode &camNode = file["cam" + std::to_string(camIdx)];
     Eigen::MatrixXd T_eigen(4, 4);
     T_eigen.setIdentity();
-    bool status = okvis::parseMatrixInYaml(camNode["T_cam_imu"], &T_eigen, 4, 4);
+    bool status = okvis::parseMatrixInYaml(camNode["T_imu_cam"], &T_eigen, 4, 4);
     LOG_IF(INFO, !status) << "Unable to parse T_cam_imu for camera " << camIdx;
 
     double imageDelaySecs(0.0);
