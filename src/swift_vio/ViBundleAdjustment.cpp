@@ -332,6 +332,9 @@ void ViBundleAdjustment::addCameraObservations() {
     }
     refIndex++;
   } while (data_->nextNFrame());
+  for (size_t i = 0u; i < cameraSystem_->numCameras(); ++i) {
+    VLOG(1) << "Added " << keypointCostFunctions_[i].size() << " reprojection errors for camera " << i << ".";
+  }
 }
 
 void ViBundleAdjustment::computeStatistics(double maxProjectionErrorTol) {
@@ -350,8 +353,8 @@ void ViBundleAdjustment::computeStatistics(double maxProjectionErrorTol) {
     double squaredError = 0;
     boost::accumulators::accumulator_set<
         double,
-        boost::accumulators::features<boost::accumulators::tag::count,
-                                      boost::accumulators::tag::density>>
+        boost::accumulators::stats<boost::accumulators::tag::count,
+                                   boost::accumulators::tag::density>>
         reprojectionErrorTally(boost::accumulators::tag::density::num_bins = 20,
                                boost::accumulators::tag::density::cache_size =
                                    40);
@@ -368,13 +371,13 @@ void ViBundleAdjustment::computeStatistics(double maxProjectionErrorTol) {
         Eigen::Vector2d rawError =
             keypointRootCov * weightedResidual; // recover the raw error.
         double errornorm = rawError.norm();
+        reprojectionErrorTally(errornorm);
         if (errornorm > maxProjectionErrorTol) {
           continue;
         }
         errors_[i].emplace_back(errornorm);
         normalizedErrors_[i].emplace_back(
             std::sqrt(weightedResidual.transpose() * weightedResidual));
-        reprojectionErrorTally(errornorm);
         squaredError += rawError.transpose() * rawError;
         ++valid;
       }
