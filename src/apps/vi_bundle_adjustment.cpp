@@ -25,6 +25,8 @@ DEFINE_double(
     "If an observation's reprojection error is greater than this tolerance, it "
     "will be discounted in computing residual statistics.");
 
+DECLARE_double(robust_loss_width);
+
 int main(int argc, char **argv) {
   google::ParseCommandLineFlags(&argc, &argv, true);
   google::InitGoogleLogging(argv[0]);

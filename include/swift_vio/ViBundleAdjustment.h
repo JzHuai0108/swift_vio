@@ -252,7 +252,7 @@ private:
   std::shared_ptr<okvis::ceres::LocalParamizationAdditionalInterfaces>
       normalVectorParameterizationPtr_;
 
-  std::shared_ptr<::ceres::LossFunction> cauchyLossFunctionPtr_;
+  std::shared_ptr<::ceres::LossFunction> lossFunctionPtr_;
 
   // hold the cost function pointers lest they are released.
   std::vector<std::shared_ptr<::ceres::CostFunction>> costFunctions_;

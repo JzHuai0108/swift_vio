@@ -32,6 +32,13 @@
 
 #include <swift_vio/ceres/RsReprojectionError.hpp>
 
+DEFINE_double(
+    robust_loss_width, 5.0,
+    "Divide the reprojection error by this factor when applying the robust "
+    "loss function. We set this value kind of large by default because "
+    "outliers in the detected target corners are rare and have been screened "
+    "by a geometric check in corner extraction!");
+
 namespace swift_vio {
 ViBundleAdjustment::ViBundleAdjustment() {}
 
@@ -79,7 +86,7 @@ void ViBundleAdjustment::buildOptimizationProblem(
       new swift_vio::InverseDepthParameterization());
   normalVectorParameterizationPtr_.reset(
       new swift_vio::NormalVectorParameterization());
-  cauchyLossFunctionPtr_.reset(new ::ceres::CauchyLoss(1));
+  lossFunctionPtr_.reset(new ::ceres::CauchyLoss(FLAGS_robust_loss_width));
 
   costFunctions_.reserve(200);
   data_ = data;
@@ -101,8 +108,13 @@ void ViBundleAdjustment::addStateVariables(const VisualInertialBAOptions& baOpti
     if (lastNFrameTime == okvis::Time(0)) {
       imuSegment = data_->imuMeasurementsSinceLastNFrame();
     } else {
-      imuSegment = data_->getImuMeasurements(lastNFrameTime - okvis::Duration(1.0),
-                                             refNFrameTime + okvis::Duration(1.0));
+      double initialCamTimeOffset =
+          cameraSystem_->cameraGeometry(0u)->imageDelay();
+      imuSegment = data_->getImuMeasurements(
+          lastNFrameTime + okvis::Duration(initialCamTimeOffset) -
+              okvis::Duration(1.0),
+          refNFrameTime + okvis::Duration(initialCamTimeOffset) +
+              okvis::Duration(1.0));
     }
     // add speed and IMU biases
     okvis::SpeedAndBiases speedAndBias;
@@ -158,7 +170,6 @@ void ViBundleAdjustment::addImuParameters() {
 }
 
 void ViBundleAdjustment::addCameraParameters(const VisualInertialBAOptions& baOptions) {
-  data_->rewind();
   okvis::Time startTime = data_->currentTime();
   for (size_t i = 0; i < cameraSystem_->numCameras(); ++i) {
     // extrinsics
@@ -321,7 +332,7 @@ void ViBundleAdjustment::addCameraObservations() {
 
           auto residualId = problem_->AddResidualBlock(
               costFunctionPtr.get(),
-              cauchyLossFunctionPtr_ ? cauchyLossFunctionPtr_.get() : NULL,
+              lossFunctionPtr_ ? lossFunctionPtr_.get() : NULL,
               parameter_blocks);
           keypointCostFunctions_.at(i).emplace_back(
               costFunctionPtr); // remember in order to avert premature cost
