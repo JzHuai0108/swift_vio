@@ -384,6 +384,7 @@ void ViBundleAdjustment::computeStatistics(double maxProjectionErrorTol) {
         double errornorm = rawError.norm();
         reprojectionErrorTally(errornorm);
         if (errornorm > maxProjectionErrorTol) {
+          ++j;
           continue;
         }
         errors_[i].emplace_back(errornorm);
