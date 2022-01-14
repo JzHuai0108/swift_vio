@@ -41,6 +41,10 @@ DEFINE_bool(use_RK4, false,
 DEFINE_bool(use_first_estimate, true,
             "use first estimates to compute covariance?");
 
+DEFINE_int32(filter_init_strategy, 0,
+             "0 for naive initialization, "
+             "1 for init with heuristics, "
+             "2 for init with an optimizer.");
 
 namespace swift_vio {
 // Constructor if a ceres map is already available.
@@ -2400,14 +2404,24 @@ bool HybridFilter::tryToInitializeWithOptimizer(
 }
 
 bool HybridFilter::tryToInitializeNaive() {
-  initStatus_ = okvis::EstimatorBase::InitializationStatus::RunningNonlinEst;
-  LOG(INFO) << "Backend initialized naively!";
+  if (initStatus_ == okvis::EstimatorBase::InitializationStatus::Ongoing) {
+    initStatus_ = okvis::EstimatorBase::InitializationStatus::RunningNonlinEst;
+    LOG(INFO) << "Backend initialized naively!";
+  }
   return true;
 }
 
 bool HybridFilter::tryToInitialize(std::shared_ptr<const okvis::MultiFrame> multiFrame,
                                     bool translated) {
-  return tryToInitializeWithHeuristics(multiFrame, translated);
+  switch (FLAGS_filter_init_strategy) {
+  case 0:
+    return tryToInitializeNaive();
+  case 1:
+    return tryToInitializeWithHeuristics(multiFrame, translated);
+  case 2:
+    return tryToInitializeWithOptimizer(multiFrame, translated, false);
+  }
+  return tryToInitializeNaive();
 }
 
 void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
