@@ -2,6 +2,7 @@
 
 #include <swift_vio/CalibrationFilter.hpp>
 #include <swift_vio/FramewiseDescriptorFrontend.hpp>
+#include <swift_vio/InitializationFreeFrontend.hpp>
 #include <swift_vio/KltFrontend.hpp>
 #include <swift_vio/MSCKF.hpp>
 #include <swift_vio/SerialDescriptorFrontend.hpp>
@@ -33,7 +34,7 @@ std::shared_ptr<okvis::VioFrontendInterface> createFrontend(
             new swift_vio::FramewiseDescriptorFrontend(numCameras, frontendOptions)); 
     default:
       return std::shared_ptr<okvis::VioFrontendInterface>(
-            new okvis::Frontend(numCameras, frontendOptions));
+            new swift_vio::InitializationFreeFrontend(numCameras, frontendOptions));
   }
 }
 
