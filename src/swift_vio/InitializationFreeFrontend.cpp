@@ -128,10 +128,10 @@ bool InitializationFreeFrontend::dataAssociationAndInitialization(
 
     matchKeyframesTimer.stop();
     if (!isInitialized_) {
-      if (!rotationOnly) {
+//      if (!rotationOnly) {
         isInitialized_ = true;
-        LOG(INFO) << "Initialized!";
-      }
+        LOG(INFO) << "Initialization free frontend initialized!";
+//      }
     }
 
     if (num3dMatches <= requiredMatches) {
