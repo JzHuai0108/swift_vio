@@ -2074,9 +2074,6 @@ bool HybridFilter::tryToInitializeWithHeuristics(
     velBgBa.tail<3>() = biases.measurement.accelerometers;
     setSpeedAndBias(lastStateIt->first, 0u, velBgBa);
 
-    // also update the linearization points
-    lastStateIt->second.positionVelocityLin->tail<3>() = velBgBa.head<3>();
-
     LOG(INFO) << "time " << lastStateIt->second.timestamp << " vel bg ba " << velBgBa.transpose();
     for (; it != statesMap_.end(); ++it) {
       okvis::kinematics::Transformation T_WBb;
@@ -2088,7 +2085,6 @@ bool HybridFilter::tryToInitializeWithHeuristics(
       velBgBa.segment<3>(3) = biases.measurement.gyroscopes;
       velBgBa.tail<3>() = biases.measurement.accelerometers;
       setSpeedAndBias(it->first, 0u, velBgBa);
-      it->second.positionVelocityLin->tail<3>() = velBgBa.head<3>();
 
       LOG(INFO) << "time " << it->second.timestamp << " vel bg ba " << velBgBa.transpose();
       T_WBa = T_WBb;

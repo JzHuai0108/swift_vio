@@ -726,15 +726,6 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
             speedAndBias.segment<3>(3) = refImuParams.g0;
             speedAndBias.tail<3>() = refImuParams.a0;
             estimator_->setSpeedAndBias(latestPoseId, 0u, speedAndBias);
-            Eigen::Matrix<double, 6, 1> posVel;
-            bool ditherPosVelLin = false;
-            if (ditherPosVelLin) {
-              posVel << T_WS_ref.r() + Eigen::Vector3d::Random() * 0.1,
-                  speedAndBias.head<3>() + Eigen::Vector3d::Random() * 0.1;
-            } else {
-              posVel << T_WS_ref.r(), speedAndBias.head<3>();
-            }
-            estimator_->setPositionVelocityLin(latestPoseId, posVel);
           }
 
           ++frameCount;
