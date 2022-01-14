@@ -497,7 +497,8 @@ bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
   }
 
   addCovForClonedStates();
-  if (!isWellInitialized()) {
+  if (initStatus_ != okvis::EstimatorBase::InitializationStatus::RunningNonlinEst) {
+    // add factors to the optimization-based estimator which may be used for initialization later on.
     Estimator::addPriorAndRelativeTerms(imuMeasurements);
   }
   return true;
@@ -1836,10 +1837,6 @@ Eigen::Vector4d HybridFilter::anchoredInverseDepthToWorldCoordinates(
   return hpW * inverseW;
 }
 
-bool HybridFilter::isWellInitialized() const {
-  return initStatus_ == okvis::EstimatorBase::InitializationStatus::RunningNonlinEst;
-}
-
 void HybridFilter::computeKeypointOpticFlow(
     size_t camId,
     std::vector<std::pair<okvis::Duration, float>> *framewiseDisparity) const {
@@ -1957,8 +1954,9 @@ void HybridFilter::removeExtraneousStatesAtStart(const std::vector<uint64_t> &st
 
 bool HybridFilter::tryToInitializeWithHeuristics(
     std::shared_ptr<const okvis::MultiFrame> multiFrame, bool translationOccurred) {
-  OKVIS_ASSERT_LE(Exception, (int)initStatus_, (int)InitializationStatus::Ongoing,
-                  "Why trying to initialize again?");
+  if (initStatus_ == InitializationStatus::RunningNonlinEst) {
+    return true;
+  }
   OKVIS_ASSERT_EQ(Exception, multiFrame->id(), currentFrameId(),
                   "Inconsistent multiframe in the estimator: current frame id "
                       << currentFrameId() << " received frame id "
@@ -2253,8 +2251,9 @@ bool HybridFilter::tryToInitializeWithOptimizer(
     std::shared_ptr<const okvis::MultiFrame> multiFrame,
     bool translationOccurred,
     bool structureless) {
-  OKVIS_ASSERT_LE(Exception, (int)initStatus_, (int)InitializationStatus::Ongoing,
-                  "Why trying to initialize again?");
+  if (initStatus_ == InitializationStatus::RunningNonlinEst) {
+    return true;
+  }
   OKVIS_ASSERT_EQ(Exception, multiFrame->id(), currentFrameId(),
                   "Inconsistent multiframe in the estimator: current frame id "
                       << currentFrameId() << " received frame id "

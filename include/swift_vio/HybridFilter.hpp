@@ -92,8 +92,6 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
                  const okvis::ImuMeasurementDeque &imuMeasurements,
                  bool asKeyframe) override;
 
-  bool isWellInitialized() const override;
-
   /**
    * @brief compute time difference and average optic flow for frames of a camera based on keypoint
    * matches.
