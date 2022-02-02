@@ -19,6 +19,8 @@ maxCoordinateFrames = 400;
 
 count = min(length(matrixList), 4);
 lineHandles = zeros(1, count);
+range = max(max(matrixList{1}(:, txyzIndices))) - min(min(matrixList{1}(:, txyzIndices)));
+scale = range / 50;
 
 for j = 1:count
     lineHandles(j) = drawColumnsInMatrix(matrixList{j}, txyzIndices, 1, ...
@@ -28,7 +30,7 @@ for j = 1:count
     for i = 1:increment:size(matrixList{j}, 1)
         rot = rotmat(quaternion(matrixList{j}(i, [qxyzwIndices(4), ...
             qxyzwIndices(1:3)])), 'point');
-        drawCoordinateFrame(matrixList{j}(i, txyzIndices)', rot, 10);
+        drawCoordinateFrame(matrixList{j}(i, txyzIndices)', rot, scale);
     end
 end
 legend(lineHandles, labels);
