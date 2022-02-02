@@ -70,6 +70,7 @@
 #include <io_wrap/Subscriber.hpp>
 #include <loop_closure/LoopClosureDetectorParams.h>
 #include <swift_vio/VioFactoryMethods.hpp>
+#include <swift_vio/VioSystem.hpp>
 
 DEFINE_bool(
     publish_via_ros, true,
@@ -207,7 +208,7 @@ int main(int argc, char **argv) {
   }
   std::shared_ptr<swift_vio::LoopClosureMethod> loopClosureMethod =
       swift_vio::createLoopClosureMethod(lcParams);
-  std::shared_ptr<okvis::VioInterface> vioSystem(new okvis::ThreadedKFVio(
+  std::shared_ptr<okvis::VioInterface> vioSystem(new swift_vio::VioSystem(
       parameters, estimator, frontend, loopClosureMethod));
   swift_vio::VioSystemWrap::registerCallbacks(
       FLAGS_output_dir, parameters, vioSystem, publisher.get(), &pgoPublisher);

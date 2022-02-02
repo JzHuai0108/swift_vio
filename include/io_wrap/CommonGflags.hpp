@@ -1,5 +1,8 @@
 #ifndef IO_WRAP_COMMON_GFLAGS_HPP_
 #define IO_WRAP_COMMON_GFLAGS_HPP_
+
+#include <gflags/gflags.h>
+
 #include <okvis/Parameters.hpp>
 
 DECLARE_int32(dump_output_option);

@@ -21,8 +21,6 @@
 
 #include <glog/logging.h>
 
-#include <okvis/ThreadedKFVio.hpp>
-
 #include "VioSystemWrap.hpp"
 #include <io_wrap/CommonGflags.hpp>
 #include <io_wrap/Player.hpp>
@@ -30,6 +28,7 @@
 #include <io_wrap/Subscriber.hpp>
 #include <loop_closure/LoopClosureDetectorParams.h>
 #include <swift_vio/VioFactoryMethods.hpp>
+#include <swift_vio/VioSystem.hpp>
 
 int main(int argc, char **argv) {
   google::ParseCommandLineFlags(&argc, &argv, true); // true to strip gflags
@@ -87,7 +86,7 @@ int main(int argc, char **argv) {
   }
   std::shared_ptr<swift_vio::LoopClosureMethod> loopClosureMethod =
       swift_vio::createLoopClosureMethod(lcParams);
-  std::shared_ptr<okvis::VioInterface> vioSystem(new okvis::ThreadedKFVio(
+  std::shared_ptr<okvis::VioInterface> vioSystem(new swift_vio::VioSystem(
       parameters, estimator, frontend, loopClosureMethod));
 
   swift_vio::VioSystemWrap::registerCallbacks(

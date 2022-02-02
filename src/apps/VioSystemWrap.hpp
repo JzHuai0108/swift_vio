@@ -5,7 +5,7 @@
 #include <io_wrap/Publisher.hpp>
 
 #include <okvis/Parameters.hpp>
-#include <okvis/ThreadedKFVio.hpp>
+#include <okvis/VioInterface.hpp>
 
 namespace swift_vio {
 class VioSystemWrap {

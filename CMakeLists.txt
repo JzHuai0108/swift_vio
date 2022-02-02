@@ -223,6 +223,7 @@ list(APPEND SOURCEFILES
     src/swift_vio/ViBundleAdjustment.cpp
     src/swift_vio/VioEvaluationCallback.cpp
     src/swift_vio/VioFactoryMethods.cpp
+    src/swift_vio/VioSystem.cpp
 
     include/simul/SimParameters.h
     src/simul/CameraSystemCreator.cpp
