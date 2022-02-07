@@ -202,7 +202,6 @@ list(APPEND SOURCEFILES
     src/loop_closure/LoopClosureDetectorParams.cpp
 
     src/swift_vio/BaseFilter.cpp
-    src/swift_vio/CalibrationFilter.cpp
     src/swift_vio/EkfUpdater.cpp
     src/swift_vio/FeatureTriangulation.cpp
     src/swift_vio/FilterEpipolarMeasurement.cpp
@@ -311,13 +310,6 @@ add_executable(time_rotation_calibrator src/apps/time_rotation_calibrator.cpp
 target_link_libraries(time_rotation_calibrator okvis_util okvis_time okvis_timing
     okvis_common okvis_kinematics okvis_ceres)
 
-add_executable(debug_estimator_exception src/apps/debug_estimator_exception.cpp
-    src/swift_vio/customized_terminate.cpp src/simul/gflags.cpp)
-target_link_libraries(debug_estimator_exception ${PROJECT_NAME})
-
-add_executable(calibration_filter src/apps/calibration_filter.cpp)
-target_link_libraries(calibration_filter ${PROJECT_NAME})
-
 add_executable(vi_bundle_adjustment src/apps/vi_bundle_adjustment.cpp)
 target_link_libraries(vi_bundle_adjustment ${PROJECT_NAME})
 
@@ -349,7 +341,6 @@ list(APPEND TEST_SRC_FILES
     test/swift_vio/TestEuclideanParamError.cpp
     test/swift_vio/TestExtrinsicJacobian.cpp
     test/swift_vio/TestFeatureInitialization.cpp
-    test/swift_vio/TestFeatureTrackJacobian.cpp
     test/swift_vio/TestFilterHelper.cpp
     test/swift_vio/TestHybridFilter.cpp
     test/swift_vio/TestImuOdometry.cpp
