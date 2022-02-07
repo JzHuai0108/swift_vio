@@ -2,7 +2,7 @@
 
 #include <Eigen/Geometry>
 
-#include "gtsam/SlidingWindowSmoother.hpp"
+#include "gtsam/FixedLagSmoother.hpp"
 
 #include "swift_vio/FeatureTriangulation.hpp"
 #include "swift_vio/memory.h"

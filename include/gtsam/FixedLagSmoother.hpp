@@ -1,6 +1,6 @@
 /**
- * @file   SlidingWindowSmoother.hpp
- * @brief  Declaration of SlidingWindowSmoother which wraps gtsam::FixedLagSmoother for VIO.
+ * @file   FixedLagSmoother.hpp
+ * @brief  Declaration of FixedLagSmoother which wraps gtsam::FixedLagSmoother for VIO.
  * @author Jianzhu Huai
  */
 
@@ -88,14 +88,14 @@ class DebugVioInfo {
 };
 
 /**
- * SlidingWindowSmoother builds upon gtsam FixedLagSmoother.
+ * FixedLagSmoother builds upon gtsam FixedLagSmoother.
  */
-class SlidingWindowSmoother : public okvis::EstimatorBase {
+class FixedLagSmoother : public okvis::EstimatorBase {
  public:
   OKVIS_DEFINE_EXCEPTION(Exception, std::runtime_error)
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
-  SlidingWindowSmoother(const BackendParams& backendParams);
+  FixedLagSmoother(const BackendParams& backendParams);
 
   void setupSmoother(const BackendParams& backendParams);
 
@@ -103,10 +103,10 @@ class SlidingWindowSmoother : public okvis::EstimatorBase {
    * @brief Constructor if a ceres map is already available.
    * @param mapPtr Shared pointer to ceres map.
    */
-  SlidingWindowSmoother(const BackendParams& backendParams,
+  FixedLagSmoother(const BackendParams& backendParams,
                         std::shared_ptr<okvis::ceres::Map> mapPtr);
 
-  virtual ~SlidingWindowSmoother();
+  virtual ~FixedLagSmoother();
 
   virtual void addInitialPriorFactors();
 
@@ -417,18 +417,18 @@ void findSlotsOfFactorsWithKey(
 }  // namespace swift_vio
 #else
 namespace swift_vio {
-class SlidingWindowSmoother : public okvis::EstimatorBase {
+class FixedLagSmoother : public okvis::EstimatorBase {
  public:
   OKVIS_DEFINE_EXCEPTION(Exception, std::runtime_error)
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
-  SlidingWindowSmoother(const BackendParams& backendParams) : EstimatorBase() {}
+  FixedLagSmoother(const BackendParams& backendParams) : EstimatorBase() {}
 
   /**
    * @brief Constructor if a ceres map is already available.
    * @param mapPtr Shared pointer to ceres map.
    */
-  SlidingWindowSmoother(const BackendParams& backendParams,
+  FixedLagSmoother(const BackendParams& backendParams,
                         std::shared_ptr<okvis::ceres::Map> mapPtr) : EstimatorBase(mapPtr) {}
 };
 }  // namespace swift_vio

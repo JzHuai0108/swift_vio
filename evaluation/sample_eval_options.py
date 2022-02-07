@@ -70,15 +70,15 @@ def sample_swiftvio_options():
             "extrinsic_opt_mode_other_camera": "P_C0C_Q_C0C",
         },
         ('isam2-fls', 'OKVIS'): {
-            "algo_code": "SlidingWindowSmoother",
+            "algo_code": "FixedLagSmoother",
             "extra_gflags": "--publish_via_ros=false",
         },
         ('ri-fls', 'OKVIS'): {
-            "algo_code": "RiSlidingWindowSmoother",
+            "algo_code": "RiFixedLagSmoother",
             "extra_gflags": "--publish_via_ros=false --rifls_lock_jacobian=true",
         },
         ('ri-fls-exact', 'OKVIS'): {
-            "algo_code": "RiSlidingWindowSmoother",
+            "algo_code": "RiFixedLagSmoother",
             "extra_gflags": "--publish_via_ros=false --rifls_lock_jacobian=false",
         },
     }

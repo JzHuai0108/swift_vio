@@ -89,11 +89,11 @@ if __name__ == '__main__':
                          "sigma_aw_c": 4.0e-5 * 4,
                          "loop_closure_method": 0, },
         'FLS': {
-            "algo_code": "SlidingWindowSmoother",
+            "algo_code": "FixedLagSmoother",
             "extra_gflags": "--publish_via_ros=false",
             "monocular_input": 1, },
         'RIFLS': {
-            "algo_code": "RiSlidingWindowSmoother",
+            "algo_code": "RiFixedLagSmoother",
             "extra_gflags": "--publish_via_ros=false",
             "monocular_input": 1, },
         'MSCKF_aidp': {"algo_code": "MSCKF",

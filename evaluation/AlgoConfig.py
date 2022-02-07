@@ -163,7 +163,7 @@ def apply_config_to_vinsmono_yaml(config_dict, vio_yaml, debug_output_dir):
 def apply_config_to_yaml(config_dict, vio_yaml, debug_output_dir):
     if config_dict["algo_code"] in ["VINSMono", "VINSFusion"]:
         return apply_config_to_vinsmono_yaml(config_dict, vio_yaml, debug_output_dir)
-    elif config_dict["algo_code"] in ["HybridFilter", "MSCKF", "OKVIS", "SlidingWindowSmoother", "RiSlidingWindowSmoother"]:
+    elif config_dict["algo_code"] in ["HybridFilter", "MSCKF", "OKVIS", "FixedLagSmoother", "RiFixedLagSmoother"]:
         return apply_config_to_swiftvio_yaml(config_dict, vio_yaml, debug_output_dir)
     else:
         # MSKCFMono, OpenVINS, ROVIO use launch files rather than yamls.

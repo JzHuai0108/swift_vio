@@ -1,10 +1,10 @@
 /**
- * @file   SlidingWindowSmoother.cpp
- * @brief  Implementation of SlidingWindowSmoother which wraps gtsam::FixedLagSmoother for VIO.
+ * @file   FixedLagSmoother.cpp
+ * @brief  Implementation of FixedLagSmoother which wraps gtsam::FixedLagSmoother for VIO.
  * @author Jianzhu Huai
  */
 
-#include <gtsam/SlidingWindowSmoother.hpp>
+#include <gtsam/FixedLagSmoother.hpp>
 
 #include <glog/logging.h>
 
@@ -157,7 +157,7 @@ void setFactorsParams(
       gtsam::noiseModel::Isotropic::Sigma(3, vio_params.constantVelSigma_);
 }
 
-void SlidingWindowSmoother::setupSmoother(
+void FixedLagSmoother::setupSmoother(
     const BackendParams& vioParams) {
 #ifdef INCREMENTAL_SMOOTHER
   gtsam::ISAM2Params params;
@@ -173,7 +173,7 @@ void SlidingWindowSmoother::setupSmoother(
   mTrackLengthAccumulator = std::vector<size_t>(100, 0u);
 }
 
-SlidingWindowSmoother::SlidingWindowSmoother(
+FixedLagSmoother::FixedLagSmoother(
     const BackendParams& vioParams,
     std::shared_ptr<okvis::ceres::Map> mapPtr)
     : EstimatorBase(mapPtr),
@@ -193,7 +193,7 @@ SlidingWindowSmoother::SlidingWindowSmoother(
                    &constant_velocity_prior_noise_);
 }
 
-SlidingWindowSmoother::SlidingWindowSmoother(const BackendParams& vioParams)
+FixedLagSmoother::FixedLagSmoother(const BackendParams& vioParams)
     : EstimatorBase(),
       addLandmarkFactorsTimer("3.1 addLandmarkFactors", true),
       isam2UpdateTimer("3.2 isam2Update", true),
@@ -203,9 +203,9 @@ SlidingWindowSmoother::SlidingWindowSmoother(const BackendParams& vioParams)
   setupSmoother(vioParams);
 }
 
-SlidingWindowSmoother::~SlidingWindowSmoother() {}
+FixedLagSmoother::~FixedLagSmoother() {}
 
-void SlidingWindowSmoother::addInitialPriorFactors() {
+void FixedLagSmoother::addInitialPriorFactors() {
   uint64_t frameId = statesMap_.rbegin()->first;
   okvis::kinematics::Transformation T_WB;
   get_T_WS(frameId, T_WB);
@@ -251,7 +251,7 @@ void SlidingWindowSmoother::addInitialPriorFactors() {
           gtsam::Symbol('b', frameId), imuBias, imu_bias_prior_noise));
 }
 
-void SlidingWindowSmoother::addImuValues() {
+void FixedLagSmoother::addImuValues() {
   uint64_t cur_id = statesMap_.rbegin()->first;
   okvis::kinematics::Transformation T_WB;
   get_T_WS(cur_id, T_WB);
@@ -268,7 +268,7 @@ void SlidingWindowSmoother::addImuValues() {
   navStateToLandmarks_.insert({cur_id, std::vector<uint64_t>()});
 }
 
-void SlidingWindowSmoother::addImuFactor() {
+void FixedLagSmoother::addImuFactor() {
   auto lastElementIter = statesMap_.rbegin();
   auto penultimateElementIter = lastElementIter;
   ++penultimateElementIter;
@@ -329,7 +329,7 @@ void SlidingWindowSmoother::addImuFactor() {
   }
 }
 
-int SlidingWindowSmoother::addImu(const okvis::ImuParameters& imuParameters) {
+int FixedLagSmoother::addImu(const okvis::ImuParameters& imuParameters) {
   int imuIndex = EstimatorBase::addImu(imuParameters);
 
   imuParams_.set(imuParameters);
@@ -338,7 +338,7 @@ int SlidingWindowSmoother::addImu(const okvis::ImuParameters& imuParameters) {
   return imuIndex;
 }
 
-void SlidingWindowSmoother::addCameraExtrinsicFactor() {
+void FixedLagSmoother::addCameraExtrinsicFactor() {
   // add relative sensor state errors
   auto lastElementIter = statesMap_.rbegin(); // aka to node
   auto penultimateElementIter = lastElementIter; // aka from node
@@ -387,7 +387,7 @@ void SlidingWindowSmoother::addCameraExtrinsicFactor() {
   }
 }
 
-void SlidingWindowSmoother::addCameraSystem(const okvis::cameras::NCameraSystem& cameras) {
+void FixedLagSmoother::addCameraSystem(const okvis::cameras::NCameraSystem& cameras) {
   EstimatorBase::addCameraSystem(cameras);
   Eigen::VectorXd intrinsics;
   cameraRig_.getCameraGeometry(0u)->getIntrinsics(intrinsics);
@@ -400,7 +400,7 @@ void SlidingWindowSmoother::addCameraSystem(const okvis::cameras::NCameraSystem&
   body_P_cam0_ = GtsamWrap::toPose3(cameraRig_.getCameraExtrinsic(0u));
 }
 
-bool SlidingWindowSmoother::addStates(
+bool FixedLagSmoother::addStates(
     okvis::MultiFramePtr multiFrame,
     const okvis::ImuMeasurementDeque& imuMeasurements, bool asKeyframe) {
   // note: this is before matching...
@@ -560,7 +560,7 @@ bool SlidingWindowSmoother::addStates(
   return true;
 }
 
-uint64_t SlidingWindowSmoother::getMinValidStateId() const {
+uint64_t FixedLagSmoother::getMinValidStateId() const {
   std::map<uint64_t, States>::const_reverse_iterator rit = statesMap_.rbegin();
   while (rit != statesMap_.rend()) {
     if (state_.find(gtsam::Symbol('x', rit->first)) == state_.end()) {
@@ -578,7 +578,7 @@ uint64_t SlidingWindowSmoother::getMinValidStateId() const {
 }
 
 // Get a copy of all the landmarks as a PointMap.
-size_t SlidingWindowSmoother::getLandmarks(okvis::MapPointVector& landmarks) const {
+size_t FixedLagSmoother::getLandmarks(okvis::MapPointVector& landmarks) const {
   if (backendParams_.backendModality_ == BackendModality::STRUCTURELESS) {
     std::lock_guard<std::mutex> l(EstimatorBase::statesMutex_);
     LmkIdToLmkTypeMap lmk_id_to_lmk_type_map;
@@ -605,7 +605,7 @@ size_t SlidingWindowSmoother::getLandmarks(okvis::MapPointVector& landmarks) con
 
 // The major job of marginalization is done in the smoother optimization step.
 // Here we only remove old landmarks and states.
-bool SlidingWindowSmoother::applyMarginalizationStrategy(okvis::MapPointVector& removedLandmarks) {
+bool FixedLagSmoother::applyMarginalizationStrategy(okvis::MapPointVector& removedLandmarks) {
   uint64_t minValidStateId = getMinValidStateId();
   std::vector<uint64_t> removeFrames;
   std::map<uint64_t, States>::iterator it = statesMap_.begin();
@@ -735,7 +735,7 @@ bool SlidingWindowSmoother::applyMarginalizationStrategy(okvis::MapPointVector& 
 }
 
 // Refer to InvUVFactor and process_feat_normal in CPI, closed-form preintegration repo of Eckenhoff.
-bool SlidingWindowSmoother::addLandmarkToGraph(uint64_t lmkId, const Eigen::Vector4d& hpW) {
+bool FixedLagSmoother::addLandmarkToGraph(uint64_t lmkId, const Eigen::Vector4d& hpW) {
   std::shared_ptr<okvis::ceres::HomogeneousPointParameterBlock>
       pointParameterBlock(
           new okvis::ceres::HomogeneousPointParameterBlock(hpW, lmkId));
@@ -793,7 +793,7 @@ bool SlidingWindowSmoother::addLandmarkToGraph(uint64_t lmkId, const Eigen::Vect
   return true;
 }
 
-void SlidingWindowSmoother::updateLandmarkInGraph(uint64_t lmkId) {
+void FixedLagSmoother::updateLandmarkInGraph(uint64_t lmkId) {
   const okvis::MapPoint& mp = landmarksMap_.at(lmkId);
   auto obsIter = mp.observations.rbegin();
   OKVIS_ASSERT_EQ(
@@ -824,7 +824,7 @@ void SlidingWindowSmoother::updateLandmarkInGraph(uint64_t lmkId) {
   new_reprojection_factors_.add(factor);
 }
 
-void SlidingWindowSmoother::addLandmarkSmartFactorToGraph(const LandmarkId& lmkId) {
+void FixedLagSmoother::addLandmarkSmartFactorToGraph(const LandmarkId& lmkId) {
   uint64_t minValidStateId = statesMap_.begin()->first;
   okvis::MapPoint& mp = landmarksMap_.at(lmkId);
   auto obsIt = mp.observations.lower_bound(okvis::KeypointIdentifier(minValidStateId, 0u, 0u));
@@ -873,7 +873,7 @@ void SlidingWindowSmoother::addLandmarkSmartFactorToGraph(const LandmarkId& lmkI
   old_smart_factors_.emplace(lmkId, std::make_pair(new_factor, -1));
 }
 
-void SlidingWindowSmoother::updateLandmarkSmartFactorInGraph(
+void FixedLagSmoother::updateLandmarkSmartFactorInGraph(
     const LandmarkId& lmkId) {
   const okvis::MapPoint& mp = landmarksMap_.at(lmkId);
   auto obsIter = mp.observations.rbegin();
@@ -914,7 +914,7 @@ void SlidingWindowSmoother::updateLandmarkSmartFactorInGraph(
   old_smart_factors_it->second.first = new_factor;
 }
 
-void SlidingWindowSmoother::assembleNewFactorsAndDeleteSlots(
+void FixedLagSmoother::assembleNewFactorsAndDeleteSlots(
     gtsam::NonlinearFactorGraph* new_factors_tmp,
     gtsam::FactorIndices* delete_slots,
     std::vector<LandmarkId>* lmk_ids_of_new_smart_factors_tmp) const {
@@ -997,7 +997,7 @@ void SlidingWindowSmoother::assembleNewFactorsAndDeleteSlots(
   }
 }
 
-void SlidingWindowSmoother::updateStates() {
+void FixedLagSmoother::updateStates() {
   gtsam::Values estimates = smoother_->calculateEstimate();
   state_ = estimates;
 
@@ -1074,7 +1074,7 @@ void SlidingWindowSmoother::updateStates() {
   }
 }
 
-bool SlidingWindowSmoother::updateSmoother(gtsam::FixedLagSmoother::Result* result,
+bool FixedLagSmoother::updateSmoother(gtsam::FixedLagSmoother::Result* result,
                                 const gtsam::NonlinearFactorGraph& new_factors,
                                 const gtsam::Values& new_values,
                                 const std::map<gtsam::Key, double>& timestamps,
@@ -1251,7 +1251,7 @@ bool SlidingWindowSmoother::updateSmoother(gtsam::FixedLagSmoother::Result* resu
   return true;
 }
 
-bool SlidingWindowSmoother::triangulateSafe(uint64_t lmkId, Eigen::Vector4d* hpW) const {
+bool FixedLagSmoother::triangulateSafe(uint64_t lmkId, Eigen::Vector4d* hpW) const {
   const okvis::MapPoint& mp = landmarksMap_.at(lmkId);
   uint64_t minValidStateId = statesMap_.begin()->first;
 
@@ -1303,7 +1303,7 @@ bool SlidingWindowSmoother::triangulateSafe(uint64_t lmkId, Eigen::Vector4d* hpW
   }
 }
 
-bool SlidingWindowSmoother::triangulateWithDisparityCheck(
+bool FixedLagSmoother::triangulateWithDisparityCheck(
     uint64_t lmkId, Eigen::Matrix<double, 4, 1>* hpW,
     double focalLength, double raySigmaScalar) const {
   const okvis::MapPoint& mp = landmarksMap_.at(lmkId);
@@ -1321,7 +1321,7 @@ bool SlidingWindowSmoother::triangulateWithDisparityCheck(
   return true;
 }
 
-void SlidingWindowSmoother::optimize(size_t /*numIter*/, size_t /*numThreads*/,
+void FixedLagSmoother::optimize(size_t /*numIter*/, size_t /*numThreads*/,
                                      bool /*verbose*/) {
   uint64_t currFrameId = currentFrameId();
   if (loopFrameAndMatchesList_.size() > 0) {
@@ -1462,11 +1462,11 @@ void SlidingWindowSmoother::optimize(size_t /*numIter*/, size_t /*numThreads*/,
   computeCovarianceTimer.stop();
 }
 
-bool SlidingWindowSmoother::computeCovariance(Eigen::MatrixXd* cov) const {
+bool FixedLagSmoother::computeCovariance(Eigen::MatrixXd* cov) const {
   return gtsamMarginalCovariance(cov);
 }
 
-bool SlidingWindowSmoother::iSAM2MarginalCovariance(
+bool FixedLagSmoother::iSAM2MarginalCovariance(
     Eigen::MatrixXd* cov) const {
   uint64_t T_WS_id = statesMap_.rbegin()->second.id;
   *cov = Eigen::Matrix<double, 15, 15>::Identity();
@@ -1493,7 +1493,7 @@ bool SlidingWindowSmoother::iSAM2MarginalCovariance(
   return true;
 }
 
-bool SlidingWindowSmoother::gtsamMarginalCovariance(
+bool FixedLagSmoother::gtsamMarginalCovariance(
     Eigen::MatrixXd* cov) const {
   gtsam::Marginals marginals(smoother_->getFactors(), state_,
                              gtsam::Marginals::Factorization::CHOLESKY);
@@ -1523,7 +1523,7 @@ bool SlidingWindowSmoother::gtsamMarginalCovariance(
   return true;
 }
 
-bool SlidingWindowSmoother::gtsamJointMarginalCovariance(
+bool FixedLagSmoother::gtsamJointMarginalCovariance(
     Eigen::MatrixXd* cov) const {
   gtsam::Marginals marginals(smoother_->getFactors(), state_,
                              gtsam::Marginals::Factorization::CHOLESKY);
@@ -1551,7 +1551,7 @@ bool SlidingWindowSmoother::gtsamJointMarginalCovariance(
   return true;
 }
 
-bool SlidingWindowSmoother::getStateStd(
+bool FixedLagSmoother::getStateStd(
     Eigen::Matrix<double, Eigen::Dynamic, 1>* stateStd) const {
   Eigen::MatrixXd covariance;
   bool status = computeCovariance(&covariance);
@@ -1664,7 +1664,7 @@ void printSelectedGraph(
   std::cout << std::endl;
 }
 
-void SlidingWindowSmoother::printSmootherInfo(
+void FixedLagSmoother::printSmootherInfo(
     const gtsam::NonlinearFactorGraph& new_factors_tmp,
     const gtsam::FactorIndices& delete_slots,
     const std::string& message,
@@ -1780,7 +1780,7 @@ void SlidingWindowSmoother::printSmootherInfo(
   LOG(INFO) << " =============== END: " << message << " =============== ";
 }
 
-void SlidingWindowSmoother::cleanCheiralityLmk(
+void FixedLagSmoother::cleanCheiralityLmk(
     const gtsam::Symbol& lmk_symbol,
     gtsam::NonlinearFactorGraph* new_factors_tmp_cheirality,
     gtsam::Values* new_values_cheirality,
@@ -1842,7 +1842,7 @@ void SlidingWindowSmoother::cleanCheiralityLmk(
 }
 
 // Returns if the key in feature tracks could be removed or not.
-bool SlidingWindowSmoother::deleteLmkFromFeatureTracks(uint64_t lmkId) {
+bool FixedLagSmoother::deleteLmkFromFeatureTracks(uint64_t lmkId) {
   auto pit = landmarksMap_.find(lmkId);
   const okvis::MapPoint& mapPoint = pit->second;
   VLOG(2) << "Deleting feature track for lmk with id: " << lmkId;
@@ -1979,7 +1979,7 @@ void findSlotsOfFactorsWithKey(
   }
 }
 
-bool SlidingWindowSmoother::printStatesAndStdevs(std::ostream& stream) const {
+bool FixedLagSmoother::printStatesAndStdevs(std::ostream& stream) const {
   printNavStateAndBiases(stream, statesMap_.rbegin()->first);
   Eigen::Matrix<double, Eigen::Dynamic, 1> variances = covariance_.diagonal();
   stream << " " << variances.cwiseSqrt().transpose().format(kSpaceInitFmt);
@@ -1990,7 +1990,7 @@ bool SlidingWindowSmoother::printStatesAndStdevs(std::ostream& stream) const {
 // this idx points to the updated slots in the graph after optimization.
 // for next iteration to know which slots have to be deleted
 // before adding the new smart factors.
-void SlidingWindowSmoother::updateNewSmartFactorsSlots(
+void FixedLagSmoother::updateNewSmartFactorsSlots(
     const std::vector<LandmarkId>& lmk_ids_of_new_smart_factors,
     SmartFactorMap* old_smart_factors) {
   const gtsam::ISAM2Result& result = smoother_->getISAM2Result();
@@ -2044,7 +2044,7 @@ void SlidingWindowSmoother::updateNewSmartFactorsSlots(
   }
 }
 
-PointsWithIdMap SlidingWindowSmoother::getMapLmkIdsTo3dPointsInTimeHorizon(
+PointsWithIdMap FixedLagSmoother::getMapLmkIdsTo3dPointsInTimeHorizon(
     LmkIdToLmkTypeMap* lmk_id_to_lmk_type_map,
     const size_t& min_age) const {
   PointsWithIdMap points_with_id;

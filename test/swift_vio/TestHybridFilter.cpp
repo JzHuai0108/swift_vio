@@ -271,7 +271,7 @@ TEST(MSCKF, TrajectoryLabel) {
 //  simSystem.run(testSetting, FLAGS_log_dir);
 //}
 
-//TEST(SlidingWindowSmoother, TrajectoryLabel) {
+//TEST(FixedLagSmoother, TrajectoryLabel) {
 //  int cameraObservationModelId = 0;
 //  int landmarkModelId = 0;
 //  double landmarkRadius = 5;
@@ -288,7 +288,7 @@ TEST(MSCKF, TrajectoryLabel) {
 //      FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
 //      simul::LandmarkGridType::FourWalls, landmarkRadius);
 //  simul::SimEstimatorParameters estimatorParams(
-//      "SlidingWindowSmoother", swift_vio::EstimatorAlgorithm::SlidingWindowSmoother, FLAGS_num_runs,
+//      "FixedLagSmoother", swift_vio::EstimatorAlgorithm::FixedLagSmoother, FLAGS_num_runs,
 //      cameraObservationModelId, landmarkModelId, false);
 //  swift_vio::BackendParams backendParams;
 //  simul::TestSetting testSetting(imuParams, visionParams,
@@ -297,7 +297,7 @@ TEST(MSCKF, TrajectoryLabel) {
 //  simSystem.run(testSetting, FLAGS_log_dir);
 //}
 
-//TEST(RiSlidingWindowSmoother, TrajectoryLabel) {
+//TEST(RiFixedLagSmoother, TrajectoryLabel) {
 //  int cameraObservationModelId = 0;
 //  int landmarkModelId = 0;
 //  double landmarkRadius = 5;
@@ -314,7 +314,7 @@ TEST(MSCKF, TrajectoryLabel) {
 //      FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
 //      simul::LandmarkGridType::FourWalls, landmarkRadius);
 //  simul::SimEstimatorParameters estimatorParams(
-//      "RiSlidingWindowSmoother", swift_vio::EstimatorAlgorithm::RiSlidingWindowSmoother, FLAGS_num_runs,
+//      "RiFixedLagSmoother", swift_vio::EstimatorAlgorithm::RiFixedLagSmoother, FLAGS_num_runs,
 //      cameraObservationModelId, landmarkModelId, false);
 //  swift_vio::BackendParams backendParams;
 //  backendParams.backendModality_ = swift_vio::BackendModality::STRUCTURELESS;

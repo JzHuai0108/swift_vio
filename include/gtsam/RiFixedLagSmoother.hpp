@@ -1,6 +1,6 @@
 /**
- * @file   RiSlidingWindowSmoother.hpp
- * @brief  Declaration of RiSlidingWindowSmoother which wraps
+ * @file   RiFixedLagSmoother.hpp
+ * @brief  Declaration of RiFixedLagSmoother which wraps
  * gtsam::FixedLagSmoother for VIO with right invariant error formulation.
  * @author Jianzhu Huai
  */
@@ -8,29 +8,29 @@
 #ifndef INCLUDE_GTSAM_RI_SLIDING_WINDOW_SMOOTHER_HPP_
 #define INCLUDE_GTSAM_RI_SLIDING_WINDOW_SMOOTHER_HPP_
 
-#include <gtsam/SlidingWindowSmoother.hpp>
+#include <gtsam/FixedLagSmoother.hpp>
 
 #ifdef HAVE_GTSAM
 
 namespace swift_vio {
 /**
- * RiSlidingWindowSmoother builds upon gtsam FixedLagSmoother with right invariant errors.
+ * RiFixedLagSmoother builds upon gtsam FixedLagSmoother with right invariant errors.
  */
-class RiSlidingWindowSmoother : public SlidingWindowSmoother {
+class RiFixedLagSmoother : public FixedLagSmoother {
  public:
   OKVIS_DEFINE_EXCEPTION(Exception, std::runtime_error)
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
-  RiSlidingWindowSmoother(const BackendParams& backendParams);
+  RiFixedLagSmoother(const BackendParams& backendParams);
 
   /**
    * @brief Constructor if a ceres map is already available.
    * @param mapPtr Shared pointer to ceres map.
    */
-  RiSlidingWindowSmoother(const BackendParams& backendParams,
+  RiFixedLagSmoother(const BackendParams& backendParams,
                         std::shared_ptr<okvis::ceres::Map> mapPtr);
 
-  virtual ~RiSlidingWindowSmoother();
+  virtual ~RiFixedLagSmoother();
 
   void addInitialPriorFactors() override;
 
@@ -91,7 +91,7 @@ class RiSlidingWindowSmoother : public SlidingWindowSmoother {
 }  // namespace swift_vio
 #else
 namespace swift_vio {
-  typedef SlidingWindowSmoother RiSlidingWindowSmoother;
+  typedef FixedLagSmoother RiFixedLagSmoother;
 }  // namespace swift_vio
 #endif  // #ifdef HAVE_GTSAM
 #endif /* INCLUDE_GTSAM_RI_SLIDING_WINDOW_SMOOTHER_HPP_ */

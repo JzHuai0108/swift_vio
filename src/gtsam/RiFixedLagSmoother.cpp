@@ -1,11 +1,11 @@
 /**
- * @file   RiSlidingWindowSmoother.cpp
- * @brief  Implementation of RiSlidingWindowSmoother which wraps
+ * @file   RiFixedLagSmoother.cpp
+ * @brief  Implementation of RiFixedLagSmoother which wraps
  * gtsam::FixedLagSmoother for VIO with right invariant error formulation.
  * @author Jianzhu Huai
  */
 
-#include <gtsam/RiSlidingWindowSmoother.hpp>
+#include <gtsam/RiFixedLagSmoother.hpp>
 
 #include <glog/logging.h>
 
@@ -32,18 +32,18 @@ DEFINE_double(rifls_huber_threshold, -1,
               "used. However, it will be much slower.");
 
 namespace swift_vio {
-RiSlidingWindowSmoother::RiSlidingWindowSmoother(
+RiFixedLagSmoother::RiFixedLagSmoother(
     const BackendParams& vioParams,
     std::shared_ptr<okvis::ceres::Map> mapPtr)
-    : SlidingWindowSmoother(vioParams, mapPtr) {}
+    : FixedLagSmoother(vioParams, mapPtr) {}
 
-RiSlidingWindowSmoother::RiSlidingWindowSmoother(
+RiFixedLagSmoother::RiFixedLagSmoother(
     const BackendParams& vioParams)
-    : SlidingWindowSmoother(vioParams) {}
+    : FixedLagSmoother(vioParams) {}
 
-RiSlidingWindowSmoother::~RiSlidingWindowSmoother() {}
+RiFixedLagSmoother::~RiFixedLagSmoother() {}
 
-void RiSlidingWindowSmoother::addInitialPriorFactors() {
+void RiFixedLagSmoother::addInitialPriorFactors() {
   uint64_t frameId = statesMap_.rbegin()->first;
   okvis::kinematics::Transformation T_WB;
   get_T_WS(frameId, T_WB);
@@ -80,7 +80,7 @@ void RiSlidingWindowSmoother::addInitialPriorFactors() {
           gtsam::Symbol('b', frameId), imuBias, imu_bias_prior_noise));
 }
 
-void RiSlidingWindowSmoother::addImuValues() {
+void RiFixedLagSmoother::addImuValues() {
   uint64_t cur_id = statesMap_.rbegin()->first;
   okvis::kinematics::Transformation T_WB;
   get_T_WS(cur_id, T_WB);
@@ -97,7 +97,7 @@ void RiSlidingWindowSmoother::addImuValues() {
   navStateToLandmarks_.insert({cur_id, std::vector<uint64_t>()});
 }
 
-void RiSlidingWindowSmoother::addImuFactor() {
+void RiFixedLagSmoother::addImuFactor() {
   auto lastElementIter = statesMap_.rbegin();
   auto penultimateElementIter = lastElementIter;
   ++penultimateElementIter;
@@ -146,7 +146,7 @@ void RiSlidingWindowSmoother::addImuFactor() {
           bias_noise_model));
 }
 
-bool RiSlidingWindowSmoother::addLandmarkToGraph(
+bool RiFixedLagSmoother::addLandmarkToGraph(
     uint64_t lmkId, const Eigen::Vector4d& hpW) {
   std::shared_ptr<okvis::ceres::HomogeneousPointParameterBlock>
       pointParameterBlock(
@@ -241,7 +241,7 @@ bool RiSlidingWindowSmoother::addLandmarkToGraph(
   return true;
 }
 
-void RiSlidingWindowSmoother::updateLandmarkInGraph(uint64_t lmkId) {
+void RiFixedLagSmoother::updateLandmarkInGraph(uint64_t lmkId) {
   const okvis::MapPoint& mp = landmarksMap_.at(lmkId);
   auto obsIter = mp.observations.rbegin();
   OKVIS_ASSERT_EQ(
@@ -284,7 +284,7 @@ void RiSlidingWindowSmoother::updateLandmarkInGraph(uint64_t lmkId) {
 }
 
 
-void RiSlidingWindowSmoother::addLandmarkSmartFactorToGraph(const LandmarkId& lmkId) {
+void RiFixedLagSmoother::addLandmarkSmartFactorToGraph(const LandmarkId& lmkId) {
   uint64_t minValidStateId = statesMap_.begin()->first;
   okvis::MapPoint& mp = landmarksMap_.at(lmkId);
   auto obsIt = mp.observations.lower_bound(okvis::KeypointIdentifier(minValidStateId, 0u, 0u));
@@ -336,7 +336,7 @@ void RiSlidingWindowSmoother::addLandmarkSmartFactorToGraph(const LandmarkId& lm
   old_smart_factors_.emplace(lmkId, std::make_pair(new_factor, -1));
 }
 
-void RiSlidingWindowSmoother::updateLandmarkSmartFactorInGraph(
+void RiFixedLagSmoother::updateLandmarkSmartFactorInGraph(
     const LandmarkId& lmkId) {
   const okvis::MapPoint& mp = landmarksMap_.at(lmkId);
   auto obsIter = mp.observations.rbegin();
@@ -377,7 +377,7 @@ void RiSlidingWindowSmoother::updateLandmarkSmartFactorInGraph(
   old_smart_factors_it->second.first = new_factor;
 }
 
-void RiSlidingWindowSmoother::updateStates() {
+void RiFixedLagSmoother::updateStates() {
   // TODO(jhuai): calculateEstimate often throws std::out_of_range exception
   // when the time_horizon is large say 4 with MH_04 EuRoC,
   // Requested variable 'b8736' is not in this VectorValues.
@@ -456,7 +456,7 @@ void RiSlidingWindowSmoother::updateStates() {
   }
 }
 
-bool RiSlidingWindowSmoother::gtsamMarginalCovariance(
+bool RiFixedLagSmoother::gtsamMarginalCovariance(
     Eigen::MatrixXd* cov) const {
   gtsam::Marginals marginals(smoother_->getFactors(), state_,
                              gtsam::Marginals::Factorization::CHOLESKY);

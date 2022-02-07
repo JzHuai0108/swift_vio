@@ -1,6 +1,6 @@
 #include "simul/VioSimTestSystem.hpp"
 
-#include <gtsam/SlidingWindowSmoother.hpp>
+#include <gtsam/FixedLagSmoother.hpp>
 
 #include <okvis/IdProvider.hpp>
 
