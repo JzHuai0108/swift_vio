@@ -36,6 +36,12 @@
 #include <opengv/sac_problems/relative_pose/FrameRotationOnlySacProblem.hpp>
 
 namespace swift_vio {
+// TODO(jhuai): frontend matching method:
+// 1. feature extraction by brisk or KLT,
+// 2. feature matching to keyframes, to last frame, each go through a ransac procedure for findFundamentalMatrix
+// 3, record feature matches in the estimatorBase
+// Do not use probablisticTriangulator to check feature matches, as
+// it will discard many candidates in stationary mode as the estimated motion can be wrong.
 
 InitializationFreeFrontend::InitializationFreeFrontend(
     size_t numCameras, const swift_vio::FrontendOptions &frontendOptions)

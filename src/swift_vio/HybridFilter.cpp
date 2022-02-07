@@ -687,6 +687,9 @@ void HybridFilter::addCovForClonedStates() {
   covariance_ = covarianceAugmented;
 }
 
+// TODO: pass minCullFrames_ as an argument
+// There is a potential bug since we should try to keep at least one keyframe
+// I think removing one frame does not make much difference to removing several frames at once.
 void HybridFilter::findRedundantCamStates(
     std::vector<uint64_t>* toRemoveStateIds,
     size_t numImuFrames) {
@@ -2247,6 +2250,7 @@ void HybridFilter::zeroVelocityUpdateCovariance(
   updater.updateCovariance(&covariance_);
 }
 
+// TODO(jhuai): 1, implement an optimizer that can refine IMU parameters as well, 2 use the optimizer to initialize the filters.
 bool HybridFilter::tryToInitializeWithOptimizer(
     std::shared_ptr<const okvis::MultiFrame> multiFrame,
     bool translationOccurred,
