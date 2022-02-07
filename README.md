@@ -269,6 +269,7 @@ roscore
 ```
 In terminal 2
 ```
+SWIFT_VIO_WS=/path/to/swift_vio_ws
 rosrun rviz rviz -d $SWIFT_VIO_WS/src/swift_vio/config/rviz.rviz
 ```
 In terminal 3

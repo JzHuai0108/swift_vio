@@ -5,7 +5,7 @@
 #include <swift_vio/InitializationFreeFrontend.hpp>
 #include <swift_vio/KltFrontend.hpp>
 #include <swift_vio/MSCKF.hpp>
-#include <swift_vio/SerialDescriptorFrontend.hpp>
+#include <swift_vio/FeatureTrackingFrontend.hpp>
 
 #include <gtsam/RiSlidingWindowSmoother.hpp>
 #include <gtsam/SlidingWindowSmoother.hpp>
@@ -28,7 +28,7 @@ std::shared_ptr<okvis::VioFrontendInterface> createFrontend(
             new swift_vio::KltFrontend(numCameras, frontendOptions));
     case FeatureTrackingScheme::SingleThreadKeyframeDescMatching:
       return std::shared_ptr<okvis::VioFrontendInterface>(
-            new swift_vio::SerialDescriptorFrontend(numCameras, frontendOptions));
+            new swift_vio::FeatureTrackingFrontend(numCameras, frontendOptions));
     case FeatureTrackingScheme::FramewiseDescriptorMatching:
       return std::shared_ptr<okvis::VioFrontendInterface>(
             new swift_vio::FramewiseDescriptorFrontend(numCameras, frontendOptions)); 

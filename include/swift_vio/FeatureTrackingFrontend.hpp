@@ -1,26 +1,30 @@
 /**
- * @file SerialDescriptorFrontend.hpp
- * @brief Header file for the SerialDescriptorFrontend class.
- * @author 
+ * @file FeatureTrackingFrontend.hpp
+ * @brief Header file for the FeatureTrackingFrontend class.
  */
 
-#ifndef INCLUDE_SWIFT_VIO_SERIAL_DESCRIPTOR_FRONTEND_HPP_
-#define INCLUDE_SWIFT_VIO_SERIAL_DESCRIPTOR_FRONTEND_HPP_
+#ifndef INCLUDE_SWIFT_VIO_FEATURE_TRACKING_FRONTEND_HPP_
+#define INCLUDE_SWIFT_VIO_FEATURE_TRACKING_FRONTEND_HPP_
 
 #include <okvis/assert_macros.hpp>
 #include <okvis/DenseMatcher.hpp>
 #include <okvis/EstimatorBase.hpp>
 #include <okvis/VioFrontendInterface.hpp>
 #include <okvis/timing/Timer.hpp>
+#include <swift_vio/messages.h>
 
 namespace swift_vio {
 
 /**
- * @deprecated
- * @brief A frontend which was aimed to run in a single thread.
- * This frontend also tried to support alternative feature detectors and descriptors.
+ * @brief Feature tracking frontend.
+ * This frontend matches features of the current frame and last frame,
+ * features of keyframes and current frames, 
+ * filter outliers by using RANSAC, and select keyframes.
+ * Feature matching for 2 N-frames includes 2d-2d matching and 3d-2d matching.
+ * The 3d-2d matching requires the submap of motion and structure from the Estimator.
+ * Compared to other Frontend, this frontend does not depend on Estimator.
  */
-class SerialDescriptorFrontend : public okvis::VioFrontendInterface {
+class FeatureTrackingFrontend : public okvis::VioFrontendInterface {
  public:
   OKVIS_DEFINE_EXCEPTION(Exception, std::runtime_error)
 
@@ -34,17 +38,19 @@ class SerialDescriptorFrontend : public okvis::VioFrontendInterface {
    * @brief Constructor.
    * @param numCameras Number of cameras in the sensor configuration.
    */
-  SerialDescriptorFrontend(size_t numCameras, const swift_vio::FrontendOptions& frontendOptions);
+  FeatureTrackingFrontend(size_t numCameras, const swift_vio::FrontendOptions& frontendOptions);
 
-  virtual ~SerialDescriptorFrontend();
+  virtual ~FeatureTrackingFrontend();
 
-  ///@{
+  /// @name override methods.
+  /// @{
   /**
    * @brief Detection and descriptor extraction on a per image basis.
    * @remark This method is threadsafe.
    * @param cameraIndex Index of camera to do detection and description.
    * @param frameOut    Multiframe containing the frames.
    *                    Resulting keypoints and descriptors are saved in here.
+   * @return True if successful.
    * @param T_WC        Pose of camera with index cameraIndex at image capture time.
    * @param[in] keypoints If the keypoints are already available from a different source, provide them here
    *                      in order to skip detection.
@@ -71,55 +77,7 @@ class SerialDescriptorFrontend : public okvis::VioFrontendInterface {
       const okvis::VioParameters & params,
       std::shared_ptr<okvis::MultiFrame> framesInOut, bool* asKeyframe);
 
-  ///@}
-//  /// @name Getters related to the BRISK detector
-//  /// @{
-
-//  /// @brief Get the number of octaves of the BRISK detector.
-//  size_t getBriskDetectionOctaves() const {
-//    return frontendOptions_.detectionOctaves;
-//  }
-
-//  /// @brief Get the detection threshold of the BRISK detector.
-//  double getBriskDetectionThreshold() const {
-//    return frontendOptions_.detectionThreshold;
-//  }
-
-//  /// @brief Get the absolute threshold of the BRISK detector.
-//  double getBriskDetectionAbsoluteThreshold() const {
-//    return briskDetectionAbsoluteThreshold_;
-//  }
-
-//  /// @brief Get the maximum amount of keypoints of the BRISK detector.
-//  size_t getBriskDetectionMaximumKeypoints() const {
-//    return frontendOptions_.maxNoKeypoints;
-//  }
-
-//  ///@}
-//  /// @name Getters related to the BRISK descriptor
-//  /// @{
-
-//  /// @brief Get the rotation invariance setting of the BRISK descriptor.
-//  bool getBriskDescriptionRotationInvariance() const {
-//    return briskDescriptionRotationInvariance_;
-//  }
-
-//  /// @brief Get the scale invariance setting of the BRISK descriptor.
-//  bool getBriskDescriptionScaleInvariance() const {
-//    return briskDescriptionScaleInvariance_;
-//  }
-
-//  ///@}
-
-//  /// @name Other setters
-//  /// @{
-
-//  /// @brief Set the matching threshold.
-//  void setBriskMatchingThreshold(double threshold) {
-//    briskMatchingThreshold_ = threshold;
-//  }
-
-//  /// @}
+  /// @}
 
  protected:
   /**
@@ -260,4 +218,4 @@ class SerialDescriptorFrontend : public okvis::VioFrontendInterface {
 
 }  // namespace swift_vio
 
-#endif // INCLUDE_SWIFT_VIO_SERIAL_DESCRIPTOR_FRONTEND_HPP_
+#endif // INCLUDE_SWIFT_VIO_FEATURE_TRACKING_FRONTEND_HPP_

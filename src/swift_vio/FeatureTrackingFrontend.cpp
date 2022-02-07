@@ -1,10 +1,10 @@
 /**
- * @file SerialDescriptorFrontend.cpp
- * @brief Source file for the SerialDescriptorFrontend class.
+ * @file FeatureTrackingFrontend.cpp
+ * @brief Source file for the FeatureTrackingFrontend class.
  * @author 
  */
 
-#include <swift_vio/SerialDescriptorFrontend.hpp>
+#include <swift_vio/FeatureTrackingFrontend.hpp>
 
 #include <brisk/brisk.h>
 
@@ -36,7 +36,7 @@
 
 /// \brief okvis Main namespace of this package.
 namespace swift_vio {
-SerialDescriptorFrontend::SerialDescriptorFrontend(
+FeatureTrackingFrontend::FeatureTrackingFrontend(
     size_t numCameras, const swift_vio::FrontendOptions &frontendOptions)
     : VioFrontendInterface(numCameras), briskDetectionAbsoluteThreshold_(800.0),
       briskDescriptionRotationInvariance_(true),
@@ -52,13 +52,13 @@ SerialDescriptorFrontend::SerialDescriptorFrontend(
   initialiseBriskFeatureDetectors();
 }
 
-SerialDescriptorFrontend::~SerialDescriptorFrontend() {
-  LOG(INFO) << "SerialDescriptorFrontend associated " << numNFrames_
+FeatureTrackingFrontend::~FeatureTrackingFrontend() {
+  LOG(INFO) << "FeatureTrackingFrontend associated " << numNFrames_
             << " NFrames, and selected " << numKeyframes_ << " keyframes.";
 }
 
 // Detection and descriptor extraction on a per image basis.
-bool SerialDescriptorFrontend::detectAndDescribe(size_t cameraIndex,
+bool FeatureTrackingFrontend::detectAndDescribe(size_t cameraIndex,
                                  std::shared_ptr<okvis::MultiFrame> frameOut,
                                  const okvis::kinematics::Transformation& /*T_WC*/,
                                  const std::vector<cv::KeyPoint> */*keypointsExternal*/) {
@@ -81,7 +81,7 @@ bool SerialDescriptorFrontend::detectAndDescribe(size_t cameraIndex,
 }
 
 // Matching as well as initialization of landmarks and state.
-bool SerialDescriptorFrontend::dataAssociationAndInitialization(
+bool FeatureTrackingFrontend::dataAssociationAndInitialization(
     okvis::EstimatorBase& estimator,
     const okvis::VioParameters &params,
     std::shared_ptr<okvis::MultiFrame> framesInOut,
@@ -160,7 +160,7 @@ bool SerialDescriptorFrontend::dataAssociationAndInitialization(
 }
 
 // Decision whether a new frame should be keyframe or not.
-bool SerialDescriptorFrontend::doWeNeedANewKeyframe(
+bool FeatureTrackingFrontend::doWeNeedANewKeyframe(
     const okvis::EstimatorBase& estimator,
     std::shared_ptr<okvis::MultiFrame> currentFrame) {
 
@@ -240,7 +240,7 @@ bool SerialDescriptorFrontend::doWeNeedANewKeyframe(
 
 // Match a new multiframe to existing keyframes
 template<class MATCHING_ALGORITHM>
-int SerialDescriptorFrontend::matchToKeyframes(okvis::EstimatorBase& estimator,
+int FeatureTrackingFrontend::matchToKeyframes(okvis::EstimatorBase& estimator,
                                const okvis::VioParameters & params,
                                const uint64_t currentFrameId,
                                bool& rotationOnly,
@@ -305,7 +305,7 @@ int SerialDescriptorFrontend::matchToKeyframes(okvis::EstimatorBase& estimator,
 
 // Match a new multiframe to the last frame.
 template<class MATCHING_ALGORITHM>
-int SerialDescriptorFrontend::matchToLastFrame(okvis::EstimatorBase& estimator,
+int FeatureTrackingFrontend::matchToLastFrame(okvis::EstimatorBase& estimator,
                                const okvis::VioParameters& params,
                                const uint64_t currentFrameId,
                                bool usePoseUncertainty,
@@ -349,7 +349,7 @@ int SerialDescriptorFrontend::matchToLastFrame(okvis::EstimatorBase& estimator,
 
 // Match the frames inside the multiframe to each other to initialise new landmarks.
 template <class MATCHING_ALGORITHM>
-void SerialDescriptorFrontend::matchStereoWithEpipolarCheck(
+void FeatureTrackingFrontend::matchStereoWithEpipolarCheck(
     okvis::EstimatorBase& estimator,
     std::shared_ptr<okvis::MultiFrame> multiFrame) {
   const size_t camNumber = multiFrame->numFrames();
@@ -389,7 +389,7 @@ void SerialDescriptorFrontend::matchStereoWithEpipolarCheck(
 }
 
 // Perform 2D/2D RANSAC.
-int SerialDescriptorFrontend::runRansac2d2d(okvis::EstimatorBase& estimator,
+int FeatureTrackingFrontend::runRansac2d2d(okvis::EstimatorBase& estimator,
                             const okvis::VioParameters& params,
                             uint64_t currentFrameId, uint64_t olderFrameId,
                             bool initializePose,
@@ -556,7 +556,7 @@ int SerialDescriptorFrontend::runRansac2d2d(okvis::EstimatorBase& estimator,
   return 0;
 }
 
-int SerialDescriptorFrontend::runRansacFundamentalMat(
+int FeatureTrackingFrontend::runRansacFundamentalMat(
     okvis::EstimatorBase &estimator, const okvis::VioParameters &params,
     uint64_t currentFrameId, uint64_t olderFrameId,
     bool removeOutliers) {
@@ -636,7 +636,7 @@ int SerialDescriptorFrontend::runRansacFundamentalMat(
 }
 
 // (re)instantiates feature detectors and descriptor extractors. Used after settings changed or at startup.
-void SerialDescriptorFrontend::initialiseBriskFeatureDetectors() {
+void FeatureTrackingFrontend::initialiseBriskFeatureDetectors() {
   for (auto it = featureDetectorMutexes_.begin();
       it != featureDetectorMutexes_.end(); ++it) {
     (*it)->lock();
@@ -668,7 +668,7 @@ void SerialDescriptorFrontend::initialiseBriskFeatureDetectors() {
   }
 }
 
-void SerialDescriptorFrontend::matchStereoWithEpipolarCheckSwitch(
+void FeatureTrackingFrontend::matchStereoWithEpipolarCheckSwitch(
     okvis::cameras::NCameraSystem::DistortionType distortionType,
     okvis::EstimatorBase& estimator,
     std::shared_ptr<okvis::MultiFrame> framesInOut) {
