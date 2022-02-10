@@ -26,7 +26,7 @@
 #include <Eigen/Core>
 
 #include <okvis/Time.hpp>
-#include <okvis/VioInterface.hpp>
+#include <swift_vio/VioSystemBase.h>
 #include <okvis/cameras/NCameraSystem.hpp>
 
 #include <io_wrap/Publisher.hpp>
@@ -48,7 +48,7 @@ class Player {
 
   ~Player();
 
-  Player(std::shared_ptr<okvis::VioInterface> vioInterfacePtr,
+  Player(std::shared_ptr<VioSystemBase> vioInterfacePtr,
          const okvis::VioParameters& param_reader);
 
   void Run();
@@ -71,7 +71,7 @@ class Player {
 
   /// @}
 
-  std::shared_ptr<okvis::VioInterface> vioInterface_;  ///< The VioInterface.
+  std::shared_ptr<VioSystemBase> vioInterface_;  ///< The VioInterface.
   okvis::VioParameters
       vioParameters_;  ///< The parameters and settings. //huai: although
                        ///< cameraGeometry info is included but not used through

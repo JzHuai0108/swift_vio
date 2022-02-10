@@ -5,9 +5,8 @@
 #include <okvis/IdProvider.hpp>
 
 #include <swift_vio/PointLandmarkModels.hpp>
-
+#include <swift_vio/SlidingWindowFilter.h>
 #include <swift_vio/StatAccumulator.h>
-#include <swift_vio/TFVIO.hpp>
 #include <swift_vio/VioEvaluationCallback.hpp>
 #include <swift_vio/VioFactoryMethods.hpp>
 
@@ -157,24 +156,10 @@ void VioSimTestSystem::createEstimator(const TestSetting &testSetting) {
       new okvis::ceres::Map(evaluationCallback_.get()));
   // std::shared_ptr<okvis::ceres::Map> mapPtr(new okvis::ceres::Map());
 
-  estimator_ = swift_vio::createBackend(testSetting.estimatorParams.estimator_algorithm,
-                                        testSetting.backendParams, mapPtr);
+  estimator_ = swift_vio::createBackend(testSetting.backendParams);
 
-  okvis::Optimization optimOptions;
-  optimOptions.useEpipolarConstraint = testSetting.estimatorParams.useEpipolarConstraint;
-  optimOptions.cameraObservationModelId = testSetting.estimatorParams.cameraObservationModelId;
-  optimOptions.computeOkvisNees = testSetting.estimatorParams.computeOkvisNees;
-  optimOptions.numKeyframes = 5;
-  optimOptions.numImuFrames = 3;
-  optimOptions.useMahalanobisGating = FLAGS_sim_use_Mahalanobis;
-  estimator_->setOptimizationOptions(optimOptions);
-
-  swift_vio::PointLandmarkOptions plOptions;
-  plOptions.minTrackLengthForSlam = FLAGS_min_track_length_for_Slam;
-  plOptions.maxHibernationFrames = FLAGS_max_hibernation_frames;
-  plOptions.maxInStateLandmarks = 80;
-  plOptions.landmarkModelId = testSetting.estimatorParams.landmarkModelId;
-  estimator_->setPointLandmarkOptions(plOptions);
+  estimator_->setOptimizationOptions(testSetting.backendParams);
+  estimator_->setPointLandmarkOptions(testSetting.landmarkOptions);
 
   estimator_->addImu(initialImuParameters);
   estimator_->addCameraSystem(*initialCameraSystem_);
@@ -199,8 +184,8 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
 
   okvis::timing::Timer filterTimer("estimator timer", true);
 
-  std::string testIdentifier = testSetting.estimatorParams.estimatorLabel + "_" + testSetting.imuParams.trajLabel;
-  LOG(INFO) << "Estimator algorithm: " << testSetting.estimatorParams.estimatorLabel << " trajectory "
+  std::string testIdentifier = testSetting.estimatorLabel + "_" + testSetting.imuParams.trajLabel;
+  LOG(INFO) << "Estimator algorithm: " << testSetting.estimatorLabel << " trajectory "
             << testSetting.imuParams.trajLabel;
   std::string pathEstimatorTrajectory = outputPath + "/" + testIdentifier;
   std::string neesFile = pathEstimatorTrajectory + "_NEES.txt";
@@ -259,7 +244,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
   std::string cameraFile = outputPath + "/cameraSystem.txt";
   saveCameraParameters(refCameraSystem_, cameraFile);
 
-  for (int run = 0; run < testSetting.estimatorParams.numRuns; ++run) {
+  for (int run = 0; run < testSetting.numRuns; ++run) {
 //    bool verbose = neesAccumulator.succeededRuns() == 0;
     filterTimer.start();
 
@@ -331,7 +316,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
         if (!hasStarted) {
           hasStarted = true;
           estimator_->setInitialNavState(initialNavState_);
-          estimator_->setInitializationStatus(okvis::EstimatorBase::InitializationStatus::RunningNonlinEst);
+          estimator_->setInitializationStatus(swift_vio::InitializationStatus::RunningNonlinEst);
           asKeyframe = true;
           estimator_->addStates(mf, imuSegment, asKeyframe);
         } else {
@@ -431,7 +416,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
   int numSucceededRuns = neesAccumulator.succeededRuns();
   std::stringstream message;
   message << "#successful runs " << numSucceededRuns << " out of "
-          << testSetting.estimatorParams.numRuns << " runs.";
+          << testSetting.numRuns << " runs.";
 
   std::string neesHeaderLine =
       "%state timestamp, NEES of p_WS, \\alpha_WS, T_WS, v_WS, b_g, b_a";
@@ -454,11 +439,11 @@ void VioSimTestSystem::checkTriangulation(int landmarkModelId) {
           swift_vio::createLandmarkLocalParameterization(
               landmarkModelId);
 
-  okvis::PointMap landmarkMap;
+  swift_vio::PointMap landmarkMap;
   estimator_->getLandmarks(landmarkMap);
 
-  std::shared_ptr<swift_vio::HybridFilter> filter =
-      std::static_pointer_cast<swift_vio::HybridFilter>(estimator_);
+  std::shared_ptr<swift_vio::SlidingWindowFilter> filter =
+      std::static_pointer_cast<swift_vio::SlidingWindowFilter>(estimator_);
 
   std::random_device rd;  //Will be used to obtain a seed for the random number engine
   std::mt19937 gen(rd()); //Standard mersenne_twister_engine seeded with rd()
@@ -475,7 +460,7 @@ void VioSimTestSystem::checkTriangulation(int landmarkModelId) {
         obsInPixel;
     std::vector<double> imageNoiseStd2List; // std noise in pixels
 
-    const okvis::MapPoint &mp = iter->second;
+    const swift_vio::MapPoint &mp = iter->second;
     swift_vio::PointLandmark pointLandmark(
         mp.id, landmarkModelId,
         landmarkParameterizationPtr.get());
@@ -522,11 +507,11 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
           swift_vio::createLandmarkLocalParameterization(
               landmarkModelId);
 
-  okvis::PointMap landmarkMap;
+  swift_vio::PointMap landmarkMap;
   estimator_->getLandmarks(landmarkMap);
 
-  std::shared_ptr<swift_vio::HybridFilter> filter =
-      std::static_pointer_cast<swift_vio::HybridFilter>(estimator_);
+  std::shared_ptr<swift_vio::SlidingWindowFilter> filter =
+      std::static_pointer_cast<swift_vio::SlidingWindowFilter>(estimator_);
 
   std::random_device rd;  //Will be used to obtain a seed for the random number engine
   std::mt19937 gen(rd()); //Standard mersenne_twister_engine seeded with rd()
@@ -544,7 +529,7 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
         obsInPixel;
     std::vector<double> imageNoiseStd2List; // std noise in pixels
 
-    const okvis::MapPoint &mp = iter->second;
+    const swift_vio::MapPoint &mp = iter->second;
     swift_vio::PointLandmark pointLandmark(
         mp.id, landmarkModelId,
         landmarkParameterizationPtr.get());
@@ -611,8 +596,8 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
                                     const std::string &outputPath) {
     okvis::timing::Timer filterTimer("estimator timer", true);
 
-    std::string testIdentifier = testSetting.estimatorParams.estimatorLabel + "_" + testSetting.imuParams.trajLabel;
-    LOG(INFO) << "Estimator algorithm: " << testSetting.estimatorParams.estimatorLabel << " trajectory "
+    std::string testIdentifier = testSetting.estimatorLabel + "_" + testSetting.imuParams.trajLabel;
+    LOG(INFO) << "Estimator algorithm: " << testSetting.estimatorLabel << " trajectory "
               << testSetting.imuParams.trajLabel;
     std::string pathEstimatorTrajectory = outputPath + "/" + testIdentifier;
     std::string headerLine;
@@ -644,7 +629,7 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
     std::string cameraFile = outputPath + "/cameraSystem.txt";
     saveCameraParameters(refCameraSystem_, cameraFile);
 
-    for (int run = 0; run < testSetting.estimatorParams.numRuns; ++run) {
+    for (int run = 0; run < testSetting.numRuns; ++run) {
       filterTimer.start();
 
       srand((unsigned int)time(0)); // comment out to make tests deterministic.

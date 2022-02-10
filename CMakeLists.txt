@@ -203,6 +203,8 @@ list(APPEND SOURCEFILES
 
     src/swift_vio/BaseFilter.cpp
     src/swift_vio/EkfUpdater.cpp
+    src/swift_vio/EstimatorBase.cpp
+    src/swift_vio/FeatureTrackingFrontend.cpp
     src/swift_vio/FeatureTriangulation.cpp
     src/swift_vio/FilterEpipolarMeasurement.cpp
     src/swift_vio/FilterHelper.cpp
@@ -211,18 +213,22 @@ list(APPEND SOURCEFILES
     src/swift_vio/HybridFilter.cpp
     src/swift_vio/InitializationFreeFrontend.cpp
     src/swift_vio/KltFrontend.cpp
+    src/swift_vio/MapPoint.cpp
     src/swift_vio/MotionAndStructureStats.cpp
     src/swift_vio/MSCKF.cpp
     src/swift_vio/PointLandmark.cpp
-    src/swift_vio/FeatureTrackingFrontend.cpp
+    src/swift_vio/SlidingWindowFilter.cpp
+    src/swift_vio/SlidingWindowSmoother.cpp
     src/swift_vio/StatAccumulator.cpp
-    src/swift_vio/TFVIO.cpp
+
     src/swift_vio/triangulate.cpp
     src/swift_vio/TwoViewPair.cpp
     src/swift_vio/ViBundleAdjustment.cpp
     src/swift_vio/VioEvaluationCallback.cpp
     src/swift_vio/VioFactoryMethods.cpp
     src/swift_vio/VioSystem.cpp
+    src/swift_vio/VioSystemBase.cpp
+    src/swift_vio/VisualMap.cpp
 
     include/simul/SimParameters.h
     src/simul/CameraSystemCreator.cpp

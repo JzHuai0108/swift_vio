@@ -12,8 +12,6 @@
 
 #include <glog/logging.h>
 
-#include <feature_tracker/KeyframeDescriptorMatchingAlgorithm.hpp>
-
 #include <okvis/ceres/ImuError.hpp>
 #include <okvis/StereoMatchingAlgorithm.hpp>
 
@@ -34,22 +32,17 @@
 #include <opengv/sac_problems/relative_pose/FrameRelativePoseSacProblem.hpp>
 #include <opengv/sac_problems/relative_pose/FrameRotationOnlySacProblem.hpp>
 
-/// \brief okvis Main namespace of this package.
 namespace swift_vio {
 FeatureTrackingFrontend::FeatureTrackingFrontend(
     size_t numCameras, const swift_vio::FrontendOptions &frontendOptions)
-    : VioFrontendInterface(numCameras), briskDetectionAbsoluteThreshold_(800.0),
-      briskDescriptionRotationInvariance_(true),
-      briskDescriptionScaleInvariance_(false), briskMatchingThreshold_(60.0),
-      matcher_(std::unique_ptr<okvis::DenseMatcher>(
-          new okvis::DenseMatcher(frontendOptions.numThreads))),
+    : CameraFrontendBase(numCameras),
       frontendOptions_(frontendOptions) {
   // create mutexes for feature detectors and descriptor extractors
   for (size_t i = 0; i < numCameras_; ++i) {
     featureDetectorMutexes_.push_back(
         std::unique_ptr<std::mutex>(new std::mutex()));
   }
-  initialiseBriskFeatureDetectors();
+  initialiseFeatureDetectors();
 }
 
 FeatureTrackingFrontend::~FeatureTrackingFrontend() {
@@ -59,9 +52,7 @@ FeatureTrackingFrontend::~FeatureTrackingFrontend() {
 
 // Detection and descriptor extraction on a per image basis.
 bool FeatureTrackingFrontend::detectAndDescribe(size_t cameraIndex,
-                                 std::shared_ptr<okvis::MultiFrame> frameOut,
-                                 const okvis::kinematics::Transformation& /*T_WC*/,
-                                 const std::vector<cv::KeyPoint> */*keypointsExternal*/) {
+                                 std::shared_ptr<okvis::MultiFrame> frameOut) {
   OKVIS_ASSERT_TRUE_DBG(Exception, cameraIndex < numCameras_, "Camera index exceeds number of cameras.");
   std::lock_guard<std::mutex> lock(*featureDetectorMutexes_[cameraIndex]);
 
@@ -649,18 +640,19 @@ void FeatureTrackingFrontend::initialiseBriskFeatureDetectors() {
 #ifdef __ARM_NEON__
             new cv::GridAdaptedFeatureDetector( 
             new cv::FastFeatureDetector(frontendOptions_.detectionThreshold),
-                frontendOptions_.maxNoKeypoints, 7, 4 ))); // from config file, except the 7x4...
+                frontendOptions_.maxNoKeypoints, 7, 4))); // from config file, except the 7x4...
 #else
             new brisk::ScaleSpaceFeatureDetector<brisk::HarrisScoreCalculator>(
                 frontendOptions_.detectionThreshold, frontendOptions_.detectionOctaves,
-                briskDetectionAbsoluteThreshold_,
+                frontendOptions_.brisk.detectionAbsoluteThreshold,
                 frontendOptions_.maxNoKeypoints)));
 #endif
+    // TODO(jhuai): use FREAK see maplab. What's the time cost of feature detection versus feature description?
     descriptorExtractors_.push_back(
         std::shared_ptr<cv::DescriptorExtractor>(
             new brisk::BriskDescriptorExtractor(
-                briskDescriptionRotationInvariance_,
-                briskDescriptionScaleInvariance_)));
+                frontendOptions_.brisk.descriptionRotationInvariance,
+                frontendOptions_.brisk.descriptionScaleInvariance)));
   }
   for (auto it = featureDetectorMutexes_.begin();
       it != featureDetectorMutexes_.end(); ++it) {

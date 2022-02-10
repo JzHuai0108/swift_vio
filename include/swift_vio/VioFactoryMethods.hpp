@@ -1,9 +1,9 @@
 #ifndef INCLUDE_SWIFT_VIO_VIOFACTORY_METHODS_HPP_
 #define INCLUDE_SWIFT_VIO_VIOFACTORY_METHODS_HPP_
 
-#include <okvis/VioFrontendInterface.hpp>
-
-#include <okvis/Estimator.hpp>
+#include <swift_vio/CameraFrontendBase.h>
+#include <swift_vio/EstimatorBase.h>
+#include <swift_vio/SwiftParameters.hpp>
 
 #include <loop_closure/LoopClosureMethod.hpp>
 #include <loop_closure/LoopClosureParameters.hpp>
@@ -12,14 +12,11 @@
 #include <loop_closure/LoopClosureDetectorParams.h>
 
 namespace swift_vio {
-std::shared_ptr<okvis::VioFrontendInterface> createFrontend(
-    int numCameras, const FrontendOptions& frontendOptions,
-    EstimatorAlgorithm algorithm);
+std::shared_ptr<CameraFrontendBase> createFrontend(
+    int numCameras, const FrontendOptions& frontendOptions);
 
-std::shared_ptr<okvis::EstimatorBase> createBackend(
-    EstimatorAlgorithm algorithm,
-    const BackendParams& backendParams,
-    std::shared_ptr<okvis::ceres::Map> mapPtr);
+std::shared_ptr<EstimatorBase> createBackend(
+    const okvis::Optimization& backendParams);
 
 /**
  * @brief createLoopClosureMethod

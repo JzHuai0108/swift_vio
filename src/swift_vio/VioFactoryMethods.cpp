@@ -1,78 +1,39 @@
 #include <swift_vio/VioFactoryMethods.hpp>
 
-#include <swift_vio/CalibrationFilter.hpp>
-#include <swift_vio/FramewiseDescriptorFrontend.hpp>
-#include <swift_vio/InitializationFreeFrontend.hpp>
-#include <swift_vio/KltFrontend.hpp>
-#include <swift_vio/MSCKF.hpp>
 #include <swift_vio/FeatureTrackingFrontend.hpp>
+#include <swift_vio/SlidingWindowFilter.h>
+#include <swift_vio/SlidingWindowSmoother.h>
 
-#include <gtsam/RiSlidingWindowSmoother.hpp>
-#include <gtsam/SlidingWindowSmoother.hpp>
-#include <swift_vio/TFVIO.hpp>
+#include <okvis/Parameters.hpp>
 
 #include <loop_closure/LoopClosureDetector.h>
 
 namespace swift_vio {
-std::shared_ptr<okvis::VioFrontendInterface> createFrontend(
-    int numCameras, const FrontendOptions& frontendOptions,
-    EstimatorAlgorithm algorithm) {
-  if (algorithm == EstimatorAlgorithm::OKVIS) {
-      return std::shared_ptr<okvis::VioFrontendInterface>(
-          new okvis::Frontend(numCameras, frontendOptions));
-  }
-
+std::shared_ptr<CameraFrontendBase> createFrontend(
+    int numCameras, const FrontendOptions& frontendOptions) {
   switch (frontendOptions.featureTrackingMethod) {
-    case FeatureTrackingScheme::FramewiseKLT:
-      return std::shared_ptr<okvis::VioFrontendInterface>(
-            new swift_vio::KltFrontend(numCameras, frontendOptions));
-    case FeatureTrackingScheme::SingleThreadKeyframeDescMatching:
-      return std::shared_ptr<okvis::VioFrontendInterface>(
-            new swift_vio::FeatureTrackingFrontend(numCameras, frontendOptions));
-    case FeatureTrackingScheme::FramewiseDescriptorMatching:
-      return std::shared_ptr<okvis::VioFrontendInterface>(
-            new swift_vio::FramewiseDescriptorFrontend(numCameras, frontendOptions)); 
     default:
-      return std::shared_ptr<okvis::VioFrontendInterface>(
-            new swift_vio::InitializationFreeFrontend(numCameras, frontendOptions));
+      return std::shared_ptr<CameraFrontendBase>(
+            new swift_vio::FeatureTrackingFrontend(numCameras, frontendOptions));
   }
 }
 
-std::shared_ptr<okvis::EstimatorBase> createBackend(
-    EstimatorAlgorithm algorithm,
-    const BackendParams& backendParams,
-    std::shared_ptr<okvis::ceres::Map> mapPtr) {
-  switch (algorithm) {
+std::shared_ptr<EstimatorBase> createBackend(
+    const okvis::Optimization &options) {
+  switch (options.algorithm) {
     // we do not use make_shared because it may interfere with alignment, see
     // http://eigen.tuxfamily.org/bz/show_bug.cgi?id=1049
-    case EstimatorAlgorithm::OKVIS:
-      return std::shared_ptr<okvis::EstimatorBase>(new okvis::Estimator(mapPtr));
-
     case EstimatorAlgorithm::SlidingWindowSmoother:
-      return std::shared_ptr<okvis::EstimatorBase>(
-          new SlidingWindowSmoother(backendParams, mapPtr));
+      return std::shared_ptr<EstimatorBase>(new SlidingWindowSmoother(options));
 
-    case EstimatorAlgorithm::RiSlidingWindowSmoother:
-      return std::shared_ptr<okvis::EstimatorBase>(
-          new RiSlidingWindowSmoother(backendParams, mapPtr));
-
-    case EstimatorAlgorithm::HybridFilter:
-      return std::shared_ptr<okvis::EstimatorBase>(new HybridFilter(mapPtr));
-
-    case EstimatorAlgorithm::CalibrationFilter:
-      return std::shared_ptr<okvis::EstimatorBase>(new CalibrationFilter(mapPtr));
-
-    case EstimatorAlgorithm::MSCKF:
-      return std::shared_ptr<okvis::EstimatorBase>(new MSCKF(mapPtr));
-
-    case EstimatorAlgorithm::TFVIO:
-      return std::shared_ptr<okvis::EstimatorBase>(new TFVIO(mapPtr));
+    case EstimatorAlgorithm::SlidingWindowFilter:
+      return std::shared_ptr<EstimatorBase>(new SlidingWindowFilter(options));
 
     default:
       LOG(ERROR) << "Unknown Estimator type!";
       break;
   }
-  return std::shared_ptr<okvis::Estimator>();
+  return std::shared_ptr<EstimatorBase>();
 }
 
 std::shared_ptr<LoopClosureMethod> createLoopClosureMethod(

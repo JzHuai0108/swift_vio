@@ -158,47 +158,14 @@ struct SimVisionParameters {
   }
 };
 
-struct SimEstimatorParameters {
-  std::string estimatorLabel;
-  swift_vio::EstimatorAlgorithm estimator_algorithm;
-  int numRuns;
-  int cameraObservationModelId;
-  int landmarkModelId;
-  bool useEpipolarConstraint;
-  bool computeOkvisNees;
-
-  SimEstimatorParameters(std::string _estimatorLabel = "MSCKF",
-                         swift_vio::EstimatorAlgorithm _estimator_algorithm =
-                             swift_vio::EstimatorAlgorithm::MSCKF,
-                         int _numRuns = 10, int _cameraObservationModelId = 0,
-                         int _landmarkModelId = 0,
-                         bool _useEpipolarConstraint = false,
-                         bool _computeOkvisNees = false)
-      : estimatorLabel(_estimatorLabel),
-        estimator_algorithm(_estimator_algorithm), numRuns(_numRuns),
-        cameraObservationModelId(_cameraObservationModelId),
-        landmarkModelId(_landmarkModelId),
-        useEpipolarConstraint(_useEpipolarConstraint),
-        computeOkvisNees(_computeOkvisNees) {}
-
-  std::string toString() const {
-    std::stringstream ss;
-    ss << "estimator_algorithm "
-       << estimator_algorithm << " #runs "
-       << numRuns << "\ncamera observation model id "
-       << cameraObservationModelId << " landmark model id " << landmarkModelId
-       << " use epipolar constraint? " << useEpipolarConstraint
-       << " compute OKVIS NEES? " << computeOkvisNees;
-
-    return ss.str();
-  }
-};
-
 struct TestSetting {
   SimImuParameters imuParams;
   SimVisionParameters visionParams;
-  SimEstimatorParameters estimatorParams;
-  swift_vio::BackendParams backendParams;
+  okvis::Optimization backendParams;
+  swift_vio::PointLandmarkOptions landmarkOptions;
+
+  std::string estimatorLabel;
+  int numRuns;
   std::string simDataPath; // external input in maplab csv format.
   bool checkTriangulation;
   bool checkMeasurementJacobian;
@@ -207,13 +174,15 @@ struct TestSetting {
 
   TestSetting(const SimImuParameters &_imuParams,
               const SimVisionParameters &_visionParams,
-              const SimEstimatorParameters &_estimatorParams,
-              const swift_vio::BackendParams &_backendParams,
+              const okvis::Optimization &_backendParams,
+              const swift_vio::PointLandmarkOptions &_landmarkOptions,
+              const std::string _estimatorLabel, int _numRuns,
               const std::string _simDataPath = "",
               bool _checkTriangulation = false,
               bool _checkMeasurementJacobian = false)
       : imuParams(_imuParams), visionParams(_visionParams),
-        estimatorParams(_estimatorParams), backendParams(_backendParams),
+        backendParams(_backendParams), landmarkOptions(_landmarkOptions),
+        estimatorLabel(_estimatorLabel), numRuns(_numRuns),
         simDataPath(_simDataPath), checkTriangulation(_checkTriangulation),
         checkMeasurementJacobian(_checkMeasurementJacobian) {}
 
@@ -221,9 +190,14 @@ struct TestSetting {
     std::stringstream ss;
     ss << imuParams.toString() << "\n"
        << visionParams.toString() << "\n"
-       << estimatorParams.toString();
-    if (!simDataPath.empty())
-      ss << "\nExternal input dir " << simDataPath;
+       << backendParams.toString() << "\n"
+       << landmarkOptions.toString() << "\nEstimator label " << estimatorLabel
+       << " numRuns " << numRuns << "\n";
+    if (!simDataPath.empty()) {
+      ss << "External input dir " << simDataPath << "\n";
+    }
+    ss << "Check triangulation " << checkTriangulation << ", check measurement Jacobian "
+       << checkMeasurementJacobian;
     return ss.str();
   }
 };

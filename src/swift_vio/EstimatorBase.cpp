@@ -1,0 +1,227 @@
+#include "swift_vio/EstimatorBase.h"
+
+#include "swift_vio/IoUtil.hpp"
+#include "swift_vio/ceres/PoseParameterBlock.hpp"
+
+namespace swift_vio {
+EstimatorBase::EstimatorBase()
+{
+
+}
+
+int EstimatorBase::addCameraParameterStds(
+    const okvis::CameraNoiseParameters & cameraNoiseParameters)
+{
+  cameraNoiseParametersVec_.push_back(cameraNoiseParameters);
+  return cameraNoiseParametersVec_.size() - 1;
+}
+
+void EstimatorBase::addCameraSystem(const okvis::cameras::NCameraSystem& cameras) {
+  cameraRig_.clear();
+  for (size_t i = 0; i < cameras.numCameras(); ++i) {
+    cameraRig_.addCamera(cameras.T_SC(i), cameras.cameraGeometry(i),
+                          cameras.projOptRep(i), cameras.extrinsicOptRep(i));
+    bool fixProjectionIntrinsics = false;
+    swift_vio::ProjectionOptNameToId(cameras.projOptRep(i), &fixProjectionIntrinsics);
+    fixCameraIntrinsicParams_.push_back(fixProjectionIntrinsics);
+    bool fixExtrinsics = false;
+    swift_vio::ExtrinsicModelNameToId(cameras.extrinsicOptRep(i), &fixExtrinsics);
+    fixCameraExtrinsicParams_.push_back(fixExtrinsics);
+  }
+}
+
+void EstimatorBase::getEstimatedCameraSystem(std::shared_ptr<okvis::cameras::NCameraSystem> cameraSystem) const {
+  cameraRig_.assign(cameraSystem);
+}
+
+int EstimatorBase::addImu(const okvis::ImuParameters & imuParameters)
+{
+  if(imuParametersVec_.size()>0u){
+    LOG(ERROR) << "only one IMU currently supported";
+    return -1;
+  }
+  imuParametersVec_.emplace_back(new okvis::ImuParameters(imuParameters));
+  imuRig_.addImu(imuParameters);
+  return imuParametersVec_.size() - 1;
+}
+
+void EstimatorBase::printNavState(std::ostream& stream, uint64_t poseId) const {
+  std::shared_ptr<PoseParameterBlock> poseParamBlockPtr =
+      std::static_pointer_cast<PoseParameterBlock>(
+          mapPtr_->parameterBlockPtr(poseId));
+  okvis::kinematics::Transformation T_WS = poseParamBlockPtr->estimate();
+
+  const States& stateInQuestion = statesMap_.at(poseId);
+  okvis::Time currentTime = stateInQuestion.timestamp;
+
+  Eigen::Quaterniond q_WS = T_WS.q();
+  if (q_WS.w() < 0) {
+    q_WS.coeffs() *= -1;
+  }
+  stream << currentTime << " " << poseId
+         << " " << T_WS.parameters().transpose().format(swift_vio::kSpaceInitFmt);
+
+  uint64_t speedId = stateInQuestion.global.at(GlobalStates::v_WS).id;
+  std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<3>> sParamBlockPtr =
+      std::static_pointer_cast<okvis::ceres::EuclideanParamBlockSized<3>>(
+          mapPtr_->parameterBlockPtr(speedId));
+  Eigen::Vector3d speed = sParamBlockPtr->estimate();
+  stream << " " << speed.transpose().format(swift_vio::kSpaceInitFmt);
+}
+
+void EstimatorBase::printImuParameters(std::ostream& stream, uint64_t poseId, size_t imuIdx) const {
+  Eigen::Matrix<double, 6, 1> biases;
+  getImuBiases(poseId, imuIdx, biases);
+  stream << " " << biases.transpose().format(swift_vio::kSpaceInitFmt);
+}
+
+bool EstimatorBase::computeErrors(
+    const okvis::kinematics::Transformation &ref_T_WS,
+    const Eigen::Vector3d &ref_v_WS, const okvis::ImuParameters &refImuParams,
+    std::shared_ptr<const okvis::cameras::NCameraSystem> /*refCameraSystem*/,
+    Eigen::VectorXd *errors) const {
+  errors->resize(15);
+  okvis::kinematics::Transformation est_T_WS;
+  uint64_t currFrameId = currentFrameId();
+  get_T_WS(currFrameId, est_T_WS);
+  errors->head<3>() = ref_T_WS.r() - est_T_WS.r();
+  Eigen::Matrix3d dR = ref_T_WS.C() * est_T_WS.C().transpose();
+  errors->segment<3>(3) = okvis::kinematics::vee(dR);
+
+  Eigen::Vector3d speed;
+  Eigen::Matrix<double, 6, 1> biases;
+  getSpeed(currFrameId, speed);
+  errors->segment<3>(6) = speed - ref_v_WS;
+  errors->segment<3>(9) = biases.head<3>() - refImuParams.g0;
+  errors->segment<3>(12) = biases.tail<3>() - refImuParams.a0;
+  return true;
+}
+
+bool EstimatorBase::get_T_WS(uint64_t poseId,
+                             okvis::kinematics::Transformation &T_WS) const {
+  if (statesMap_.find(poseId) == statesMap_.end()) {
+    OKVIS_THROW(Exception, "pose with id = " << poseId << " does not exist.")
+    return false;
+  }
+
+  // obtain the parameter block ID
+  uint64_t id = statesMap_.at(poseId).global.at(GlobalStates::T_WS).id;
+  if (!mapPtr_->parameterBlockExists(id)) {
+    OKVIS_THROW(Exception, "pose with id = " << id << " does not exist.")
+    return false;
+  }
+  std::shared_ptr<okvis::ceres::ParameterBlock> parameterBlockPtr =
+      mapPtr_->parameterBlockPtr(id);
+  std::shared_ptr<swift_vio::PoseParameterBlock> stateParameterBlockPtr =
+      std::static_pointer_cast<swift_vio::PoseParameterBlock>(
+          parameterBlockPtr);
+  T_WS = stateParameterBlockPtr->estimate();
+  return true;
+}
+
+bool EstimatorBase::getSpeed(uint64_t poseId, Eigen::Vector3d &v_WS) const {
+  if (statesMap_.find(poseId) == statesMap_.end()) {
+    OKVIS_THROW(Exception, "pose with id = " << poseId << " does not exist.")
+    return false;
+  }
+
+  // obtain the parameter block ID
+  uint64_t id = statesMap_.at(poseId).global.at(GlobalStates::v_WS).id;
+  if (!mapPtr_->parameterBlockExists(id)) {
+    OKVIS_THROW(Exception, "pose with id = " << id << " does not exist.")
+    return false;
+  }
+  std::shared_ptr<okvis::ceres::ParameterBlock> parameterBlockPtr =
+      mapPtr_->parameterBlockPtr(id);
+  std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<3>> stateParameterBlockPtr =
+      std::static_pointer_cast<okvis::ceres::EuclideanParamBlockSized<3>>(
+          parameterBlockPtr);
+  v_WS = stateParameterBlockPtr->estimate();
+  return true;
+}
+
+void EstimatorBase::getImuBiases(uint64_t poseId, size_t imuIdx, Eigen::Matrix<double, 6, 1> &biases) const {
+  const States& stateInQuestion = statesMap_.at(poseId);
+  uint64_t biasId = stateInQuestion.sensors.at(SensorStates::Imu)
+                      .at(imuIdx)
+                      .at(ImuSensorStates::Bias)
+                      .id;
+  std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<6>> bParamBlockPtr =
+      std::static_pointer_cast<okvis::ceres::EuclideanParamBlockSized<6>>(
+          mapPtr_->parameterBlockPtr(biasId));
+  biases = bParamBlockPtr->estimate();
+}
+
+void EstimatorBase::getVariableCameraExtrinsics(
+    Eigen::Matrix<double, Eigen::Dynamic, 1> *extrinsicParams,
+    size_t camIdx) const {
+  const States &stateInQuestion = statesMap_.rbegin()->second;
+  if (!fixCameraExtrinsicParams_[camIdx]) {
+    uint64_t extrinsicId = stateInQuestion.sensors.at(SensorStates::Camera)
+                               .at(camIdx)
+                               .at(CameraSensorStates::T_XCi)
+                               .id;
+    std::shared_ptr<PoseParameterBlock> extrinsicParamBlockPtr =
+        std::static_pointer_cast<PoseParameterBlock>(
+            mapPtr_->parameterBlockPtr(extrinsicId));
+    okvis::kinematics::Transformation T_XC = extrinsicParamBlockPtr->estimate();
+    swift_vio::ExtrinsicModelToParamValues(
+        cameraRig_.getExtrinsicOptMode(camIdx), T_XC, extrinsicParams);
+  } else {
+    extrinsicParams->resize(0);
+  }
+}
+
+bool EstimatorBase::getDesiredStdevs(Eigen::VectorXd *desiredStdevs) const {
+  desiredStdevs->resize(15, 1);
+  (*desiredStdevs) << 0.3, 0.3, 0.3, 0.08, 0.08, 0.08, 0.1, 0.1, 0.1, 0.002,
+      0.002, 0.002, 0.02, 0.02, 0.02;
+  return true;
+}
+
+bool EstimatorBase::printStatesAndStdevs(std::ostream& stream) const {
+  uint64_t poseId = statesMap_.rbegin()->first;
+  printNavState(stream, poseId);
+
+  printImuParameters(stream, poseId);
+
+  size_t numCameras = cameraNoiseParametersVec_.size();
+  for (size_t camIdx = 0u; camIdx < numCameras; ++camIdx) {
+    Eigen::VectorXd extrinsicValues;
+    getVariableCameraExtrinsics(&extrinsicValues, camIdx);
+    stream << " " << extrinsicValues.transpose().format(swift_vio::kSpaceInitFmt);
+  }
+  Eigen::MatrixXd covariance;
+  computeCovariance(&covariance);
+  Eigen::VectorXd stateStd = covariance.diagonal().cwiseSqrt();
+  stream << " " << stateStd.transpose().format(swift_vio::kSpaceInitFmt);
+  return true;
+}
+
+std::string EstimatorBase::headerLine(const std::string delimiter) const {
+  std::stringstream stream;
+  stream << "timestamp(sec)" << delimiter << "frameId" << delimiter;
+  std::vector<std::string> variableList = variableLabels();
+  for (const auto& variable : variableList) {
+    stream << variable << delimiter;
+  }
+  std::vector<std::string> minVarList = perturbationLabels();
+  for (const auto &variable : minVarList) {
+    stream << "std_" << variable << delimiter;
+  }
+  return stream.str();
+}
+
+std::string EstimatorBase::rmseHeaderLine(const std::string delimiter) const {
+  std::stringstream ss;
+  std::vector<std::string> minVarList = perturbationLabels();
+  ss << "timestamp(sec)" << delimiter;
+  for (const auto &variable : minVarList) {
+    ss << variable << delimiter;
+  }
+  return ss.str();
+}
+
+const okvis::Duration EstimatorBase::half_window_(2, 0);
+
+}  // namespace swift_vio

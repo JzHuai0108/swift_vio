@@ -156,7 +156,7 @@ int main(int argc, char **argv) {
     configFilename = argv[1];
   } else {
     LOG(ERROR) << "Usage:" << argv[0]
-               << " <config yml> <lcd config yml> [extra gflags]";
+               << " <config yml> [extra gflags]";
     return 1;
   }
 
@@ -178,14 +178,10 @@ int main(int argc, char **argv) {
   publisher->setParameters(parameters);
   swift_vio::PgoPublisher pgoPublisher;
 
-  swift_vio::BackendParams backendParams;
-  backendParams.parseYAML(configFilename);
-  std::shared_ptr<okvis::ceres::Map> mapPtr(new okvis::ceres::Map());
-  std::shared_ptr<okvis::EstimatorBase> estimator = swift_vio::createBackend(
-      parameters.optimization.algorithm, backendParams, mapPtr);
-  std::shared_ptr<okvis::VioFrontendInterface> frontend = swift_vio::createFrontend(
-      parameters.nCameraSystem.numCameras(), parameters.frontendOptions,
-      parameters.optimization.algorithm);
+  std::shared_ptr<swift_vio::EstimatorBase> estimator = swift_vio::createBackend(
+      parameters.optimization);
+  std::shared_ptr<swift_vio::CameraFrontendBase> frontend = swift_vio::createFrontend(
+      parameters.nCameraSystem.numCameras(), parameters.frontendOptions);
   std::shared_ptr<swift_vio::LoopClosureDetectorParams> lcParams(
       new swift_vio::LoopClosureDetectorParams());
   std::string lcdConfigFilename = FLAGS_lcd_params_yaml;
@@ -206,9 +202,10 @@ int main(int argc, char **argv) {
            "Descriptors can be extracted for KLT points in creating loop query "
            "keyframes but this is not done yet.";
   }
+
   std::shared_ptr<swift_vio::LoopClosureMethod> loopClosureMethod =
       swift_vio::createLoopClosureMethod(lcParams);
-  std::shared_ptr<okvis::VioInterface> vioSystem(new swift_vio::VioSystem(
+  std::shared_ptr<swift_vio::VioSystemBase> vioSystem(new swift_vio::VioSystem(
       parameters, estimator, frontend, loopClosureMethod));
   swift_vio::VioSystemWrap::registerCallbacks(
       FLAGS_output_dir, parameters, vioSystem, publisher.get(), &pgoPublisher);

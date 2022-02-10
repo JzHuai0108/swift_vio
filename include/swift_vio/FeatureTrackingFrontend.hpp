@@ -7,11 +7,11 @@
 #define INCLUDE_SWIFT_VIO_FEATURE_TRACKING_FRONTEND_HPP_
 
 #include <okvis/assert_macros.hpp>
-#include <okvis/DenseMatcher.hpp>
-#include <okvis/EstimatorBase.hpp>
-#include <okvis/VioFrontendInterface.hpp>
+
 #include <okvis/timing/Timer.hpp>
 #include <swift_vio/messages.h>
+
+#include <swift_vio/CameraFrontendBase.h>
 
 namespace swift_vio {
 
@@ -24,7 +24,7 @@ namespace swift_vio {
  * The 3d-2d matching requires the submap of motion and structure from the Estimator.
  * Compared to other Frontend, this frontend does not depend on Estimator.
  */
-class FeatureTrackingFrontend : public okvis::VioFrontendInterface {
+class FeatureTrackingFrontend : public CameraFrontendBase {
  public:
   OKVIS_DEFINE_EXCEPTION(Exception, std::runtime_error)
 
@@ -44,38 +44,13 @@ class FeatureTrackingFrontend : public okvis::VioFrontendInterface {
 
   /// @name override methods.
   /// @{
-  /**
-   * @brief Detection and descriptor extraction on a per image basis.
-   * @remark This method is threadsafe.
-   * @param cameraIndex Index of camera to do detection and description.
-   * @param frameOut    Multiframe containing the frames.
-   *                    Resulting keypoints and descriptors are saved in here.
-   * @return True if successful.
-   * @param T_WC        Pose of camera with index cameraIndex at image capture time.
-   * @param[in] keypoints If the keypoints are already available from a different source, provide them here
-   *                      in order to skip detection.
-   * @warning Using keypoints from a different source is not yet implemented.
-   * @return True if successful.
-   */
-  virtual bool detectAndDescribe(size_t cameraIndex,
-                                 std::shared_ptr<okvis::MultiFrame> frameOut,
-                                 const okvis::kinematics::Transformation& T_WC,
-                                 const std::vector<cv::KeyPoint> * keypoints);
+  bool detectAndDescribe(
+      size_t cameraIndex, std::shared_ptr<okvis::MultiFrame> frameOut) override;
 
-  /**
-   * @brief Matching as well as initialization of landmarks and state.
-   * @warning This method is not threadsafe.
-   * @warning This method uses the estimator. Make sure to not access it in another thread.
-   * @param estimator       EstimatorBase.
-   * @param params          Configuration parameters.
-   * @param framesInOut     Multiframe including the descriptors of all the keypoints.
-   * @param[out] asKeyframe Should the frame be a keyframe?
-   * @return True if successful.
-   */
-  virtual bool dataAssociationAndInitialization(
-      okvis::EstimatorBase& estimator,
+  bool dataAssociation(
+      std::shared_ptr<const CameraFrontendInput> input,
       const okvis::VioParameters & params,
-      std::shared_ptr<okvis::MultiFrame> framesInOut, bool* asKeyframe);
+      std::shared_ptr<CameraFrontendOutput> output) override;
 
   /// @}
 
@@ -95,28 +70,11 @@ class FeatureTrackingFrontend : public okvis::VioFrontendInterface {
   /// Mutexes for feature detectors and descriptors.
   std::vector<std::unique_ptr<std::mutex> > featureDetectorMutexes_;
 
-  /// @name BRISK detection parameters
-  /// @{
-
-  double briskDetectionAbsoluteThreshold_;  ///< The set BRISK absolute detection threshold.
-
-  /// @}
-  /// @name BRISK descriptor extractor parameters
-  /// @{
-
-  bool briskDescriptionRotationInvariance_; ///< The set rotation invariance setting.
-  bool briskDescriptionScaleInvariance_;    ///< The set scale invariance setting.
-
   ///@}
-  /// @name BRISK matching parameters
-  ///@{
-
-  double briskMatchingThreshold_; ///< The set BRISK matching threshold.
-
-  ///@}
-  std::unique_ptr<okvis::DenseMatcher> matcher_; ///< Matcher object.
 
   swift_vio::FrontendOptions frontendOptions_;
+  std::unique_ptr<okvis::cameras::NCameraSystem> nCameraSystem_;
+  std::map<uint64_t, okvis::MultiFramePtr> multiFramePtrMap_;
 
   /**
    * @brief Decision whether a new frame should be keyframe or not.

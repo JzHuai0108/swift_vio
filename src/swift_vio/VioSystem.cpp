@@ -47,6 +47,7 @@
 #include <loop_closure/KeyframeForLoopDetection.hpp>
 
 #include <swift_vio/checkSensorRig.hpp>
+#include <swift_vio/imu/BoundedImuDeque.hpp>
 
 namespace swift_vio {
 
@@ -62,49 +63,9 @@ static const int max_camera_input_queue_size = 10;
 // assuming a frame is stamped with its central row time.
 static const okvis::Duration temporal_imu_data_overlap(0.02);
 
-#ifdef USE_MOCK
-// Constructor for gmock.
-VioSystem::VioSystem(okvis::VioParameters& parameters, okvis::MockVioBackendInterface& estimator,
-    okvis::MockVioFrontendInterface& frontend)
-    : speedAndBiases_propagated_(okvis::SpeedAndBias::Zero()),
-      imu_params_(parameters.imu),
-      repropagationNeeded_(false),
-      frameSynchronizer_(okvis::FrameSynchronizer(parameters)),
-      lastAddedImageTimestamp_(okvis::Time(0, 0)),
-      optimizationDone_(true),
-      estimator_(estimator),
-      frontend_(frontend),
-      parameters_(parameters),
-      viewerNamePrefix_("Feature matches for camera"),
-      maxImuInputQueueSize_(60) {
-  init();
-}
-#else
-// Constructor.
-VioSystem::VioSystem(okvis::VioParameters& parameters)
-    : speedAndBiases_propagated_(okvis::SpeedAndBias::Zero()),
-      imu_params_(parameters.imu),
-      repropagationNeeded_(false),
-      frameSynchronizer_(okvis::FrameSynchronizer(parameters)),
-      lastAddedImageTimestamp_(okvis::Time(0, 0)),
-      optimizationDone_(true),
-      frontend_(new okvis::Frontend(parameters.nCameraSystem.numCameras(),
-                                    parameters.frontendOptions)),
-      loopClosureModule_(),
-      parameters_(parameters),
-      viewerNamePrefix_("Feature matches for camera"),
-      maxImuInputQueueSize_(2 * max_camera_input_queue_size *
-                            parameters.imu.rate /
-                            parameters.sensors_information.cameraRate) {
-  estimator_.reset(new okvis::Estimator());
-  configureBackend(parameters);
-  setBlocking(false);
-  init();
-}
-
 VioSystem::VioSystem(okvis::VioParameters& parameters,
-                             std::shared_ptr<okvis::EstimatorBase> estimator,
-                             std::shared_ptr<okvis::VioFrontendInterface> frontend,
+                             std::shared_ptr<EstimatorBase> estimator,
+                             std::shared_ptr<CameraFrontendBase> frontend,
                              std::shared_ptr<swift_vio::LoopClosureMethod> loopClosureMethod)
     : speedAndBiases_propagated_(okvis::SpeedAndBias::Zero()),
       imu_params_(parameters.imu),
@@ -124,7 +85,6 @@ VioSystem::VioSystem(okvis::VioParameters& parameters,
   setBlocking(false);
   init();
 }
-#endif
 
 // Initialises settings and calls startThreads().
 void VioSystem::init() {
@@ -133,8 +93,8 @@ void VioSystem::init() {
   numCameraPairs_ = 1;
 
   lastOptimizedCameraSystem_ = parameters_.nCameraSystem.deepCopy();
-  lastOptimizedStateTimestamp_ = okvis::Time(0.0) + okvis::EstimatorBase::half_window_;;  // s.t. last_timestamp_ - overlap >= 0 (since okvis::time(-0.02) returns big number)
-  lastAddedStateTimestamp_ = okvis::Time(0.0) + okvis::EstimatorBase::half_window_;  // s.t. last_timestamp_ - overlap >= 0 (since okvis::time(-0.02) returns big number)
+  lastOptimizedStateTimestamp_ = okvis::Time(0.0) + EstimatorBase::half_window_;;  // s.t. last_timestamp_ - overlap >= 0 (since okvis::time(-0.02) returns big number)
+  lastAddedStateTimestamp_ = okvis::Time(0.0) + EstimatorBase::half_window_;  // s.t. last_timestamp_ - overlap >= 0 (since okvis::time(-0.02) returns big number)
 
   estimator_->addImu(parameters_.imu);
   estimator_->addCameraSystem(parameters_.nCameraSystem);
@@ -346,6 +306,10 @@ void VioSystem::addDifferentialPressureMeasurement(const okvis::Time &,
   OKVIS_THROW(Exception, "Differential pressure measurements not supported")
 }
 
+bool VioSystem::serialProcess() {
+  return false;
+}
+
 // Set the blocking variable that indicates whether the addMeasurement() functions
 // should return immediately (blocking=false), or only when the processing is complete.
 void VioSystem::setBlocking(bool blocking) {
@@ -420,7 +384,7 @@ void VioSystem::frameConsumerLoop(size_t cameraIndex) {
     // the predicted time of the new frame per the IMU clock.
     okvis::Time predictedFrameTime = multiFrame->timestamp(cameraIndex) + lastImageDelay;
     okvis::Time imuDataEndTime = predictedFrameTime + temporal_imu_data_overlap;
-    okvis::Time imuDataBeginTime = lastTimestamp - okvis::EstimatorBase::half_window_;
+    okvis::Time imuDataBeginTime = lastTimestamp - EstimatorBase::half_window_;
 
     OKVIS_ASSERT_TRUE_DBG(Exception,imuDataBeginTime < imuDataEndTime,"imu data end time is smaller than begin time.");
 
@@ -462,7 +426,7 @@ void VioSystem::frameConsumerLoop(size_t cameraIndex) {
         lastOptimizedStateTimestamp_ =
             multiFrame->timestamp() +
             okvis::Duration(lastOptimizedCameraSystem_
-                                ->cameraGeometry(okvis::EstimatorBase::kMainCameraIndex)
+                                ->cameraGeometry(EstimatorBase::kMainCameraIndex)
                                 ->imageDelay());
       }
       OKVIS_ASSERT_TRUE_DBG(Exception, success,
@@ -554,7 +518,7 @@ void VioSystem::matchingLoop() {
     okvis::Time latestFrameTime(0);
     {
       std::lock_guard<std::mutex> lock(lastState_mutex_);
-      lastMainCameraDelay.fromSec(lastOptimizedCameraSystem_->cameraGeometry(okvis::EstimatorBase::kMainCameraIndex)->imageDelay());
+      lastMainCameraDelay.fromSec(lastOptimizedCameraSystem_->cameraGeometry(EstimatorBase::kMainCameraIndex)->imageDelay());
 
       for (size_t i = 0u; i < lastOptimizedCameraSystem_->numCameras(); ++i) {
         latestFrameTime = std::max(
@@ -567,9 +531,9 @@ void VioSystem::matchingLoop() {
       frame->setCameraSystem(*lastOptimizedCameraSystem_);
     }
     okvis::Time imuDataEndTime = latestFrameTime + temporal_imu_data_overlap;
-    okvis::Time imuDataBeginTime = lastAddedStateTimestamp_ - okvis::EstimatorBase::half_window_;
+    okvis::Time imuDataBeginTime = lastAddedStateTimestamp_ - EstimatorBase::half_window_;
     if (imuDataBeginTime.toSec() == 0.0) {  // first state not yet added
-      imuDataBeginTime = minusSafe(frame->timestamp(), okvis::EstimatorBase::half_window_);
+      imuDataBeginTime = minusSafe(frame->timestamp(), EstimatorBase::half_window_);
     }
     // at maximum Duration(.) sec of data is allowed
     if (imuDataEndTime - imuDataBeginTime > okvis::Duration(8)) {

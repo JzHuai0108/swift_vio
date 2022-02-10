@@ -58,14 +58,10 @@ int main(int argc, char **argv) {
   publisher.setParameters(parameters);
   swift_vio::PgoPublisher pgoPublisher;
 
-  swift_vio::BackendParams backendParams;
-  backendParams.parseYAML(configFilename);
-  std::shared_ptr<okvis::ceres::Map> mapPtr(new okvis::ceres::Map());
-  std::shared_ptr<okvis::EstimatorBase> estimator = swift_vio::createBackend(
-      parameters.optimization.algorithm, backendParams, mapPtr);
-  std::shared_ptr<okvis::VioFrontendInterface> frontend = swift_vio::createFrontend(
-      parameters.nCameraSystem.numCameras(), parameters.frontendOptions,
-      parameters.optimization.algorithm);
+  std::shared_ptr<swift_vio::EstimatorBase> estimator = swift_vio::createBackend(
+      parameters.optimization);
+  std::shared_ptr<swift_vio::CameraFrontendBase> frontend = swift_vio::createFrontend(
+      parameters.nCameraSystem.numCameras(), parameters.frontendOptions);
   std::shared_ptr<swift_vio::LoopClosureDetectorParams> lcParams(
       new swift_vio::LoopClosureDetectorParams());
   std::string lcdConfigFilename = FLAGS_lcd_params_yaml;
@@ -75,6 +71,7 @@ int main(int argc, char **argv) {
   } else {
     lcParams->parseYAML(lcdConfigFilename);
   }
+
   if (parameters.frontendOptions.featureTrackingMethod ==
       swift_vio::FeatureTrackingScheme::FramewiseKLT) {
     lcParams->loop_closure_method_ = swift_vio::LoopClosureMethodType::Mock;
@@ -86,7 +83,7 @@ int main(int argc, char **argv) {
   }
   std::shared_ptr<swift_vio::LoopClosureMethod> loopClosureMethod =
       swift_vio::createLoopClosureMethod(lcParams);
-  std::shared_ptr<okvis::VioInterface> vioSystem(new swift_vio::VioSystem(
+  std::shared_ptr<swift_vio::VioSystemBase> vioSystem(new swift_vio::VioSystem(
       parameters, estimator, frontend, loopClosureMethod));
 
   swift_vio::VioSystemWrap::registerCallbacks(

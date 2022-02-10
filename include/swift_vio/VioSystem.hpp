@@ -46,7 +46,7 @@
 
 #include <okvis/cameras/NCameraSystem.hpp>
 #include <okvis/Measurements.hpp>
-#include <okvis/Frontend.hpp>
+
 #include <loop_closure/LoopClosureModule.hpp>
 #include <loop_closure/LoopClosureMethod.hpp>
 #include <loop_closure/LoopFrameAndMatches.hpp>
@@ -60,13 +60,10 @@
 #include <okvis/timing/Timer.hpp>
 #include <okvis/threadsafe/ThreadsafeQueue.hpp>
 
-#ifdef USE_MOCK
-#include <../test/MockVioFrontendInterface.hpp>
-#include <../test/MockVioBackendInterface.hpp>
-#else
-#include <okvis/Estimator.hpp>
-#include <okvis/VioFrontendInterface.hpp>
-#endif
+#include <swift_vio/EstimatorBase.h>
+#include <swift_vio/CameraFrontendBase.h>
+#include <swift_vio/VioSystemBase.h>
+#include <swift_vio/VisualMap.h>
 
 namespace swift_vio {
 
@@ -85,7 +82,7 @@ namespace swift_vio {
  *  All the queues can be limited to size 1 to back propagate processing congestions
  *  to the user callback.
  */
-class VioSystem : public okvis::VioInterface {
+class VioSystem : public VioSystemBase {
  public:
 
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
@@ -97,24 +94,10 @@ class VioSystem : public okvis::VioInterface {
   typedef okvis::timing::Timer TimerSwitchable;
 #endif
 
-#ifdef USE_MOCK
-
-  /// \brief constructor for gmock
-  VioSystem(okvis::VioParameters& parameters, okvis::MockVioBackendInterface& estimator,
-      okvis::MockVioFrontendInterface& frontend);
-
-#else
-  /**
-   * \brief Constructor.
-   * \param parameters Parameters and settings.
-   */
-  VioSystem(okvis::VioParameters& parameters);
-
   VioSystem(okvis::VioParameters& parameters,
-                std::shared_ptr<okvis::EstimatorBase> estimator,
-                std::shared_ptr<okvis::VioFrontendInterface> frontend,
-                std::shared_ptr<swift_vio::LoopClosureMethod> loopClosureMethod);
-#endif
+                std::shared_ptr<EstimatorBase> estimator,
+                std::shared_ptr<CameraFrontendBase> frontend,
+                std::shared_ptr<LoopClosureMethod> loopClosureMethod);
 
   /// \brief Destructor. This calls Shutdown() for all threadsafe queues and joins all threads.
   virtual ~VioSystem();
@@ -228,6 +211,14 @@ class VioSystem : public okvis::VioInterface {
                                                   double stdev);
 
   /// \}
+
+  /// \name Serial processing functions
+  /// \{
+
+  bool serialProcess() override;
+
+  /// \}
+
   /// \name Setters
   /// \{
   /**
@@ -285,32 +276,6 @@ class VioSystem : public okvis::VioInterface {
   void publisherLoop();
 
  private:
-
-  /// @brief This struct contains the results of the optimization for ease of publication.
-  ///        It is also used for publishing poses that have been propagated with the IMU
-  ///        measurements.
-  struct OptimizationResults {
-    EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-    okvis::Time stamp;                          ///< Timestamp of the optimized/propagated pose.
-    okvis::kinematics::Transformation T_WS;     ///< The pose.
-    okvis::SpeedAndBias speedAndBiases;         ///< The speeds and biases.
-    Eigen::Matrix<double, 3, 1> omega_S;        ///< The rotational speed of the sensor.
-    /// The relative transformation of the cameras to the sensor (IMU) frame
-    std::vector<okvis::kinematics::Transformation,
-        Eigen::aligned_allocator<okvis::kinematics::Transformation> > vector_of_T_SCi;
-
-    okvis::MapPointVector landmarksVector;      ///< Vector containing the current landmarks.
-    okvis::MapPointVector transferredLandmarks; ///< Vector of the landmarks that have been marginalized out.
-    bool onlyPublishLandmarks;                  ///< Boolean to signalise the publisherLoop() that only the landmarks should be published
-    int frameIdInSource;
-    bool isKeyframe;
-    Eigen::Matrix<double, Eigen::Dynamic, 1> imuExtraParams_;
-    ///< optimized extrinsics, projection intrinsic parameters, distortion, time delay, readout time of cameras.
-    std::vector<Eigen::VectorXd, Eigen::aligned_allocator<Eigen::VectorXd>> variableCameraParams_;
- 
-    Eigen::Matrix<double, Eigen::Dynamic, 1> stateStd_;  ///< std. dev. of nav, imu, [cam extrinsic, intrinsic, td tr] parameters
-  };
-
   /// \brief copy calibration parameters from estimator to optimization result.
   /// \warning Lock estimator_mutex.
   void dumpCalibrationParameters(uint64_t latestNFrameId, OptimizationResults* result) const;
@@ -325,6 +290,9 @@ class VioSystem : public okvis::VioInterface {
    */
   bool popLoopFrameAndMatchesList(
       std::vector<std::shared_ptr<swift_vio::LoopFrameAndMatches>>* loopFrameAndMatchesList);
+
+  VisualMap visualMap_;
+
   /// @name State variables
   /// @{
 
@@ -437,13 +405,9 @@ class VioSystem : public okvis::VioInterface {
   /// @name Algorithm objects.
   /// @{
 
-#ifdef USE_MOCK
-  okvis::MockVioBackendInterface& estimator_;
-  okvis::MockVioFrontendInterface& frontend_;
-#else
-  std::shared_ptr<okvis::EstimatorBase> estimator_;    ///< The backend estimator.
-  std::shared_ptr<okvis::VioFrontendInterface> frontend_;      ///< The frontend.
-#endif
+  std::shared_ptr<EstimatorBase> estimator_;    ///< The backend estimator.
+  std::shared_ptr<CameraFrontendBase> frontend_;      ///< The frontend.
+
   swift_vio::LoopClosureModule loopClosureModule_;
   /// @}
 

@@ -5,7 +5,7 @@
 #include <io_wrap/Publisher.hpp>
 
 #include <okvis/Parameters.hpp>
-#include <okvis/VioInterface.hpp>
+#include <swift_vio/VioSystemBase.h>
 
 namespace swift_vio {
 class VioSystemWrap {
@@ -21,7 +21,7 @@ class VioSystemWrap {
    */
    static void registerCallbacks(const std::string &output_dir,
                                  const okvis::VioParameters &parameters,
-                                 std::shared_ptr<okvis::VioInterface> vioSystem,
+                                 std::shared_ptr<VioSystemBase> vioSystem,
                                  StreamPublisher *publisher,
                                  PgoPublisher *pgoPublisher);
 };
