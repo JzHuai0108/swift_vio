@@ -4,6 +4,7 @@
 
 #include <okvis/IdProvider.hpp>
 
+#include <swift_vio/MapPoint.h>
 #include <swift_vio/PointLandmarkModels.hpp>
 #include <swift_vio/SlidingWindowFilter.h>
 #include <swift_vio/StatAccumulator.h>
@@ -76,7 +77,7 @@ void VioSimTestSystem::createSensorSystem(const TestSetting &testSetting) {
                                    testSetting.visionParams.timeOffset,
                                    testSetting.visionParams.readoutTime);
     csc.createNominalCameraSystem(
-          &refCameraSystem_, swift_vio::cameras::DistortionNameToTypeId(testSetting.visionParams.distortionType),
+          &refCameraSystem_, swift_vio::DistortionNameToTypeId(testSetting.visionParams.distortionType),
           testSetting.visionParams.extrinsicModelNames);
   } else {
     std::string cameraImuYaml = FLAGS_sim_cam_imu_yaml;
@@ -110,7 +111,7 @@ void VioSimTestSystem::createEstimator(const TestSetting &testSetting) {
         refCameraSystem_, refCameraNoiseParameters_,
           testSetting.visionParams.extrinsicModelNames);
   } else {
-    initialCameraSystem_ = refCameraSystem_->deepCopy();
+    initialCameraSystem_ = refCameraSystem_->deepCopyPtr();
   }
 
   initialCameraNoiseParameters_ = refCameraNoiseParameters_;
@@ -166,7 +167,7 @@ void VioSimTestSystem::createEstimator(const TestSetting &testSetting) {
   for (size_t j = 0u; j < initialCameraSystem_->numCameras(); ++j) {
     estimator_->addCameraParameterStds(initialCameraNoiseParameters_);
   }
-  estimatedCameraSystem_ = initialCameraSystem_->deepCopy();
+  estimatedCameraSystem_ = initialCameraSystem_->deepCopyPtr();
 }
 
 void VioSimTestSystem::run(const simul::TestSetting &testSetting,
@@ -299,13 +300,12 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
             simData_->imuMeasurementsSinceLastNFrame();
 
         // assemble a multi-frame
-        std::shared_ptr<okvis::MultiFrame> mf(new okvis::MultiFrame);
         uint64_t id = okvis::IdProvider::instance().newId();
-        mf->setId(id);
         okvis::Time frameStamp = refNFrameTime - okvis::Duration(testSetting.visionParams.timeOffset);
-        mf->setTimestamp(frameStamp);
+        std::shared_ptr<swift_vio::MultiFrame> mf(new swift_vio::MultiFrame(estimatedCameraSystem_->numCameras(), frameStamp, id));
+
         estimator_->getEstimatedCameraSystem(estimatedCameraSystem_);
-        mf->resetCameraSystemAndFrames(*estimatedCameraSystem_);
+
         for (size_t j = 0u; j < estimatedCameraSystem_->numCameras(); ++j) {
           mf->setTimestamp(j, frameStamp);
         }
@@ -487,7 +487,7 @@ void VioSimTestSystem::checkTriangulation(int landmarkModelId) {
       size_t anchorCameraId = anchorIds[0].cameraIndex_;
       okvis::kinematics::Transformation T_WBa;
       estimator_->get_T_WS(anchorFrameId, T_WBa);
-      okvis::kinematics::Transformation T_BCa = *(refCameraSystem_->T_SC(anchorCameraId));
+      okvis::kinematics::Transformation T_BCa = refCameraSystem_->getCameraExtrinsic(anchorCameraId);
       hpEst /= hpEst[3];
       hpWEst = T_WBa * T_BCa * hpEst;
     } else {
@@ -678,13 +678,10 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
               simData_->imuMeasurementsSinceLastNFrame();
 
           // assemble a multi-frame
-          std::shared_ptr<okvis::MultiFrame> mf(new okvis::MultiFrame);
           uint64_t id = okvis::IdProvider::instance().newId();
-          mf->setId(id);
           okvis::Time frameStamp = refNFrameTime - okvis::Duration(testSetting.visionParams.timeOffset);
-          mf->setTimestamp(frameStamp);
+          std::shared_ptr<swift_vio::MultiFrame> mf(new swift_vio::MultiFrame(estimatedCameraSystem_->numCameras(), frameStamp, id));
           estimator_->getEstimatedCameraSystem(estimatedCameraSystem_);
-          mf->resetCameraSystemAndFrames(*estimatedCameraSystem_);
           for (size_t j = 0u; j < estimatedCameraSystem_->numCameras(); ++j) {
             mf->setTimestamp(j, frameStamp);
           }

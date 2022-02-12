@@ -11,6 +11,7 @@
 #include "swift_vio/imu/ImuRig.hpp"
 #include "swift_vio/States.h"
 #include "swift_vio/MapPoint.h"
+#include "swift_vio/MultiFrame.hpp"
 #include "swift_vio/imu/BoundedImuDeque.hpp"
 
 namespace swift_vio {
@@ -34,6 +35,8 @@ public:
 
   EstimatorBase();
 
+  virtual ~EstimatorBase();
+
   /// @name Sensor configuration related
   ///@{
   /**
@@ -49,7 +52,7 @@ public:
    */
   virtual void addCameraSystem(const okvis::cameras::NCameraSystem& cameras);
 
-  void getEstimatedCameraSystem(std::shared_ptr<okvis::cameras::NCameraSystem> cameraSystem) const;
+  void addCameraSystem(const swift_vio::CameraRig& cameras);
 
   /**
    * @brief Add an IMU to the configuration.
@@ -99,7 +102,7 @@ public:
    * @param asKeyframe Is this new frame a keyframe?
    * @return True if successful.
    */
-  virtual bool addStates(okvis::MultiFramePtr /*multiFrame*/,
+  virtual bool addStates(swift_vio::MultiFramePtr /*multiFrame*/,
                  const okvis::ImuMeasurementDeque &/*imuMeasurements*/,
                  bool /*asKeyframe*/) {
     return true;
@@ -121,7 +124,7 @@ public:
       const okvis::kinematics::Transformation &ref_T_WS,
       const Eigen::Vector3d &ref_v_WS,
       const okvis::ImuParameters &refImuParams,
-      std::shared_ptr<const okvis::cameras::NCameraSystem> refCameraSystem,
+      std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
       Eigen::VectorXd *errors) const;
 
   /**
@@ -363,7 +366,7 @@ protected:
 
   // An evolving camera rig to store the optimized camera
   // parameters and interface with the camera models.
-  swift_vio::cameras::CameraRig cameraRig_;
+  swift_vio::CameraRig cameraRig_;
 
   // An evolving imu rig to store the optimized imu parameters and
   // interface with the IMU models.

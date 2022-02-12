@@ -60,15 +60,15 @@ okvis::kinematics::Transformation create_T_BC(CameraOrientation orientationId, i
   return T_SC0 * T_C0C[camIdx];
 }
 
-std::shared_ptr<okvis::cameras::NCameraSystem> createNoisyCameraSystem(
-    std::shared_ptr<const okvis::cameras::NCameraSystem> cameraSystem,
+std::shared_ptr<swift_vio::CameraRig> createNoisyCameraSystem(
+    std::shared_ptr<const swift_vio::CameraRig> cameraSystem,
     const okvis::CameraNoiseParameters &cameraNoiseParams,
     const std::vector<std::string>& extrinsicModels) {
-  std::shared_ptr<okvis::cameras::NCameraSystem> noisyCameraSystem(
-      new okvis::cameras::NCameraSystem());
+  std::shared_ptr<swift_vio::CameraRig> noisyCameraSystem(
+      new swift_vio::CameraRig());
   for (size_t camIdx = 0u; camIdx < cameraSystem->numCameras(); ++camIdx) {
     std::shared_ptr<const okvis::kinematics::Transformation> ref_T_SC =
-        cameraSystem->T_SC(camIdx);
+        cameraSystem->getCameraExtrinsicPtr(camIdx);
     std::shared_ptr<okvis::kinematics::Transformation> T_SC_noisy;
 
     if (extrinsicModels[camIdx].compare("P_BC_Q_BC") == 0) {
@@ -196,14 +196,15 @@ std::shared_ptr<okvis::cameras::NCameraSystem> createNoisyCameraSystem(
       break;
     }
     noisyCameraSystem->addCamera(T_SC_noisy, cameraGeometry,
-                                 cameraSystem->distortionType(camIdx),
-                                 cameraSystem->projOptRep(camIdx),
-                                 cameraSystem->extrinsicOptRep(camIdx));
+                                 cameraSystem->getProjectionOptMode(camIdx),
+                                 cameraSystem->getExtrinsicOptMode(camIdx),
+                                 cameraSystem->fixCameraIntrinsics(camIdx),
+                                 cameraSystem->fixCameraExtrinsics(camIdx));
   }
   return noisyCameraSystem;
 }
 
-std::shared_ptr<okvis::cameras::NCameraSystem>
+std::shared_ptr<swift_vio::CameraRig>
 loadCameraSystemYaml(const std::string &camChainYaml) {
   cv::FileStorage file(camChainYaml, cv::FileStorage::READ);
   OKVIS_ASSERT_TRUE(std::runtime_error, file.isOpened(),
@@ -225,8 +226,8 @@ loadCameraSystemYaml(const std::string &camChainYaml) {
   LOG(INFO) << "Found calibration in configuration file for #camera "
             << numCameras;
 
-  std::shared_ptr<okvis::cameras::NCameraSystem> cameraSystem(
-      new okvis::cameras::NCameraSystem());
+  std::shared_ptr<swift_vio::CameraRig> cameraSystem(
+      new swift_vio::CameraRig());
   for (camIdx = 0; camIdx < numCameras; ++camIdx) {
     const cv::FileNode &camNode = file["cam" + std::to_string(camIdx)];
     okvis::kinematics::Transformation T_CS;
@@ -306,9 +307,8 @@ loadCameraSystemYaml(const std::string &camChainYaml) {
                       distortionCoeffs[2], distortionCoeffs[3]),
                   imageDelaySecs, readoutTimeSecs
                   /*, id ?*/)),
-          okvis::cameras::NCameraSystem::Equidistant, projectionOptMode,
-          extrinsicOptMode
-          /*, computeOverlaps ?*/);
+          projectionOptMode,
+          extrinsicOptMode);
       std::stringstream s;
       s << T_SC.T();
       LOG(INFO) << "Equidistant pinhole camera " << camIdx << " with T_SC=\n"
@@ -328,9 +328,8 @@ loadCameraSystemYaml(const std::string &camChainYaml) {
                       distortionCoeffs[2], distortionCoeffs[3]),
                   imageDelaySecs, readoutTimeSecs
                   /*, id ?*/)),
-          okvis::cameras::NCameraSystem::RadialTangential, projectionOptMode,
-          extrinsicOptMode
-          /*, computeOverlaps ?*/);
+          projectionOptMode,
+          extrinsicOptMode);
       std::stringstream s;
       s << T_SC.T();
       LOG(INFO) << "Radial tangential pinhole camera " << camIdx
@@ -353,9 +352,8 @@ loadCameraSystemYaml(const std::string &camChainYaml) {
                       distortionCoeffs[6], distortionCoeffs[7]),
                   imageDelaySecs, readoutTimeSecs
                   /*, id ?*/)),
-          okvis::cameras::NCameraSystem::RadialTangential8, projectionOptMode,
-          extrinsicOptMode
-          /*, computeOverlaps ?*/);
+          projectionOptMode,
+          extrinsicOptMode);
       std::stringstream s;
       s << T_SC.T();
       LOG(INFO) << "Radial tangential 8 pinhole camera " << camIdx
@@ -378,9 +376,7 @@ loadCameraSystemYaml(const std::string &camChainYaml) {
       intrin[4] = distortionCoeffs[0];
       camPtr->setIntrinsics(intrin);
       cameraSystem->addCamera(T_SC_ptr, camPtr,
-                              okvis::cameras::NCameraSystem::FOV,
-                              projectionOptMode, extrinsicOptMode
-                              /*, computeOverlaps ?*/);
+                              projectionOptMode, extrinsicOptMode);
       std::stringstream s;
       s << T_SC.T();
       LOG(INFO) << "FOV pinhole camera " << camIdx << " with Omega "
@@ -396,9 +392,7 @@ loadCameraSystemYaml(const std::string &camChainYaml) {
               imageDelaySecs, readoutTimeSecs
               /*, id ?*/));
       cameraSystem->addCamera(T_SC_ptr, camPtr,
-                              okvis::cameras::NCameraSystem::EUCM,
-                              projectionOptMode, extrinsicOptMode
-                              /*, computeOverlaps ?*/);
+                              projectionOptMode, extrinsicOptMode);
       std::stringstream s;
       s << T_SC.T();
       LOG(INFO) << "Extended unified camera " << camIdx << " with alpah "
@@ -409,9 +403,9 @@ loadCameraSystemYaml(const std::string &camChainYaml) {
     }
   }
   file.release();
+  cameraSystem->computeOverlaps();
   return cameraSystem;
 }
-
 
 void loadInitialCameraImuParams(
     const std::string initialValueYaml,
@@ -464,11 +458,11 @@ CameraSystemCreator::CameraSystemCreator(SimCameraModelType cameraModelId,
       readoutTime_(tr) {}
 
 void CameraSystemCreator::createNominalCameraSystem(
-    std::shared_ptr<okvis::cameras::NCameraSystem> *cameraSystem,
+    std::shared_ptr<swift_vio::CameraRig> *cameraSystem,
     okvis::cameras::NCameraSystem::DistortionType distortionType,
     const std::vector<std::string>& extrinsicModels) {
   size_t numCameras = extrinsicModels.size();
-  cameraSystem->reset(new okvis::cameras::NCameraSystem());
+  cameraSystem->reset(new swift_vio::CameraRig());
   for (size_t i = 0; i < numCameras; ++i) {
     std::shared_ptr<okvis::kinematics::Transformation> T_SC(
         new okvis::kinematics::Transformation(
@@ -477,9 +471,10 @@ void CameraSystemCreator::createNominalCameraSystem(
     std::shared_ptr<okvis::cameras::CameraBase> cameraGeometry =
         createCameraGeometry(cameraModelId_, distortionType);
     (*cameraSystem)
-        ->addCamera(T_SC, cameraGeometry, distortionType, projIntrinsicRep_,
+        ->addCamera(T_SC, cameraGeometry, projIntrinsicRep_,
                     extrinsicModels[i]);
   }
+  (*cameraSystem)->computeOverlaps();
 }
 
 std::shared_ptr<okvis::cameras::CameraBase>

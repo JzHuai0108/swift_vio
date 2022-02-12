@@ -7,7 +7,7 @@
 #include <bsplines/NsecTimePolicy.hpp>
 #endif
 
-#include <okvis/MultiFrame.hpp>
+#include <swift_vio/MultiFrame.hpp>
 #include <okvis/cameras/NCameraSystem.hpp>
 #include <okvis/kinematics/Transformation.hpp>
 
@@ -57,8 +57,8 @@ class PointLandmarkSimulationRS
           homogeneousPoints,
       std::shared_ptr<const simul::CircularSinusoidalTrajectory> simulatedTrajectory,
       okvis::Time trueCentralRowEpoch,
-      std::shared_ptr<const okvis::cameras::NCameraSystem> cameraSystemRef,
-      std::shared_ptr<okvis::MultiFrame> nframes,
+      std::shared_ptr<const swift_vio::CameraRig> cameraSystemRef,
+      std::shared_ptr<swift_vio::MultiFrame> nframes,
       std::vector<std::vector<size_t>>* frameLandmarkIndices,
       std::vector<std::unordered_map<size_t, size_t>>* keypointIndices,
       const double* imageNoiseMag);
@@ -130,8 +130,8 @@ class PointLandmarkSimulationRS
       std::shared_ptr<typename bsplines::EuclideanBSpline<N, 3, bsplines::NsecTimePolicy>> transTraj,
       std::shared_ptr<typename bsplines::SO3BSpline<N, bsplines::NsecTimePolicy>> rotTraj,
       okvis::Time trueCentralRowEpoch,
-      const okvis::cameras::NCameraSystem *cameraSystemRef,
-      std::shared_ptr<okvis::MultiFrame> nframes,
+      const swift_vio::CameraRig *cameraSystemRef,
+      std::shared_ptr<swift_vio::MultiFrame> nframes,
       std::vector<std::vector<size_t>> *frameLandmarkIndices,
       std::vector<std::unordered_map<size_t, size_t>> *keypointIndices,
       const double *imageNoiseMag) {
@@ -165,11 +165,11 @@ class PointLandmarkSimulationRS
         okvis::cameras::CameraBase::ProjectionStatus status;
         if (tr > 1e-6) {
           status = projectLandmark<N>(transTraj, rotTraj, homogeneousPoints[j],
-                                   *(cameraSystemRef->T_SC(i)),
+                                   cameraSystemRef->getCameraExtrinsic(i),
                                    cameraSystemRef->cameraGeometry(i),
                                    trueCentralRowEpoch, &projection);
         } else {
-          Eigen::Vector4d point_C = cameraSystemRef->T_SC(i)->inverse() *
+          Eigen::Vector4d point_C = cameraSystemRef->getCameraExtrinsic(i).inverse() *
                                     T_WS_ref.inverse() * homogeneousPoints[j];
 
           status = cameraSystemRef->cameraGeometry(i)->projectHomogeneous(

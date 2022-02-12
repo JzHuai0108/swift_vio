@@ -51,8 +51,8 @@ void Player::Run() {
   int frameCounter(0);
   int progressReportInterval = 300;  // in number of frames
   if (!mFG->is_open()) {
-    LOG(WARNING) << "Frame grabber is not opened properly. Make sure its input "
-                    "files are OK";
+    LOG(WARNING) << "FrameGrabber failed to open the image sequence. Double check its input "
+                    "folder name.";
     return;
   }
   while (mFG->grabFrame(frame, frameTime) && frameTime > 0) {
@@ -111,8 +111,8 @@ void Player::RunBlocking() {
   int frameCounter(0);
   int progressReportInterval = 300;  // in number of frames
   if (!mFG->is_open()) {
-    LOG(WARNING) << "Frame grabber is not opened properly. Make sure its input "
-                    "files are OK";
+      LOG(WARNING) << "FrameGrabber failed to open the image sequence. Double check its input "
+                      "folder name.";
     return;
   }
   while (mFG->grabFrame(frame, frameTime) && frameTime > 0) {

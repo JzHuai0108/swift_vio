@@ -7,7 +7,7 @@
 #include <vio/Sample.h>
 
 #include <okvis/cameras/CameraBase.hpp>
-#include <okvis/cameras/NCameraSystem.hpp>
+#include <swift_vio/CameraRig.hpp>
 #include <okvis/cameras/PinholeCamera.hpp>
 #include <okvis/cameras/RadialTangentialDistortion.hpp>
 
@@ -46,8 +46,8 @@ okvis::kinematics::Transformation create_T_BC(CameraOrientation orientationId,
  * @param cameraNoiseParams
  * @return noisy camera system.
  */
-std::shared_ptr<okvis::cameras::NCameraSystem> createNoisyCameraSystem(
-    std::shared_ptr<const okvis::cameras::NCameraSystem> cameraSystem,
+std::shared_ptr<swift_vio::CameraRig> createNoisyCameraSystem(
+    std::shared_ptr<const swift_vio::CameraRig> cameraSystem,
     const okvis::CameraNoiseParameters &cameraNoiseParams,
     const std::vector<std::string>& extrinsicModels);
 
@@ -72,7 +72,7 @@ std::shared_ptr<okvis::cameras::NCameraSystem> createNoisyCameraSystem(
  *            0.0, 0.0, 0.0, 1.0]
  * @return
  */
-std::shared_ptr<okvis::cameras::NCameraSystem>
+std::shared_ptr<swift_vio::CameraRig>
 loadCameraSystemYaml(const std::string &camImuChainYaml);
 
 
@@ -130,7 +130,7 @@ class CameraSystemCreator {
    * @return
    */
   void createNominalCameraSystem(
-      std::shared_ptr<okvis::cameras::NCameraSystem> *cameraSystem,
+      std::shared_ptr<swift_vio::CameraRig> *cameraSystem,
       okvis::cameras::NCameraSystem::DistortionType distortionType,
       const std::vector<std::string>& extrinsicModels);
 

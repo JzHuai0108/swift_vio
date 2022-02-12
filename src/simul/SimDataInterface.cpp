@@ -7,6 +7,7 @@
 #include <swift_vio/CameraRig.hpp>
 #include <swift_vio/IoUtil.hpp>
 #include <swift_vio/imu/BoundedImuDeque.hpp>
+#include <swift_vio/MultiFrame.hpp>
 #include <swift_vio/ProjParamOptModels.hpp>
 
 #include <simul/PointLandmarkSimulationRS.hpp>
@@ -151,7 +152,7 @@ okvis::ImuSensorReadings SimDataInterface::currentBiases() const {
 }
 
 void saveCameraParameters(
-    std::shared_ptr<okvis::cameras::NCameraSystem> cameraSystem,
+    std::shared_ptr<swift_vio::CameraRig> cameraSystem,
     const std::string cameraFile) {
   std::ofstream stream(cameraFile);
   for (size_t i = 0u; i < cameraSystem->numCameras(); ++i) {
@@ -160,7 +161,7 @@ void saveCameraParameters(
 
     std::vector<std::string> camProjectionIntrinsicLabels = {"f_x", "f_y", "c_x", "c_y"};
     std::vector<std::string> camDistortionLabels;
-    swift_vio::cameras::DistortionTypeToDimensionLabels(
+    swift_vio::DistortionTypeToDimensionLabels(
         cameraSystem->distortionType(i), &camDistortionLabels);
     stream << "#p_SC_x p_SC_y p_SC_z q_SC_x q_SC_y q_SC_z q_SC_w";
     for (const auto &v : camProjectionIntrinsicLabels) {
@@ -170,7 +171,7 @@ void saveCameraParameters(
       stream << " " << v;
     }
     stream << " t_d t_r\n";
-    stream << cameraSystem->T_SC(i)->parameters().transpose().format(
+    stream << cameraSystem->getCameraExtrinsic(i).parameters().transpose().format(
                   swift_vio::kSpaceInitFmt)
            << " " << allIntrinsics.transpose().format(swift_vio::kSpaceInitFmt)
            << " " << cameraSystem->cameraGeometry(i)->imageDelay() << " "
@@ -261,7 +262,7 @@ SimFromRealData::SimFromRealData(const std::string &dataDir, const std::string& 
 void SimFromRealData::initializeLandmarkGrid(LandmarkGridType /*gridType*/,
                                              double /*landmarkRadius*/,
                                              double,
-                                             const okvis::cameras::NCameraSystem *) {
+                                             const swift_vio::CameraRig *) {
   homogeneousPoints_.reserve(vimap_.landmarks().size());
   lmIds_.reserve(vimap_.landmarks().size());
   const auto &landmarks = vimap_.landmarks();
@@ -296,8 +297,8 @@ bool SimFromRealData::nextNFrame() {
 }
 
 void SimFromRealData::addFeaturesToNFrame(
-    std::shared_ptr<const okvis::cameras::NCameraSystem> refCameraSystem,
-    std::shared_ptr<okvis::MultiFrame> multiFrame,
+    std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+    std::shared_ptr<swift_vio::MultiFrame> multiFrame,
     std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const {
   int numCameras = multiFrame->numFrames();
   keypointIndexForLandmarks->resize(numCameras);
@@ -351,7 +352,7 @@ void SimFromRealData::addFeaturesToNFrame(
       multiFrame->getKeypoint(camId, kpi, keypoint);
       Eigen::Vector2d projection(100, 100);
       Eigen::Vector4d hpC =
-          (ref_T_WS_list_[refIndex_] * (*(refCameraSystem->T_SC(camId))))
+          (ref_T_WS_list_[refIndex_] * refCameraSystem->getCameraExtrinsic(camId))
               .inverse() *
           homogeneousPoints_[landmarkId];
       auto status = refCameraSystem->cameraGeometry(camId)->projectHomogeneous(
@@ -497,19 +498,16 @@ SimFromSplineData::SimFromSplineData(const std::string &tumTrajFile,
 
 void SimFromSplineData::initializeLandmarkGrid(
     LandmarkGridType /*gridType*/, double maxDepth, double minDepth,
-    const okvis::cameras::NCameraSystem *refCameraSystem) {
+    const swift_vio::CameraRig *refCameraSystem) {
   if (!landmarkCsv.empty()) {
     CHECK_GT(homogeneousPoints_.size(), 0u) << "Failed to load any landmark from " << landmarkCsv << "!";
     return;
   }
   okvis::Duration dt(5.0 / kCameraRate);
   for (okvis::Time t = startTime_; t < finishTime_; t += dt) {
-    std::shared_ptr<okvis::MultiFrame> mf(new okvis::MultiFrame());
-    mf->setId(100);
     okvis::Time dummy(1.0);
-    mf->setTimestamp(dummy);
+    std::shared_ptr<swift_vio::MultiFrame> mf(new swift_vio::MultiFrame(refCameraSystem->numCameras(), dummy, 100));
 
-    mf->resetCameraSystemAndFrames(*refCameraSystem);
     for (size_t j = 0u; j < refCameraSystem->numCameras(); ++j) {
       mf->setTimestamp(j, dummy);
     }
@@ -530,7 +528,7 @@ void SimFromSplineData::initializeLandmarkGrid(
   }
 }
 
-void SimFromSplineData::generatePoints(const okvis::cameras::NCameraSystem *refCameraSystem,
+void SimFromSplineData::generatePoints(const swift_vio::CameraRig *refCameraSystem,
                                        size_t camId, size_t numNewPoints, double maxDepth, double minDepth) {
   Eigen::AlignedVector<Eigen::Vector4d> newPoints;
   newPoints.reserve(numNewPoints);
@@ -614,8 +612,8 @@ bool SimFromSplineData::nextNFrame() {
 }
 
 void SimFromSplineData::addFeaturesToNFrame(
-    std::shared_ptr<const okvis::cameras::NCameraSystem> refCameraSystem,
-    std::shared_ptr<okvis::MultiFrame> multiFrame,
+    std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+    std::shared_ptr<swift_vio::MultiFrame> multiFrame,
     std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const {
   PointLandmarkSimulationRS::projectLandmarksToNFrame<kSplineOrder>(
       homogeneousPoints_, translation_, rotation_, currentTime(),
@@ -672,7 +670,7 @@ CurveData::CurveData(SimulatedTrajectoryType trajectoryType,
 void CurveData::initializeLandmarkGrid(LandmarkGridType gridType,
                                        double landmarkRadius,
                                        double,
-                                       const okvis::cameras::NCameraSystem *) {
+                                       const swift_vio::CameraRig *) {
   double halfz = 1.5;
   bool addFloorCeiling = false;
   switch (gridType) {
@@ -737,8 +735,8 @@ bool CurveData::nextNFrame() {
 }
 
 void CurveData::addFeaturesToNFrame(
-    std::shared_ptr<const okvis::cameras::NCameraSystem> refCameraSystem,
-    std::shared_ptr<okvis::MultiFrame> multiFrame,
+    std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+    std::shared_ptr<swift_vio::MultiFrame> multiFrame,
     std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const {
   PointLandmarkSimulationRS::projectLandmarksToNFrame(
       homogeneousPoints_, trajectory_, currentTime(),

@@ -50,19 +50,19 @@
 #include <loop_closure/LoopClosureModule.hpp>
 #include <loop_closure/LoopClosureMethod.hpp>
 #include <loop_closure/LoopFrameAndMatches.hpp>
-#include <okvis/MultiFrame.hpp>
+
 #include <okvis/Parameters.hpp>
 #include <okvis/assert_macros.hpp>
 
 #include <okvis/ImuFrameSynchronizer.hpp>
-#include <okvis/FrameSynchronizer.hpp>
-#include <okvis/VioVisualizer.hpp>
 #include <okvis/timing/Timer.hpp>
 #include <okvis/threadsafe/ThreadsafeQueue.hpp>
 
 #include <swift_vio/EstimatorBase.h>
 #include <swift_vio/CameraFrontendBase.h>
+#include <swift_vio/FrameSynchronizer.hpp>
 #include <swift_vio/VioSystemBase.h>
+#include <swift_vio/VioVisualizer.hpp>
 #include <swift_vio/VisualMap.h>
 
 namespace swift_vio {
@@ -308,13 +308,16 @@ class VioSystem : public VioSystemBase {
   okvis::kinematics::Transformation lastOptimized_T_WS_;
   /// \brief Resulting speeds and IMU biases after last optimization.
   /// \warning Lock lastState_mutex_.
-  okvis::SpeedAndBias lastOptimizedSpeedAndBiases_;
+  Eigen::Vector3d lastOptimizedSpeed_;
+
   /// \brief Timestamp of the state for the newest multiframe used in optimization.
   /// \warning Lock lastState_mutex_.
   okvis::Time lastOptimizedStateTimestamp_;
 
   /// \warning Lock lastState_mutex_.
-  std::shared_ptr<okvis::cameras::NCameraSystem> lastOptimizedCameraSystem_;
+  std::shared_ptr<CameraRig> lastOptimizedCameraSystem_;
+
+  std::shared_ptr<ImuRig> lastOptimizedImuRig_;
 
   /// This is set to true after optimization to signal the IMU consumer loop to
   /// repropagate the state from the lastOptimizedStateTimestamp_.
@@ -325,7 +328,7 @@ class VioSystem : public VioSystemBase {
   okvis::ImuFrameSynchronizer imuFrameSynchronizer_;  ///< The IMU frame synchronizer.
   /// \brief The frame synchronizer responsible for merging frames into multiframes
   /// \warning Lock with frameSynchronizer_mutex_
-  okvis::FrameSynchronizer frameSynchronizer_;
+  FrameSynchronizer frameSynchronizer_;
 
   okvis::Time lastAddedStateTimestamp_; ///< Timestamp of the newest state in the EstimatorBase.
   okvis::Time lastAddedImageTimestamp_; ///< Timestamp of the newest image added to the image input queue.
@@ -348,9 +351,9 @@ class VioSystem : public VioSystemBase {
   /// @{
 
   /// The queue containing multiframes with completely detected frames.
-  okvis::threadsafe::ThreadSafeQueue<std::shared_ptr<okvis::MultiFrame> > keypointMeasurements_;
-  /// The queue containing multiframes with completely matched frames. These are already part of the estimator state.
-  okvis::threadsafe::ThreadSafeQueue<std::shared_ptr<okvis::MultiFrame>> matchedFrames_;
+  okvis::threadsafe::ThreadSafeQueue<std::shared_ptr<VisualMatcherInput> > keypointMeasurements_;
+  /// The queue containing multiframes with completely matched frames.
+  okvis::threadsafe::ThreadSafeQueue<std::shared_ptr<VisualMatcherOutput>> matchedFrames_;
   /// \brief The IMU measurements.
   /// \warning Lock with imuMeasurements_mutex_.
   okvis::ImuMeasurementDeque imuMeasurements_;
@@ -360,7 +363,7 @@ class VioSystem : public VioSystemBase {
   /// The queue containing the results of the optimization or IMU propagation ready for publishing.
   okvis::threadsafe::ThreadSafeQueue<OptimizationResults> optimizationResults_;
   /// The queue containing visualization data that is ready to be displayed.
-  okvis::threadsafe::ThreadSafeQueue<okvis::VioVisualizer::VisualizationData::Ptr> visualizationData_;
+  okvis::threadsafe::ThreadSafeQueue<VioVisualizer::VisualizationData::Ptr> visualizationData_;
   /// The queue containing the actual display images
   okvis::threadsafe::ThreadSafeQueue<std::vector<cv::Mat>> displayImages_;
   /// The queue containing detected loop frames and 2d-2d feature matches.

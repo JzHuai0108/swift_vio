@@ -217,7 +217,7 @@ void HybridFilter::initializeCameraParamBlocks(
   }
 
   Eigen::VectorXd allIntrinsics;
-  cameraRig_.getCameraGeometry(cameraIndex)->getIntrinsics(allIntrinsics);
+  cameraRig_.cameraGeometry(cameraIndex)->getIntrinsics(allIntrinsics);
   id = okvis::IdProvider::instance().newId();
   int projOptModelId = cameraRig_.getProjectionOptMode(cameraIndex);
   const int minProjectionDim =
@@ -275,7 +275,7 @@ void HybridFilter::initializeCameraParamBlocks(
 
 void HybridFilter::addCameraSystem(const okvis::cameras::NCameraSystem &cameras) {
   EstimatorBase::addCameraSystem(cameras);
-  minCulledFrames_ = 4u > cameraRig_.numberCameras() ? 4u - cameraRig_.numberCameras() : 1u;
+  minCulledFrames_ = 4u > cameraRig_.numCameras() ? 4u - cameraRig_.numCameras() : 1u;
 }
 
 bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
@@ -580,7 +580,7 @@ void HybridFilter::initCovariance() {
         Eigen::Matrix2d::Identity();
   }
 
-  for (size_t j = 0u; j < cameraRig_.numberCameras(); ++j) {
+  for (size_t j = 0u; j < cameraRig_.numCameras(); ++j) {
     initCameraParamCovariance(j);
   }
 }
@@ -1232,7 +1232,7 @@ void HybridFilter::decimateCovarianceForLandmarks(const std::vector<uint64_t>& t
 
 void HybridFilter::updateImuRig() {
   Eigen::VectorXd extraParams;
-  getImuAugmentedStatesEstimate(&extraParams);
+  getImuAugmentedStatesEstimate(0u, &extraParams);
   imuRig_.setImuAugmentedParams(0, extraParams);
 }
 
@@ -1248,7 +1248,7 @@ void HybridFilter::updateCovarianceIndex() {
 }
 
 void HybridFilter::updateSensorRigs() {
-  size_t numCameras = cameraRig_.numberCameras();
+  size_t numCameras = cameraRig_.numCameras();
   const uint64_t currFrameId = currentFrameId();
   okvis::kinematics::Transformation T_BC0;
   getCameraSensorStates(currFrameId, kMainCameraIndex, T_BC0);
@@ -1387,7 +1387,7 @@ void HybridFilter::cloneImuAugmentedStates(
 void HybridFilter::updateCameraSensorStates(const States& stateInQuestion,
                                             const Eigen::VectorXd& deltaX) {
   size_t camParamIndex = startIndexOfCameraParamsFast(0u);
-  const int numCameras = cameraRig_.numberCameras();
+  const int numCameras = cameraRig_.numCameras();
   for (int camIdx = 0; camIdx < numCameras; ++camIdx) {
     // It has been shown that estimating the extrinsic parameter T_ClCr performs
     // better than estimating T_SCr. see eq(5) in A comparative analysis of
@@ -1557,7 +1557,7 @@ void HybridFilter::cloneFilterStates(
     currentStates->emplace_back(paramBlockPtr, paramBlockPtr->estimate());
   }
 
-  for (size_t j = 0u; j < cameraRig_.numberCameras(); ++j) {
+  for (size_t j = 0u; j < cameraRig_.numCameras(); ++j) {
     cloneCameraParameterStates(stateInQuestion, currentStates, j);
   }
 
@@ -1638,7 +1638,7 @@ void HybridFilter::boxminusFromInput(
   }
 
   // camera related parameters
-  for (size_t camIdx = 0u; camIdx < cameraRig_.numberCameras(); ++camIdx) {
+  for (size_t camIdx = 0u; camIdx < cameraRig_.numCameras(); ++camIdx) {
     if (!fixCameraExtrinsicParams_[camIdx]) {
       int extrinsicOptModelId = cameraRig_.getExtrinsicOptMode(camIdx);
       int minExtrinsicDim = cameraRig_.getMinimalExtrinsicDimen(camIdx);
@@ -2181,7 +2181,7 @@ void HybridFilter::updatePositionVelocityLin() {
 void HybridFilter::adaptCameraExtrinsicParamBlock(bool adaptToOptimizer) {
   if (adaptToOptimizer != cameraExtrinsicAdaptedToOptimizer_) {
     if (adaptToOptimizer) {
-      for (size_t camIdx = 0u; camIdx < cameraRig_.numberCameras(); ++camIdx) {
+      for (size_t camIdx = 0u; camIdx < cameraRig_.numCameras(); ++camIdx) {
         const auto &state = statesMap_.rbegin()->second;
         uint64_t extrinsicId =
             state.sensors.at(SensorStates::Camera)
@@ -2206,7 +2206,7 @@ void HybridFilter::adaptCameraExtrinsicParamBlock(bool adaptToOptimizer) {
       }
       cameraExtrinsicAdaptedToOptimizer_ = true;
     } else { // adapt to filter.
-      for (size_t camIdx = 0u; camIdx < cameraRig_.numberCameras(); ++camIdx) {
+      for (size_t camIdx = 0u; camIdx < cameraRig_.numCameras(); ++camIdx) {
         const auto &state = statesMap_.rbegin()->second;
         switch (cameraRig_.getExtrinsicOptMode(camIdx)) {
         case Extrinsic_p_C0C_q_C0C::kModelId: {
@@ -2967,7 +2967,7 @@ size_t HybridFilter::gatherMapPointObservations(
     // use the latest estimates for camera intrinsic parameters
     Eigen::Vector3d backProjectionDirection;
     std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry =
-        cameraRig_.getCameraGeometry(itObs->first.cameraIndex);
+        cameraRig_.cameraGeometry(itObs->first.cameraIndex);
     bool validDirection = cameraGeometry->backProject(measurement, &backProjectionDirection);
     if (!validDirection) {
         orderedBadFrameIds->emplace_back(poseId, itObs->first.cameraIndex);
@@ -3065,7 +3065,7 @@ swift_vio::TriangulationStatus HybridFilter::triangulateMapPoint(
       T_WSs = pointDataPtr->poseAtObservationList();
 
   std::vector<size_t> camIndices = pointDataPtr->cameraIndexList();
-  size_t numCameras = cameraRig_.numberCameras();
+  size_t numCameras = cameraRig_.numCameras();
   Eigen::AlignedVector<okvis::kinematics::Transformation> T_BCs;
   T_BCs.reserve(numCameras);
   for (size_t j = 0u; j < numCameras; ++j) {
@@ -3125,7 +3125,7 @@ swift_vio::TriangulationStatus HybridFilter::triangulateMapPoint(
 bool HybridFilter::printStatesAndStdevs(std::ostream& stream) const {
   printNavStateAndBiases(stream, statesMap_.rbegin()->first);
   Eigen::Matrix<double, Eigen::Dynamic, 1> extraParams;
-  getImuAugmentedStatesEstimate(&extraParams);
+  getImuAugmentedStatesEstimate(0u, &extraParams);
   if (extraParams.size() > 0) {
     stream << " " << extraParams.transpose().format(kSpaceInitFmt);
   }
@@ -3141,14 +3141,14 @@ bool HybridFilter::printStatesAndStdevs(std::ostream& stream) const {
     stream << " " << gravity.transpose().format(kSpaceInitFmt);
   }
 
-  size_t numCameras = cameraRig_.numberCameras();
+  size_t numCameras = cameraRig_.numCameras();
   for (size_t camIdx = 0u; camIdx < numCameras; ++camIdx) {
     Eigen::VectorXd extrinsicParams;
-    getVariableCameraExtrinsics(&extrinsicParams, camIdx);
+    getVariableCameraExtrinsics(camIdx, &extrinsicParams);
     stream << " " << extrinsicParams.transpose().format(kSpaceInitFmt);
 
     Eigen::VectorXd cameraParams;
-    getVariableCameraIntrinsics(&cameraParams, camIdx);
+    getVariableCameraIntrinsics(camIdx, &cameraParams);
     stream << " " << cameraParams.transpose().format(kSpaceInitFmt);
   }
 
@@ -3220,9 +3220,8 @@ void HybridFilter::printTrackLengthHistogram(std::ostream &stream) const {
   stream << std::endl;
 }
 
-void HybridFilter::getVariableCameraIntrinsics(
-    Eigen::Matrix<double, Eigen::Dynamic, 1> *cameraParams,
-    size_t camIdx) const {
+void HybridFilter::getVariableCameraIntrinsics(size_t camIdx,
+    Eigen::Matrix<double, Eigen::Dynamic, 1> *cameraParams) const {
   Eigen::VectorXd projectionIntrinsics;
   Eigen::VectorXd distortionCoeffs;
   const uint64_t poseId = statesMap_.rbegin()->first;
@@ -3254,7 +3253,7 @@ void HybridFilter::getCameraTimeParameterPtrs(
         *cameraDelayParameterPtrs,
     std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
         *cameraReadoutTimeParameterPtrs) const {
-  size_t numCameras = cameraRig_.numberCameras();
+  size_t numCameras = cameraRig_.numCameras();
   cameraDelayParameterPtrs->reserve(numCameras);
   cameraReadoutTimeParameterPtrs->reserve(numCameras);
 
@@ -3316,10 +3315,11 @@ HybridFilter::getImuAugmentedParameterPtrs() const {
 }
 
 void HybridFilter::getImuAugmentedStatesEstimate(
+    size_t imuId,
     Eigen::Matrix<double, Eigen::Dynamic, 1>* extraParams) const {
   std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>> imuAugmentedParamPtrs =
       getImuAugmentedParameterPtrs();
-  swift_vio::getImuAugmentedStatesEstimate(imuAugmentedParamPtrs, extraParams, imuRig_.getModelId(0));
+  swift_vio::getImuAugmentedStatesEstimate(imuAugmentedParamPtrs, extraParams, imuRig_.getModelId(imuId));
 }
 
 bool HybridFilter::getStateStd(
@@ -3357,8 +3357,8 @@ Eigen::VectorXd HybridFilter::getDesiredCameraParamStdevs() const {
       ProjectionOptToDesiredStdevs(cameraRig_.getProjectionOptMode(j),
                                    &camProjectionIntrinsicStdevs);
       Eigen::VectorXd camDistortionStdevs;
-      swift_vio::cameras::DistortionTypeToDesiredStdevs(
-          cameraRig_.getDistortionType(j), &camDistortionStdevs);
+      swift_vio::DistortionTypeToDesiredStdevs(
+          cameraRig_.distortionType(j), &camDistortionStdevs);
 
       desiredCameraParamStdevs.segment(index,
                                        camProjectionIntrinsicStdevs.size()) =
@@ -3399,8 +3399,8 @@ std::vector<std::string> HybridFilter::getCameraParamLabels(bool minimal) const 
       ProjectionOptToDimensionLabels(cameraRig_.getProjectionOptMode(j),
                                      &camProjectionIntrinsicLabels);
       std::vector<std::string> camDistortionLabels;
-      swift_vio::cameras::DistortionTypeToDimensionLabels(
-          cameraRig_.getDistortionType(j), &camDistortionLabels);
+      swift_vio::DistortionTypeToDimensionLabels(
+          cameraRig_.distortionType(j), &camDistortionLabels);
       cameraParamLabels.insert(cameraParamLabels.end(),
                                camProjectionIntrinsicLabels.begin(),
                                camProjectionIntrinsicLabels.end());
@@ -3481,7 +3481,7 @@ Eigen::VectorXd HybridFilter::computeCameraParamsError(
   okvis::kinematics::Transformation ref_T_BC0 = *refCameraSystem->T_SC(0);
   int paramIndex = 0;
   Eigen::Matrix<double, -1, 1> cameraErrors(minimalDimOfAllCameraParams());
-  for (size_t camIdx = 0u; camIdx < cameraRig_.numberCameras(); ++camIdx) {
+  for (size_t camIdx = 0u; camIdx < cameraRig_.numCameras(); ++camIdx) {
     if (!fixCameraExtrinsicParams_[camIdx]) {
       int extrinsicOptModelId = cameraRig_.getExtrinsicOptMode(camIdx);
       okvis::kinematics::Transformation ref_T_BCi =

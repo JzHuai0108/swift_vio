@@ -1,47 +1,15 @@
-/*********************************************************************************
- *  OKVIS - Open Keyframe-based Visual-Inertial SLAM
- *  Copyright (c) 2015, Autonomous Systems Lab / ETH Zurich
- *
- *  Redistribution and use in source and binary forms, with or without
- *  modification, are permitted provided that the following conditions are met:
- * 
- *   * Redistributions of source code must retain the above copyright notice,
- *     this list of conditions and the following disclaimer.
- *   * Redistributions in binary form must reproduce the above copyright notice,
- *     this list of conditions and the following disclaimer in the documentation
- *     and/or other materials provided with the distribution.
- *   * Neither the name of Autonomous Systems Lab / ETH Zurich nor the names of
- *     its contributors may be used to endorse or promote products derived from
- *     this software without specific prior written permission.
- *
- *  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
- *  AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
- *  IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
- *  ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
- *  LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
- *  CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
- *  SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- *  INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
- *  CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
- *  ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
- *  POSSIBILITY OF SUCH DAMAGE.
- *
- *  Created on: Aug 21, 2014
- *      Author: Stefan Leutenegger (s.leutenegger@imperial.ac.uk)
- *    Modified: Andreas Forster (an.forster@gmail.com)
- *********************************************************************************/
 
 /**
  * @file VioSystem.cpp
  * @brief Source file for the VioSystem class.
  */
 
+#include <swift_vio/VioSystem.hpp>
 #include <map>
 
 #include <Eigen/Core>
 #include <glog/logging.h>
 
-#include <swift_vio/VioSystem.hpp>
 #include <okvis/assert_macros.hpp>
 #include <okvis/ceres/ImuError.hpp>
 #include <loop_closure/KeyframeForLoopDetection.hpp>
@@ -70,7 +38,7 @@ VioSystem::VioSystem(okvis::VioParameters& parameters,
     : speedAndBiases_propagated_(okvis::SpeedAndBias::Zero()),
       imu_params_(parameters.imu),
       repropagationNeeded_(false),
-      frameSynchronizer_(okvis::FrameSynchronizer(parameters)),
+      frameSynchronizer_(FrameSynchronizer(parameters)),
       lastAddedImageTimestamp_(okvis::Time(0, 0)),
       optimizationDone_(true),
       estimator_(estimator),
@@ -92,7 +60,7 @@ void VioSystem::init() {
   numCameras_ = parameters_.nCameraSystem.numCameras();
   numCameraPairs_ = 1;
 
-  lastOptimizedCameraSystem_ = parameters_.nCameraSystem.deepCopy();
+  lastOptimizedCameraSystem_ = CameraRig::deepCopyPtr(parameters_.nCameraSystem);
   lastOptimizedStateTimestamp_ = okvis::Time(0.0) + EstimatorBase::half_window_;;  // s.t. last_timestamp_ - overlap >= 0 (since okvis::time(-0.02) returns big number)
   lastAddedStateTimestamp_ = okvis::Time(0.0) + EstimatorBase::half_window_;  // s.t. last_timestamp_ - overlap >= 0 (since okvis::time(-0.02) returns big number)
 
@@ -325,7 +293,7 @@ void VioSystem::setBlocking(bool blocking) {
 // Loop to process frames from camera with index cameraIndex
 void VioSystem::frameConsumerLoop(size_t cameraIndex) {
   std::shared_ptr<okvis::CameraMeasurement> frame;
-  std::shared_ptr<okvis::MultiFrame> multiFrame;
+  std::shared_ptr<MultiFrame> multiFrame;
   TimerSwitchable beforeDetectTimer("1.1 frameLoopBeforeDetect"+std::to_string(cameraIndex),true);
   TimerSwitchable waitForFrameSynchronizerMutexTimer("1.1.1 waitForFrameSynchronizerMutex"+std::to_string(cameraIndex),true);
   TimerSwitchable addNewFrameToSynchronizerTimer("1.1.2 addNewFrameToSynchronizer"+std::to_string(cameraIndex),true);
@@ -374,7 +342,9 @@ void VioSystem::frameConsumerLoop(size_t cameraIndex) {
       std::lock_guard<std::mutex> lock(lastState_mutex_);
       waitForStateVariablesMutexTimer.stop();
       T_WS = lastOptimized_T_WS_;
-      speedAndBiases = lastOptimizedSpeedAndBiases_;
+      speedAndBiases.head<3>() = lastOptimizedSpeed_;
+      speedAndBiases.segment<3>(3) = lastOptimizedImuRig_->at(0u).getGyroBias();
+      speedAndBiases.tail<3>() = lastOptimizedImuRig_->at(0u).getAccelBias();
       lastTimestamp = lastOptimizedStateTimestamp_;
       lastImageDelay.fromSec(lastOptimizedCameraSystem_->cameraGeometry(cameraIndex)->imageDelay());
     }
@@ -420,9 +390,9 @@ void VioSystem::frameConsumerLoop(size_t cameraIndex) {
       {
         std::lock_guard<std::mutex> lock(lastState_mutex_);
         lastOptimized_T_WS_ = T_WS;
-        lastOptimizedSpeedAndBiases_.head<3>() = parameters_.initialState.v_WS;
-        lastOptimizedSpeedAndBiases_.segment<3>(3) = imu_params_.g0;
-        lastOptimizedSpeedAndBiases_.segment<3>(6) = imu_params_.a0;
+        lastOptimizedSpeed_ = parameters_.initialState.v_WS;
+        lastOptimizedImuRig_->at(0).setGyroBias(imu_params_.g0);
+        lastOptimizedImuRig_->at(0).setAccelBias(imu_params_.a0);
         lastOptimizedStateTimestamp_ =
             multiFrame->timestamp() +
             okvis::Duration(lastOptimizedCameraSystem_
@@ -470,8 +440,11 @@ void VioSystem::frameConsumerLoop(size_t cameraIndex) {
     if (push) {
       // use queue size 1 to propagate a congestion to the _cameraMeasurementsReceived queue
       // and check for termination request
+      std::shared_ptr<VisualMatcherInput> matcherInput(new VisualMatcherInput());
+      matcherInput->currentNFrame = multiFrame;
+      matcherInput->asKeyframe = false;
       waitForMatchingThreadTimer.start();
-      if (keypointMeasurements_.PushBlockingIfFull(multiFrame, 1) == false) {
+      if (keypointMeasurements_.PushBlockingIfFull(matcherInput, 1) == false) {
         waitForMatchingThreadTimer.stop();
         return;
       }
@@ -494,7 +467,7 @@ void VioSystem::matchingLoop() {
       // waitForImuData();
       // estimator.getStateVectorForMatching();
       // predictMotionVariables();
-      // CameraDataForEstimator = featureAssociation();
+      // CameraDataForEstimator = featureAssociation(estimator.NCameraSystem);
       // CameraDataForEstimator {timeLimit, keyframe id, featureMatches, opticFlow, relativePoses}
       // }
     // if (terminate) {
@@ -928,7 +901,7 @@ void VioSystem::dumpCalibrationParameters(uint64_t latestNFrameId, OptimizationR
         optimizedIntrinsics;
   }
 
-  estimator_->getImuAugmentedStatesEstimate(&result->imuExtraParams_);
+  estimator_->getImuAugmentedStatesEstimate(0u, &result->imuExtraParams_);
   estimator_->getStateStd(&result->stateStd_);
 }
 
@@ -965,7 +938,7 @@ void VioSystem::publisherLoop() {
 void VioSystem::saveStatistics(const std::string &filename) {
   std::ofstream stream(filename, std::ios_base::app);
   if (!stream.is_open()) {
-    LOG(WARNING) << "Error in opening " << filename;
+    LOG(WARNING) << "VioSystem failed to open:" << filename << ".";
     return;
   }
   std::lock_guard<std::mutex> lock(estimator_mutex_);

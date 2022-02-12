@@ -137,7 +137,7 @@ public:
       const okvis::CameraNoiseParameters &cameraNoiseParameters);
 
   void
-  addCameraSystem(std::shared_ptr<const okvis::cameras::NCameraSystem> cameras);
+  addCameraSystem(std::shared_ptr<const CameraRig> cameras);
 
   // Add an IMU to the configuration.
   int addImu(const okvis::ImuParameters &imuParameters);
@@ -237,7 +237,7 @@ private:
 
   std::unordered_map<uint64_t, StateInfo> vertexToState_;
 
-  std::shared_ptr<const okvis::cameras::NCameraSystem> cameraSystem_;
+  std::shared_ptr<const CameraRig> cameraSystem_;
   Eigen::AlignedVector<okvis::CameraNoiseParameters>
       cameraNoiseParametersVec_; ///< Extrinsics parameters.
   std::vector<std::shared_ptr<okvis::ImuParameters>>

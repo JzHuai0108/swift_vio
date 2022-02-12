@@ -37,9 +37,9 @@ class CameraFrontendBase {
    * @return True if successful.
    */
   virtual bool dataAssociation(
-      std::shared_ptr<const CameraFrontendInput> input,
+      std::shared_ptr<const VisualMatcherInput> input,
       const okvis::VioParameters & params,
-      std::shared_ptr<CameraFrontendOutput> output) = 0;
+      std::shared_ptr<VisualMatcherOutput> output) = 0;
 
   ///@}
 

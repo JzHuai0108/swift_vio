@@ -224,7 +224,7 @@ bool HybridFilter::hasLowDisparity(
     const Eigen::AlignedVector<okvis::kinematics::Transformation>& T_BCs,
     const std::vector<size_t>& camIndices) const {
   Eigen::VectorXd intrinsics;
-  cameraRig_.getCameraGeometry(0)->getIntrinsics(intrinsics);
+  cameraRig_.cameraGeometry(0)->getIntrinsics(intrinsics);
   double focalLength = intrinsics[0];
   double keypointAStdDev = 0.8 * FLAGS_epipolar_sigma_keypoint_size / 12.0;
   const double fourthRoot2 = 1.1892071150;
@@ -249,7 +249,7 @@ FeatureJacobianStatus HybridFilter::featureJacobianEpipolar(
   FeatureJacobianStatus jacStatus;
   const int camIdx = 0;
   std::shared_ptr<const okvis::cameras::CameraBase> tempCameraGeometry =
-      cameraRig_.getCameraGeometry(camIdx);
+      cameraRig_.cameraGeometry(camIdx);
   // head and tail observations for this feature point
   std::vector<Eigen::Vector2d, Eigen::aligned_allocator<Eigen::Vector2d>>
       obsInPixels;

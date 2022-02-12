@@ -9,6 +9,10 @@ EstimatorBase::EstimatorBase()
 
 }
 
+EstimatorBase::~EstimatorBase() {
+
+}
+
 int EstimatorBase::addCameraParameterStds(
     const okvis::CameraNoiseParameters & cameraNoiseParameters)
 {
@@ -17,21 +21,23 @@ int EstimatorBase::addCameraParameterStds(
 }
 
 void EstimatorBase::addCameraSystem(const okvis::cameras::NCameraSystem& cameras) {
-  cameraRig_.clear();
+  cameraRig_ = CameraRig::deepCopy(cameras);
+  fixCameraIntrinsicParams_.resize(cameraRig_.numCameras());
+  fixCameraExtrinsicParams_.resize(cameraRig_.numCameras());
   for (size_t i = 0; i < cameras.numCameras(); ++i) {
-    cameraRig_.addCamera(cameras.T_SC(i), cameras.cameraGeometry(i),
-                          cameras.projOptRep(i), cameras.extrinsicOptRep(i));
-    bool fixProjectionIntrinsics = false;
-    swift_vio::ProjectionOptNameToId(cameras.projOptRep(i), &fixProjectionIntrinsics);
-    fixCameraIntrinsicParams_.push_back(fixProjectionIntrinsics);
-    bool fixExtrinsics = false;
-    swift_vio::ExtrinsicModelNameToId(cameras.extrinsicOptRep(i), &fixExtrinsics);
-    fixCameraExtrinsicParams_.push_back(fixExtrinsics);
+    fixCameraIntrinsicParams_[i] = cameraRig_.fixCameraIntrinsics(i);
+    fixCameraExtrinsicParams_[i] = cameraRig_.fixCameraExtrinsics(i);
   }
 }
 
-void EstimatorBase::getEstimatedCameraSystem(std::shared_ptr<okvis::cameras::NCameraSystem> cameraSystem) const {
-  cameraRig_.assign(cameraSystem);
+void EstimatorBase::addCameraSystem(const swift_vio::CameraRig& cameras) {
+  cameraRig_ = cameras.deepCopy();
+  fixCameraIntrinsicParams_.resize(cameraRig_.numCameras());
+  fixCameraExtrinsicParams_.resize(cameraRig_.numCameras());
+  for (size_t i = 0; i < cameras.numCameras(); ++i) {
+    fixCameraIntrinsicParams_[i] = cameraRig_.fixCameraIntrinsics(i);
+    fixCameraExtrinsicParams_[i] = cameraRig_.fixCameraExtrinsics(i);
+  }
 }
 
 int EstimatorBase::addImu(const okvis::ImuParameters & imuParameters)
@@ -78,7 +84,7 @@ void EstimatorBase::printImuParameters(std::ostream& stream, uint64_t poseId, si
 bool EstimatorBase::computeErrors(
     const okvis::kinematics::Transformation &ref_T_WS,
     const Eigen::Vector3d &ref_v_WS, const okvis::ImuParameters &refImuParams,
-    std::shared_ptr<const okvis::cameras::NCameraSystem> /*refCameraSystem*/,
+    std::shared_ptr<const CameraRig> /*refCameraSystem*/,
     Eigen::VectorXd *errors) const {
   errors->resize(15);
   okvis::kinematics::Transformation est_T_WS;
@@ -140,6 +146,14 @@ bool EstimatorBase::getSpeed(uint64_t poseId, Eigen::Vector3d &v_WS) const {
   return true;
 }
 
+void EstimatorBase::getEstimatedCameraSystem(std::shared_ptr<CameraRig> cameraSystem) const {
+  cameraRig_.assignTo(cameraSystem);
+}
+
+void EstimatorBase::getEstimatedImuRig(std::shared_ptr<ImuRig> imuRig) const {
+  *imuRig = imuRig_;
+}
+
 void EstimatorBase::getImuBiases(uint64_t poseId, size_t imuIdx, Eigen::Matrix<double, 6, 1> &biases) const {
   const States& stateInQuestion = statesMap_.at(poseId);
   uint64_t biasId = stateInQuestion.sensors.at(SensorStates::Imu)
@@ -153,8 +167,7 @@ void EstimatorBase::getImuBiases(uint64_t poseId, size_t imuIdx, Eigen::Matrix<d
 }
 
 void EstimatorBase::getVariableCameraExtrinsics(
-    Eigen::Matrix<double, Eigen::Dynamic, 1> *extrinsicParams,
-    size_t camIdx) const {
+    size_t camIdx, Eigen::Matrix<double, Eigen::Dynamic, 1> *extrinsicParams) const {
   const States &stateInQuestion = statesMap_.rbegin()->second;
   if (!fixCameraExtrinsicParams_[camIdx]) {
     uint64_t extrinsicId = stateInQuestion.sensors.at(SensorStates::Camera)
@@ -188,7 +201,7 @@ bool EstimatorBase::printStatesAndStdevs(std::ostream& stream) const {
   size_t numCameras = cameraNoiseParametersVec_.size();
   for (size_t camIdx = 0u; camIdx < numCameras; ++camIdx) {
     Eigen::VectorXd extrinsicValues;
-    getVariableCameraExtrinsics(&extrinsicValues, camIdx);
+    getVariableCameraExtrinsics(camIdx, &extrinsicValues);
     stream << " " << extrinsicValues.transpose().format(swift_vio::kSpaceInitFmt);
   }
   Eigen::MatrixXd covariance;

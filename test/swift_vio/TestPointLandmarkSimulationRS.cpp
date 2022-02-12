@@ -11,7 +11,7 @@ class PointLandmarkSimulationRSTest : public ::testing::Test {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
   PointLandmarkSimulationRSTest()
-      : td(0.0), tr(28e-3), centralRowEpoch(20), mf(new okvis::MultiFrame()) {
+      : td(0.0), tr(28e-3), centralRowEpoch(20), mf(new swift_vio::MultiFrame()) {
     // create the trajectory
     double imuRate = 100;
     double gravity = 9.80;
@@ -46,7 +46,7 @@ class PointLandmarkSimulationRSTest : public ::testing::Test {
           {"P_BC_Q_BC", "P_BC_Q_BC"});
     }
 
-    mf->resetCameraSystemAndFrames(*cameraSystem);
+    mf->resetFrames(cameraSystem->numCameras());
     mf->setTimestamp(0u, mf->timestamp());
 
     size_t totalLandmarks = 5u;
@@ -76,7 +76,7 @@ class PointLandmarkSimulationRSTest : public ::testing::Test {
           centralRowEpoch +
           okvis::Duration(
               (imagePoint[1] / cameraGeometry->imageHeight() - 0.5) * tr));
-      Eigen::Vector4d pW = T_WBt * *cameraSystem->T_SC(checkCameraIndex) * pCt;
+      Eigen::Vector4d pW = T_WBt * cameraSystem->getCameraExtrinsic(checkCameraIndex) * pCt;
       homogeneousPoints.push_back(pW);
       imagePoints.push_back(imagePoint);
     }
@@ -104,9 +104,9 @@ class PointLandmarkSimulationRSTest : public ::testing::Test {
   double td;
   double tr;
   std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry;
-  std::shared_ptr<okvis::cameras::NCameraSystem> cameraSystem;
+  std::shared_ptr<swift_vio::CameraRig> cameraSystem;
   okvis::Time centralRowEpoch;
-  std::shared_ptr<okvis::MultiFrame> mf;
+  std::shared_ptr<swift_vio::MultiFrame> mf;
 };
 
 TEST_F(PointLandmarkSimulationRSTest, centerRow) {

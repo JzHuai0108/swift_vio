@@ -6,6 +6,7 @@
 
 #include <simul/curves.h>
 
+#include <swift_vio/MultiFrame.hpp>
 #include <swift_vio/imu/BoundedImuDeque.hpp>
 
 #include <vio/VimapContainer.h>
@@ -82,8 +83,8 @@ public:
    * @param[out] keypointIndexForLandmarks keypoint indices for landmarks in frames.
    */
   virtual void addFeaturesToNFrame(
-      std::shared_ptr<const okvis::cameras::NCameraSystem> refCameraSystem,
-      std::shared_ptr<okvis::MultiFrame> multiFrame,
+      std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+      std::shared_ptr<swift_vio::MultiFrame> multiFrame,
       std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const = 0;
 
   virtual int expectedNumNFrames() const = 0;
@@ -91,7 +92,7 @@ public:
   virtual void navStateAtStart(swift_vio::InitialNavState* initialStateAndCov) const = 0;
 
   virtual void initializeLandmarkGrid(LandmarkGridType gridType, double landmarkRadius, double minDepth = 1.5,
-                                      const okvis::cameras::NCameraSystem *refCameraSystem = nullptr) = 0;
+                                      const swift_vio::CameraRig *refCameraSystem = nullptr) = 0;
 
   /**
    * @brief reset and simulate IMU biases again.
@@ -186,15 +187,15 @@ public:
   virtual ~SimFromRealData() {}
 
   void initializeLandmarkGrid(LandmarkGridType /*gridType*/, double /*maxDepth*/, double minDepth,
-                              const okvis::cameras::NCameraSystem *refCameraSystem) final;
+                              const swift_vio::CameraRig *refCameraSystem) final;
 
   bool rewind() final;
 
   bool nextNFrame() final;
 
   void addFeaturesToNFrame(
-      std::shared_ptr<const okvis::cameras::NCameraSystem> refCameraSystem,
-      std::shared_ptr<okvis::MultiFrame> multiFrame,
+      std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+      std::shared_ptr<swift_vio::MultiFrame> multiFrame,
       std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const final;
 
   int expectedNumNFrames() const final;
@@ -227,15 +228,15 @@ public:
   virtual ~CurveData() {}
 
   void initializeLandmarkGrid(LandmarkGridType gridType, double landmarkRadius, double minDepth,
-                              const okvis::cameras::NCameraSystem *refCameraSystem) final;
+                              const swift_vio::CameraRig *refCameraSystem) final;
 
   bool rewind() final;
 
   bool nextNFrame() final;
 
   void addFeaturesToNFrame(
-      std::shared_ptr<const okvis::cameras::NCameraSystem> refCameraSystem,
-      std::shared_ptr<okvis::MultiFrame> multiFrame,
+      std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+      std::shared_ptr<swift_vio::MultiFrame> multiFrame,
       std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const final;
 
   int expectedNumNFrames() const final {
@@ -287,15 +288,15 @@ public:
   virtual ~SimFromSplineData() {}
 
   void initializeLandmarkGrid(LandmarkGridType gridType, double maxDepth, double minDepth,
-                              const okvis::cameras::NCameraSystem *refCameraSystem) final;
+                              const swift_vio::CameraRig *refCameraSystem) final;
 
   bool rewind() final;
 
   bool nextNFrame() final;
 
   void addFeaturesToNFrame(
-      std::shared_ptr<const okvis::cameras::NCameraSystem> refCameraSystem,
-      std::shared_ptr<okvis::MultiFrame> multiFrame,
+      std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+      std::shared_ptr<swift_vio::MultiFrame> multiFrame,
       std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const final;
 
   int expectedNumNFrames() const final;
@@ -303,7 +304,7 @@ public:
   void navStateAtStart(swift_vio::InitialNavState* initialStateAndCov) const final;
 
   void generatePoints(
-      const okvis::cameras::NCameraSystem *refCameraSystem,
+      const swift_vio::CameraRig *refCameraSystem,
       size_t camId, size_t numNewPoints, double maxDepth, double minDepth);
 
   /**
@@ -317,7 +318,7 @@ public:
 #endif
 
 void saveCameraParameters(
-    std::shared_ptr<okvis::cameras::NCameraSystem> cameraSystem,
+    std::shared_ptr<swift_vio::CameraRig> cameraSystem,
     const std::string cameraFile);
 
 /**

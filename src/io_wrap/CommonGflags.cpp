@@ -16,7 +16,7 @@ DEFINE_int32(load_input_option, 1,
              "0, get input by subscribing to ros topics"
              "1, get input by reading files on a hard drive");
 
-DEFINE_string(output_dir, "", "the directory to dump results");
+DEFINE_string(output_dir, ".", "the directory to dump results");
 
 DEFINE_string(image_folder, "", "folder of an input image sequence");
 

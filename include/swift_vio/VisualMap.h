@@ -11,9 +11,10 @@
 
 namespace swift_vio {
 class VisualSubmap {
-    std::map<uint64_t, okvis::MultiFramePtr> multiFramePtrMap_; ///< All keyframes
+    std::unordered_map<uint64_t, const okvis::MultiFramePtr> multiFramePtrMap; ///< All keyframes
     PointMap landmarksMap_; ///< All landmarks and observations in keyframes
     Eigen::AlignedVector<okvis::kinematics::Transformation> T_WS_list;
+    std::unordered_map<uint64_t, std::vector<std::vector<uint64_t>>> nframeToLandmarkIds;
 };
 
 class VisualMap
@@ -27,15 +28,17 @@ public:
 
   std::unordered_map<uint64_t, DBoW2::BowVector> featureVectorMap_; ///< Feature vectors for keyframes
 
-  std::map<uint64_t, okvis::MultiFramePtr> multiFramePtrMap_; ///< All keyframes
+  std::map<uint64_t, const okvis::MultiFramePtr> multiFramePtrMap_; ///< All keyframes
 
   PointMap landmarksMap_; ///< All landmarks and observations in keyframes
 
   StateMap stateMap_; ///< States corresponding to keyframes
 
+  std::unordered_map<uint64_t, std::vector<std::vector<uint64_t>>> nframeToLandmarkIds;
+
   std::shared_ptr<okvis::ceres::Map> mapPtr_; ///< For generality, we keep state variables in okvis::Map.
 
-  swift_vio::cameras::CameraRig cameraRig_;
+  swift_vio::CameraRig cameraRig_;
 
   swift_vio::ImuRig imuRig_;
 };

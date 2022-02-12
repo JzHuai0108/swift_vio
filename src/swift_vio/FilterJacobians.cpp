@@ -113,7 +113,7 @@ bool HybridFilter::measurementJacobian(
   }
 
   std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry =
-      cameraRig_.getCameraGeometry(camIdx);
+      cameraRig_.cameraGeometry(camIdx);
   Eigen::Vector3d rhoxpCtj = (T_CtjX * homogeneousPoint.estimate()).head<3>();
 
   Eigen::Vector4d homogeneousPointLin =
@@ -264,7 +264,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
   uint64_t poseId = pointDataPtr->frameId(observationIndex);
   size_t camIdx = pointDataPtr->cameraIndex(observationIndex);
   okvis::cameras::NCameraSystem::DistortionType distortionType =
-      cameraRig_.getDistortionType(camIdx);
+      cameraRig_.distortionType(camIdx);
   int projOptModelId = cameraRig_.getProjectionOptMode(camIdx);
   int extrinsicModelId = cameraRig_.getExtrinsicOptMode(camIdx);
   int mainCameraExtrinsicModelId =
@@ -275,7 +275,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
   Eigen::Matrix2d obsCov =
       Eigen::Matrix2d::Identity(); // identity weight to get raw Jacobians.
   std::shared_ptr<const okvis::cameras::CameraBase> baseCameraGeometry =
-      cameraRig_.getCameraGeometry(camIdx);
+      cameraRig_.cameraGeometry(camIdx);
 
   std::shared_ptr<okvis::ceres::ErrorInterface> observationError;
   std::shared_ptr<const okvis::ceres::ParameterBlock> poseParamBlockPtr =
@@ -292,10 +292,10 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
       cameraRig_.getCameraExtrinsic(kMainCameraIndex);
 
   Eigen::VectorXd intrinsicParams;
-  cameraRig_.getCameraGeometry(camIdx)->getIntrinsics(intrinsicParams);
+  cameraRig_.cameraGeometry(camIdx)->getIntrinsics(intrinsicParams);
   int intrinsicDim = intrinsicParams.size();
   int distortionDim =
-      cameraRig_.getCameraGeometry(camIdx)->noDistortionParameters();
+      cameraRig_.cameraGeometry(camIdx)->noDistortionParameters();
   int projIntrinsicDim = intrinsicDim - distortionDim;
 
   std::shared_ptr<const okvis::ceres::ParameterBlock> tdParamBlockPtr =
@@ -1249,7 +1249,7 @@ bool HybridFilter::slamFeatureJacobian(const okvis::MapPoint &mp,
     okvis::Time imageTimestamp =
         multiFramePtr->timestamp(itObs->first.cameraIndex);
     std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry =
-        cameraRig_.getCameraGeometry(itObs->first.cameraIndex);
+        cameraRig_.cameraGeometry(itObs->first.cameraIndex);
     uint32_t imageHeight = cameraGeometry->imageHeight();
     obsInPixel.push_back(measurement);
 
@@ -1305,7 +1305,7 @@ bool HybridFilter::slamFeatureJacobian(const okvis::MapPoint &mp,
       getGlobalStateParameterBlockPtr(poseId, GlobalStates::T_WS, parameterBlockPtr);
 
       std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry =
-          cameraRig_.getCameraGeometry(itObs->first.cameraIndex);
+          cameraRig_.cameraGeometry(itObs->first.cameraIndex);
       uint32_t imageHeight = cameraGeometry->imageHeight();
       double kpN = measurement[1] / imageHeight - 0.5;
       pointDataPtr->addKeypointObservation(
@@ -1318,7 +1318,7 @@ bool HybridFilter::slamFeatureJacobian(const okvis::MapPoint &mp,
 
   OKVIS_ASSERT_TRUE_DBG(Exception,
                         1u <= numNewObservations &&
-                            numNewObservations <= cameraRig_.numberCameras(),
+                            numNewObservations <= cameraRig_.numCameras(),
                         "Landmark observations " << numNewObservations
                                                  << " unexpected!");
 

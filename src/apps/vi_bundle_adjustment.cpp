@@ -56,7 +56,7 @@ int main(int argc, char **argv) {
   data->initializeLandmarkGrid(simul::LandmarkGridType(), 1.0);
 
   std::string cameraYaml = FLAGS_camchain_yaml;
-  std::shared_ptr<okvis::cameras::NCameraSystem> cameraSystem =
+  std::shared_ptr<swift_vio::CameraRig> cameraSystem =
       simul::loadCameraSystemYaml(cameraYaml);
 
   std::string initialParamsYaml = FLAGS_initial_camchain_imu_yaml;
@@ -64,10 +64,8 @@ int main(int argc, char **argv) {
   Eigen::AlignedVector<simul::CameraSpatioTemporalParameters> initialRelativeParams;
   simul::loadInitialCameraImuParams(initialParamsYaml, &initialRelativeParams, &initialGravity);
   for (size_t i = 0u; i < cameraSystem->numCameras(); ++i) {
-    cameraSystem->set_T_SC(i,
-                           std::shared_ptr<okvis::kinematics::Transformation>(
-                               new okvis::kinematics::Transformation(
-                                   initialRelativeParams.at(i).T_imu_cam)));
+    cameraSystem->setCameraExtrinsic(i, okvis::kinematics::Transformation(
+                                   initialRelativeParams.at(i).T_imu_cam));
     cameraSystem->setImageDelay(i,
                                 initialRelativeParams.at(i).timeshift_cam_imu);
   }

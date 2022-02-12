@@ -1,8 +1,18 @@
+/**
+ * @file   messages.h
+ * @author Jianzhu Huai
+ *
+ * @brief  Messages between FeatureAssciation frontend, estimation backend, and loop closure module.
+ */
+
 #ifndef INCLUDE_SWIFT_VIO_MESSAGES_H_
 #define INCLUDE_SWIFT_VIO_MESSAGES_H_
 
-#include <okvis/MultiFrame.hpp>
 #include <okvis/FrameTypedefs.hpp>
+#include <swift_vio/Frame.hpp>
+#include <swift_vio/MapPoint.h>
+#include <swift_vio/MultiFrame.hpp>
+#include <swift_vio/memory.h>
 
 namespace swift_vio {
 
@@ -16,13 +26,20 @@ struct NFrameSyncerInput {
   std::vector<CameraTemporalParams> cameraParams;
 };
 
-struct CameraFrontendInput {
-  std::shared_ptr<okvis::MultiFrame> nframe;
+struct VisualMatcherInput {
+  std::shared_ptr<const MultiFrame> currentNFrame;
   bool asKeyframe; // Should the frame be a keyframe?
 };
 
-struct CameraFrontendOutput {
-  std::shared_ptr<okvis::MultiFrame> nframe; // Multiframe including the descriptors of all the keypoints.
+struct VisualMatcherOutput {
+  std::shared_ptr<const MultiFrame> currentNFrame; // Multiframe including the descriptors of all the keypoints.
+  std::shared_ptr<const MultiFrame> closestKeyframe; // Cloest keyframe used in frontend feature association whose images are copied and used for visualization.
+
+  Eigen::AlignedMap<uint64_t, okvis::kinematics::Transformation> keyframePoses; // poses of previous keyframes.
+  PointMap landmarkObservations; // observations of landmarks due to the frontend feature association.
+  // They will be merged into the landmarkMap in the estimator, and set landmark ids for currentNFrame.
+  // Some existing landmarks in the backend acquire new observations.
+
   bool asKeyframe; // Should the frame be a keyframe?
 };
 

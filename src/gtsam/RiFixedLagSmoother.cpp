@@ -206,7 +206,7 @@ bool RiFixedLagSmoother::addLandmarkToGraph(
       gtsam::RiProjectionFactorIDPAnchor::shared_ptr factor =
           boost::make_shared<gtsam::RiProjectionFactorIDPAnchor>(
               gtsam::Symbol('l', lmkId), variance, measurement,
-              cameraRig_.getCameraGeometry(obsIter->first.cameraIndex),
+              cameraRig_.cameraGeometry(obsIter->first.cameraIndex),
               cameraRig_.getCameraExtrinsic(obsIter->first.cameraIndex),
               cameraRig_.getCameraExtrinsic(0));
       new_reprojection_factors_.add(factor);
@@ -220,7 +220,7 @@ bool RiFixedLagSmoother::addLandmarkToGraph(
             gtsam::Symbol('x', observingFrameId),
             gtsam::Symbol('x', mp.anchorStateId), gtsam::Symbol('l', lmkId),
             variance, measurement,
-            cameraRig_.getCameraGeometry(obsIter->first.cameraIndex),
+            cameraRig_.cameraGeometry(obsIter->first.cameraIndex),
             cameraRig_.getCameraExtrinsic(obsIter->first.cameraIndex),
             cameraRig_.getCameraExtrinsic(0), FLAGS_rifls_huber_threshold);
       } else {
@@ -228,7 +228,7 @@ bool RiFixedLagSmoother::addLandmarkToGraph(
             gtsam::Symbol('x', observingFrameId),
             gtsam::Symbol('x', mp.anchorStateId), gtsam::Symbol('l', lmkId),
             variance, measurement,
-            cameraRig_.getCameraGeometry(obsIter->first.cameraIndex),
+            cameraRig_.cameraGeometry(obsIter->first.cameraIndex),
             cameraRig_.getCameraExtrinsic(obsIter->first.cameraIndex),
             cameraRig_.getCameraExtrinsic(0));
       }
@@ -268,7 +268,7 @@ void RiFixedLagSmoother::updateLandmarkInGraph(uint64_t lmkId) {
         gtsam::Symbol('x', obsIter->first.frameId),
         gtsam::Symbol('x', mp.anchorStateId), gtsam::Symbol('l', lmkId),
         variance, measurement,
-        cameraRig_.getCameraGeometry(obsIter->first.cameraIndex),
+        cameraRig_.cameraGeometry(obsIter->first.cameraIndex),
         cameraRig_.getCameraExtrinsic(obsIter->first.cameraIndex),
         cameraRig_.getCameraExtrinsic(0), FLAGS_rifls_huber_threshold);
   } else {
@@ -276,7 +276,7 @@ void RiFixedLagSmoother::updateLandmarkInGraph(uint64_t lmkId) {
         gtsam::Symbol('x', obsIter->first.frameId),
         gtsam::Symbol('x', mp.anchorStateId), gtsam::Symbol('l', lmkId),
         variance, measurement,
-        cameraRig_.getCameraGeometry(obsIter->first.cameraIndex),
+        cameraRig_.cameraGeometry(obsIter->first.cameraIndex),
         cameraRig_.getCameraExtrinsic(obsIter->first.cameraIndex),
         cameraRig_.getCameraExtrinsic(0));
   }
@@ -302,7 +302,7 @@ void RiFixedLagSmoother::addLandmarkSmartFactorToGraph(const LandmarkId& lmkId) 
 
   gtsam::RiSmartProjectionFactor<gtsam::Cal3DS2>::shared_ptr new_factor =
       boost::make_shared<gtsam::RiSmartProjectionFactor<gtsam::Cal3DS2>>(
-          smart_noise_, body_P_cam0_, cal0_, cameraRig_.getCameraGeometry(0),
+          smart_noise_, body_P_cam0_, cal0_, cameraRig_.cameraGeometry(0),
           smart_factors_params_);
 
   okvis::IsObservedInFrame lastImageId(0u, 0u);

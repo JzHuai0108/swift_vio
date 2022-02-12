@@ -408,10 +408,10 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
   std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
       getImuAugmentedParameterPtrs() const;
 
-  void getVariableCameraIntrinsics(
-      Eigen::Matrix<double, Eigen::Dynamic, 1>* intrinsicParams, size_t camIdx) const final;
+  void getVariableCameraIntrinsics(size_t camIdx,
+      Eigen::Matrix<double, Eigen::Dynamic, 1>* intrinsicParams) const final;
 
-  void getImuAugmentedStatesEstimate(
+  void getImuAugmentedStatesEstimate(size_t imuId,
       Eigen::Matrix<double, Eigen::Dynamic, 1>* extraParams) const final;
 
   bool getStateStd(Eigen::Matrix<double, Eigen::Dynamic, 1>* stateStd) const final;
@@ -502,7 +502,7 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
   inline size_t startIndexOfClonedStates() const {
     size_t dim = swift_vio::ode::kNavErrorStateDim + imuRig_.getImuParamsMinimalDim(0);
     dim += (imuParametersVec_.at(0)->estimateGravityDirection ? 2u : 0u);
-    for (size_t j = 0; j < cameraRig_.numberCameras(); ++j) {
+    for (size_t j = 0; j < cameraRig_.numCameras(); ++j) {
       dim += cameraParamsMinimalDimen(j);
     }
     return dim;

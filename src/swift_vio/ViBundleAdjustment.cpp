@@ -21,6 +21,7 @@
 #include <okvis/timing/Timer.hpp>
 
 #include <swift_vio/IoUtil.hpp>
+#include <swift_vio/MultiFrame.hpp>
 #include <swift_vio/ParallaxAnglePoint.hpp>
 #include <swift_vio/PointLandmarkModels.hpp>
 #include <swift_vio/ProjParamOptModels.hpp>
@@ -51,7 +52,7 @@ int ViBundleAdjustment::addCameraParameterStds(
 }
 
 void ViBundleAdjustment::addCameraSystem(
-    std::shared_ptr<const okvis::cameras::NCameraSystem> cameras) {
+    std::shared_ptr<const CameraRig> cameras) {
   cameraSystem_ = cameras;
 
   keypointCostFunctions_.resize(cameraSystem_->numCameras());
@@ -173,7 +174,7 @@ void ViBundleAdjustment::addCameraParameters(const VisualInertialBAOptions& baOp
   okvis::Time startTime = data_->currentTime();
   for (size_t i = 0; i < cameraSystem_->numCameras(); ++i) {
     // extrinsics
-    okvis::kinematics::Transformation T_SC = *(cameraSystem_->T_SC(i));
+    okvis::kinematics::Transformation T_SC = cameraSystem_->getCameraExtrinsic(i);
     uint64_t ext_id = okvis::IdProvider::instance().newId();
     std::shared_ptr<okvis::ceres::PoseParameterBlock>
         extrinsicsParameterBlockPtr(new okvis::ceres::PoseParameterBlock(
@@ -273,10 +274,7 @@ void ViBundleAdjustment::addCameraObservations() {
     okvis::Time frameStamp = data_->currentTime();
 
     // assemble a multi-frame
-    std::shared_ptr<okvis::MultiFrame> mf(new okvis::MultiFrame);
-    mf->setId(refIndex);
-    mf->setTimestamp(frameStamp);
-    mf->resetCameraSystemAndFrames(*cameraSystem_);
+    std::shared_ptr<MultiFrame> mf(new MultiFrame(cameraSystem_->numCameras(), frameStamp, refIndex));
     for (size_t j = 0u; j < cameraSystem_->numCameras(); ++j) {
       mf->setTimestamp(j, frameStamp);
     }
