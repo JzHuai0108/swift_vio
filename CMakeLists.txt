@@ -204,6 +204,7 @@ list(APPEND SOURCEFILES
     src/swift_vio/BaseFilter.cpp
     src/swift_vio/EkfUpdater.cpp
     src/swift_vio/EstimatorBase.cpp
+    src/swift_vio/FrameSynchronizer.cpp
     src/swift_vio/FeatureTrackingFrontend.cpp
     src/swift_vio/FeatureTriangulation.cpp
     src/swift_vio/FilterEpipolarMeasurement.cpp
@@ -228,6 +229,7 @@ list(APPEND SOURCEFILES
     src/swift_vio/VioFactoryMethods.cpp
     src/swift_vio/VioSystem.cpp
     src/swift_vio/VioSystemBase.cpp
+    src/swift_vio/VioVisualizer.cpp
     src/swift_vio/VisualMap.cpp
 
     include/simul/SimParameters.h
