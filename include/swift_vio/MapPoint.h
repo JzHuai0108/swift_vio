@@ -3,6 +3,7 @@
 
 #include <Eigen/Core>
 #include <okvis/FrameTypedefs.hpp>
+#include <swift_vio/memory.h>
 
 namespace swift_vio {
 
@@ -119,7 +120,21 @@ struct MapPoint
   bool initialized; // is this landmark initialized in position?
 };
 
-typedef std::vector<MapPoint, Eigen::aligned_allocator<MapPoint> > MapPointVector;
+struct BareMapPoint {
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+  uint64_t id;
+  Eigen::Vector4d pointHomog;
+  double quality;
+
+  BareMapPoint(const MapPoint& mp) : id(mp.id), pointHomog(mp.pointHomog), quality(mp.quality) {
+  }
+
+  BareMapPoint(uint64_t _id, const Eigen::Vector4d & _point, double _quality = 0) :
+    id(_id), pointHomog(_point), quality(_quality) {
+  }
+};
+
+typedef Eigen::AlignedVector<BareMapPoint> MapPointVector;
 typedef std::map<uint64_t, MapPoint, std::less<uint64_t>,
     Eigen::aligned_allocator<MapPoint> > PointMap;
 

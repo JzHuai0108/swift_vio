@@ -56,6 +56,7 @@
 #include <swift_vio/CameraRig.hpp>
 #include <swift_vio/ExtrinsicModels.hpp>
 #include <swift_vio/imu/ImuRig.hpp>
+#include <swift_vio/MapPoint.h>
 #include <swift_vio/memory.h>
 #include <swift_vio/ProjParamOptModels.hpp>
 
@@ -81,17 +82,7 @@ StreamPublisher::~StreamPublisher() {
   if (csvLandmarksFile_) {
     // write down also the current landmarks
     if (csvLandmarksFile_->good()) {
-      for (size_t l = 0; l < pointsMatched2_.size(); ++l) {
-        Eigen::Vector4d landmark = pointsMatched2_.at(l).pointHomog;
-        *csvLandmarksFile_ << std::setprecision(19) << pointsMatched2_.at(l).id
-                           << FLAGS_datafile_separator << std::scientific
-                           << std::setprecision(18) << landmark[0]
-                           << FLAGS_datafile_separator << landmark[1]
-                           << FLAGS_datafile_separator << landmark[2]
-                           << FLAGS_datafile_separator << landmark[3]
-                           << FLAGS_datafile_separator
-                           << pointsMatched2_.at(l).quality << "\n";
-      }
+
     }
     csvLandmarksFile_->close();
   }
@@ -443,12 +434,10 @@ void Publisher::setFrustum(const okvis::kinematics::Transformation& T_WB,
 }
 
 // Set the points that are published next.
-void Publisher::setPoints(const okvis::MapPointVector& pointsMatched,
-                          const okvis::MapPointVector& pointsUnmatched,
-                          const okvis::MapPointVector& pointsTransferred)
+void Publisher::setPoints(const MapPointVector& pointsMatched,
+                          const MapPointVector& pointsUnmatched,
+                          const MapPointVector& pointsTransferred)
 {
-  pointsMatched2_.clear();
-  pointsMatched2_ = pointsMatched;
 #ifdef HAVE_PCL
   pointsMatched_.clear();
   pointsUnmatched_.clear();
@@ -844,11 +833,11 @@ void StreamPublisher::csvSaveFullStateWithAllCalibrationAsCallback(
 
 // Set and publish landmarks.
 void Publisher::publishLandmarksAsCallback(
-    const okvis::Time & /*t*/, const okvis::MapPointVector & actualLandmarks,
-    const okvis::MapPointVector & transferredLandmarks)
+    const okvis::Time & /*t*/, const MapPointVector & actualLandmarks,
+    const MapPointVector & transferredLandmarks)
 {
   if(parameters_.publishing.publishLandmarks){
-    okvis::MapPointVector empty;
+    MapPointVector empty;
     setPoints(actualLandmarks, empty, transferredLandmarks);
     publishPoints();
   }
@@ -856,17 +845,17 @@ void Publisher::publishLandmarksAsCallback(
 
 // Set and write landmarks to file.
 void Publisher::csvSaveLandmarksAsCallback(
-    const okvis::Time &t, const okvis::MapPointVector &actualLandmarks,
-    const okvis::MapPointVector &transferredLandmarks) {
-  okvis::MapPointVector empty;
+    const okvis::Time &t, const MapPointVector &actualLandmarks,
+    const MapPointVector &transferredLandmarks) {
+  MapPointVector empty;
   setPoints(actualLandmarks, empty, transferredLandmarks);
   StreamPublisher::csvSaveLandmarksAsCallback(t, actualLandmarks,
                                               transferredLandmarks);
 }
 
 void StreamPublisher::csvSaveLandmarksAsCallback(
-    const okvis::Time & /*t*/, const okvis::MapPointVector &actualLandmarks,
-    const okvis::MapPointVector &/*transferredLandmarks*/) {
+    const okvis::Time & /*t*/, const MapPointVector &actualLandmarks,
+    const MapPointVector &/*transferredLandmarks*/) {
   if (csvLandmarksFile_) {
     if (csvLandmarksFile_->good()) {
       for (size_t l = 0; l < actualLandmarks.size(); ++l) {
@@ -916,8 +905,8 @@ void StreamPublisher::publishStateAsCallback(
 }
 
 void StreamPublisher::publishLandmarksAsCallback(
-    const okvis::Time & /*t*/, const okvis::MapPointVector & /*actualLandmarks*/,
-    const okvis::MapPointVector & /*transferredLandmarks*/) {
+    const okvis::Time & /*t*/, const MapPointVector & /*actualLandmarks*/,
+    const MapPointVector & /*transferredLandmarks*/) {
 
 }
 

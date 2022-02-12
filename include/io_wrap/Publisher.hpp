@@ -69,6 +69,7 @@
 #include <okvis/Time.hpp>
 #include <io_wrap/StreamHelper.hpp>
 #include <io_wrap/CameraPoseVisualization.h>
+#include <swift_vio/MapPoint.h>
 
 namespace swift_vio {
 /**
@@ -136,8 +137,8 @@ public:
    * @param transferredLandmarks Landmarks that were marginalised out.
    */
   virtual void publishLandmarksAsCallback(
-      const okvis::Time & t, const okvis::MapPointVector & actualLandmarks,
-      const okvis::MapPointVector & transferredLandmarks);
+      const okvis::Time & t, const MapPointVector & actualLandmarks,
+      const MapPointVector & transferredLandmarks);
   /**
    * @brief Set and write full state to CSV file.
    * @remark This can be registered with the VioInterface.
@@ -203,8 +204,8 @@ public:
    * @param transferredLandmarks Landmarks that were marginalised out.
    */
   virtual void csvSaveLandmarksAsCallback(
-      const okvis::Time & t, const okvis::MapPointVector & actualLandmarks,
-      const okvis::MapPointVector & transferredLandmarks);
+      const okvis::Time & t, const MapPointVector & actualLandmarks,
+      const MapPointVector & transferredLandmarks);
 
  protected:
   /// @brief Write CSV header.
@@ -215,7 +216,7 @@ public:
   okvis::VioParameters parameters_; ///< All the parameters including publishing options.
 
   std::vector<cv::Mat> images_; ///< The images.
-  okvis::MapPointVector pointsMatched2_;  ///< Matched points vector.
+
   std::shared_ptr<std::fstream> csvLandmarksFile_;  ///< CSV file to save landmarks in.
   std::shared_ptr<std::fstream> csvFile_; ///< CSV file to save state in.
 
@@ -280,9 +281,9 @@ class Publisher : public StreamPublisher
    * @param pointsUnmatched Vector of 3D points that were not matched with existing landmarks.
    * @param pointsTransferred Vector of landmarks that have been marginalised out.
    */
-  void setPoints(const okvis::MapPointVector& pointsMatched,
-                 const okvis::MapPointVector& pointsUnmatched,
-                 const okvis::MapPointVector& pointsTransferred);
+  void setPoints(const MapPointVector& pointsMatched,
+                 const MapPointVector& pointsUnmatched,
+                 const MapPointVector& pointsTransferred);
 
   /// @brief Set the time for the next message to be published.
   void setTime(const okvis::Time& t)
@@ -337,8 +338,8 @@ class Publisher : public StreamPublisher
    * @param transferredLandmarks Landmarks that were marginalised out.
    */
   void publishLandmarksAsCallback(
-      const okvis::Time & t, const okvis::MapPointVector & actualLandmarks,
-      const okvis::MapPointVector & transferredLandmarks) final;
+      const okvis::Time & t, const MapPointVector & actualLandmarks,
+      const MapPointVector & transferredLandmarks) final;
 
   /**
    * @brief Set and write full state to CSV file.
@@ -404,8 +405,8 @@ class Publisher : public StreamPublisher
    * @param transferredLandmarks Landmarks that were marginalised out.
    */
   void csvSaveLandmarksAsCallback(
-      const okvis::Time & t, const okvis::MapPointVector & actualLandmarks,
-      const okvis::MapPointVector & transferredLandmarks) final;
+      const okvis::Time & t, const MapPointVector & actualLandmarks,
+      const MapPointVector & transferredLandmarks) final;
 
   /// @brief Publish the last set odometry.
   void publishOdometry();

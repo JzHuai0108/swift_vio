@@ -21,6 +21,8 @@
 #include <okvis/FrameTypedefs.hpp>
 #include <okvis/kinematics/Transformation.hpp>
 
+#include <swift_vio/MapPoint.h>
+
 namespace swift_vio {
 
 /**
@@ -48,8 +50,8 @@ class VioSystemBase {
               Eigen::aligned_allocator<okvis::kinematics::Transformation> >&)> FullStateCallbackWithExtrinsics;
   typedef Eigen::Matrix<unsigned char, Eigen::Dynamic, Eigen::Dynamic> EigenImage;
   typedef std::function<
-      void(const okvis::Time &, const okvis::MapPointVector &,
-           const okvis::MapPointVector &)> LandmarksCallback;
+      void(const okvis::Time &, const MapPointVector &,
+           const MapPointVector &)> LandmarksCallback;
   typedef std::function<void(
       const okvis::Time &, int, const okvis::kinematics::Transformation &,
       const Eigen::Matrix<double, 9, 1> &, const Eigen::Matrix<double, 3, 1> &,

@@ -109,7 +109,7 @@ public:
    * @param removedLandmarks Get the landmarks that were removed by this operation.
    * @return True if successful.
    */
-  virtual bool applyMarginalizationStrategy(okvis::MapPointVector &/*removedLandmarks*/) {
+  virtual bool applyMarginalizationStrategy(MapPointVector &/*removedLandmarks*/) {
     return true;
   }
 
@@ -130,18 +130,101 @@ public:
     return false;
   }
 
+  /// @name Getters for landmarks.
+  /// \{
+  /**
+   * @brief Checks whether the landmark is added to the estimator.
+   * @warning Thread Unsafe.
+   * @param landmarkId The ID.
+   * @return True if added.
+   */
+  bool isLandmarkAdded(uint64_t landmarkId) const {
+    return landmarksMap_.find(landmarkId) != landmarksMap_.end();
+  }
+
+  /**
+   * @brief Checks whether the landmark is initialized.
+   * @warning Thread Unsafe.
+   * @param landmarkId The ID.
+   * @return True if initialised.
+   */
+  bool isLandmarkInitialized(uint64_t landmarkId) const {
+    return landmarksMap_.at(landmarkId).initialized;
+  }
+
+  /**
+   * @brief Get a specific landmark.
+   * @warning Thread Unsafe.
+   * @param[in]  landmarkId ID of desired landmark.
+   * @param[out] mapPoint Landmark information, such as quality, coordinates etc.
+   * @return True if successful.
+   */
+  bool getLandmark(uint64_t landmarkId, MapPoint& mapPoint) const
+  {
+    if (landmarksMap_.find(landmarkId) == landmarksMap_.end()) {
+      OKVIS_THROW_DBG(Exception,"landmark with id = "<<landmarkId<<" does not exist.")
+      return false;
+    }
+    mapPoint = landmarksMap_.at(landmarkId);
+    return true;
+  }
+
+  /**
+   * @brief getLandmarks
+   * @warning Thread Unsafe.
+   * @param landmarks
+   * @return
+   */
   size_t getLandmarks(PointMap & landmarks) const
   {
-    std::lock_guard<std::mutex> l(statesMutex_);
     landmarks = landmarksMap_;
     return landmarksMap_.size();
   }
+
+  /**
+   * @brief getLandmarks
+   * @warning Thread Unsafe.
+   * @param landmarks
+   * @return
+   */
+  size_t getLandmarks(MapPointVector &landmarks) const
+  {
+    landmarks.clear();
+    landmarks.reserve(landmarksMap_.size());
+    for(PointMap::const_iterator it=landmarksMap_.begin(); it!=landmarksMap_.end(); ++it){
+      landmarks.push_back(it->second);
+    }
+    return landmarksMap_.size();
+  }
+
+  void frameLandmarkIds(uint64_t nframeId, size_t camId, std::vector<uint64_t> *landmarkIds) const {
+    *landmarkIds = nframeToLandmarkIds_.at(nframeId).at(camId);
+  }
+
+  /// \}
 
   bool get_T_WS(uint64_t poseId, okvis::kinematics::Transformation &T_WS) const;
 
   bool getSpeed(uint64_t poseId, Eigen::Vector3d &v_WS) const;
 
+  void getEstimatedCameraSystem(std::shared_ptr<CameraRig> cameraSystem) const;
+
+  void getEstimatedImuRig(std::shared_ptr<ImuRig> imuRig) const;
+
   void getImuBiases(uint64_t poseId, size_t imuIdx, Eigen::Matrix<double, 6, 1> &biases) const;
+
+  /**
+   * @brief getCameraSensorExtrinsics get extrinsic parameters T_BC for a camera.
+   * @param cameraIdx
+   * @param T_BCi
+   * @return
+   */
+  bool getCameraSensorExtrinsics(
+      size_t cameraIdx,
+      okvis::kinematics::Transformation& T_BCi) const {
+    T_BCi = cameraRig_.getCameraExtrinsic(cameraIdx);
+    return true;
+  }
 
   /**
    * @brief get variable extrinsic parameters of camIdx.
@@ -149,9 +232,17 @@ public:
    * @param camIdx
    * @return
    */
-  void getVariableCameraExtrinsics(
-      Eigen::Matrix<double, Eigen::Dynamic, 1> *extrinsicParams,
-      size_t camIdx) const;
+  void getVariableCameraExtrinsics(size_t camIdx, Eigen::Matrix<double, Eigen::Dynamic, 1> *extrinsicParams) const;
+
+  virtual void getVariableCameraIntrinsics(size_t /*camIdx*/, Eigen::Matrix<double, Eigen::Dynamic, 1>* intrinsicParams) const {
+    intrinsicParams->resize(0);
+  }
+
+  virtual void getImuAugmentedStatesEstimate(
+      size_t /*imuId*/,
+      Eigen::Matrix<double, Eigen::Dynamic, 1>* extraParams) const {
+    extraParams->resize(0);
+  }
 
   uint64_t currentKeyframeId() const {
     for (std::map<uint64_t, States>::const_reverse_iterator rit = statesMap_.rbegin();
@@ -199,7 +290,26 @@ public:
     return statesMap_.size();
   }
 
+  /**
+   * @brief Checks if a particular frame is a keyframe.
+   * @param[in] frameId ID of frame to check.
+   * @return True if the frame is a keyframe.
+   */
+  bool isKeyframe(uint64_t frameId) const {
+    return statesMap_.at(frameId).isKeyframe;
+  }
+
   virtual bool getDesiredStdevs(Eigen::VectorXd *desiredStdevs) const;
+
+  /**
+   * @brief get std. dev. of state for nav state (p,q,v), imu(bg ba), and optionally
+   * imu augmented intrinsic parameters, camera extrinsic, intrinsic, td, tr.
+   * @param stateStd
+   * @return true if std. dev. of states are computed successfully.
+   */
+  virtual bool getStateStd(Eigen::Matrix<double, Eigen::Dynamic, 1> */*stateStd*/) const {
+    return true;
+  }
 
   virtual bool printStatesAndStdevs(std::ostream& stream) const;
 
@@ -237,9 +347,10 @@ protected:
 
   std::shared_ptr<okvis::ceres::Map> mapPtr_; ///< For generality, we keep state variables in okvis::Map.
 
+  std::unordered_map<uint64_t, std::vector<std::vector<uint64_t>>> nframeToLandmarkIds_;
+
   // the following are updated after the optimization
   PointMap landmarksMap_; ///< Contains all the landmarks in the local map (synched after optimisation).
-  mutable std::mutex statesMutex_;  ///< Regulate access of landmarksMap_.
 
   // parameters
   std::vector<okvis::CameraNoiseParameters,
