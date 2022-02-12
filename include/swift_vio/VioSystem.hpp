@@ -118,7 +118,6 @@ class VioSystem : public VioSystemBase {
   virtual bool addImage(const okvis::Time & stamp, size_t cameraIndex,
                         const cv::Mat & image,
                         const std::vector<cv::KeyPoint> * keypoints = 0,
-                        int frameIdInSource = -1,
                         bool* asKeyframe = 0);
 
   /**
@@ -351,7 +350,7 @@ class VioSystem : public VioSystemBase {
   /// @{
 
   /// The queue containing multiframes with completely detected frames.
-  okvis::threadsafe::ThreadSafeQueue<std::shared_ptr<VisualMatcherInput> > keypointMeasurements_;
+  okvis::threadsafe::ThreadSafeQueue<std::shared_ptr<const MultiFrame> > keypointMeasurements_;
   /// The queue containing multiframes with completely matched frames.
   okvis::threadsafe::ThreadSafeQueue<std::shared_ptr<VisualMatcherOutput>> matchedFrames_;
   /// \brief The IMU measurements.

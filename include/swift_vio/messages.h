@@ -26,13 +26,8 @@ struct NFrameSyncerInput {
   std::vector<CameraTemporalParams> cameraParams;
 };
 
-struct VisualMatcherInput {
-  std::shared_ptr<const MultiFrame> currentNFrame;
-  bool asKeyframe; // Should the frame be a keyframe?
-};
-
 struct VisualMatcherOutput {
-  std::shared_ptr<const MultiFrame> currentNFrame; // Multiframe including the descriptors of all the keypoints.
+  std::shared_ptr<const MultiFrame> currentNFrame; // Multiframe including keypoints. Make sure to shallow copy the original NFrame when assigning to this member for threadsafety.
   std::shared_ptr<const MultiFrame> closestKeyframe; // Cloest keyframe used in frontend feature association whose images are copied and used for visualization.
 
   Eigen::AlignedMap<uint64_t, okvis::kinematics::Transformation> keyframePoses; // poses of previous keyframes.
@@ -63,7 +58,7 @@ struct OptimizationResults {
   MapPointVector landmarksVector;      ///< Vector containing the current landmarks.
   MapPointVector transferredLandmarks; ///< Vector of the landmarks that have been marginalized out.
   bool onlyPublishLandmarks;                  ///< Boolean to signalise the publisherLoop() that only the landmarks should be published
-  int frameIdInSource;
+  uint64_t nframeId;
   bool isKeyframe;
   Eigen::Matrix<double, Eigen::Dynamic, 1> imuExtraParams_;
   ///< optimized extrinsics, projection intrinsic parameters, distortion, time delay, readout time of cameras.

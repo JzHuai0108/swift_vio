@@ -74,6 +74,7 @@ void PoseViewer::publishLandmarksCallback(
     const okvis::MapPointVector &) {
   // LOG(INFO)<<"landmark publishing"<<landmarks.size();
 }
+
 void PoseViewer::display() {
   while (drawing_) {
   }

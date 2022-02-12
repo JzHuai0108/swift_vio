@@ -88,7 +88,7 @@ void SimDataInterface::resetImuBiases(const okvis::ImuParameters &imuParameters,
 void SimDataInterface::saveRefMotion(const std::string &truthFile) {
   std::ofstream truthStream;
   truthStream.open(truthFile, std::ofstream::out);
-  truthStream << "%state timestamp, frameIdInSource, T_WS(xyz, qxyzw), v_WS" << std::endl;
+  truthStream << "%state timestamp, nframeId, T_WS(xyz, qxyzw), v_WS" << std::endl;
 
   if (!rewind()) {
     LOG(WARNING) << "Skip saving reference motion because of failed rewinding!";

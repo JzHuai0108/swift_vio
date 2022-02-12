@@ -153,7 +153,6 @@ VioSystem::~VioSystem() {
 bool VioSystem::addImage(const okvis::Time & stamp, size_t cameraIndex,
                              const cv::Mat & image,
                              const std::vector<cv::KeyPoint> * keypoints,
-                             int frameIdInSource,
                              bool* /*asKeyframe*/) {
   assert(cameraIndex<numCameras_);
 
@@ -169,7 +168,6 @@ bool VioSystem::addImage(const okvis::Time & stamp, size_t cameraIndex,
   std::shared_ptr<okvis::CameraMeasurement> frame = std::make_shared<
       okvis::CameraMeasurement>();
   frame->measurement.image = image;
-  frame->measurement.idInSource = frameIdInSource;
   frame->timeStamp = stamp;
   frame->sensorId = cameraIndex;
 
@@ -475,7 +473,7 @@ void VioSystem::matchingLoop() {
     // }
 
     // get new frame
-    std::shared_ptr<okvis::MultiFrame> frame;
+    std::shared_ptr<const MultiFrame> frame;
 
     // get data and check for termination request
     if (keypointMeasurements_.PopBlocking(&frame) == false)
@@ -573,9 +571,11 @@ void VioSystem::matchingLoop() {
       }
       optimizationDone_ = false;
     }  // unlock estimator_mutex_
+    std::shared_ptr<VisualMatcherOutput> matcherOutput(new VisualMatcherOutput);
+    matcherOutput->currentNFrame.reset(new MultiFrame(*frame));  // Shallow copy the frame to threadsafely use its keypoints and avoid copying the images and descriptors.
 
     // use queue size 1 to propagate a congestion to the _matchedFrames queue
-    if (matchedFrames_.PushBlockingIfFull(frame, 1) == false)
+    if (matchedFrames_.PushBlockingIfFull(matcherOutput, 1) == false)
       return;
   }
 }
@@ -601,18 +601,25 @@ void VioSystem::imuConsumerLoop() {
       if (parameters_.publishing.publishImuPropagatedState) {
         if (!repropagationNeeded_ && imuMeasurements_.size() > 0) {
           start = imuMeasurements_.back().timeStamp;
-        } else if (repropagationNeeded_) {
-          std::lock_guard<std::mutex> lastStateLock(lastState_mutex_);
-          start = lastOptimizedStateTimestamp_;
-          T_WS_propagated_ = lastOptimized_T_WS_;
-          speedAndBiases_propagated_ = lastOptimizedSpeedAndBiases_;
-          repropagationNeeded_ = false;
-        } else
+        } else {
           start = okvis::Time(0, 0);
+        }
         end = &data.timeStamp;
       }
       imuMeasurements_.push_back(data);
     }  // unlock _imuMeasurements_mutex
+
+    if (parameters_.publishing.publishImuPropagatedState && repropagationNeeded_) {
+      std::lock_guard<std::mutex> lastStateLock(lastState_mutex_);
+      start = lastOptimizedStateTimestamp_;
+      T_WS_propagated_ = lastOptimized_T_WS_;
+      speedAndBiases_propagated_.head<3>() = lastOptimizedSpeed_;
+      speedAndBiases_propagated_.segment<3>(3) =
+          lastOptimizedImuRig_->at(0).getGyroBias();
+      speedAndBiases_propagated_.tail<3>() =
+          lastOptimizedImuRig_->at(0).getAccelBias();
+      repropagationNeeded_ = false;
+    } // unlock lastState_mutex_
 
     // notify other threads that imu data with timeStamp is here.
     imuFrameSynchronizer_.gotImuData(data.timeStamp);
@@ -678,9 +685,9 @@ void VioSystem::differentialConsumerLoop() {
 
 // Loop that visualizes completed frames.
 void VioSystem::visualizationLoop() {
-  okvis::VioVisualizer visualizer_(parameters_, viewerNamePrefix_);
+  VioVisualizer visualizer_(parameters_, viewerNamePrefix_);
   for (;;) {
-    okvis::VioVisualizer::VisualizationData::Ptr new_data;
+    VioVisualizer::VisualizationData::Ptr new_data;
     if (visualizationData_.PopBlocking(&new_data) == false)
       return;
     //visualizer_.showDebugImages(new_data);
@@ -849,14 +856,8 @@ void VioSystem::optimizationLoop() {
             ++it;
           }
         }
-        uint64_t lastKeyframeId = estimator_->currentKeyframeId();
-        if (lastKeyframeId > 0u) {
-          visualizationDataPtr->keyFrames = estimator_->multiFrame(lastKeyframeId);
-          estimator_->get_T_WS(lastKeyframeId, visualizationDataPtr->T_WS_keyFrame);
-        } else {
-          visualizationDataPtr->keyFrames = nullptr;
-          visualizationDataPtr->T_WS_keyFrame.setIdentity();
-        }
+        visualizationDataPtr->keyFrames = matchedFrame->closestKeyframe;
+        estimator_->get_T_WS(matchedFrame->closestKeyframe->id(), visualizationDataPtr->T_WS_keyFrame);
       }
       afterOptimizationTimer.stop();
       optimizationDone_ = true;
@@ -867,31 +868,28 @@ void VioSystem::optimizationLoop() {
     loopClosureModule_.push(queryKeyframe);
     // adding further elements to visualization data that do not access estimator
     if (parameters_.visualization.displayImages) {
-      visualizationDataPtr->currentFrames = frame_pairs;
+      visualizationDataPtr->currentFrames = matchedFrame->currentNFrame;
       visualizationData_.PushNonBlockingDroppingIfFull(visualizationDataPtr, 1);
     }
   }
 }
 
 void VioSystem::dumpCalibrationParameters(uint64_t latestNFrameId, OptimizationResults* result) const {
-  int frameIdInSource = -1;
-  bool isKF = false;
-  estimator_->getFrameId(latestNFrameId, frameIdInSource, isKF);
-  result->frameIdInSource = frameIdInSource;
-  result->isKeyframe = isKF;
+  result->nframeId = latestNFrameId;
+  result->isKeyframe = estimator_->isKeyframe(latestNFrameId);
 
   result->vector_of_T_SCi.clear();
   result->variableCameraParams_.resize(parameters_.nCameraSystem.numCameras());
   for (size_t i = 0u; i < parameters_.nCameraSystem.numCameras(); ++i) {
     okvis::kinematics::Transformation T_SC;
-    estimator_->getCameraSensorExtrinsics(latestNFrameId, i, T_SC);
+    estimator_->getCameraSensorExtrinsics(i, T_SC);
     result->vector_of_T_SCi.emplace_back(T_SC);
 
     Eigen::VectorXd optimizedExtrinsicCoeffs;
-    estimator_->getVariableCameraExtrinsics(&optimizedExtrinsicCoeffs, i);
+    estimator_->getVariableCameraExtrinsics(i, &optimizedExtrinsicCoeffs);
 
     Eigen::VectorXd optimizedIntrinsics;
-    estimator_->getVariableCameraIntrinsics(&optimizedIntrinsics, i);
+    estimator_->getVariableCameraIntrinsics(i, &optimizedIntrinsics);
 
     result->variableCameraParams_.at(i).resize(
         optimizedExtrinsicCoeffs.size() + optimizedIntrinsics.size(), 1);
@@ -918,15 +916,15 @@ void VioSystem::publisherLoop() {
       stateCallback_(result.stamp, result.T_WS);
     if (fullStateCallback_ && !result.onlyPublishLandmarks)
       fullStateCallback_(result.stamp, result.T_WS, result.speedAndBiases,
-                         result.omega_S, result.frameIdInSource);
+                         result.omega_S, result.nframeId);
     if (fullStateCallbackWithExtrinsics_ && !result.onlyPublishLandmarks)
       fullStateCallbackWithExtrinsics_(result.stamp, result.T_WS,
                                        result.speedAndBiases, result.omega_S,
-                                       result.frameIdInSource,
+                                       result.nframeId,
                                        result.vector_of_T_SCi);
     if (fullStateCallbackWithAllCalibration_) {
       fullStateCallbackWithAllCalibration_(
-          result.stamp, result.frameIdInSource, result.T_WS, result.speedAndBiases, result.omega_S,
+          result.stamp, result.nframeId, result.T_WS, result.speedAndBiases, result.omega_S,
           result.imuExtraParams_, result.variableCameraParams_, result.stateStd_, result.vector_of_T_SCi);
     }
     if (landmarksCallback_ && !result.landmarksVector.empty())

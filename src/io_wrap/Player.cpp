@@ -68,7 +68,7 @@ void Player::Run() {
       LOG(INFO) << "read in frame at " << t
                 << " id " << mFG->getCurrentId();
     }
-    vioInterface_->addImage(t, 0, filtered, NULL, mFG->getCurrentId());
+    vioInterface_->addImage(t, 0, filtered, NULL);
 
     // add corresponding imu data
     if (frameCounter == 0) {
@@ -128,7 +128,7 @@ void Player::RunBlocking() {
     if (frameCounter % progressReportInterval == 0) {
       LOG(INFO) << "read in frame at " << t << " id " << mFG->getCurrentId();
     }
-    vioInterface_->addImage(t, 0, filtered, NULL, mFG->getCurrentId());
+    vioInterface_->addImage(t, 0, filtered, NULL);
 
     // add corresponding imu data
     if (frameCounter == 0) {

@@ -48,7 +48,7 @@ class FeatureTrackingFrontend : public CameraFrontendBase {
       size_t cameraIndex, std::shared_ptr<okvis::MultiFrame> frameOut) override;
 
   bool dataAssociation(
-      std::shared_ptr<const VisualMatcherInput> input,
+      std::shared_ptr<const MultiFrame> input,
       const okvis::VioParameters & params,
       std::shared_ptr<VisualMatcherOutput> output) override;
 

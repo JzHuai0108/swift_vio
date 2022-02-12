@@ -737,7 +737,7 @@ Accelerometer error (imu0) [m/s^2]: mean 0.280510869214, median 0.258449663473, 
 void ViBundleAdjustment::saveMotion(const std::string &truthFile) const {
   std::ofstream truthStream;
   truthStream.open(truthFile, std::ofstream::out);
-  truthStream << "%state timestamp, frameIdInSource, T_WS(xyz, qxyzw), v_WS, bg, ba"
+  truthStream << "%state timestamp, nframeId, T_WS(xyz, qxyzw), v_WS, bg, ba"
               << std::endl;
   for (size_t id = 0u; id < vertexIdContainer.size(); ++id) {
     auto stateIt = vertexToState_.find(vertexIdContainer[id]);

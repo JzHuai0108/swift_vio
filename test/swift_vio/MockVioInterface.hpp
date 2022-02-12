@@ -46,7 +46,7 @@ class MockVioInterface : public VioInterface {
   bool addImage(const okvis::Time& /*stamp*/, size_t /*cameraIndex*/,
                 const cv::Mat& /*image*/,
                 const std::vector<cv::KeyPoint>* /*keypoints*/,
-                int /*frameIdInSource*/, bool* /*asKeyframe*/) {
+                bool* /*asKeyframe*/) {
     return true;
   }
   bool addKeypoints(const okvis::Time& /*stamp*/, size_t /*cameraIndex*/,

@@ -150,7 +150,7 @@ public:
   virtual void csvSaveFullStateAsCallback(
       const okvis::Time & t, const okvis::kinematics::Transformation & T_WS,
       const Eigen::Matrix<double, 9, 1> & speedAndBiases,
-      const Eigen::Matrix<double, 3, 1> & omega_S, const int frameIdInSource = -1);
+      const Eigen::Matrix<double, 3, 1> & omega_S, uint64_t nframeId = 0);
 
   /**
    * @brief Set and write full state including camera extrinsics to file.
@@ -166,7 +166,7 @@ public:
       const okvis::kinematics::Transformation & T_WS,
       const Eigen::Matrix<double, 9, 1> & speedAndBiases,
       const Eigen::Matrix<double, 3, 1> & omega_S,
-      const int frameIdInSource,
+      uint64_t nframeId,
       const std::vector<okvis::kinematics::Transformation,
           Eigen::aligned_allocator<okvis::kinematics::Transformation> > & extrinsics);
 
@@ -186,7 +186,7 @@ public:
    * @param T_BC_list Camera extrinsic in terms of T_BC.
    */
   virtual void csvSaveFullStateWithAllCalibrationAsCallback(
-      const okvis::Time & t, int frameIdInSource,
+      const okvis::Time & t, uint64_t nframeId,
       const okvis::kinematics::Transformation & T_WS,
       const Eigen::Matrix<double, 9, 1> & speedAndBiases,
       const Eigen::Matrix<double, 3, 1> & omega_S,
@@ -352,7 +352,7 @@ class Publisher : public StreamPublisher
   void csvSaveFullStateAsCallback(
       const okvis::Time & t, const okvis::kinematics::Transformation & T_WS,
       const Eigen::Matrix<double, 9, 1> & speedAndBiases,
-      const Eigen::Matrix<double, 3, 1> & omega_S, const int frameIdInSource = -1) final;
+      const Eigen::Matrix<double, 3, 1> & omega_S, uint64_t nframeId = 0u) final;
 
   /**
    * @brief Set and write full state including camera extrinsics to file.
@@ -368,7 +368,7 @@ class Publisher : public StreamPublisher
       const okvis::kinematics::Transformation & T_WS,
       const Eigen::Matrix<double, 9, 1> & speedAndBiases,
       const Eigen::Matrix<double, 3, 1> & omega_S,
-      const int frameIdInSource,
+      uint64_t nframeId,
       const std::vector<okvis::kinematics::Transformation,
           Eigen::aligned_allocator<okvis::kinematics::Transformation> > & extrinsics) final;
 
@@ -388,7 +388,7 @@ class Publisher : public StreamPublisher
    * @param T_BC_list Camera extrinsic in terms of T_BC.
    */
   void csvSaveFullStateWithAllCalibrationAsCallback(
-      const okvis::Time & t, int frameIdInSource,
+      const okvis::Time & t, uint64_t nframeId,
       const okvis::kinematics::Transformation & T_WS,
       const Eigen::Matrix<double, 9, 1> & speedAndBiases,
       const Eigen::Matrix<double, 3, 1> & omega_S,
