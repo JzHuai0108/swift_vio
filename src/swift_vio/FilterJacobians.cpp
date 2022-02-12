@@ -142,9 +142,9 @@ bool HybridFilter::measurementJacobian(
     return false;
   }
 
-  if (!optimizationOptions_.useMahalanobisGating) {
-    if (std::fabs((*residual)[0]) > optimizationOptions_.maxProjectionErrorTol ||
-        std::fabs((*residual)[1]) > optimizationOptions_.maxProjectionErrorTol) {
+  if (!estimatorOptions_.useMahalanobisGating) {
+    if (std::fabs((*residual)[0]) > estimatorOptions_.maxProjectionErrorTol ||
+        std::fabs((*residual)[1]) > estimatorOptions_.maxProjectionErrorTol) {
       return false;
     }
   }
@@ -303,7 +303,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
   std::shared_ptr<const okvis::ceres::ParameterBlock> trParamBlockPtr =
       pointDataPtr->frameReadoutTimeParameterBlockPtr(camIdx);
 
-  switch (optimizationOptions_.cameraObservationModelId) {
+  switch (estimatorOptions_.cameraObservationModelId) {
   case okvis::ceres::RsReprojectionErrorBase::kModelId: {
     // create cost function.
     std::shared_ptr<const okvis::ImuMeasurementDeque> imuMeasDequePtr =
@@ -1106,7 +1106,7 @@ FeatureJacobianStatus HybridFilter::featureJacobian(
   std::shared_ptr<swift_vio::PointSharedData> pointDataPtr(new swift_vio::PointSharedData());
   jacobianStatus.triangulationStatus = triangulateMapPoint(
       mp, obsInPixel, *pointLandmark, imageNoiseStd,
-      pointDataPtr.get(), orderedCulledFrameIds, optimizationOptions_.useEpipolarConstraint);
+      pointDataPtr.get(), orderedCulledFrameIds, estimatorOptions_.useEpipolarConstraint);
 
   if (!jacobianStatus.triangulationStatus.triangulationOk) {
     return jacobianStatus;
@@ -1131,7 +1131,7 @@ FeatureJacobianStatus HybridFilter::featureJacobian(
     featureVariableDimen += 9;
   }
   pointDataPtr->computePoseAndVelocityForJacobians();
-  pointDataPtr->computeSharedJacobians(optimizationOptions_.cameraObservationModelId);
+  pointDataPtr->computeSharedJacobians(estimatorOptions_.cameraObservationModelId);
 
   size_t numObservations = pointDataPtr->numObservations();
   Eigen::AlignedVector<Eigen::Matrix<double, 2, 3>> vJ_pfi;
@@ -1332,7 +1332,7 @@ bool HybridFilter::slamFeatureJacobian(const okvis::MapPoint &mp,
                              kClonedStateMinimalDimen * statesMap_.size();
 
   pointDataPtr->computePoseAndVelocityForJacobians();
-  pointDataPtr->computeSharedJacobians(optimizationOptions_.cameraObservationModelId);
+  pointDataPtr->computeSharedJacobians(estimatorOptions_.cameraObservationModelId);
 
   auto observationIter = pointDataPtr->begin();
   auto imageNoiseIter = imageNoiseStd.begin();

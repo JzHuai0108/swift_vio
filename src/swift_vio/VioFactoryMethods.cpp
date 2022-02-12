@@ -19,7 +19,7 @@ std::shared_ptr<CameraFrontendBase> createFrontend(
 }
 
 std::shared_ptr<EstimatorBase> createBackend(
-    const okvis::Optimization &options) {
+    const okvis::EstimatorOptions &options) {
   switch (options.algorithm) {
     // we do not use make_shared because it may interfere with alignment, see
     // http://eigen.tuxfamily.org/bz/show_bug.cgi?id=1049

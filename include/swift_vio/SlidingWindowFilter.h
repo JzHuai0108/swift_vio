@@ -11,7 +11,7 @@ namespace swift_vio {
 class SlidingWindowFilter : public EstimatorBase
 {
 public:
-  SlidingWindowFilter(const okvis::Optimization &options);
+  SlidingWindowFilter(const okvis::EstimatorOptions &options);
 
   /**
    * @brief triangulateMapPoint initialize a landmark with proper

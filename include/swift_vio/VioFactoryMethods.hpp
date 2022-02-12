@@ -16,7 +16,7 @@ std::shared_ptr<CameraFrontendBase> createFrontend(
     int numCameras, const FrontendOptions& frontendOptions);
 
 std::shared_ptr<EstimatorBase> createBackend(
-    const okvis::Optimization& backendParams);
+    const okvis::EstimatorOptions& backendParams);
 
 /**
  * @brief createLoopClosureMethod

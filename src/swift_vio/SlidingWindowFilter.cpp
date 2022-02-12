@@ -1,7 +1,7 @@
 #include "swift_vio/SlidingWindowFilter.h"
 
 namespace swift_vio {
-SlidingWindowFilter::SlidingWindowFilter(const okvis::Optimization &options) {
+SlidingWindowFilter::SlidingWindowFilter(const okvis::EstimatorOptions &options) {
 
 }
 

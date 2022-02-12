@@ -8,7 +8,13 @@ namespace swift_vio {
 class SlidingWindowSmoother : public EstimatorBase
 {
 public:
-  SlidingWindowSmoother(const okvis::Optimization &options);
+  SlidingWindowSmoother(const okvis::EstimatorOptions &options);
+
+//  bool addStates(okvis::MultiFramePtr, const okvis::ImuMeasurementDeque &, bool) final;
+
+  void optimize() final;
+
+  bool applyMarginalizationStrategy(MapPointVector &) final;
 };
 }  // namespace swift_vio
 #endif // SLIDINGWINDOWSMOOTHER_H

@@ -50,7 +50,7 @@ FeatureJacobianStatus MSCKF::featureJacobianGeneric(
   int featureVariableDimen = minimalDimOfAllCameraParams() +
                              kClonedStateMinimalDimen * (statesMap_.size() - 1);
   int residualBlockDim = CameraObservationModel::residualDim(
-        optimizationOptions_.cameraObservationModelId);
+        estimatorOptions_.cameraObservationModelId);
   // all observations for this feature point
   std::vector<Eigen::Vector2d, Eigen::aligned_allocator<Eigen::Vector2d>>
       obsInPixel;
@@ -61,7 +61,7 @@ FeatureJacobianStatus MSCKF::featureJacobianGeneric(
   pointLandmark->setModelId(pointLandmarkOptions_.landmarkModelId);
   jacStatus.triangulationStatus = triangulateMapPoint(
       mp, obsInPixel, *pointLandmark, vRi,
-      pointDataPtr.get(), orderedCulledFrameIds, optimizationOptions_.useEpipolarConstraint);
+      pointDataPtr.get(), orderedCulledFrameIds, estimatorOptions_.useEpipolarConstraint);
   if (!jacStatus.triangulationStatus.triangulationOk) {
     computeHTimer.stop();
     return jacStatus;
@@ -70,7 +70,7 @@ FeatureJacobianStatus MSCKF::featureJacobianGeneric(
     pointDataPtr->removeExtraObservations(*orderedCulledFrameIds, &vRi);
   }
   pointDataPtr->computePoseAndVelocityForJacobians();
-  pointDataPtr->computeSharedJacobians(optimizationOptions_.cameraObservationModelId);
+  pointDataPtr->computeSharedJacobians(estimatorOptions_.cameraObservationModelId);
   CHECK_NE(statesMap_.rbegin()->first, pointDataPtr->lastFrameId())
       << "The landmark should not be observed by the latest frame in MSCKF.";
 
@@ -145,7 +145,7 @@ FeatureJacobianStatus MSCKF::featureJacobianGeneric(
     Ri.block(sagax, sagax, residualBlockDim, residualBlockDim).setIdentity();
   }
 
-  if (optimizationOptions_.cameraObservationModelId != okvis::ceres::EpipolarFactorBase::kModelId) {
+  if (estimatorOptions_.cameraObservationModelId != okvis::ceres::EpipolarFactorBase::kModelId) {
     int columnRankHf = jacStatus.triangulationStatus.raysParallel ? 2 : 3;
     // (rDim * n) x ((rDim * n)-columnRankHf), n==numValidObs
     Eigen::MatrixXd nullQ =
@@ -174,7 +174,7 @@ FeatureJacobianStatus MSCKF::featureJacobian(
     std::vector<uint64_t> *orderedCulledFrameIds) const {
   if (pointLandmarkOptions_.landmarkModelId ==
           swift_vio::ParallaxAngleParameterization::kModelId ||
-      optimizationOptions_.cameraObservationModelId !=
+      estimatorOptions_.cameraObservationModelId !=
           okvis::ceres::ReprojectionError2dBase::kModelId) {
     return featureJacobianGeneric(mp, pointLandmark, H_oi, r_oi, R_oi, pH_fi,
                                   orderedCulledFrameIds);
@@ -231,7 +231,7 @@ int MSCKF::computeStackedJacobianAndResidual(
     Eigen::MatrixXd R_oi;                           //(nObsDim, nObsDim)
     FeatureJacobianStatus jacStatus = featureJacobian(mapPoint, &pointLandmark, H_oi, r_oi, R_oi);
     if (!jacStatus.successful) {
-      if (optimizationOptions_.useEpipolarConstraint) {
+      if (estimatorOptions_.useEpipolarConstraint) {
         jacStatus = featureJacobianEpipolar(mapPoint, &H_oi, &r_oi, &R_oi,
                                             ENTIRE_TRACK);
       }
@@ -242,7 +242,7 @@ int MSCKF::computeStackedJacobianAndResidual(
       }
     }
 
-    if (!FilterHelper::gatingTest(H_oi, r_oi, R_oi, variableCov, optimizationOptions_.useMahalanobisGating)) {
+    if (!FilterHelper::gatingTest(H_oi, r_oi, R_oi, variableCov, estimatorOptions_.useMahalanobisGating)) {
       mapPoint.status.measurementFate = FeatureTrackStatus::kPotentialOutlier;
       ++culledPoints[1];
       continue;

@@ -161,7 +161,7 @@ struct SimVisionParameters {
 struct TestSetting {
   SimImuParameters imuParams;
   SimVisionParameters visionParams;
-  okvis::Optimization backendParams;
+  okvis::EstimatorOptions backendParams;
   swift_vio::PointLandmarkOptions landmarkOptions;
 
   std::string estimatorLabel;
@@ -174,7 +174,7 @@ struct TestSetting {
 
   TestSetting(const SimImuParameters &_imuParams,
               const SimVisionParameters &_visionParams,
-              const okvis::Optimization &_backendParams,
+              const okvis::EstimatorOptions &_backendParams,
               const swift_vio::PointLandmarkOptions &_landmarkOptions,
               const std::string _estimatorLabel, int _numRuns,
               const std::string _simDataPath = "",

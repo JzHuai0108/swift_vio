@@ -72,8 +72,8 @@ public:
     return true;
   }
 
-  void setOptimizationOptions(const okvis::Optimization& optimizationOptions) {
-    optimizationOptions_ = optimizationOptions;
+  void setEstimatorOptions(const okvis::EstimatorOptions& estimatorOptions) {
+    estimatorOptions_ = estimatorOptions;
   }
 
   void setPointLandmarkOptions(const PointLandmarkOptions& plOptions) {
@@ -86,6 +86,10 @@ public:
 
   void setInitializationStatus(InitializationStatus status) {
     initStatus_ = status;
+  }
+
+  void setPoseGraphOptions(const swift_vio::PoseGraphOptions& pgp) {
+    poseGraphOptions_ = pgp;
   }
 
   /**
@@ -380,7 +384,7 @@ protected:
   // when the extrinsic noise is zero.
   std::vector<bool> fixCameraExtrinsicParams_;
 
-  okvis::Optimization optimizationOptions_;
+  okvis::EstimatorOptions estimatorOptions_;
 
   PointLandmarkOptions pointLandmarkOptions_; // see PointLandmarkModels.hpp
 

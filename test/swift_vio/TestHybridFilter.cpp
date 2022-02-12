@@ -43,13 +43,13 @@ TEST(SlidingWindowFilterMono, TrajectoryLabel) {
       FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
       simul::LandmarkGridType::FourWalls, landmarkRadius);
 
-  okvis::Optimization optOptions;
-  optOptions.algorithm = swift_vio::EstimatorAlgorithm::SlidingWindowFilter;
-  optOptions.cameraObservationModelId = cameraObservationModelId;
-  optOptions.computeOkvisNees = false;
-  optOptions.numKeyframes = 5;
-  optOptions.numImuFrames = 3;
-  optOptions.useMahalanobisGating = FLAGS_sim_use_Mahalanobis;
+  okvis::EstimatorOptions estimatorOptions;
+  estimatorOptions.algorithm = swift_vio::EstimatorAlgorithm::SlidingWindowFilter;
+  estimatorOptions.cameraObservationModelId = cameraObservationModelId;
+  estimatorOptions.computeOkvisNees = false;
+  estimatorOptions.numKeyframes = 5;
+  estimatorOptions.numImuFrames = 3;
+  estimatorOptions.useMahalanobisGating = FLAGS_sim_use_Mahalanobis;
 
   swift_vio::PointLandmarkOptions plOptions;
   plOptions.minTrackLengthForSlam = FLAGS_min_track_length_for_Slam;
@@ -58,7 +58,7 @@ TEST(SlidingWindowFilterMono, TrajectoryLabel) {
   plOptions.landmarkModelId = landmarkModelId;
 
   simul::TestSetting testSetting(imuParams, visionParams,
-                                 optOptions, plOptions, "SlidingWindowFilterMono",
+                                 estimatorOptions, plOptions, "SlidingWindowFilterMono",
                                  FLAGS_num_runs, FLAGS_sim_data_path);
   simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
   simSystem.run(testSetting, FLAGS_log_dir);
@@ -81,13 +81,13 @@ TEST(SlidingWindowFilter, TrajectoryLabel) {
       FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
       simul::LandmarkGridType::FourWalls, landmarkRadius);
 
-  okvis::Optimization optOptions;
-  optOptions.algorithm = swift_vio::EstimatorAlgorithm::SlidingWindowFilter;
-  optOptions.cameraObservationModelId = cameraObservationModelId;
-  optOptions.computeOkvisNees = false;
-  optOptions.numKeyframes = 5;
-  optOptions.numImuFrames = 3;
-  optOptions.useMahalanobisGating = FLAGS_sim_use_Mahalanobis;
+  okvis::EstimatorOptions estimatorOptions;
+  estimatorOptions.algorithm = swift_vio::EstimatorAlgorithm::SlidingWindowFilter;
+  estimatorOptions.cameraObservationModelId = cameraObservationModelId;
+  estimatorOptions.computeOkvisNees = false;
+  estimatorOptions.numKeyframes = 5;
+  estimatorOptions.numImuFrames = 3;
+  estimatorOptions.useMahalanobisGating = FLAGS_sim_use_Mahalanobis;
 
   swift_vio::PointLandmarkOptions plOptions;
   plOptions.minTrackLengthForSlam = FLAGS_min_track_length_for_Slam;
@@ -96,7 +96,7 @@ TEST(SlidingWindowFilter, TrajectoryLabel) {
   plOptions.landmarkModelId = landmarkModelId;
 
   simul::TestSetting testSetting(imuParams, visionParams,
-                                 optOptions, plOptions, "SlidingWindowFilter",
+                                 estimatorOptions, plOptions, "SlidingWindowFilter",
                                  FLAGS_num_runs, FLAGS_sim_data_path);
   simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
   simSystem.run(testSetting, FLAGS_log_dir);
@@ -119,13 +119,13 @@ TEST(SlidingWindowFilter, triangulateMapPointAIDP) {
       FLAGS_sim_frame_readout_time_sec, false,
       simul::LandmarkGridType::FourWalls, landmarkRadius);
 
-  okvis::Optimization optOptions;
-  optOptions.algorithm = swift_vio::EstimatorAlgorithm::SlidingWindowFilter;
-  optOptions.cameraObservationModelId = cameraObservationModelId;
-  optOptions.computeOkvisNees = false;
-  optOptions.numKeyframes = 5;
-  optOptions.numImuFrames = 3;
-  optOptions.useMahalanobisGating = FLAGS_sim_use_Mahalanobis;
+  okvis::EstimatorOptions estimatorOptions;
+  estimatorOptions.algorithm = swift_vio::EstimatorAlgorithm::SlidingWindowFilter;
+  estimatorOptions.cameraObservationModelId = cameraObservationModelId;
+  estimatorOptions.computeOkvisNees = false;
+  estimatorOptions.numKeyframes = 5;
+  estimatorOptions.numImuFrames = 3;
+  estimatorOptions.useMahalanobisGating = FLAGS_sim_use_Mahalanobis;
 
   swift_vio::PointLandmarkOptions plOptions;
   plOptions.minTrackLengthForSlam = FLAGS_min_track_length_for_Slam;
@@ -133,7 +133,7 @@ TEST(SlidingWindowFilter, triangulateMapPointAIDP) {
   plOptions.maxInStateLandmarks = 80;
   plOptions.landmarkModelId = landmarkModelId;
 
-  simul::TestSetting testSetting(imuParams, visionParams, optOptions, plOptions,
+  simul::TestSetting testSetting(imuParams, visionParams, estimatorOptions, plOptions,
                                  "SlidingWindowFilter", 1, "", true, false);
   simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
   simSystem.runNoiseFree(testSetting, FLAGS_log_dir);
@@ -156,13 +156,13 @@ TEST(SlidingWindowFilter, triangulateMapPointHPP) {
       FLAGS_sim_frame_readout_time_sec, false,
       simul::LandmarkGridType::FourWalls, landmarkRadius);
 
-  okvis::Optimization optOptions;
-  optOptions.algorithm = swift_vio::EstimatorAlgorithm::SlidingWindowFilter;
-  optOptions.cameraObservationModelId = cameraObservationModelId;
-  optOptions.computeOkvisNees = false;
-  optOptions.numKeyframes = 5;
-  optOptions.numImuFrames = 3;
-  optOptions.useMahalanobisGating = FLAGS_sim_use_Mahalanobis;
+  okvis::EstimatorOptions estimatorOptions;
+  estimatorOptions.algorithm = swift_vio::EstimatorAlgorithm::SlidingWindowFilter;
+  estimatorOptions.cameraObservationModelId = cameraObservationModelId;
+  estimatorOptions.computeOkvisNees = false;
+  estimatorOptions.numKeyframes = 5;
+  estimatorOptions.numImuFrames = 3;
+  estimatorOptions.useMahalanobisGating = FLAGS_sim_use_Mahalanobis;
 
   swift_vio::PointLandmarkOptions plOptions;
   plOptions.minTrackLengthForSlam = FLAGS_min_track_length_for_Slam;
@@ -171,7 +171,7 @@ TEST(SlidingWindowFilter, triangulateMapPointHPP) {
   plOptions.landmarkModelId = landmarkModelId;
 
   simul::TestSetting testSetting(imuParams, visionParams,
-                                 optOptions, plOptions,
+                                 estimatorOptions, plOptions,
                                  "SlidingWindowFilter", 1, "", true, false);
   simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
   simSystem.runNoiseFree(testSetting, FLAGS_log_dir);
@@ -194,13 +194,13 @@ TEST(SlidingWindowFilter, measurementJacobianAIDP) {
       FLAGS_sim_frame_readout_time_sec, false,
       simul::LandmarkGridType::FourWalls, landmarkRadius);
 
-  okvis::Optimization optOptions;
-  optOptions.algorithm = swift_vio::EstimatorAlgorithm::SlidingWindowFilter;
-  optOptions.cameraObservationModelId = cameraObservationModelId;
-  optOptions.computeOkvisNees = false;
-  optOptions.numKeyframes = 5;
-  optOptions.numImuFrames = 3;
-  optOptions.useMahalanobisGating = FLAGS_sim_use_Mahalanobis;
+  okvis::EstimatorOptions estimatorOptions;
+  estimatorOptions.algorithm = swift_vio::EstimatorAlgorithm::SlidingWindowFilter;
+  estimatorOptions.cameraObservationModelId = cameraObservationModelId;
+  estimatorOptions.computeOkvisNees = false;
+  estimatorOptions.numKeyframes = 5;
+  estimatorOptions.numImuFrames = 3;
+  estimatorOptions.useMahalanobisGating = FLAGS_sim_use_Mahalanobis;
 
   swift_vio::PointLandmarkOptions plOptions;
   plOptions.minTrackLengthForSlam = FLAGS_min_track_length_for_Slam;
@@ -209,7 +209,7 @@ TEST(SlidingWindowFilter, measurementJacobianAIDP) {
   plOptions.landmarkModelId = landmarkModelId;
 
   simul::TestSetting testSetting(imuParams, visionParams,
-                                 optOptions, plOptions,
+                                 estimatorOptions, plOptions,
                                  "SlidingWindowFilter", 1, "", false, true);
   simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
   simSystem.runNoiseFree(testSetting, FLAGS_log_dir);
@@ -232,13 +232,13 @@ TEST(SlidingWindowFilter, measurementJacobianHPP) {
       FLAGS_sim_frame_readout_time_sec, false,
       simul::LandmarkGridType::FourWalls, landmarkRadius);
 
-  okvis::Optimization optOptions;
-  optOptions.algorithm = swift_vio::EstimatorAlgorithm::SlidingWindowFilter;
-  optOptions.cameraObservationModelId = cameraObservationModelId;
-  optOptions.computeOkvisNees = false;
-  optOptions.numKeyframes = 5;
-  optOptions.numImuFrames = 3;
-  optOptions.useMahalanobisGating = FLAGS_sim_use_Mahalanobis;
+  okvis::EstimatorOptions estimatorOptions;
+  estimatorOptions.algorithm = swift_vio::EstimatorAlgorithm::SlidingWindowFilter;
+  estimatorOptions.cameraObservationModelId = cameraObservationModelId;
+  estimatorOptions.computeOkvisNees = false;
+  estimatorOptions.numKeyframes = 5;
+  estimatorOptions.numImuFrames = 3;
+  estimatorOptions.useMahalanobisGating = FLAGS_sim_use_Mahalanobis;
 
   swift_vio::PointLandmarkOptions plOptions;
   plOptions.minTrackLengthForSlam = FLAGS_min_track_length_for_Slam;
@@ -247,7 +247,7 @@ TEST(SlidingWindowFilter, measurementJacobianHPP) {
   plOptions.landmarkModelId = landmarkModelId;
 
   simul::TestSetting testSetting(imuParams, visionParams,
-                                 optOptions, plOptions, "SlidingWindowFilter",
+                                 estimatorOptions, plOptions, "SlidingWindowFilter",
                                  1, "", false, true);
   simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
   simSystem.runNoiseFree(testSetting, FLAGS_log_dir);

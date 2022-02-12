@@ -43,8 +43,8 @@ struct OptimizationResults {
   std::vector<okvis::kinematics::Transformation,
       Eigen::aligned_allocator<okvis::kinematics::Transformation> > vector_of_T_SCi;
 
-  okvis::MapPointVector landmarksVector;      ///< Vector containing the current landmarks.
-  okvis::MapPointVector transferredLandmarks; ///< Vector of the landmarks that have been marginalized out.
+  MapPointVector landmarksVector;      ///< Vector containing the current landmarks.
+  MapPointVector transferredLandmarks; ///< Vector of the landmarks that have been marginalized out.
   bool onlyPublishLandmarks;                  ///< Boolean to signalise the publisherLoop() that only the landmarks should be published
   int frameIdInSource;
   bool isKeyframe;

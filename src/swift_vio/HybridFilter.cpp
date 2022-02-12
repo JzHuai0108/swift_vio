@@ -786,7 +786,7 @@ int HybridFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t numImuF
       continue;
     }
 
-    if (!FilterHelper::gatingTest(H_oi, r_oi, R_oi, featureVariableCov, optimizationOptions_.useMahalanobisGating)) {
+    if (!FilterHelper::gatingTest(H_oi, r_oi, R_oi, featureVariableCov, estimatorOptions_.useMahalanobisGating)) {
       continue;
     }
 
@@ -1117,8 +1117,8 @@ void HybridFilter::changeAnchors(
 }
 
 bool HybridFilter::applyMarginalizationStrategy(okvis::MapPointVector& removedLandmarks) {
-  marginalizeRedundantFrames(optimizationOptions_.numKeyframes,
-                             optimizationOptions_.numImuFrames);
+  marginalizeRedundantFrames(estimatorOptions_.numKeyframes,
+                             estimatorOptions_.numImuFrames);
 
   // remove features no longer tracked which can be in or out of the state vector.
   std::vector<uint64_t> toRemoveLmIds;
@@ -1978,7 +1978,7 @@ bool HybridFilter::tryToInitializeWithHeuristics(
     if (it->second.isKeyframe) {
       ++keyframeCount;
     } else {
-      if (frameCount >= optimizationOptions_.numImuFrames) {
+      if (frameCount >= estimatorOptions_.numImuFrames) {
         nonkeyframes.push_back(it->first);
       }
     }
@@ -2009,7 +2009,7 @@ bool HybridFilter::tryToInitializeWithHeuristics(
   float disparityAtStart = 0.f; // accumulate disparity in the first few frames.
   float accumTime = 0.f;
   int count = 0;
-  int numCheckFrames = std::min(3, optimizationOptions_.numImuFrames - 1); // minus 1 for the relative motion.
+  int numCheckFrames = std::min(3, estimatorOptions_.numImuFrames - 1); // minus 1 for the relative motion.
   for (const auto &dtdv : meanDisparity) {
     LOG(INFO) << "dt " << dtdv.first << ", optic flow " << dtdv.second;
     accumTime += dtdv.first.toSec();
@@ -2307,7 +2307,7 @@ bool HybridFilter::tryToInitializeWithOptimizer(
 
   if (translationOccurred) {
     ++delayInitFrames_;
-    if (delayInitFrames_ > optimizationOptions_.delayFilterInitByFrames) {
+    if (delayInitFrames_ > estimatorOptions_.delayFilterInitByFrames) {
       restoreSpeedAndBiases();
       updatePositionVelocityLin();
       adaptCameraExtrinsicParamBlock(false);
@@ -2511,7 +2511,7 @@ void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
           FeatureTrackStatus::kComputingJacobiansFailed);
       continue;
     }
-    if (!FilterHelper::gatingTest(H_oi, r_oi, R_oi, variableCov, optimizationOptions_.useMahalanobisGating)) {
+    if (!FilterHelper::gatingTest(H_oi, r_oi, R_oi, variableCov, estimatorOptions_.useMahalanobisGating)) {
       mapPoint.setMeasurementFate(FeatureTrackStatus::kPotentialOutlier);
       continue;
     }
@@ -2560,7 +2560,7 @@ void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
     Eigen::MatrixXd H_xf(H_x.rows(), H_x.cols() + H_f.cols());
     H_xf.leftCols(H_x.cols()) = H_x;
     H_xf.rightCols(H_f.cols()) = H_f;
-    if (!FilterHelper::gatingTest(H_xf, r_i, R_i, variableCov2, optimizationOptions_.useMahalanobisGating)) {
+    if (!FilterHelper::gatingTest(H_xf, r_i, R_i, variableCov2, estimatorOptions_.useMahalanobisGating)) {
       mapPoint.setMeasurementFate(FeatureTrackStatus::kPotentialOutlier);
       continue;
     }
@@ -2758,7 +2758,7 @@ void HybridFilter::initializeLandmarksInFilter() {
       H_o = Q2.transpose() * H_i;
       R_o = Q2.transpose() * R_i * Q2;
 
-      if (!FilterHelper::gatingTest(H_o, z_o, R_o, variableCov, optimizationOptions_.useMahalanobisGating)) {
+      if (!FilterHelper::gatingTest(H_o, z_o, R_o, variableCov, estimatorOptions_.useMahalanobisGating)) {
         pit->second.setMeasurementFate(FeatureTrackStatus::kPotentialOutlier);
         continue;
       }

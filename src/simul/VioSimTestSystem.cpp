@@ -158,7 +158,7 @@ void VioSimTestSystem::createEstimator(const TestSetting &testSetting) {
 
   estimator_ = swift_vio::createBackend(testSetting.backendParams);
 
-  estimator_->setOptimizationOptions(testSetting.backendParams);
+  estimator_->setEstimatorOptions(testSetting.backendParams);
   estimator_->setPointLandmarkOptions(testSetting.landmarkOptions);
 
   estimator_->addImu(initialImuParameters);

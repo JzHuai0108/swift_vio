@@ -299,7 +299,7 @@ FeatureJacobianStatus HybridFilter::featureJacobianEpipolar(
 
   propagatePoseAndVelocityForMapPoint(pointDataPtr.get());
   pointDataPtr->computePoseAndVelocityForJacobians();
-  pointDataPtr->computeSharedJacobians(optimizationOptions_.cameraObservationModelId);
+  pointDataPtr->computeSharedJacobians(estimatorOptions_.cameraObservationModelId);
 
   // enlarge cov of the head obs to counteract the noise reduction
   // due to correlation in head_tail scheme
