@@ -55,7 +55,7 @@
 #include <okvis/assert_macros.hpp>
 
 #include <okvis/ImuFrameSynchronizer.hpp>
-#include <okvis/timing/Timer.hpp>
+#include <okvis/timing/Timers.hpp>
 #include <okvis/threadsafe/ThreadsafeQueue.hpp>
 
 #include <swift_vio/EstimatorBase.h>
@@ -87,12 +87,6 @@ class VioSystem : public VioSystemBase {
 
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   OKVIS_DEFINE_EXCEPTION(Exception, std::runtime_error)
-
-#ifdef DEACTIVATE_TIMERS
-  typedef okvis::timing::DummyTimer TimerSwitchable;
-#else
-  typedef okvis::timing::Timer TimerSwitchable;
-#endif
 
   VioSystem(okvis::VioParameters& parameters,
                 std::shared_ptr<EstimatorBase> estimator,
@@ -248,10 +242,26 @@ class VioSystem : public VioSystemBase {
 
  private:
 
+  TimerRefStruct9(FrameDescriptionTimerRefs, beforeDetectTimer, waitForFrameSynchronizerMutexTimer,
+                 addNewFrameToSynchronizerTimer, waitForStateVariablesMutexTimer, propagationTimer,
+                 detectTimer, afterDetectTimer, waitForFrameSynchronizerMutexTimer2, waitForMatchingThreadTimer)
+
   /// \brief Loop to process frames from camera with index cameraIndex
   void frameConsumerLoop(size_t cameraIndex);
+
+  /**
+   * @brief extractFeatures
+   * @return should terminate?
+   */
+  bool extractVisualFeatures(size_t cameraIndex, FrameDescriptionTimerRefs &timerRefs);
+
   /// \brief Loop that matches frames with existing frames.
   void matchingLoop();
+
+  TimerRefStruct4(VisualMatchingTimerRefs, prepareToAddStateTimer, waitForOptimizationTimer, addStateTimer, matchingTimer)
+
+  bool matchVisualFeatures(VisualMatchingTimerRefs &timerRefs);
+
   /// \brief Loop to process IMU measurements.
   void imuConsumerLoop();
   /// \brief Loop to process position measurements.
@@ -269,8 +279,14 @@ class VioSystem : public VioSystemBase {
 
   /// \brief Loop that visualizes completed frames.
   void visualizationLoop();
+
   /// \brief Loop that performs the optimization and marginalisation.
   void optimizationLoop();
+
+  TimerRefStruct3(EstimationTimerRefs, optimizationTimer, marginalizationTimer, afterOptimizationTimer);
+
+  bool estimate(EstimationTimerRefs &timerRefs);
+
   /// \brief Loop that publishes the newest state and landmarks.
   void publisherLoop();
 

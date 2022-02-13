@@ -23,6 +23,7 @@
 #include <okvis/cameras/FovDistortion.hpp>
 #include <okvis/cameras/RadialTangentialDistortion.hpp>
 #include <okvis/cameras/RadialTangentialDistortion8.hpp>
+#include <okvis/timing/Timers.hpp>
 
 // Kneip RANSAC
 #include <opengv/sac_problems/absolute_pose/FrameAbsolutePoseSacProblem.hpp>
@@ -73,7 +74,7 @@ bool FramewiseDescriptorFrontend::dataAssociationAndInitialization(
     double uncertainMatchFraction = 0;
     bool rotationOnly = false;
 
-    TimerSwitchable matchToLastFrameTimer("2.4.2 matchToLastFrame");
+    okvis::TimerSwitchable matchToLastFrameTimer("2.4.2 matchToLastFrame");
     bool framewiseRotationOnly = false;
 #define DISTORTION_MODEL_CASE(camera_geometry_t)                               \
   num3dMatches =                                                               \

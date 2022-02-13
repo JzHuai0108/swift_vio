@@ -28,6 +28,7 @@
 #include <okvis/cameras/RadialTangentialDistortion.hpp>
 #include <okvis/cameras/RadialTangentialDistortion8.hpp>
 #include <okvis/cameras/FovDistortion.hpp>
+#include <okvis/timing/Timers.hpp>
 
 // Kneip RANSAC
 #include <opengv/sac/Ransac.hpp>
@@ -120,7 +121,7 @@ bool InitializationFreeFrontend::dataAssociationAndInitialization(
     bool rotationOnly = false;
 
     // match to last keyframe
-    TimerSwitchable matchKeyframesTimer("2.4.1 matchToKeyframes");
+    okvis::TimerSwitchable matchKeyframesTimer("2.4.1 matchToKeyframes");
 
 #define DISTORTION_MODEL_CASE(camera_geometry_t)                               \
   num3dMatches =                                                               \
@@ -148,7 +149,7 @@ bool InitializationFreeFrontend::dataAssociationAndInitialization(
     *asKeyframe = *asKeyframe || doWeNeedANewKeyframe(estimator, framesInOut);
 
     // match to last frame
-    TimerSwitchable matchToLastFrameTimer("2.4.2 matchToLastFrame");
+    okvis::TimerSwitchable matchToLastFrameTimer("2.4.2 matchToLastFrame");
 
 #define DISTORTION_MODEL_CASE(camera_geometry_t)                               \
   matchToLastFrame<okvis::VioKeyframeWindowMatchingAlgorithm<camera_geometry_t>>(     \
@@ -179,7 +180,7 @@ void InitializationFreeFrontend::matchStereoSwitch(
     okvis::cameras::NCameraSystem::DistortionType distortionType,
     okvis::EstimatorBase& estimator,
     std::shared_ptr<okvis::MultiFrame> framesInOut) {
-  TimerSwitchable matchStereoTimer("2.4.3 matchStereo");
+  okvis::TimerSwitchable matchStereoTimer("2.4.3 matchStereo");
 
 #define DISTORTION_MODEL_CASE(camera_geometry_t)                               \
   matchStereo<okvis::VioKeyframeWindowMatchingAlgorithm<camera_geometry_t>>(          \
@@ -787,7 +788,7 @@ void InitializationFreeFrontend::matchStereoWithEpipolarCheckSwitch(
     okvis::EstimatorBase& estimator,
     std::shared_ptr<okvis::MultiFrame> framesInOut) {
   // do stereo match to get new landmarks
-  TimerSwitchable matchStereoTimer("2.4.3 matchStereo");
+  okvis::TimerSwitchable matchStereoTimer("2.4.3 matchStereo");
 
 #define DISTORTION_MODEL_CASE(camera_geometry_t)                               \
   matchStereoWithEpipolarCheck<okvis::StereoMatchingAlgorithm<camera_geometry_t>>(    \

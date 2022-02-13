@@ -11,7 +11,7 @@
 #include <okvis/cameras/FovDistortion.hpp>
 #include <okvis/cameras/RadialTangentialDistortion.hpp>
 #include <okvis/cameras/RadialTangentialDistortion8.hpp>
-
+#include <okvis/timing/Timers.hpp>
 // Kneip RANSAC
 #include <opengv/sac_problems/relative_pose/FrameRelativePoseSacProblem.hpp>
 #include <opengv/sac_problems/relative_pose/FrameRotationOnlySacProblem.hpp>
@@ -55,7 +55,7 @@ bool KltFrontend::dataAssociationAndInitialization(
   int num3dMatches = 0;
     int requiredMatches = 5;
     // match to last frame
-    TimerSwitchable matchToLastFrameTimer("2.4.2 matchToLastFrameKLT");
+    okvis::TimerSwitchable matchToLastFrameTimer("2.4.2 matchToLastFrameKLT");
 
 #define DISTORTION_MODEL_CASE(camera_geometry_t)                               \
   num3dMatches = matchToLastFrameKLT<camera_geometry_t>(                       \

@@ -6,15 +6,9 @@
 #include <Eigen/Core>
 
 #include <okvis/ceres/ParameterBlock.hpp>
-#include <okvis/timing/Timer.hpp>
+#include <okvis/timing/Timers.hpp>
 
 namespace swift_vio {
-#ifdef DEACTIVATE_TIMERS
-  typedef okvis::timing::DummyTimer TimerSwitchable;
-#else
-  typedef okvis::timing::Timer TimerSwitchable;
-#endif
-
 struct StatePointerAndEstimate {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   StatePointerAndEstimate(
@@ -79,9 +73,9 @@ protected:
                    ///< defined as \tilde{x} = x - \hat{x} except for rotations
   int numResiduals_;
 
-  TimerSwitchable computeKalmanGainTimer;
-  TimerSwitchable updateStatesTimer;
-  TimerSwitchable updateCovarianceTimer;
+  okvis::TimerSwitchable computeKalmanGainTimer;
+  okvis::TimerSwitchable updateStatesTimer;
+  okvis::TimerSwitchable updateCovarianceTimer;
 };
 } // namespace swift_vio
 

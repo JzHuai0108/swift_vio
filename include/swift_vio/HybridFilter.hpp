@@ -762,9 +762,9 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
       Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> *Ri,
       RetrieveObsSeqType seqType) const;
 
-  mutable TimerSwitchable triangulateTimer;
-  mutable TimerSwitchable computeHTimer;
-  TimerSwitchable updateLandmarksTimer;
+  mutable okvis::TimerSwitchable triangulateTimer;
+  mutable okvis::TimerSwitchable computeHTimer;
+  okvis::TimerSwitchable updateLandmarksTimer;
   okvis::timing::Timer optimizerCovarianceTimer;
   okvis::timing::Timer zeroVelocityUpdateTimer;
 
