@@ -232,7 +232,7 @@ class VioSystemBase {
    * estiamtor update, publish results, and loop closure.
    * @return
    */
-  virtual bool serialProcess() { return false; };
+  virtual bool serialProcessCameraFrame() { return false; };
 
   /// \}
 

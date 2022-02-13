@@ -241,6 +241,15 @@ class MultiFrame
     return frames_[cameraIdx].getKeypoints();
   }
 
+  cv::Mat &descriptors(size_t cameraIdx) {
+    return frames_[cameraIdx].descriptors();
+  }
+
+  std::vector<cv::KeyPoint> &keypoints(size_t cameraIdx) {
+    return frames_[cameraIdx].keypoints();
+  }
+
+
 //  const cameras::CameraRig& cameraSystem() const {
 //    return cameraSystem_;
 //  }

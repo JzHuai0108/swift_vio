@@ -39,7 +39,7 @@ class FeatureTrackingFrontend : public CameraFrontendBase {
   /// @name override methods.
   /// @{
   bool detectAndDescribe(
-      size_t cameraIndex, std::shared_ptr<okvis::MultiFrame> frameOut) override;
+      size_t cameraIndex, std::shared_ptr<MultiFrame> frameOut) override;
 
   bool dataAssociation(
       std::shared_ptr<const MultiFrame> input,

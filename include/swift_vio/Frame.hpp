@@ -123,6 +123,14 @@ class Frame
     return keypoints_;
   }
 
+  cv::Mat &descriptors() {
+    return descriptors_;
+  }
+
+  std::vector<cv::KeyPoint> &keypoints() {
+    return keypoints_;
+  }
+
   inline void setTimestamp(const okvis::Time& stamp) {
     stamp_ = stamp;
   }

@@ -11,6 +11,7 @@
 #include "swift_vio/imu/ImuRig.hpp"
 #include "swift_vio/States.h"
 #include "swift_vio/MapPoint.h"
+#include "swift_vio/messages.h"
 #include "swift_vio/MultiFrame.hpp"
 #include "swift_vio/imu/BoundedImuDeque.hpp"
 
@@ -34,6 +35,8 @@ public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
   EstimatorBase();
+
+  virtual void assignFrom(std::shared_ptr<EstimatorBase> other);
 
   virtual ~EstimatorBase();
 
@@ -95,6 +98,33 @@ public:
     poseGraphOptions_ = pgp;
   }
 
+  bool wellInitialized() const {
+    return initStatus_ == InitializationStatus::RunningNonlinEst;
+  }
+
+  /**
+   * @brief Set pose for a given pose ID and the linearization point for position.
+   * @warning Currently this function is only used at initialization stage, because
+   * it accesses the optimization graph, so not very fast.
+   * @param[in] poseId ID of the pose that should be changed.
+   * @param[in] T_WS new homogeneous transformation.
+   * @return True if successful.
+   */
+  bool set_T_WS(uint64_t poseId, const okvis::kinematics::Transformation & T_WS);
+
+  /**
+   * @brief Set the speeds and IMU biases for a given pose ID and the linearization point for velocity.
+   * @warning Currently this function is only used at initialization stage because
+   * it accesses the optimization graph, so not very fast.
+   * @param[in] poseId ID of the pose to change corresponding speeds and biases for.
+   * @param[in] imuIdx index of IMU to get biases for. As only one IMU is supported this is always 0.
+   * @param[in] speedAndBias new speeds and biases.
+   * @return True if successful.
+   */
+  bool setSpeed(uint64_t poseId, const Eigen::Vector3d &speed);
+
+  bool setImuBiases(uint64_t poseId, size_t imuIdx, const Eigen::Matrix<double, 6, 1> &bgba);
+
   /**
    * @brief Add a pose to the state.
    * @param multiFrame Matched multiFrame.
@@ -102,13 +132,13 @@ public:
    * @param asKeyframe Is this new frame a keyframe?
    * @return True if successful.
    */
-  virtual bool addStates(swift_vio::MultiFramePtr /*multiFrame*/,
-                 const okvis::ImuMeasurementDeque &/*imuMeasurements*/,
-                 bool /*asKeyframe*/) {
-    return true;
-  }
+//  virtual bool addStates(swift_vio::MultiFramePtr /*multiFrame*/,
+//                 const okvis::ImuMeasurementDeque &/*imuMeasurements*/,
+//                 bool /*asKeyframe*/) {
+//    return true;
+//  }
 
-  virtual void optimize() {}
+  virtual void estimate(std::shared_ptr<const VisualMatcherOutput> /*featureMatches*/) {}
 
   /**
    * @brief Applies the dropping/marginalization strategy according to the RSS'13/IJRR'14 paper.
@@ -377,15 +407,6 @@ protected:
 
   // initial nav state, (position, orientation, and velocity), and their stds.
   swift_vio::InitialNavState initialNavState_;
-
-  // whether camera intrinsic parameters will be estimated? If true,
-  // the camera intrinsic parameter blocks (including distortion) will not be updated.
-  std::vector<bool> fixCameraIntrinsicParams_;
-
-  // whether camera extrinsic parameters will be estimated? If true,
-  // the camera extrinsic parameter block will be set fixed just as
-  // when the extrinsic noise is zero.
-  std::vector<bool> fixCameraExtrinsicParams_;
 
   okvis::EstimatorOptions estimatorOptions_;
 

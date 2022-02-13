@@ -4,6 +4,7 @@
 #include <swift_vio/messages.h>
 #include <atomic>
 #include <okvis/VioParametersReader.hpp>
+#include <swift_vio/MultiFrame.hpp>
 
 namespace swift_vio {
 class CameraFrontendBase {
@@ -26,7 +27,7 @@ class CameraFrontendBase {
    * @return True if successful.
    */
   virtual bool detectAndDescribe(
-      size_t cameraIndex, std::shared_ptr<okvis::MultiFrame> frameOut) = 0;
+      size_t cameraIndex, std::shared_ptr<MultiFrame> frameOut) = 0;
 
   /**
    * @brief Matching

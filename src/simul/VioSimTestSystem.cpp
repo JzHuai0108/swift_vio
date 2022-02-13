@@ -318,10 +318,8 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
           estimator_->setInitialNavState(initialNavState_);
           estimator_->setInitializationStatus(swift_vio::InitializationStatus::RunningNonlinEst);
           asKeyframe = true;
-          estimator_->addStates(mf, imuSegment, asKeyframe);
         } else {
           asKeyframe = false;
-          estimator_->addStates(mf, imuSegment, asKeyframe);
         }
         ++frameCount;
         if (FLAGS_all_keyframe) {
@@ -330,21 +328,19 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
 
         // add landmark observations
         trackedFeatures = 0;
+        swift_vio::PointMap featureTracks;
         if (testSetting.visionParams.useImageObservs) {
           std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
           simData_->addFeaturesToNFrame(refCameraSystem_, mf, &keypointIndices);
-          trackedFeatures = frontend_->dataAssociationAndInitialization(
-              *estimator_, keypointIndices, mf, &asKeyframe);
-          estimator_->setKeyframe(mf->id(), asKeyframe);
+//        featureTracks = frontend_->dataAssociation(keypointIndices, mf);
+          trackedFeatures = featureTracks.size();
         }
-
+        std::shared_ptr<swift_vio::VisualMatcherOutput> featureMatches(new swift_vio::VisualMatcherOutput(mf, imuSegment, asKeyframe));
+        featureMatches->featureTracks = featureTracks;
         frameFeatureTally(trackedFeatures);
+        estimator_->estimate(featureMatches);
 
-        size_t maxIterations = 10u;
-        size_t numThreads = 2u;
-        estimator_->optimize(maxIterations, numThreads, false);
-
-        okvis::MapPointVector removedLandmarks;
+        swift_vio::MapPointVector removedLandmarks;
         estimator_->applyMarginalizationStrategy(removedLandmarks);
         estimator_->printStatesAndStdevs(debugStream);
         debugStream << std::endl;
@@ -692,22 +688,21 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
           if (!hasStarted) {
             hasStarted = true;
             estimator_->setInitialNavState(initialNavState_);
-            estimator_->setInitializationStatus(okvis::EstimatorBase::InitializationStatus::RunningNonlinEst);
+            estimator_->setInitializationStatus(swift_vio::InitializationStatus::RunningNonlinEst);
             asKeyframe = true;
-            estimator_->addStates(mf, imuSegment, asKeyframe);
           } else {
             asKeyframe = false;
-            estimator_->addStates(mf, imuSegment, asKeyframe);
           }
 
           {  // set pose and velocity and biases to true values.
             uint64_t latestPoseId = estimator_->currentFrameId();
             estimator_->set_T_WS(latestPoseId, T_WS_ref);
-            Eigen::Matrix<double, 9, 1> speedAndBias;
-            speedAndBias.head<3>() = v_WS_ref;
-            speedAndBias.segment<3>(3) = refImuParams.g0;
-            speedAndBias.tail<3>() = refImuParams.a0;
-            estimator_->setSpeedAndBias(latestPoseId, 0u, speedAndBias);
+            Eigen::Matrix<double, 6, 1> bgba;
+
+            bgba.head<3>() = refImuParams.g0;
+            bgba.tail<3>() = refImuParams.a0;
+            estimator_->setSpeed(latestPoseId, v_WS_ref);
+            estimator_->setImuBiases(latestPoseId, 0u, bgba);
           }
 
           ++frameCount;
@@ -717,31 +712,23 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
 
           // add landmark observations
           trackedFeatures = 0;
+          std::shared_ptr<swift_vio::VisualMatcherOutput> featureMatches(new swift_vio::VisualMatcherOutput(mf, imuSegment, asKeyframe));
           if (testSetting.visionParams.useImageObservs) {
             std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
             simData_->addFeaturesToNFrame(refCameraSystem_, mf,
                                           &keypointIndices);
-
-            trackedFeatures = frontend_->dataAssociationAndInitialization(
-                *estimator_, keypointIndices, mf, &asKeyframe);
-            estimator_->setKeyframe(mf->id(), asKeyframe);
-
+//            featureMatches = frontend_->dataAssociation(keypointIndices, mf);
+            estimator_->estimate(featureMatches);
             if (frameCount > 3) {
               if (testSetting.checkTriangulation) {
-                checkTriangulation(testSetting.estimatorParams.landmarkModelId);
+                checkTriangulation(testSetting.landmarkOptions.landmarkModelId);
               }
               if (testSetting.checkMeasurementJacobian) {
-                checkMeasurementJacobian(testSetting.estimatorParams.landmarkModelId);
+                checkMeasurementJacobian(testSetting.landmarkOptions.landmarkModelId);
               }
             }
           }
 
-//          size_t maxIterations = 10u;
-//          size_t numThreads = 2u;
-//          estimator_->optimize(maxIterations, numThreads, false);
-
-//          okvis::MapPointVector removedLandmarks;
-//          estimator_->applyMarginalizationStrategy(removedLandmarks);
           estimator_->printStatesAndStdevs(debugStream);
           debugStream << std::endl;
 

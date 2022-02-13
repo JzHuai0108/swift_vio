@@ -61,6 +61,7 @@
 #include <swift_vio/EstimatorBase.h>
 #include <swift_vio/CameraFrontendBase.h>
 #include <swift_vio/FrameSynchronizer.hpp>
+#include <swift_vio/VioInitializer.h>
 #include <swift_vio/VioSystemBase.h>
 #include <swift_vio/VioVisualizer.hpp>
 #include <swift_vio/VisualMap.h>
@@ -208,7 +209,12 @@ class VioSystem : public VioSystemBase {
   /// \name Serial processing functions
   /// \{
 
-  bool serialProcess() override;
+  /**
+   * @brief Process every camera frame.
+   * serialProcessCameraFrame will wait for IMU data, so ensure that enough IMU data are feeded before the camera frame.
+   * @return
+   */
+  bool serialProcessCameraFrame() override;
 
   /// \}
 
@@ -285,6 +291,8 @@ class VioSystem : public VioSystemBase {
 
   TimerRefStruct3(EstimationTimerRefs, optimizationTimer, marginalizationTimer, afterOptimizationTimer);
 
+  void getLatestState(std::shared_ptr<const EstimatorBase> estimator);
+
   bool estimate(EstimationTimerRefs &timerRefs);
 
   /// \brief Loop that publishes the newest state and landmarks.
@@ -313,7 +321,6 @@ class VioSystem : public VioSystemBase {
 
   okvis::SpeedAndBias speedAndBiases_propagated_;     ///< The speeds and IMU biases propagated by the IMU measurements.
   /// \brief The IMU parameters.
-  /// \warning Duplicate of parameters_.imu
   okvis::ImuParameters imu_params_;
   okvis::kinematics::Transformation T_WS_propagated_; ///< The pose propagated by the IMU measurements
 
@@ -423,6 +430,7 @@ class VioSystem : public VioSystemBase {
   /// @name Algorithm objects.
   /// @{
 
+  std::shared_ptr<VioInitializer> initializer_;
   std::shared_ptr<EstimatorBase> estimator_;    ///< The backend estimator.
   std::shared_ptr<CameraFrontendBase> frontend_;      ///< The frontend.
 

@@ -9,33 +9,36 @@
 #define INCLUDE_SWIFT_VIO_MESSAGES_H_
 
 #include <okvis/FrameTypedefs.hpp>
+#include <okvis/ImuMeasurements.hpp>
+
 #include <swift_vio/Frame.hpp>
 #include <swift_vio/MapPoint.h>
 #include <swift_vio/MultiFrame.hpp>
 #include <swift_vio/memory.h>
 
 namespace swift_vio {
-
-struct CameraTemporalParams {
-  int camId;
-  double timeOffset;
-  double frameReadoutTime;
-};
-
-struct NFrameSyncerInput {
-  std::vector<CameraTemporalParams> cameraParams;
-};
-
 struct VisualMatcherOutput {
-  std::shared_ptr<const MultiFrame> currentNFrame; // Multiframe including keypoints. Make sure to shallow copy the original NFrame when assigning to this member for threadsafety.
+  std::shared_ptr<const MultiFrame> currentNFrame; // Multiframe including keypoints.
+  // Make sure to shallow copy the original NFrame when assigning to this member for threadsafety.
+  // The visualization will use the keypoints and images in the shallowed-copied NFrame. Note the keypoints have been deeply copied.
+  // And the frontend will use the keypoints and descriptors of the original NFrame.
+
+  // TODO(jhuai): remove this member and modify the visualization accordingly because images in a keyframe should be released in long term VIO.
   std::shared_ptr<const MultiFrame> closestKeyframe; // Cloest keyframe used in frontend feature association whose images are copied and used for visualization.
 
-  Eigen::AlignedMap<uint64_t, okvis::kinematics::Transformation> keyframePoses; // poses of previous keyframes.
-  PointMap landmarkObservations; // observations of landmarks due to the frontend feature association.
+  Eigen::AlignedMap<uint64_t, okvis::kinematics::Transformation> keyframePoses; // poses of previous keyframes from the database.
+  PointMap featureTracks; // observations of landmarks due to the frontend feature association.
   // They will be merged into the landmarkMap in the estimator, and set landmark ids for currentNFrame.
-  // Some existing landmarks in the backend acquire new observations.
+  // Some existing landmarks in the estimator may acquire new observations.
 
-  bool asKeyframe; // Should the frame be a keyframe?
+  okvis::ImuMeasurementDeque imuMeasurements; // measurements since the last NFrame to the currentNFrame
+  bool asKeyframe; // Should the current NFrame be a keyframe?
+
+  VisualMatcherOutput() {}
+
+  VisualMatcherOutput(std::shared_ptr<const MultiFrame> nframe,
+                      const okvis::ImuMeasurementDeque &imuMeas, bool keyframe)
+      : currentNFrame(nframe), asKeyframe(keyframe), imuMeasurements(imuMeas) {}
 };
 
 struct LoopDetectorInput {

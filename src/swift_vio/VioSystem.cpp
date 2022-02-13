@@ -41,6 +41,7 @@ VioSystem::VioSystem(okvis::VioParameters& parameters,
       frameSynchronizer_(FrameSynchronizer(parameters)),
       lastAddedImageTimestamp_(okvis::Time(0, 0)),
       optimizationDone_(true),
+      initializer_(new VioInitializer()),
       estimator_(estimator),
       frontend_(frontend),
       loopClosureModule_(loopClosureMethod),
@@ -1012,7 +1013,7 @@ void VioSystem::appendPgoStateCallback(const StateCallback& pgoStateCallback) {
   loopClosureModule_.appendStateCallback(pgoStateCallback);
 }
 
-bool VioSystem::serialProcess() {
+bool VioSystem::serialProcessCameraFrame() {
   // extractFeatures();
   // matchFeatures();
   // optimize();

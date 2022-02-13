@@ -227,6 +227,7 @@ list(APPEND SOURCEFILES
     src/swift_vio/ViBundleAdjustment.cpp
     src/swift_vio/VioEvaluationCallback.cpp
     src/swift_vio/VioFactoryMethods.cpp
+    src/swift_vio/VioInitializer.cpp
     src/swift_vio/VioSystem.cpp
     src/swift_vio/VioSystemBase.cpp
     src/swift_vio/VioVisualizer.cpp

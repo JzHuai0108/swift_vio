@@ -9,6 +9,23 @@ EstimatorBase::EstimatorBase()
 
 }
 
+void EstimatorBase::assignFrom(std::shared_ptr<EstimatorBase> other) {
+  statesMap_ = other->statesMap_;
+  mapPtr_ = other->mapPtr_;
+  nframeToLandmarkIds_ = other->nframeToLandmarkIds_;
+  landmarksMap_ = other->landmarksMap_;
+  cameraNoiseParametersVec_ = other->cameraNoiseParametersVec_; ///< Extrinsics parameters.
+  imuParametersVec_ = other->imuParametersVec_;
+  cameraRig_ = other->cameraRig_;
+  imuRig_ = other->imuRig_;
+  inertialMeasForStates_ = other->inertialMeasForStates_;
+  initialNavState_ = other->initialNavState_;
+  estimatorOptions_ = other->estimatorOptions_;
+  pointLandmarkOptions_ = other->pointLandmarkOptions_;
+  poseGraphOptions_ = other->poseGraphOptions_;
+  initStatus_ = other->initStatus_;
+}
+
 EstimatorBase::~EstimatorBase() {
 
 }
@@ -22,22 +39,10 @@ int EstimatorBase::addCameraParameterStds(
 
 void EstimatorBase::addCameraSystem(const okvis::cameras::NCameraSystem& cameras) {
   cameraRig_ = CameraRig::deepCopy(cameras);
-  fixCameraIntrinsicParams_.resize(cameraRig_.numCameras());
-  fixCameraExtrinsicParams_.resize(cameraRig_.numCameras());
-  for (size_t i = 0; i < cameras.numCameras(); ++i) {
-    fixCameraIntrinsicParams_[i] = cameraRig_.fixCameraIntrinsics(i);
-    fixCameraExtrinsicParams_[i] = cameraRig_.fixCameraExtrinsics(i);
-  }
 }
 
 void EstimatorBase::addCameraSystem(const swift_vio::CameraRig& cameras) {
   cameraRig_ = cameras.deepCopy();
-  fixCameraIntrinsicParams_.resize(cameraRig_.numCameras());
-  fixCameraExtrinsicParams_.resize(cameraRig_.numCameras());
-  for (size_t i = 0; i < cameras.numCameras(); ++i) {
-    fixCameraIntrinsicParams_[i] = cameraRig_.fixCameraIntrinsics(i);
-    fixCameraExtrinsicParams_[i] = cameraRig_.fixCameraExtrinsics(i);
-  }
 }
 
 int EstimatorBase::addImu(const okvis::ImuParameters & imuParameters)
@@ -79,6 +84,64 @@ void EstimatorBase::printImuParameters(std::ostream& stream, uint64_t poseId, si
   Eigen::Matrix<double, 6, 1> biases;
   getImuBiases(poseId, imuIdx, biases);
   stream << " " << biases.transpose().format(swift_vio::kSpaceInitFmt);
+}
+
+bool EstimatorBase::set_T_WS(uint64_t poseId,
+                             const okvis::kinematics::Transformation & T_WS)
+{
+  auto iter = statesMap_.find(poseId);
+  if (iter == statesMap_.end()) {
+    OKVIS_THROW_DBG(Exception,"pose with id = "<<poseId<<" does not exist.")
+    return false;
+  }
+
+  // obtain the parameter block ID
+  uint64_t id = statesMap_.at(poseId).global.at(GlobalStates::T_WS).id;
+  if (!mapPtr_->parameterBlockExists(id)) {
+    OKVIS_THROW_DBG(Exception,"pose with id = "<<poseId<<" does not exist.")
+    return false;
+  }
+  std::shared_ptr<okvis::ceres::ParameterBlock> parameterBlockPtr = mapPtr_
+      ->parameterBlockPtr(id);
+  std::static_pointer_cast<swift_vio::PoseParameterBlock>(parameterBlockPtr)->setEstimate(
+      T_WS);
+  return true;
+}
+
+// Set the speeds and IMU biases for a given pose ID.
+bool EstimatorBase::setSpeed(uint64_t poseId, const Eigen::Vector3d &speed)
+{
+  auto iter = statesMap_.find(poseId);
+  if (iter == statesMap_.end()) {
+    OKVIS_THROW_DBG(Exception,"pose with id = "<<poseId<<" does not exist.")
+    return false;
+  }
+
+  // obtain the parameter block ID
+  uint64_t id = statesMap_.at(poseId).global.at(GlobalStates::v_WS).id;
+  if (!mapPtr_->parameterBlockExists(id)) {
+    OKVIS_THROW_DBG(Exception,"pose with id = "<<poseId<<" does not exist.")
+    return false;
+  }
+  std::shared_ptr<okvis::ceres::ParameterBlock> parameterBlockPtr = mapPtr_
+      ->parameterBlockPtr(id);
+  std::static_pointer_cast<okvis::ceres::EuclideanParamBlockSized<3>>(parameterBlockPtr)->setEstimate(
+      speed);
+  return true;
+}
+
+bool EstimatorBase::setImuBiases(uint64_t poseId, size_t imuIdx, const Eigen::Matrix<double, 6, 1> &bgba)
+{
+  const States& stateInQuestion = statesMap_.at(poseId);
+  uint64_t biasId = stateInQuestion.sensors.at(SensorStates::Imu)
+                      .at(imuIdx)
+                      .at(ImuSensorStates::Bias)
+                      .id;
+  std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<6>> bParamBlockPtr =
+      std::static_pointer_cast<okvis::ceres::EuclideanParamBlockSized<6>>(
+          mapPtr_->parameterBlockPtr(biasId));
+  bParamBlockPtr->setEstimate(bgba);
+  return true;
 }
 
 bool EstimatorBase::computeErrors(
@@ -169,7 +232,7 @@ void EstimatorBase::getImuBiases(uint64_t poseId, size_t imuIdx, Eigen::Matrix<d
 void EstimatorBase::getVariableCameraExtrinsics(
     size_t camIdx, Eigen::Matrix<double, Eigen::Dynamic, 1> *extrinsicParams) const {
   const States &stateInQuestion = statesMap_.rbegin()->second;
-  if (!fixCameraExtrinsicParams_[camIdx]) {
+  if (!cameraRig_.fixCameraExtrinsics(camIdx)) {
     uint64_t extrinsicId = stateInQuestion.sensors.at(SensorStates::Camera)
                                .at(camIdx)
                                .at(CameraSensorStates::T_XCi)

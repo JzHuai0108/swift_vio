@@ -12,7 +12,7 @@ public:
 
 //  bool addStates(okvis::MultiFramePtr, const okvis::ImuMeasurementDeque &, bool) final;
 
-  void optimize() final;
+  void estimate(std::shared_ptr<const VisualMatcherOutput> featureMatches) final;
 
   bool applyMarginalizationStrategy(MapPointVector &) final;
 };
