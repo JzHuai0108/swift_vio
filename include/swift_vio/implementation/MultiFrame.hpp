@@ -7,12 +7,12 @@
 namespace swift_vio {
 
 // Default constructor
-MultiFrame::MultiFrame() : id_(0) {}
+MultiFrame::MultiFrame() : id_(0), isKeyframe_(false) {}
 
 // Construct from NCameraSystem
 MultiFrame::MultiFrame(int numCameras, const okvis::Time & timestamp, uint64_t id)
     : timestamp_(timestamp),
-      id_(id)
+      id_(id), isKeyframe_(false)
 {
   resetFrames(numCameras);
 }

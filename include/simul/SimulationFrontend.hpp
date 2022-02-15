@@ -10,11 +10,12 @@
 
 #include <okvis/DenseMatcher.hpp>
 #include <okvis/EstimatorBase.hpp>
-#include <okvis/VioFrontendInterface.hpp>
+
 #include <okvis/assert_macros.hpp>
 #include <okvis/timing/Timer.hpp>
 #include <okvis/triangulation/ProbabilisticStereoTriangulator.hpp>
 
+#include <swift_vio/CameraFrontendBase.h>
 #include <swift_vio/memory.h>
 
 /// \brief okvis Main namespace of this package.
@@ -55,7 +56,7 @@ struct SimFrontendOptions {
 /**
  * @brief A frontend for simulation with predefined landmarks.
  */
-class SimulationFrontend : public okvis::VioFrontendInterface {
+class SimulationFrontend : public swift_vio::CameraFrontendBase {
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
@@ -76,34 +77,16 @@ class SimulationFrontend : public okvis::VioFrontendInterface {
   virtual ~SimulationFrontend() {}
 
   ///@{
-
-  /**
-   * @brief given keypoints associated with landmarks, add features to the estimator.
-   * @param estimator
-   * @param[in] keypointIndices indices of keypoints for landmarks observed by frames.
-   * @param[in, out] nframes
-   * @param[out] asKeyframe
-   * @return number of tracked features.
-   */
-  int dataAssociationAndInitialization(
-      okvis::EstimatorBase& estimator, const std::vector<std::unordered_map<size_t, size_t>>& keypointIndices,
-      std::shared_ptr<okvis::MultiFrame> nframes, bool* asKeyframe);
-
-  bool
-  detectAndDescribe(size_t /*cameraIndex*/,
-                    std::shared_ptr<okvis::MultiFrame> /*frameOut*/,
-                    const okvis::kinematics::Transformation & /*T_WC*/,
-                    const std::vector<cv::KeyPoint> * /*keypoints*/) final {
+  bool detectAndDescribe(
+      size_t /*cameraIndex*/, std::shared_ptr<swift_vio::MultiFrame> /*frameOut*/) final {
     return true;
   }
 
-  bool dataAssociationAndInitialization(
-      okvis::EstimatorBase & /*estimator*/,
-      const okvis::VioParameters & /*params*/,
-      std::shared_ptr<okvis::MultiFrame> /*nframes*/,
-      bool * /*asKeyframe*/) final {
-    return true;
-  }
+  bool dataAssociation(
+      std::shared_ptr<const swift_vio::MultiFrame> currentNFrame,
+      std::shared_ptr<const swift_vio::VisualSubmap> submap,
+      swift_vio::VisualMatcherOutput *output) final;
+
   ///@}
 
   static const double fourthRoot2_; // sqrt(sqrt(2))

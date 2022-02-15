@@ -6,13 +6,14 @@
 #include "swift_vio/imu/ImuRig.hpp"
 #include "swift_vio/CameraRig.hpp"
 #include "swift_vio/MapPoint.h"
+#include "swift_vio/MultiFrame.hpp"
 #include "swift_vio/memory.h"
 #include "DBoW2/DBoW2.h"
 
 namespace swift_vio {
-class VisualSubmap {
-    std::unordered_map<uint64_t, const okvis::MultiFramePtr> multiFramePtrMap; ///< All keyframes
-    PointMap landmarksMap_; ///< All landmarks and observations in keyframes
+struct VisualSubmap {
+    std::unordered_map<uint64_t, ConstMultiFramePtr> multiFramePtrMap; ///< All keyframes
+    PointMap landmarksMap; ///< All landmarks and observations in keyframes
     Eigen::AlignedVector<okvis::kinematics::Transformation> T_WS_list;
     std::unordered_map<uint64_t, std::vector<std::vector<uint64_t>>> nframeToLandmarkIds;
 };
@@ -22,21 +23,32 @@ class VisualMap
 public:
   VisualMap();
 
-  void getSubmap(okvis::kinematics::Transformation queryPose, VisualSubmap *submap);
+  /**
+   * @brief query the visual map to get a submap of keyframes, landmarks based on the query pose
+   * @param T_WB
+   * @param[out] submap
+   */
+  void getSubmap(okvis::kinematics::Transformation T_WB, VisualSubmap *submap);
 
-  void addKeyframeAndLandmarks();
+  /**
+   * @brief addKeyframeAndLandmarks
+   * @param[in] submap
+   */
+  void addKeyframeAndLandmarks(std::shared_ptr<const VisualSubmap> submap);
+
+  void setCameraRig(std::shared_ptr<const CameraRig> cameraRig);
+
+  void setImuRig(std::shared_ptr<const ImuRig> imuRig);
 
   std::unordered_map<uint64_t, DBoW2::BowVector> featureVectorMap_; ///< Feature vectors for keyframes
 
-  std::map<uint64_t, const okvis::MultiFramePtr> multiFramePtrMap_; ///< All keyframes
+  std::map<uint64_t, ConstMultiFramePtr> multiFramePtrMap_; ///< All keyframes
 
   PointMap landmarksMap_; ///< All landmarks and observations in keyframes
 
-  StateMap stateMap_; ///< States corresponding to keyframes
+  Eigen::AlignedUnorderedMap<uint64_t, okvis::kinematics::Transformation> T_WB_map_;
 
   std::unordered_map<uint64_t, std::vector<std::vector<uint64_t>>> nframeToLandmarkIds;
-
-  std::shared_ptr<okvis::ceres::Map> mapPtr_; ///< For generality, we keep state variables in okvis::Map.
 
   swift_vio::CameraRig cameraRig_;
 

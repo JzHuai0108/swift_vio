@@ -210,11 +210,13 @@ class VioSystem : public VioSystemBase {
   /// \{
 
   /**
-   * @brief Process every camera frame.
-   * serialProcessCameraFrame will wait for IMU data, so ensure that enough IMU data are feeded before the camera frame.
-   * @return
+   * @brief process a camera NFrame, going through feature extraction, feature matching,
+   * estiamtor update, publish results, and loop closure.
+   * Call this function after N frames of the NCameraSystem, and the corresponding IMU data
+   * have been feeded to the VioSystem.
+   * otherwise, the function will get stuck in waiting.
    */
-  bool serialProcessCameraFrame() override;
+  bool serialProcessCameraNFrame() override;
 
   /// \}
 
@@ -244,7 +246,9 @@ class VioSystem : public VioSystemBase {
   /// \brief Initialises settings and calls startThreads().
   void init();
 
-  void configureBackend(okvis::VioParameters& parameters);
+  void configureEstimator(okvis::VioParameters& parameters, std::shared_ptr<EstimatorBase> estimator);
+
+  void configureCameraFrontend(const okvis::cameras::NCameraSystem &cameraSystem);
 
  private:
 
@@ -264,7 +268,7 @@ class VioSystem : public VioSystemBase {
   /// \brief Loop that matches frames with existing frames.
   void matchingLoop();
 
-  TimerRefStruct4(VisualMatchingTimerRefs, prepareToAddStateTimer, waitForOptimizationTimer, addStateTimer, matchingTimer)
+  TimerRefStruct4(VisualMatchingTimerRefs, copyLatestStateTimer, waitForImuDataTimer, getSubmapTimer, matchingTimer)
 
   bool matchVisualFeatures(VisualMatchingTimerRefs &timerRefs);
 
@@ -286,22 +290,40 @@ class VioSystem : public VioSystemBase {
   /// \brief Loop that visualizes completed frames.
   void visualizationLoop();
 
+  bool visualize();
+
   /// \brief Loop that performs the optimization and marginalisation.
   void optimizationLoop();
 
-  TimerRefStruct3(EstimationTimerRefs, optimizationTimer, marginalizationTimer, afterOptimizationTimer);
-
-  void getLatestState(std::shared_ptr<const EstimatorBase> estimator);
+  TimerRefStruct6(EstimationTimerRefs, convertEstimatorTimer, optimizationTimer, marginalizationTimer,
+                  latestStateTimer, estimationResultTimer, visualizationDataTimer);
 
   bool estimate(EstimationTimerRefs &timerRefs);
 
   /// \brief Loop that publishes the newest state and landmarks.
   void publisherLoop();
 
- private:
+  bool publish();
+
+  void getEstimationResult(
+      std::shared_ptr<const EstimatorBase> estimator, uint64_t latestNFrameId,
+      OptimizationResults *result) const;
+
+  void getVisualizationData(
+      std::shared_ptr<const EstimatorBase> estimator,
+      ConstMultiFramePtr currentNFrame,
+      ConstMultiFramePtr closestKeyframe,
+      VioVisualizer::VisualizationData::Ptr visualizationDataPtr) const;
+
   /// \brief copy calibration parameters from estimator to optimization result.
-  /// \warning Lock estimator_mutex.
-  void dumpCalibrationParameters(uint64_t latestNFrameId, OptimizationResults* result) const;
+  /// \warning thread unsafe. Use it only in the estimation thread.
+  void getCalibrationParameters(std::shared_ptr<const EstimatorBase> estimator, uint64_t latestNFrameId,
+                                 OptimizationResults* result) const;
+
+  /// \brief get latest state from estimator
+  /// \warning thread unsafe. Use it only in the estimation thread.
+  void getLatestState(std::shared_ptr<const EstimatorBase> estimator);
+
   /// \brief add loop frame and matches to queue.
   bool addLoopFrameAndMatches(std::shared_ptr<swift_vio::LoopFrameAndMatches> loopFrame);
 
@@ -314,7 +336,11 @@ class VioSystem : public VioSystemBase {
   bool popLoopFrameAndMatchesList(
       std::vector<std::shared_ptr<swift_vio::LoopFrameAndMatches>>* loopFrameAndMatchesList);
 
+  /// @name Visual Map for loop closure and map reuse.
+  /// @{
   VisualMap visualMap_;
+  std::mutex visualMap_mutex_;
+  /// @}
 
   /// @name State variables
   /// @{
@@ -391,17 +417,19 @@ class VioSystem : public VioSystemBase {
   /// The queue containing detected loop frames and 2d-2d feature matches.
   okvis::threadsafe::ThreadSafeQueue<std::shared_ptr<swift_vio::LoopFrameAndMatches>> loopFrames_;
   /// @}
+
+  /// @name Optimization Time limits
+  /// @{
+  std::atomic_int optTimeLimitMillisec;
+  /// @}
+
   /// @name Mutexes
   /// @{
 
   std::mutex imuMeasurements_mutex_;      ///< Lock when accessing imuMeasurements_
   std::mutex positionMeasurements_mutex_;      ///< Lock when accessing imuMeasurements_
   std::mutex frameSynchronizer_mutex_;    ///< Lock when accessing the frameSynchronizer_.
-  std::mutex estimator_mutex_;            ///< Lock when accessing the estimator_.
-  ///< Condition variable to signalise that optimization is done.
-  std::condition_variable optimizationNotification_;
-  /// Boolean flag for whether optimization is done for the last state that has been added to the estimator.
-  std::atomic_bool optimizationDone_;
+
   std::mutex lastState_mutex_;            ///< Lock when accessing any of the 'lastOptimized*' variables.
 
   /// @}
@@ -443,6 +471,7 @@ class VioSystem : public VioSystemBase {
   okvis::VioParameters parameters_; ///< The parameters and settings.
 
   std::string viewerNamePrefix_;
+  VioVisualizer visualizer_;
 
   /// The maximum input queue size before IMU measurements are dropped.
   /// The maximum input queue size for the camera measurements is proportionally higher

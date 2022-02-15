@@ -74,7 +74,7 @@ public:
    *            disregarding the time limit.
    * @return True if successful.
    */
-  bool setOptimizationTimeLimit(double /*timeLimit*/, int /*minIterations*/) {
+  bool setOptimizationTimeLimit(double /*timeLimit*/) {
     return true;
   }
 
@@ -244,9 +244,9 @@ public:
 
   bool getSpeed(uint64_t poseId, Eigen::Vector3d &v_WS) const;
 
-  void getEstimatedCameraSystem(std::shared_ptr<CameraRig> cameraSystem) const;
+  void getEstimatedCameraSystem(CameraRig *cameraSystem) const;
 
-  void getEstimatedImuRig(std::shared_ptr<ImuRig> imuRig) const;
+  void getEstimatedImuRig(ImuRig *imuRig) const;
 
   void getImuBiases(uint64_t poseId, size_t imuIdx, Eigen::Matrix<double, 6, 1> &biases) const;
 
@@ -421,7 +421,7 @@ public:
   // It specifies the time window from which the IMU data will be copied for this pose state.
   // There IMU data will be used to predict the camera pose for an observation in the window
   // captured by a rolling shutter camera.
-  // A value greater than t_d + t_r / 2 is recommended.
+  // half_window_ is recommended to take a value greater than (t_d + t_r) / 2.
   static const okvis::Duration half_window_;
 
   static const size_t kMainCameraIndex = 0u;

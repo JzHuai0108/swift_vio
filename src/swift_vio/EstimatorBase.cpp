@@ -209,11 +209,11 @@ bool EstimatorBase::getSpeed(uint64_t poseId, Eigen::Vector3d &v_WS) const {
   return true;
 }
 
-void EstimatorBase::getEstimatedCameraSystem(std::shared_ptr<CameraRig> cameraSystem) const {
+void EstimatorBase::getEstimatedCameraSystem(CameraRig *cameraSystem) const {
   cameraRig_.assignTo(cameraSystem);
 }
 
-void EstimatorBase::getEstimatedImuRig(std::shared_ptr<ImuRig> imuRig) const {
+void EstimatorBase::getEstimatedImuRig(ImuRig *imuRig) const {
   *imuRig = imuRig_;
 }
 
@@ -298,6 +298,6 @@ std::string EstimatorBase::rmseHeaderLine(const std::string delimiter) const {
   return ss.str();
 }
 
-const okvis::Duration EstimatorBase::half_window_(2, 0);
+const okvis::Duration EstimatorBase::half_window_(0.5);
 
 }  // namespace swift_vio

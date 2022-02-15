@@ -16,19 +16,18 @@
 
 #include <swift_vio/checkSensorRig.hpp>
 #include <swift_vio/imu/BoundedImuDeque.hpp>
+#include <swift_vio/imu/ImuOdometry.h>
+#include <swift_vio/TimingUtilities.h>
 
 namespace swift_vio {
 
 static const int max_camera_input_queue_size = 10;
 
 // overlap of imu data before and after two consecutive frames [seconds].
-// The frontend waits until frame time + camera i's delay +
-// temporal_imu_data_overlap for a frame by camera i.
+// Upon receiving a multiframe, the frontend waits until
+// max(frame k time + camera k delay + camera k readout time * 0.5) + temporal_imu_data_overlap
+// for the corresponding IMU data.
 
-// When inertial data for a feature in the most recent frame are requested, the
-// feature's observation time may exceed the latest available IMU data, so
-// temporal_imu_data_overlap should be greater than half of the frame readout time,
-// assuming a frame is stamped with its central row time.
 static const okvis::Duration temporal_imu_data_overlap(0.02);
 
 VioSystem::VioSystem(okvis::VioParameters& parameters,
@@ -40,42 +39,62 @@ VioSystem::VioSystem(okvis::VioParameters& parameters,
       repropagationNeeded_(false),
       frameSynchronizer_(FrameSynchronizer(parameters)),
       lastAddedImageTimestamp_(okvis::Time(0, 0)),
-      optimizationDone_(true),
       initializer_(new VioInitializer()),
       estimator_(estimator),
       frontend_(frontend),
       loopClosureModule_(loopClosureMethod),
       parameters_(parameters),
       viewerNamePrefix_("Feature matches for camera"),
+      visualizer_(parameters_, viewerNamePrefix_),
       maxImuInputQueueSize_(
           2 * max_camera_input_queue_size * parameters.imu.rate
               / parameters.sensors_information.cameraRate) {
-  configureBackend(parameters);
   setBlocking(false);
   init();
+  startThreads();
+}
+
+void VioSystem::setBlocking(bool blocking) {
+  blocking_ = blocking;
+//  loopClosureModule_.setBlocking(blocking);
+
+  // disable time limit for optimization
+  if(blocking_) {
+    optTimeLimitMillisec = -1001;
+  } else {
+    optTimeLimitMillisec = 30;
+  }
 }
 
 // Initialises settings and calls startThreads().
 void VioSystem::init() {
   assert(parameters_.nCameraSystem.numCameras() > 0);
   numCameras_ = parameters_.nCameraSystem.numCameras();
-  numCameraPairs_ = 1;
-
-  lastOptimizedCameraSystem_ = CameraRig::deepCopyPtr(parameters_.nCameraSystem);
-  lastOptimizedStateTimestamp_ = okvis::Time(0.0) + EstimatorBase::half_window_;;  // s.t. last_timestamp_ - overlap >= 0 (since okvis::time(-0.02) returns big number)
-  lastAddedStateTimestamp_ = okvis::Time(0.0) + EstimatorBase::half_window_;  // s.t. last_timestamp_ - overlap >= 0 (since okvis::time(-0.02) returns big number)
-
-  estimator_->addImu(parameters_.imu);
-  estimator_->addCameraSystem(parameters_.nCameraSystem);
   for (size_t i = 0; i < numCameras_; ++i) {
-    // parameters_.camera_extrinsics is never set (default 0's)...
-    // do they ever change?
-    estimator_->addCameraParameterStds(parameters_.camera_extrinsics);
     cameraMeasurementsReceived_.emplace_back(
           std::shared_ptr<okvis::threadsafe::ThreadSafeQueue<std::shared_ptr<okvis::CameraMeasurement> > >
           (new okvis::threadsafe::ThreadSafeQueue<std::shared_ptr<okvis::CameraMeasurement> >()));
   }
-  
+  numCameraPairs_ = 1;
+
+  configureCameraFrontend(parameters_.nCameraSystem);
+
+  lastOptimizedCameraSystem_ = CameraRig::deepCopyPtr(parameters_.nCameraSystem);
+  lastOptimizedStateTimestamp_ = okvis::Time(0.0);
+  lastAddedStateTimestamp_ = okvis::Time(0.0);
+
+  swift_vio::doesExtrinsicModelFitImuModel(parameters_.nCameraSystem.extrinsicOptRep(0u),
+                                parameters_.imu.model_type);
+  swift_vio::doesExtrinsicModelFitOkvisBackend(parameters_.nCameraSystem,
+                                    parameters_.optimization.algorithm);
+
+  configureEstimator(parameters_, initializer_);
+  configureEstimator(parameters_, estimator_);
+
+  loopClosureModule_.setOutputLoopFrameCallback(
+      std::bind(&VioSystem::addLoopFrameAndMatches,
+                this, std::placeholders::_1));
+
   // set up windows so things don't crash on Mac OS
   if(parameters_.visualization.displayImages){
     for (size_t im = 0; im < parameters_.nCameraSystem.numCameras(); im++) {
@@ -84,12 +103,29 @@ void VioSystem::init() {
   	  cv::namedWindow(windowname.str());
     }
   }
-  startThreads();
+}
+
+void VioSystem::configureCameraFrontend(const okvis::cameras::NCameraSystem &cameraSystem) {
+  frontend_->setCameraSystem(cameraSystem);
+}
+
+void VioSystem::configureEstimator(okvis::VioParameters& parameters, std::shared_ptr<EstimatorBase> estimator) {
+  estimator->setInitialNavState(parameters.initialState);
+  estimator->setEstimatorOptions(parameters.optimization);
+  estimator->setPointLandmarkOptions(parameters.pointLandmarkOptions);
+  estimator->setPoseGraphOptions(parameters.poseGraphOptions);
+
+  estimator->addImu(parameters_.imu);
+  estimator->addCameraSystem(parameters_.nCameraSystem);
+  for (size_t i = 0; i < numCameras_; ++i) {
+    // parameters_.camera_extrinsics is never set (default 0's)...
+    // do they ever change?
+    estimator->addCameraParameterStds(parameters_.camera_extrinsics);
+  }
 }
 
 // Start all threads.
 void VioSystem::startThreads() {
-
   // consumer threads
   for (size_t i = 0; i < numCameras_; ++i) {
     frameConsumerThreads_.emplace_back(&VioSystem::frameConsumerLoop, this, i);
@@ -273,18 +309,6 @@ void VioSystem::addDifferentialPressureMeasurement(const okvis::Time &,
   OKVIS_THROW(Exception, "Differential pressure measurements not supported")
 }
 
-// Set the blocking variable that indicates whether the addMeasurement() functions
-// should return immediately (blocking=false), or only when the processing is complete.
-void VioSystem::setBlocking(bool blocking) {
-  blocking_ = blocking;
-//  loopClosureModule_.setBlocking(blocking);
-  // disable time limit for optimization
-  if(blocking_) {
-    std::lock_guard<std::mutex> lock(estimator_mutex_);
-    estimator_->setOptimizationTimeLimit(-1.0,parameters_.optimization.max_iterations);
-  }
-}
-
 // Loop to process frames from camera with index cameraIndex
 void VioSystem::frameConsumerLoop(size_t cameraIndex) {
   okvis::TimerSwitchable beforeDetectTimer("1.1 frameLoopBeforeDetect"+std::to_string(cameraIndex),true);
@@ -310,17 +334,9 @@ void VioSystem::frameConsumerLoop(size_t cameraIndex) {
 }
 
 bool VioSystem::extractVisualFeatures(size_t cameraIndex, FrameDescriptionTimerRefs &timerRefs) {
-// frontend->detectAndDescribe(frame)
-// multiframe = syncer.addNewFrame(frame, keypoints, descriptors);
-// if you will, lock latestState_mutex and copy the camera time delays.
-// bool done = syncer.detectionCompletedForAllCameras(multiframe->id);
-// if (done) {
-//   push to the matching queue.
-// }
-
   std::shared_ptr<okvis::CameraMeasurement> frame;
   std::shared_ptr<MultiFrame> multiFrame;
-// get data and check for termination request
+  // get data and check for termination request
   if (cameraMeasurementsReceived_[cameraIndex]->PopBlocking(&frame) == false) {
     return true;
   }
@@ -335,106 +351,13 @@ bool VioSystem::extractVisualFeatures(size_t cameraIndex, FrameDescriptionTimerR
     timerRefs.addNewFrameToSynchronizerTimer.stop();
   } // unlock frameSynchronizer only now as we can be sure that not two states
     // are added for the same timestamp
-  okvis::kinematics::Transformation T_WS;
-  okvis::Time lastTimestamp;
-  okvis::SpeedAndBias speedAndBiases;
-  okvis::Duration lastImageDelay;
-  // copy last state variables
-  {
-    timerRefs.waitForStateVariablesMutexTimer.start();
-    std::lock_guard<std::mutex> lock(lastState_mutex_);
-    timerRefs.waitForStateVariablesMutexTimer.stop();
-    T_WS = lastOptimized_T_WS_;
-    speedAndBiases.head<3>() = lastOptimizedSpeed_;
-    speedAndBiases.segment<3>(3) = lastOptimizedImuRig_->at(0u).getGyroBias();
-    speedAndBiases.tail<3>() = lastOptimizedImuRig_->at(0u).getAccelBias();
-    lastTimestamp = lastOptimizedStateTimestamp_;
-    lastImageDelay.fromSec(
-        lastOptimizedCameraSystem_->cameraGeometry(cameraIndex)->imageDelay());
-  }
-
-  // get imu messages for predicting the new frame's pose which is used to align
-  // its feature descriptors. The IMU propagation starts from time of the last
-  // optimized state per the IMU clock, and ends at the predicted time of the
-  // new frame per the IMU clock.
-  okvis::Time predictedFrameTime =
-      multiFrame->timestamp(cameraIndex) + lastImageDelay;
-  okvis::Time imuDataEndTime = predictedFrameTime + temporal_imu_data_overlap;
-  okvis::Time imuDataBeginTime = lastTimestamp - EstimatorBase::half_window_;
-
-  OKVIS_ASSERT_TRUE_DBG(Exception, imuDataBeginTime < imuDataEndTime,
-                        "imu data end time is smaller than begin time.");
-
-  // wait until all relevant imu messages have arrived and check for termination
-  // request
-  if (imuFrameSynchronizer_.waitForUpToDateImuData(
-          okvis::Time(imuDataEndTime)) == false) {
-    return true;
-  }
-  OKVIS_ASSERT_TRUE_DBG(
-      Exception, imuDataEndTime < imuMeasurements_.back().timeStamp,
-      "Waiting for up to date imu data seems to have failed!");
-
-  okvis::ImuMeasurementDeque imuData =
-      swift_vio::getImuMeasurements(imuDataBeginTime, imuDataEndTime,
-                                    imuMeasurements_, &imuMeasurements_mutex_);
-
-  // if imu_data is empty, either end_time > begin_time or
-  // no measurements in timeframe, should not happen, as we waited for
-  // measurements
-  if (imuData.size() == 0) {
-    timerRefs.beforeDetectTimer.stop();
-    return false;
-  }
-
-  if (imuData.front().timeStamp > frame->timeStamp) {
-    LOG(WARNING) << "Frame is newer than oldest IMU measurement. Dropping it.";
-    timerRefs.beforeDetectTimer.stop();
-    return false;
-  }
-
-  // get T_WC(camIndx) for detectAndDescribe()
-  if (frontend_->numNFrames() == 0) {
-    // first frame ever
-    bool success = swift_vio::initPoseFromImu(imuData, T_WS);
-    {
-      std::lock_guard<std::mutex> lock(lastState_mutex_);
-      lastOptimized_T_WS_ = T_WS;
-      lastOptimizedSpeed_ = parameters_.initialState.v_WS;
-      lastOptimizedImuRig_->at(0).setGyroBias(imu_params_.g0);
-      lastOptimizedImuRig_->at(0).setAccelBias(imu_params_.a0);
-      lastOptimizedStateTimestamp_ =
-          multiFrame->timestamp() +
-          okvis::Duration(lastOptimizedCameraSystem_
-                              ->cameraGeometry(EstimatorBase::kMainCameraIndex)
-                              ->imageDelay());
-    }
-    OKVIS_ASSERT_TRUE_DBG(
-        Exception, success,
-        "pose could not be initialized from imu measurements.");
-    if (!success) {
-      timerRefs.beforeDetectTimer.stop();
-      return false;
-    }
-  } else {
-    // get old T_WS
-    timerRefs.propagationTimer.start();
-    okvis::ceres::ImuError::propagation(imuData, parameters_.imu, T_WS,
-                                        speedAndBiases, lastTimestamp,
-                                        predictedFrameTime);
-    timerRefs.propagationTimer.stop();
-  }
-  okvis::kinematics::Transformation T_WC =
-      T_WS * (*parameters_.nCameraSystem.T_SC(frame->sensorId));
   timerRefs.beforeDetectTimer.stop();
 
   timerRefs.detectTimer.start();
-  //    frontend_->detectAndDescribe(frame->sensorId, multiFrame, T_WC,
-  //    nullptr);
+  frontend_->detectAndDescribe(frame->sensorId, multiFrame);
   timerRefs.detectTimer.stop();
 
   timerRefs.afterDetectTimer.start();
-
   bool push = false;
   { // we now tell frame synchronizer that detectAndDescribe is done for MF with
     // our timestamp
@@ -466,12 +389,12 @@ bool VioSystem::extractVisualFeatures(size_t cameraIndex, FrameDescriptionTimerR
 
 // Loop that matches frames with existing frames.
 void VioSystem::matchingLoop() {
-  okvis::TimerSwitchable prepareToAddStateTimer("2.1 prepareToAddState",true);
-  okvis::TimerSwitchable waitForOptimizationTimer("2.2 waitForOptimization",true);
-  okvis::TimerSwitchable addStateTimer("2.3 addState",true);
+  okvis::TimerSwitchable copyLatestStateTimer("2.1 copyLatestState",true);
+  okvis::TimerSwitchable waitForImuDataTimer("2.2 waitForImuData",true);
+  okvis::TimerSwitchable getSubmapTimer("2.3 getSubmap",true);
   okvis::TimerSwitchable matchingTimer("2.4 matching",true);
 
-  VisualMatchingTimerRefs timerRefs(prepareToAddStateTimer, waitForOptimizationTimer, addStateTimer, matchingTimer);
+  VisualMatchingTimerRefs timerRefs(copyLatestStateTimer, waitForImuDataTimer, getSubmapTimer, matchingTimer);
 
   for (;;) {
     bool terminate = matchVisualFeatures(timerRefs);
@@ -482,48 +405,44 @@ void VioSystem::matchingLoop() {
 }
 
 bool VioSystem::matchVisualFeatures(VisualMatchingTimerRefs &timerRefs) {
-    // estimator.getCameraTemporalParams();
-    // waitForImuData();
-    // estimator.getStateVectorForMatching();
-    // predictMotionVariables();
-    // CameraDataForEstimator = featureAssociation(estimator.NCameraSystem);
-    // CameraDataForEstimator {timeLimit, keyframe id, featureMatches, opticFlow, relativePoses}
-
-  // get new frame
   std::shared_ptr<const MultiFrame> frame;
-
   // get data and check for termination request
   if (keypointMeasurements_.PopBlocking(&frame) == false)
     return true;
 
-  timerRefs.prepareToAddStateTimer.start();
   // get latest received IMU data which will be used by the estimator to predict poses at image features.
   // To ensure the estimator receive all IMU data, the IMU data need to start from
   // lastAddedStateTimestamp with an overlap.
   // To ensure pose for image features can be predicted, the IMU data should end at the latest frame time.
   // After all, relevant IMU data should have been available because of the wait in frameConsumerLoop.
-  okvis::Duration lastMainCameraDelay;
-  okvis::Time latestFrameTime(0);
+
+  okvis::kinematics::Transformation T_WS;
+  Eigen::Vector3d v_WS, bg, omega_S;
+  okvis::Time lastStateTime;
+
+  timerRefs.copyLatestStateTimer.start();
   {
     std::lock_guard<std::mutex> lock(lastState_mutex_);
-    lastMainCameraDelay.fromSec(lastOptimizedCameraSystem_->cameraGeometry(EstimatorBase::kMainCameraIndex)->imageDelay());
-
-    for (size_t i = 0u; i < lastOptimizedCameraSystem_->numCameras(); ++i) {
-      latestFrameTime = std::max(
-          latestFrameTime,
-          frame->timestamp(i) +
-              okvis::Duration(lastOptimizedCameraSystem_->cameraGeometry(i)
-                                  ->imageDelay()));
-    }
     // Use the optimized camera system for the upcoming feature association.
-//      frame->currentNFrame->setCameraSystem(*lastOptimizedCameraSystem_);
+    frontend_->updateCameraSystem(lastOptimizedCameraSystem_);
+
+    T_WS = lastOptimized_T_WS_;
+    v_WS = lastOptimizedSpeed_;
+    bg = lastOptimizedImuRig_->at(0).getGyroBias();
+    lastStateTime = lastOptimizedStateTimestamp_;
   }
-  okvis::Time imuDataEndTime = latestFrameTime + temporal_imu_data_overlap;
-  okvis::Time imuDataBeginTime = lastAddedStateTimestamp_ - EstimatorBase::half_window_;
-  if (imuDataBeginTime.toSec() == 0.0) {  // first state not yet added
-    imuDataBeginTime = minusSafe(frame->timestamp(), EstimatorBase::half_window_);
+  timerRefs.copyLatestStateTimer.stop();
+
+  okvis::Time imuDataEndTime = TimingUtilities::computeImuDataWaitUntilTime(
+      frontend_->cameraSystem(), frame, temporal_imu_data_overlap);
+
+  okvis::Time imuDataBeginTime;
+  if (lastAddedStateTimestamp_ == okvis::Time()) {  // first state not yet added
+    imuDataBeginTime = okvis::minusSafe(frame->timestamp(), EstimatorBase::half_window_);
+  } else {
+    imuDataBeginTime = lastAddedStateTimestamp_ - EstimatorBase::half_window_;
   }
-  // at maximum Duration(.) sec of data is allowed
+
   if (imuDataEndTime - imuDataBeginTime > okvis::Duration(8)) {
     LOG(WARNING) << "Warn: Too long interval between two frames "
                  << lastAddedStateTimestamp_.toSec() << " and "
@@ -535,10 +454,14 @@ bool VioSystem::matchVisualFeatures(VisualMatchingTimerRefs &timerRefs) {
                             << " (id: " << frame->id() << "last timestamp "
                             << lastAddedStateTimestamp_);
 
+  timerRefs.waitForImuDataTimer.start();
   // wait until all relevant imu messages have arrived and check for termination request
   if (imuFrameSynchronizer_.waitForUpToDateImuData(
-      okvis::Time(imuDataEndTime)) == false)
-    return true;
+      okvis::Time(imuDataEndTime)) == false) {
+      timerRefs.waitForImuDataTimer.stop();
+      return true;
+  }
+  timerRefs.waitForImuDataTimer.stop();
   OKVIS_ASSERT_TRUE_DBG(Exception,
       imuDataEndTime < imuMeasurements_.back().timeStamp,
       "Waiting for up to date imu data seems to have failed!");
@@ -546,51 +469,34 @@ bool VioSystem::matchVisualFeatures(VisualMatchingTimerRefs &timerRefs) {
   okvis::ImuMeasurementDeque imuData = swift_vio::getImuMeasurements(
       imuDataBeginTime, imuDataEndTime, imuMeasurements_, &imuMeasurements_mutex_);
 
-  timerRefs.prepareToAddStateTimer.stop();
   // if imu_data is empty, either end_time > begin_time or
   // no measurements in timeframe, should not happen, as we waited for measurements
   if (imuData.size() == 0)
     return false;
 
-  // make sure that optimization of last frame is over.
-  // If we didn't actually 'pop' the _matchedFrames queue until after optimization this would not be necessary?
-  // jhuai: Anyway, we have to wait and lock estimator_mutex.
-  {
-    timerRefs.waitForOptimizationTimer.start();
-    std::unique_lock<std::mutex> l(estimator_mutex_);
-    while (!optimizationDone_)
-      optimizationNotification_.wait(l);
-    timerRefs.waitForOptimizationTimer.stop();
-    timerRefs.addStateTimer.start();
-    okvis::Time t0Matching = okvis::Time::now();
-//      bool asKeyframe = false;
-//      if (estimator_->addStates(frame, imuData, asKeyframe)) {
-//        // We are strict with the timestamps, though lastAddedStateTimestamp does not need to be so precise.
-//        lastAddedStateTimestamp_ = frame->timestamp(EstimatorBase::kMainCameraIndex) + lastMainCameraDelay;
-//        addStateTimer.stop();
-//      } else {
-//        LOG(ERROR) << "Failed to add state! will drop multiframe.";
-//        addStateTimer.stop();
-//        return false;
-//      }
+  omega_S = imuData.back().measurement.gyroscopes - bg;
+  std::shared_ptr<VisualSubmap> vsubmap(new VisualSubmap());
+  if (lastStateTime != okvis::Time()) {
+    T_WS = propagationConstVelocity(T_WS, v_WS, omega_S, (frame->timestamp() - lastStateTime).toSec());
+    timerRefs.getSubmapTimer.start();
+    std::lock_guard<std::mutex> visualMapLock(visualMap_mutex_);
+    visualMap_.getSubmap(T_WS, vsubmap.get());
+    timerRefs.getSubmapTimer.stop();
+  }
 
-//      // -- matching keypoints, initialising landmarks etc.
-//      matchingTimer.start();
-//      frontend_->dataAssociation(*estimator_, parameters_, frame, &asKeyframe);
+  okvis::Time t0Matching = okvis::Time::now();
+  timerRefs.matchingTimer.start();
+  std::shared_ptr<VisualMatcherOutput> matcherOutput(new VisualMatcherOutput(frame, imuData, false));
+  frontend_->dataAssociation(frame, vsubmap, matcherOutput.get());
+  timerRefs.matchingTimer.stop();
 
-//      matchingTimer.stop();
-//      if (asKeyframe)
-//        estimator_->setKeyframe(frame->id(), asKeyframe);
-    if(!blocking_) {
-      double timeLimit = parameters_.optimization.timeLimitForMatchingAndOptimization
-                         -(okvis::Time::now()-t0Matching).toSec();
-      estimator_->setOptimizationTimeLimit(std::max<double>(0.0, timeLimit),
-                                          parameters_.optimization.min_iterations);
-    }
-    optimizationDone_ = false;
-  }  // unlock estimator_mutex_
-  std::shared_ptr<VisualMatcherOutput> matcherOutput(new VisualMatcherOutput);
-  matcherOutput->currentNFrame.reset(new MultiFrame(*frame));  // Shallow copy the frame to threadsafely use its keypoints and avoid copying the images and descriptors.
+  if(!blocking_) {
+    double timeLimit = parameters_.optimization.timeLimitForMatchingAndOptimization
+                       -(okvis::Time::now()-t0Matching).toSec();
+    optTimeLimitMillisec = std::max<double>(0.0, timeLimit) * 1000;
+  }
+  // A rough value is good enough because we will retrieve more IMU data by half_window_.
+  lastAddedStateTimestamp_ = TimingUtilities::computeStateTimestamp(*(frontend_->cameraSystem()), frame);
 
   // use queue size 1 to propagate a congestion to the _matchedFrames queue
   if (matchedFrames_.PushBlockingIfFull(matcherOutput, 1) == false)
@@ -627,17 +533,23 @@ void VioSystem::imuConsumerLoop() {
       imuMeasurements_.push_back(data);
     }  // unlock _imuMeasurements_mutex
 
-    if (parameters_.publishing.publishImuPropagatedState && repropagationNeeded_) {
-      std::lock_guard<std::mutex> lastStateLock(lastState_mutex_);
-      start = lastOptimizedStateTimestamp_;
-      T_WS_propagated_ = lastOptimized_T_WS_;
-      speedAndBiases_propagated_.head<3>() = lastOptimizedSpeed_;
-      speedAndBiases_propagated_.segment<3>(3) =
-          lastOptimizedImuRig_->at(0).getGyroBias();
-      speedAndBiases_propagated_.tail<3>() =
-          lastOptimizedImuRig_->at(0).getAccelBias();
+    if (parameters_.publishing.publishImuPropagatedState &&
+        repropagationNeeded_) {
+      ImuModel imuModel;
+      {
+        std::lock_guard<std::mutex> lastStateLock(lastState_mutex_);
+        start = lastOptimizedStateTimestamp_;
+        T_WS_propagated_ = lastOptimized_T_WS_;
+        speedAndBiases_propagated_.head<3>() = lastOptimizedSpeed_;
+        speedAndBiases_propagated_.segment<3>(3) =
+            lastOptimizedImuRig_->at(0).getGyroBias();
+        speedAndBiases_propagated_.tail<3>() =
+            lastOptimizedImuRig_->at(0).getAccelBias();
+        imuModel = lastOptimizedImuRig_->at(0);
+      } // unlock lastState_mutex_
+      imuModel.assignTo(&imu_params_);
       repropagationNeeded_ = false;
-    } // unlock lastState_mutex_
+    }
 
     // notify other threads that imu data with timeStamp is here.
     imuFrameSynchronizer_.gotImuData(data.timeStamp);
@@ -703,25 +615,32 @@ void VioSystem::differentialConsumerLoop() {
 
 // Loop that visualizes completed frames.
 void VioSystem::visualizationLoop() {
-  VioVisualizer visualizer_(parameters_, viewerNamePrefix_);
   for (;;) {
-    VioVisualizer::VisualizationData::Ptr new_data;
-    if (visualizationData_.PopBlocking(&new_data) == false)
+    bool terminate = visualize();
+    if (terminate) {
       return;
-    //visualizer_.showDebugImages(new_data);
-    const bool drawMatches = true;
-    std::vector<cv::Mat> out_images(parameters_.nCameraSystem.numCameras());
-    if (drawMatches) {
-      for (size_t i = 0; i < parameters_.nCameraSystem.numCameras(); ++i) {
-        out_images[i] = visualizer_.drawMatches(new_data, i);
-      }
-    } else {
-      for (size_t i = 0; i < parameters_.nCameraSystem.numCameras(); ++i) {
-        out_images[i] = visualizer_.drawColoredKeypoints(new_data, i);
-      }
     }
-    displayImages_.PushNonBlockingDroppingIfFull(out_images,1);
   }
+}
+
+bool VioSystem::visualize() {
+  VioVisualizer::VisualizationData::Ptr new_data;
+  if (visualizationData_.PopBlocking(&new_data) == false)
+    return true;
+  // visualizer_.showDebugImages(new_data);
+  const bool drawMatches = true;
+  std::vector<cv::Mat> out_images(parameters_.nCameraSystem.numCameras());
+  if (drawMatches) {
+    for (size_t i = 0; i < parameters_.nCameraSystem.numCameras(); ++i) {
+      out_images[i] = visualizer_.drawMatches(new_data, i);
+    }
+  } else {
+    for (size_t i = 0; i < parameters_.nCameraSystem.numCameras(); ++i) {
+      out_images[i] = visualizer_.drawColoredKeypoints(new_data, i);
+    }
+  }
+  displayImages_.PushNonBlockingDroppingIfFull(out_images, 1);
+  return false;
 }
 
 // trigger display (needed because OSX won't allow threaded display)
@@ -742,11 +661,15 @@ void VioSystem::display() {
 
 // Loop that performs the optimization and marginalisation.
 void VioSystem::optimizationLoop() {
-  okvis::TimerSwitchable optimizationTimer("3.1 optimization",true);
-  okvis::TimerSwitchable marginalizationTimer("3.2 marginalization",true);
-  okvis::TimerSwitchable afterOptimizationTimer("3.3 afterOptimization",true);
+  okvis::TimerSwitchable convertEstimatorTimer("3.1 convertEstimator",true);
+  okvis::TimerSwitchable optimizationTimer("3.2 optimization",true);
+  okvis::TimerSwitchable marginalizationTimer("3.3 marginalization",true);
+  okvis::TimerSwitchable latestStateTimer("3.4 getLatestState",true);
+  okvis::TimerSwitchable estimationResultTimer("3.5 getEstimationResult",true);
+  okvis::TimerSwitchable visualizationDataTimer("3.6 getVisualizationData",true);
 
-  EstimationTimerRefs timerRefs(optimizationTimer, marginalizationTimer, afterOptimizationTimer);
+  EstimationTimerRefs timerRefs(convertEstimatorTimer, optimizationTimer, marginalizationTimer,
+                                latestStateTimer, estimationResultTimer, visualizationDataTimer);
 
   for (;;) {
     bool terminate = estimate(timerRefs);
@@ -757,164 +680,188 @@ void VioSystem::optimizationLoop() {
 }
 
 bool VioSystem::estimate(EstimationTimerRefs &timerRefs) {
-
-    // bool initialized = estimator::initialized?
-    // if not initialized
-    // estimator.addStateVariables();
-    // grab IMU data
-    // estimator.addImuData();
-    // grab camera data
-    // estimator.addCameraObservations(CameraData);
-    // grab Gps data
-    // estimator.addGpsData();
-    // estimator.optimize();
-    // estimator.getVisualizationData();
-    // estimator.getStateVector();
-    // else // not initialized
-    // estimator.addStateVariables();
-    // grab IMU data
-    // estimator.addImuData();
-    // grab camera data
-    // estimator.addCameraObservations();
-    // grab Gps data
-    // estimator.addGpsData();
-    // estimator.optimize();
-    // estimator.marginalize();
-    // estimator.getVisualizationData();
-    // estimator.getStateVector();
-
-
   std::shared_ptr<VisualMatcherOutput> matchedFrame;
-  VioVisualizer::VisualizationData::Ptr visualizationDataPtr;
-  okvis::Time deleteImuMeasurementsUntil(0, 0);
-
   if (matchedFrames_.PopBlocking(&matchedFrame) == false)
     return true;
   OptimizationResults result;
-  std::shared_ptr<swift_vio::LoopQueryKeyframeMessage> queryKeyframe;
-  {
-    std::lock_guard<std::mutex> l(estimator_mutex_);
-
-    bool runNonlinearEstimation;
-//      bool runNonlinearEstimation = estimator_->tryToInitialize(matchedFrame, frontend_->isInitialized());
-    // get timestamp of last frame in IMU window. Need to do this before marginalization as it will be removed there (if not keyframe)
-    deleteImuMeasurementsUntil = estimator_->oldestFrameTimestamp() - EstimatorBase::half_window_;
-
-    if (runNonlinearEstimation) {
-      timerRefs.optimizationTimer.start();
-      estimator_->optimize();
-      timerRefs.optimizationTimer.stop();
-
-      timerRefs.marginalizationTimer.start();
-      estimator_->applyMarginalizationStrategy(result.transferredLandmarks);
-      timerRefs.marginalizationTimer.stop();
+  std::shared_ptr<const EstimatorBase> estimatorToPublish;
+  if (!initializer_->wellInitialized()) {
+    if (!blocking_) {
+      initializer_->setOptimizationTimeLimit(optTimeLimitMillisec / 1000);
     }
-    timerRefs.afterOptimizationTimer.start();
+    timerRefs.optimizationTimer.start();
+    initializer_->estimate(matchedFrame);
+    timerRefs.optimizationTimer.stop();
+
+    if (initializer_->wellInitialized()) {
+      timerRefs.convertEstimatorTimer.start();
+      estimator_->assignFrom(initializer_);
+//      initializer_.reset(); // TODO(jhuai): enable this.
+      timerRefs.convertEstimatorTimer.stop();
+
+      estimatorToPublish = estimator_;
+    } else {
+      estimatorToPublish = initializer_;
+    }
+  } else {
+    if (!blocking_) {
+      estimator_->setOptimizationTimeLimit(optTimeLimitMillisec / 1000);
+    }
+
+    timerRefs.optimizationTimer.start();
+    estimator_->estimate(matchedFrame);
+    timerRefs.optimizationTimer.stop();
+
+    timerRefs.marginalizationTimer.start();
+    estimator_->applyMarginalizationStrategy(result.transferredLandmarks);
+    timerRefs.marginalizationTimer.stop();
+
+    // get timestamp of last frame in IMU window. Need to do this before
+    // marginalization as it will be removed there (if not keyframe)
+    okvis::Time deleteImuMeasurementsUntil =
+        estimator_->oldestFrameTimestamp() - EstimatorBase::half_window_;
+
     swift_vio::deleteImuMeasurements(deleteImuMeasurementsUntil,
-                          imuMeasurements_, &imuMeasurements_mutex_);
+                                     imuMeasurements_, &imuMeasurements_mutex_);
+    estimatorToPublish = estimator_;
+  }
 
-    // saving optimized state and saving it in OptimizationResults struct
-    okvis::kinematics::Transformation latest_T_WS;
-    okvis::SpeedAndBias latestSpeedAndBias;
-    uint64_t latestNFrameId = matchedFrame->currentNFrame->id();
-    estimator_->get_T_WS(latestNFrameId, latest_T_WS);
-    Eigen::Vector3d latest_v_WS;
-    estimator_->getSpeed(latestNFrameId, latest_v_WS);
-    okvis::Time latestStateTime = estimator_->currentFrameTimestamp();
+  timerRefs.latestStateTimer.start();
+  getLatestState(estimatorToPublish);
+  timerRefs.latestStateTimer.stop();
+  repropagationNeeded_ = true;
 
-    {
-      std::lock_guard<std::mutex> lock(lastState_mutex_);
-      lastOptimized_T_WS_ = latest_T_WS;
-      lastOptimizedSpeed_ = latest_v_WS;
-      estimator_->getEstimatedImuRig(lastOptimizedImuRig_);
-      estimator_->getEstimatedCameraSystem(lastOptimizedCameraSystem_);
-      lastOptimizedStateTimestamp_ = latestStateTime;
-    }
-    {
-      // if we publish the state after each IMU propagation we do not need to publish it here.
-      if (!parameters_.publishing.publishImuPropagatedState) {
-        result.T_WS = latest_T_WS;
-        result.speedAndBiases = latestSpeedAndBias;
-        result.stamp = latestStateTime;
-        result.onlyPublishLandmarks = false;
-      } else {
-        result.onlyPublishLandmarks = true;
-      }
-      estimator_->getLandmarks(result.landmarksVector);
-      dumpCalibrationParameters(latestNFrameId, &result);
-//        estimator_->getLoopQueryKeyframeMessage(matchedFrame, &queryKeyframe);
-
-      repropagationNeeded_ = true;
-    }
-
-    if (parameters_.visualization.displayImages) {
-      // fill in information that requires access to estimator.
-      visualizationDataPtr = VioVisualizer::VisualizationData::Ptr(
-          new VioVisualizer::VisualizationData());
-      visualizationDataPtr->observations.resize(matchedFrame->currentNFrame->numKeypoints());
-      MapPoint landmark;
-      okvis::ObservationVector::iterator it = visualizationDataPtr
-          ->observations.begin();
-      for (size_t camIndex = 0; camIndex < matchedFrame->currentNFrame->numFrames();
-          ++camIndex) {
-        std::vector<uint64_t> landmarkIds;
-        estimator_->frameLandmarkIds(matchedFrame->currentNFrame->id(), camIndex, &landmarkIds);
-        for (size_t k = 0; k < matchedFrame->currentNFrame->numKeypoints(camIndex); ++k) {
-          OKVIS_ASSERT_TRUE_DBG(Exception,it != visualizationDataPtr->observations.end(),"Observation-vector not big enough");
-          it->keypointIdx = k;
-          matchedFrame->currentNFrame->getKeypoint(camIndex, k, it->keypointMeasurement);
-          matchedFrame->currentNFrame->getKeypointSize(camIndex, k, it->keypointSize);
-          it->cameraIdx = camIndex;
-          it->frameId = matchedFrame->currentNFrame->id();
-          it->landmarkId = landmarkIds[k];
-          if (estimator_->isLandmarkAdded(it->landmarkId)) {
-            estimator_->getLandmark(it->landmarkId, landmark);
-            it->landmark_W = landmark.pointHomog;
-            it->numObservations = static_cast<int>(landmark.observations.size());
-            if (estimator_->isLandmarkInitialized(it->landmarkId))
-              it->isInitialized = true;
-            else
-              it->isInitialized = false;
-          } else {
-            it->landmark_W = Eigen::Vector4d(0, 0, 0, 0);  // set to infinity to tell visualizer that landmark is not added
-          }
-          ++it;
-        }
-      }
-      visualizationDataPtr->keyFrames = matchedFrame->closestKeyframe;
-      estimator_->get_T_WS(matchedFrame->closestKeyframe->id(), visualizationDataPtr->T_WS_keyFrame);
-    }
-    timerRefs.afterOptimizationTimer.stop();
-    optimizationDone_ = true;
-  }  // unlock mutex
-  optimizationNotification_.notify_all();
-
+  // saving optimized state and saving it in OptimizationResults struct
+  timerRefs.estimationResultTimer.start();
+  getEstimationResult(estimatorToPublish, matchedFrame->currentNFrame->id(),
+                      &result);
+  timerRefs.estimationResultTimer.stop();
   optimizationResults_.Push(result);
+
+  std::shared_ptr<swift_vio::LoopQueryKeyframeMessage> queryKeyframe;
+  //        estimatorToPublish->getLoopQueryKeyframeMessage(matchedFrame,
+  //        &queryKeyframe);
   loopClosureModule_.push(queryKeyframe);
-  // adding further elements to visualization data that do not access estimator
+
+  // TODO(jhuai): dump the submap possibly for the FeatureAssociation Frontend?
+
+  timerRefs.visualizationDataTimer.start();
+  VioVisualizer::VisualizationData::Ptr visualizationDataPtr;
   if (parameters_.visualization.displayImages) {
-    visualizationDataPtr->currentFrames = matchedFrame->currentNFrame;
+    getVisualizationData(estimatorToPublish, matchedFrame->currentNFrame,
+                         matchedFrame->closestKeyframe, visualizationDataPtr);
     visualizationData_.PushNonBlockingDroppingIfFull(visualizationDataPtr, 1);
   }
+  timerRefs.visualizationDataTimer.stop();
   return false;
 }
 
-void VioSystem::dumpCalibrationParameters(uint64_t latestNFrameId, OptimizationResults* result) const {
+void VioSystem::getLatestState(std::shared_ptr<const EstimatorBase> estimator) {
+  okvis::kinematics::Transformation latest_T_WS;
+  okvis::SpeedAndBias latestSpeedAndBias;
+  uint64_t latestNFrameId = estimator->currentFrameId();
+  estimator_->get_T_WS(latestNFrameId, latest_T_WS);
+  Eigen::Vector3d latest_v_WS;
+  estimator->getSpeed(latestNFrameId, latest_v_WS);
+  okvis::Time latestStateTime = estimator->currentFrameTimestamp();
+
+  std::lock_guard<std::mutex> lock(lastState_mutex_);
+  lastOptimized_T_WS_ = latest_T_WS;
+  lastOptimizedSpeed_ = latest_v_WS;
+  estimator->getEstimatedImuRig(lastOptimizedImuRig_.get());
+  estimator->getEstimatedCameraSystem(lastOptimizedCameraSystem_.get());
+  lastOptimizedStateTimestamp_ = latestStateTime;
+}
+
+// saving optimized state and saving it in OptimizationResults struct
+void VioSystem::getEstimationResult(
+    std::shared_ptr<const EstimatorBase> estimator, uint64_t latestNFrameId,
+    OptimizationResults *result) const {
+  okvis::kinematics::Transformation latest_T_WS;
+  okvis::SpeedAndBias latestSpeedAndBias;
+  estimator->get_T_WS(latestNFrameId, latest_T_WS);
+  Eigen::Vector3d latest_v_WS;
+  estimator->getSpeed(latestNFrameId, latest_v_WS);
+  okvis::Time latestStateTime = estimator->currentFrameTimestamp();
+
+  // if we publish the state after each IMU propagation we do not need to
+  // publish it here.
+  if (!parameters_.publishing.publishImuPropagatedState) {
+    result->T_WS = latest_T_WS;
+    result->speedAndBiases = latestSpeedAndBias;
+    result->stamp = latestStateTime;
+    result->onlyPublishLandmarks = false;
+  } else {
+    result->onlyPublishLandmarks = true;
+  }
+  estimator->getLandmarks(result->landmarksVector);
+  getCalibrationParameters(estimator, latestNFrameId, result);
+}
+
+void VioSystem::getVisualizationData(
+    std::shared_ptr<const EstimatorBase> estimator,
+    ConstMultiFramePtr currentNFrame, ConstMultiFramePtr closestKeyframe,
+    VioVisualizer::VisualizationData::Ptr visualizationDataPtr) const {
+  visualizationDataPtr = VioVisualizer::VisualizationData::Ptr(
+      new VioVisualizer::VisualizationData());
+  visualizationDataPtr->observations.resize(currentNFrame->numKeypoints());
+  MapPoint landmark;
+  okvis::ObservationVector::iterator it =
+      visualizationDataPtr->observations.begin();
+  for (size_t camIndex = 0; camIndex < currentNFrame->numFrames(); ++camIndex) {
+    std::vector<uint64_t> landmarkIds;
+    estimator->frameLandmarkIds(currentNFrame->id(), camIndex, &landmarkIds);
+    for (size_t k = 0; k < currentNFrame->numKeypoints(camIndex); ++k) {
+      OKVIS_ASSERT_TRUE_DBG(Exception,
+                            it != visualizationDataPtr->observations.end(),
+                            "Observation-vector not big enough");
+      it->keypointIdx = k;
+      currentNFrame->getKeypoint(camIndex, k, it->keypointMeasurement);
+      currentNFrame->getKeypointSize(camIndex, k, it->keypointSize);
+      it->cameraIdx = camIndex;
+      it->frameId = currentNFrame->id();
+      it->landmarkId = landmarkIds[k];
+      if (estimator->isLandmarkAdded(it->landmarkId)) {
+        estimator->getLandmark(it->landmarkId, landmark);
+        it->landmark_W = landmark.pointHomog;
+        it->numObservations = static_cast<int>(landmark.observations.size());
+        if (estimator->isLandmarkInitialized(it->landmarkId))
+          it->isInitialized = true;
+        else
+          it->isInitialized = false;
+      } else {
+        it->landmark_W = Eigen::Vector4d(
+            0, 0, 0,
+            0); // set to infinity to tell visualizer that landmark is not added
+      }
+      ++it;
+    }
+  }
+  visualizationDataPtr->keyFrames = closestKeyframe;
+  estimator->get_T_WS(closestKeyframe->id(),
+                      visualizationDataPtr->T_WS_keyFrame);
+
+  visualizationDataPtr->currentFrames = currentNFrame;
+}
+
+void VioSystem::getCalibrationParameters(
+    std::shared_ptr<const EstimatorBase> estimator, uint64_t latestNFrameId,
+    OptimizationResults *result) const {
   result->nframeId = latestNFrameId;
-  result->isKeyframe = estimator_->isKeyframe(latestNFrameId);
+  result->isKeyframe = estimator->isKeyframe(latestNFrameId);
 
   result->vector_of_T_SCi.clear();
   result->variableCameraParams_.resize(parameters_.nCameraSystem.numCameras());
   for (size_t i = 0u; i < parameters_.nCameraSystem.numCameras(); ++i) {
     okvis::kinematics::Transformation T_SC;
-    estimator_->getCameraSensorExtrinsics(i, T_SC);
+    estimator->getCameraSensorExtrinsics(i, T_SC);
     result->vector_of_T_SCi.emplace_back(T_SC);
 
     Eigen::VectorXd optimizedExtrinsicCoeffs;
-    estimator_->getVariableCameraExtrinsics(i, &optimizedExtrinsicCoeffs);
+    estimator->getVariableCameraExtrinsics(i, &optimizedExtrinsicCoeffs);
 
     Eigen::VectorXd optimizedIntrinsics;
-    estimator_->getVariableCameraIntrinsics(i, &optimizedIntrinsics);
+    estimator->getVariableCameraIntrinsics(i, &optimizedIntrinsics);
 
     result->variableCameraParams_.at(i).resize(
         optimizedExtrinsicCoeffs.size() + optimizedIntrinsics.size(), 1);
@@ -924,38 +871,47 @@ void VioSystem::dumpCalibrationParameters(uint64_t latestNFrameId, OptimizationR
         optimizedIntrinsics;
   }
 
-  estimator_->getImuAugmentedStatesEstimate(0u, &result->imuExtraParams_);
-  estimator_->getStateStd(&result->stateStd_);
+  estimator->getImuAugmentedStatesEstimate(0u, &result->imuExtraParams_);
+  estimator->getStateStd(&result->stateStd_);
 }
 
 // Loop that publishes the newest state and landmarks.
 void VioSystem::publisherLoop() {
   for (;;) {
-    // get the result data
-    OptimizationResults result;
-    if (optimizationResults_.PopBlocking(&result) == false)
+    bool terminate = publish();
+    if (terminate) {
       return;
-
-    // call all user callbacks
-    if (stateCallback_ && !result.onlyPublishLandmarks)
-      stateCallback_(result.stamp, result.T_WS);
-    if (fullStateCallback_ && !result.onlyPublishLandmarks)
-      fullStateCallback_(result.stamp, result.T_WS, result.speedAndBiases,
-                         result.omega_S, result.nframeId);
-    if (fullStateCallbackWithExtrinsics_ && !result.onlyPublishLandmarks)
-      fullStateCallbackWithExtrinsics_(result.stamp, result.T_WS,
-                                       result.speedAndBiases, result.omega_S,
-                                       result.nframeId,
-                                       result.vector_of_T_SCi);
-    if (fullStateCallbackWithAllCalibration_) {
-      fullStateCallbackWithAllCalibration_(
-          result.stamp, result.nframeId, result.T_WS, result.speedAndBiases, result.omega_S,
-          result.imuExtraParams_, result.variableCameraParams_, result.stateStd_, result.vector_of_T_SCi);
     }
-    if (landmarksCallback_ && !result.landmarksVector.empty())
-      landmarksCallback_(result.stamp, result.landmarksVector,
-                         result.transferredLandmarks);  //TODO(gohlp): why two maps?
   }
+}
+
+bool VioSystem::publish() {
+  // get the result data
+  OptimizationResults result;
+  if (optimizationResults_.PopBlocking(&result) == false)
+    return true;
+
+  // call all user callbacks
+  if (stateCallback_ && !result.onlyPublishLandmarks)
+    stateCallback_(result.stamp, result.T_WS);
+  if (fullStateCallback_ && !result.onlyPublishLandmarks)
+    fullStateCallback_(result.stamp, result.T_WS, result.speedAndBiases,
+                       result.omega_S, result.nframeId);
+  if (fullStateCallbackWithExtrinsics_ && !result.onlyPublishLandmarks)
+    fullStateCallbackWithExtrinsics_(result.stamp, result.T_WS,
+                                     result.speedAndBiases, result.omega_S,
+                                     result.nframeId, result.vector_of_T_SCi);
+  if (fullStateCallbackWithAllCalibration_) {
+    fullStateCallbackWithAllCalibration_(
+        result.stamp, result.nframeId, result.T_WS, result.speedAndBiases,
+        result.omega_S, result.imuExtraParams_, result.variableCameraParams_,
+        result.stateStd_, result.vector_of_T_SCi);
+  }
+  if (landmarksCallback_ && !result.landmarksVector.empty())
+    landmarksCallback_(
+        result.stamp, result.landmarksVector,
+        result.transferredLandmarks); // TODO(gohlp): why two maps?
+  return false;
 }
 
 void VioSystem::saveStatistics(const std::string &filename) {
@@ -964,26 +920,9 @@ void VioSystem::saveStatistics(const std::string &filename) {
     LOG(WARNING) << "VioSystem failed to open:" << filename << ".";
     return;
   }
-  std::lock_guard<std::mutex> lock(estimator_mutex_);
   estimator_->printTrackLengthHistogram(stream);
   if (stream.is_open())
     stream.close();
-}
-
-void VioSystem::configureBackend(okvis::VioParameters& parameters) {
-  swift_vio::doesExtrinsicModelFitImuModel(parameters.nCameraSystem.extrinsicOptRep(0u),
-                                parameters.imu.model_type);
-  swift_vio::doesExtrinsicModelFitOkvisBackend(parameters.nCameraSystem,
-                                    parameters.optimization.algorithm);
-
-  estimator_->setInitialNavState(parameters.initialState);
-  estimator_->setEstimatorOptions(parameters.optimization);
-  estimator_->setPointLandmarkOptions(parameters.pointLandmarkOptions);
-  estimator_->setPoseGraphOptions(parameters.poseGraphOptions);
-
-  loopClosureModule_.setOutputLoopFrameCallback(
-      std::bind(&VioSystem::addLoopFrameAndMatches,
-                this, std::placeholders::_1));
 }
 
 bool VioSystem::popLoopFrameAndMatchesList(
@@ -1013,12 +952,63 @@ void VioSystem::appendPgoStateCallback(const StateCallback& pgoStateCallback) {
   loopClosureModule_.appendStateCallback(pgoStateCallback);
 }
 
-bool VioSystem::serialProcessCameraFrame() {
-  // extractFeatures();
-  // matchFeatures();
-  // optimize();
-  // publish();
-  return false;
+bool VioSystem::serialProcessCameraNFrame() {
+  for (size_t cameraIndex = 0u; cameraIndex < numCameras_; ++cameraIndex) {
+    okvis::TimerSwitchable beforeDetectTimer(
+        "1.1 frameLoopBeforeDetect" + std::to_string(cameraIndex), true);
+    okvis::TimerSwitchable waitForFrameSynchronizerMutexTimer(
+        "1.1.1 waitForFrameSynchronizerMutex" + std::to_string(cameraIndex),
+        true);
+    okvis::TimerSwitchable addNewFrameToSynchronizerTimer(
+        "1.1.2 addNewFrameToSynchronizer" + std::to_string(cameraIndex), true);
+    okvis::TimerSwitchable waitForStateVariablesMutexTimer(
+        "1.1.3 waitForStateVariablesMutex" + std::to_string(cameraIndex), true);
+    okvis::TimerSwitchable propagationTimer(
+        "1.1.4 propagationTimer" + std::to_string(cameraIndex), true);
+    okvis::TimerSwitchable detectTimer(
+        "1.2 detectAndDescribe" + std::to_string(cameraIndex), true);
+    okvis::TimerSwitchable afterDetectTimer(
+        "1.3 afterDetect" + std::to_string(cameraIndex), true);
+    okvis::TimerSwitchable waitForFrameSynchronizerMutexTimer2(
+        "1.3.1 waitForFrameSynchronizerMutex2" + std::to_string(cameraIndex),
+        true);
+    okvis::TimerSwitchable waitForMatchingThreadTimer(
+        "1.4 waitForMatchingThread" + std::to_string(cameraIndex), true);
+
+    FrameDescriptionTimerRefs timerRefs1(
+        beforeDetectTimer, waitForFrameSynchronizerMutexTimer,
+        addNewFrameToSynchronizerTimer, waitForStateVariablesMutexTimer,
+        propagationTimer, detectTimer, afterDetectTimer,
+        waitForFrameSynchronizerMutexTimer2, waitForMatchingThreadTimer);
+    extractVisualFeatures(cameraIndex, timerRefs1);
+  }
+
+  okvis::TimerSwitchable copyLatestStateTimer("2.1 copyLatestState", true);
+  okvis::TimerSwitchable waitForImuDataTimer("2.2 waitForImuData", true);
+  okvis::TimerSwitchable getSubmapTimer("2.3 getSubmap", true);
+  okvis::TimerSwitchable matchingTimer("2.4 matching", true);
+  VisualMatchingTimerRefs timerRefs2(copyLatestStateTimer, waitForImuDataTimer,
+                                    getSubmapTimer, matchingTimer);
+  matchVisualFeatures(timerRefs2);
+
+  okvis::TimerSwitchable convertEstimatorTimer("3.1 convertEstimator", true);
+  okvis::TimerSwitchable optimizationTimer("3.2 optimization", true);
+  okvis::TimerSwitchable marginalizationTimer("3.3 marginalization", true);
+  okvis::TimerSwitchable latestStateTimer("3.4 getLatestState", true);
+  okvis::TimerSwitchable estimationResultTimer("3.5 getEstimationResult", true);
+  okvis::TimerSwitchable visualizationDataTimer("3.6 getVisualizationData",
+                                                true);
+  EstimationTimerRefs timerRefs3(convertEstimatorTimer, optimizationTimer,
+                                 marginalizationTimer, latestStateTimer,
+                                 estimationResultTimer, visualizationDataTimer);
+  estimate(timerRefs3);
+
+  publish();
+
+  visualize();
+
+  display();
+  return true;
 }
 
 }  // namespace swift_vio

@@ -63,8 +63,6 @@ void VioSystemBase::setLandmarksCallback(
   landmarksCallback_ = landmarksCallback;
 }
 
-// Set the blocking variable that indicates whether the addMeasurement() functions
-// should return immediately (blocking=false), or only when the processing is complete.
 void VioSystemBase::setBlocking(bool blocking) {
   blocking_ = blocking;
 }

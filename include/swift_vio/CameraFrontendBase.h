@@ -4,7 +4,10 @@
 #include <swift_vio/messages.h>
 #include <atomic>
 #include <okvis/VioParametersReader.hpp>
+#include <okvis/cameras/NCameraSystem.hpp>
+#include <swift_vio/CameraRig.hpp>
 #include <swift_vio/MultiFrame.hpp>
+#include <swift_vio/VisualMap.h>
 
 namespace swift_vio {
 class CameraFrontendBase {
@@ -29,18 +32,35 @@ class CameraFrontendBase {
   virtual bool detectAndDescribe(
       size_t cameraIndex, std::shared_ptr<MultiFrame> frameOut) = 0;
 
+  void setCameraSystem(const swift_vio::CameraRig cameraRig) {
+    nCameraSystem_ = cameraRig.deepCopyPtr();
+  }
+
+  void setCameraSystem(const okvis::cameras::NCameraSystem cameraRig) {
+    nCameraSystem_ = swift_vio::CameraRig::deepCopyPtr(cameraRig);
+  }
+
+  void updateCameraSystem(std::shared_ptr<const swift_vio::CameraRig> cameraRig) {
+    cameraRig->assignTo(nCameraSystem_.get());
+  }
+
+  std::shared_ptr<const swift_vio::CameraRig> cameraSystem() const {
+    return nCameraSystem_;
+  }
+
   /**
    * @brief Matching
    * @param estimator       EstimatorBase.
    * @param params          Configuration parameters.
-   * @param[in, out] nframes     Multiframe including the descriptors of all the keypoints.
-   * @param[out] asKeyframe Should the frame be a keyframe?
+   * @param[in] currentNFrame     Multiframe including the descriptors of all the keypoints.
+   * @param[in] submap      The visual submap from the database including previous keyframes and landmarks.
+   * @param[in, out] output     Feature matches, asKeyframe etc.
    * @return True if successful.
    */
   virtual bool dataAssociation(
-      std::shared_ptr<const MultiFrame> input,
-      const okvis::VioParameters & params,
-      std::shared_ptr<VisualMatcherOutput> output) = 0;
+      std::shared_ptr<const MultiFrame> currentNFrame,
+      std::shared_ptr<const VisualSubmap> submap,
+      VisualMatcherOutput *output) = 0;
 
   ///@}
 
@@ -52,10 +72,11 @@ class CameraFrontendBase {
     return numKeyframes_;
   }
 
-  std::atomic_int numNFrames_;
-  std::atomic_int numKeyframes_;
+  std::atomic_int numNFrames_;    ///< Number processed NFrames.
+  std::atomic_int numKeyframes_;  ///< Number processed keyframes
 
   const size_t numCameras_;   ///< Number of cameras in the configuration.
+  std::shared_ptr<CameraRig> nCameraSystem_;
 };
 }  // namespace swift_vio
 #endif // CAMERAFRONTENDBASE_H

@@ -304,7 +304,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
         okvis::Time frameStamp = refNFrameTime - okvis::Duration(testSetting.visionParams.timeOffset);
         std::shared_ptr<swift_vio::MultiFrame> mf(new swift_vio::MultiFrame(estimatedCameraSystem_->numCameras(), frameStamp, id));
 
-        estimator_->getEstimatedCameraSystem(estimatedCameraSystem_);
+        estimator_->getEstimatedCameraSystem(estimatedCameraSystem_.get());
 
         for (size_t j = 0u; j < estimatedCameraSystem_->numCameras(); ++j) {
           mf->setTimestamp(j, frameStamp);
@@ -328,7 +328,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
 
         // add landmark observations
         trackedFeatures = 0;
-        swift_vio::PointMap featureTracks;
+        Eigen::AlignedUnorderedMap<uint64_t, swift_vio::FeatureTrack> featureTracks;
         if (testSetting.visionParams.useImageObservs) {
           std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
           simData_->addFeaturesToNFrame(refCameraSystem_, mf, &keypointIndices);
@@ -677,7 +677,7 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
           uint64_t id = okvis::IdProvider::instance().newId();
           okvis::Time frameStamp = refNFrameTime - okvis::Duration(testSetting.visionParams.timeOffset);
           std::shared_ptr<swift_vio::MultiFrame> mf(new swift_vio::MultiFrame(estimatedCameraSystem_->numCameras(), frameStamp, id));
-          estimator_->getEstimatedCameraSystem(estimatedCameraSystem_);
+          estimator_->getEstimatedCameraSystem(estimatedCameraSystem_.get());
           for (size_t j = 0u; j < estimatedCameraSystem_->numCameras(); ++j) {
             mf->setTimestamp(j, frameStamp);
           }
@@ -717,7 +717,7 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
             std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
             simData_->addFeaturesToNFrame(refCameraSystem_, mf,
                                           &keypointIndices);
-//            featureMatches = frontend_->dataAssociation(keypointIndices, mf);
+            frontend_->dataAssociation(mf, nullptr, featureMatches.get());
             estimator_->estimate(featureMatches);
             if (frameCount > 3) {
               if (testSetting.checkTriangulation) {

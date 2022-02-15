@@ -228,11 +228,14 @@ class VioSystemBase {
   /// \name Serial processing functions
   /// \{
   /**
-   * @brief process a camera frame, going through feature extraction, feature matching,
+   * @brief process a camera NFrame, going through feature extraction, feature matching,
    * estiamtor update, publish results, and loop closure.
+   * Call this function for every new camera NFrame.
+   * Be sure that other data like IMU data are up to date for this NFrame,
+   * otherwise, the function will get stuck in waiting.
    * @return
    */
-  virtual bool serialProcessCameraFrame() { return false; };
+  virtual bool serialProcessCameraNFrame() { return false; }
 
   /// \}
 
@@ -293,6 +296,10 @@ class VioSystemBase {
    */
   virtual void display();
 
+  /**
+   * @brief saveStatistics
+   * @warning thread unsafe, call it only at the end when all data frames have been processed.
+   */
   virtual void saveStatistics(const std::string& /*filename*/) {}
 
   virtual std::string headerLine() const { return ""; }

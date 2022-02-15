@@ -12,9 +12,19 @@ struct KeypointObservation {
     Eigen::Vector2f uv;
     float size;
     uint64_t residualId;
-    KeypointObservation(Eigen::Vector2f _uv, float _size, uint64_t _residualId = 0) :
+    KeypointObservation(const Eigen::Vector2f &_uv, float _size, uint64_t _residualId = 0) :
         uv(_uv), size(_size), residualId(_residualId) {
     }
+};
+
+struct FluidObservation {
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+  Eigen::Vector2f uv;
+  float size;
+  Eigen::Vector2f velocity_uv;
+  FluidObservation(const Eigen::Vector2f &_uv, float _size,
+                   const Eigen::Vector2f &vel)
+      : uv(_uv), size(_size), velocity_uv(vel) {}
 };
 
 /**
@@ -132,6 +142,13 @@ struct BareMapPoint {
   BareMapPoint(uint64_t _id, const Eigen::Vector4d & _point, double _quality = 0) :
     id(_id), pointHomog(_point), quality(_quality) {
   }
+};
+
+struct FeatureTrack {
+  uint64_t id;
+  std::map<okvis::KeypointIdentifier, FluidObservation> observations;
+
+  FeatureTrack(uint64_t _id) : id(_id) {}
 };
 
 typedef Eigen::AlignedVector<BareMapPoint> MapPointVector;

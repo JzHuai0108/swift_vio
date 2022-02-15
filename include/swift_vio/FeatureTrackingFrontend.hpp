@@ -41,10 +41,17 @@ class FeatureTrackingFrontend : public CameraFrontendBase {
   bool detectAndDescribe(
       size_t cameraIndex, std::shared_ptr<MultiFrame> frameOut) override;
 
+  void selectSubmapKeyframesForMatching(
+      std::shared_ptr<const VisualSubmap> submap,
+      std::vector<ConstMultiFramePtr> *keyframes) const;
+
+  void selectKeyframesForMatching(
+      std::vector<ConstMultiFramePtr> *keyframes, size_t num) const;
+
   bool dataAssociation(
-      std::shared_ptr<const MultiFrame> input,
-      const okvis::VioParameters & params,
-      std::shared_ptr<VisualMatcherOutput> output) override;
+      std::shared_ptr<const MultiFrame> currentNFrame,
+      std::shared_ptr<const VisualSubmap> submap,
+      VisualMatcherOutput *output) override;
 
   /// @}
 
@@ -67,8 +74,9 @@ class FeatureTrackingFrontend : public CameraFrontendBase {
   ///@}
 
   swift_vio::FrontendOptions frontendOptions_;
-  std::unique_ptr<okvis::cameras::NCameraSystem> nCameraSystem_;
-  std::map<uint64_t, okvis::MultiFramePtr> multiFramePtrMap_;
+  std::map<uint64_t, MultiFramePtr> multiFramePtrMap_;
+  std::unordered_map<uint64_t, std::vector<std::vector<uint64_t>>> multiFrame2LandmarkIdMap_;
+  std::deque<uint64_t> multiFrameIdSeq_; ///< The processed multiframes in chronical order.
 
   /**
    * @brief Decision whether a new frame should be keyframe or not.

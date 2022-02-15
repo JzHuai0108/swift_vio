@@ -221,7 +221,7 @@ list(APPEND SOURCEFILES
     src/swift_vio/SlidingWindowFilter.cpp
     src/swift_vio/SlidingWindowSmoother.cpp
     src/swift_vio/StatAccumulator.cpp
-
+    src/swift_vio/TimingUtilities.cpp
     src/swift_vio/triangulate.cpp
     src/swift_vio/TwoViewPair.cpp
     src/swift_vio/ViBundleAdjustment.cpp
@@ -309,6 +309,11 @@ include_directories(
 # now the actual applications
 add_executable(swift_vio_node src/apps/swift_vio_node.cpp src/apps/VioSystemWrap.cpp)
 target_link_libraries(swift_vio_node ${PROJECT_NAME})
+
+add_executable(swift_vio_node_serial src/apps/swift_vio_node_serial.cpp
+    src/apps/VioSystemWrap.cpp)
+target_link_libraries(swift_vio_node_serial ${PROJECT_NAME})
+
 
 add_executable(swift_vio_node_synchronous src/apps/swift_vio_node_synchronous.cpp
     src/apps/VioSystemWrap.cpp)

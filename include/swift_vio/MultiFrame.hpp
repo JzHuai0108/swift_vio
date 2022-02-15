@@ -249,6 +249,13 @@ class MultiFrame
     return frames_[cameraIdx].keypoints();
   }
 
+  bool isKeyframe() const {
+    return isKeyframe_;
+  }
+
+  void setKeyframe(bool asKeyframe) {
+    isKeyframe_ = asKeyframe;
+  }
 
 //  const cameras::CameraRig& cameraSystem() const {
 //    return cameraSystem_;
@@ -267,9 +274,11 @@ class MultiFrame
   uint64_t id_;  ///< the frame id
   std::vector<Frame, Eigen::aligned_allocator<Frame>> frames_;  ///< the individual frames
 //  cameras::CameraRig cameraSystem_;  ///< the camera system
+  bool isKeyframe_;
 };
 
 typedef std::shared_ptr<MultiFrame> MultiFramePtr;  ///< For convenience.
+typedef std::shared_ptr<const MultiFrame> ConstMultiFramePtr;
 
 }  // namespace swift_vio
 

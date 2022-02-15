@@ -27,9 +27,12 @@ struct VisualMatcherOutput {
   std::shared_ptr<const MultiFrame> closestKeyframe; // Cloest keyframe used in frontend feature association whose images are copied and used for visualization.
 
   Eigen::AlignedMap<uint64_t, okvis::kinematics::Transformation> keyframePoses; // poses of previous keyframes from the database.
-  PointMap featureTracks; // observations of landmarks due to the frontend feature association.
-  // They will be merged into the landmarkMap in the estimator, and set landmark ids for currentNFrame.
+  Eigen::AlignedUnorderedMap<uint64_t, FeatureTrack> featureTracks; // observations of landmarks due to the frontend feature association.
+  // They will be merged into the landmarkMap in the estimator.
   // Some existing landmarks in the estimator may acquire new observations.
+
+  // the relative pose between the current NFrame and prior frames, estimated by 5-pt RANSAC.
+  Eigen::AlignedUnorderedMap<uint64_t, okvis::kinematics::Transformation> relPoseToPriorFrames;
 
   okvis::ImuMeasurementDeque imuMeasurements; // measurements since the last NFrame to the currentNFrame
   bool asKeyframe; // Should the current NFrame be a keyframe?
@@ -38,7 +41,7 @@ struct VisualMatcherOutput {
 
   VisualMatcherOutput(std::shared_ptr<const MultiFrame> nframe,
                       const okvis::ImuMeasurementDeque &imuMeas, bool keyframe)
-      : currentNFrame(nframe), asKeyframe(keyframe), imuMeasurements(imuMeas) {}
+      : currentNFrame(nframe), imuMeasurements(imuMeas),  asKeyframe(keyframe) {}
 };
 
 struct LoopDetectorInput {
