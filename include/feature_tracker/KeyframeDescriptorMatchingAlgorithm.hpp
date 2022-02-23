@@ -15,7 +15,7 @@
 #include <okvis/FrameTypedefs.hpp>
 #include <okvis/triangulation/ProbabilisticStereoTriangulator.hpp>
 #include <okvis/MultiFrame.hpp>
-#include <brisk/internal/hamming.h>
+#include <feature_tracker/distance.h>
 
 namespace swift_vio {
 
@@ -43,7 +43,9 @@ class KeyframeDescriptorMatchingAlgorithm : public okvis::MatchingAlgorithm {
    * @param usePoseUncertainty  Use the pose uncertainty for matching.
    */
   KeyframeDescriptorMatchingAlgorithm(okvis::EstimatorBase& estimator,
-                                     int matchingType, float distanceThreshold,
+                                     int matchingType,
+                                     const BinaryDescriptorDistanceCallback &callback,
+                                     float distanceThreshold,
                                      bool usePoseUncertainty = true);
 
   virtual ~KeyframeDescriptorMatchingAlgorithm();
@@ -96,7 +98,7 @@ class KeyframeDescriptorMatchingAlgorithm : public okvis::MatchingAlgorithm {
   virtual float distance(size_t indexA, size_t indexB) const {
     OKVIS_ASSERT_LT_DBG(MatchingAlgorithm::Exception, indexA, sizeA(), "index A out of bounds");
     OKVIS_ASSERT_LT_DBG(MatchingAlgorithm::Exception, indexB, sizeB(), "index B out of bounds");
-    const float dist = static_cast<float>(specificDescriptorDistance(
+    const float dist = static_cast<float>(distanceCallback_(
         frameA_->keypointDescriptor(camIdA_, indexA),
         frameB_->keypointDescriptor(camIdB_, indexB)));
 
@@ -146,6 +148,7 @@ class KeyframeDescriptorMatchingAlgorithm : public okvis::MatchingAlgorithm {
   std::shared_ptr<okvis::MultiFrame> frameB_;
   /// \}
 
+  BinaryDescriptorDistanceCallback distanceCallback_;
   /// Distances above this threshold will not be returned as matches.
   float distanceThreshold_;
 
@@ -205,17 +208,6 @@ class KeyframeDescriptorMatchingAlgorithm : public okvis::MatchingAlgorithm {
   bool validRelativeUncertainty_ = false;
   bool usePoseUncertainty_ = false;
 
-  /// \brief Calculates the distance between two descriptors.
-  // copy from BriskDescriptor.hpp
-  uint32_t specificDescriptorDistance(
-      const unsigned char * descriptorA,
-      const unsigned char * descriptorB) const {
-    OKVIS_ASSERT_TRUE_DBG(
-        Exception, descriptorA != NULL && descriptorB != NULL,
-        "Trying to compare a descriptor with a null description vector");
-
-    return brisk::Hamming::PopcntofXORed(descriptorA, descriptorB, 3/*48 / 16*/);
-  }
 };
 
 }  // namespace swift_vio

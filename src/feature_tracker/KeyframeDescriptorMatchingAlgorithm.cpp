@@ -26,9 +26,12 @@ namespace swift_vio {
 // Constructor.
 template<class CAMERA_GEOMETRY_T>
 KeyframeDescriptorMatchingAlgorithm<CAMERA_GEOMETRY_T>::KeyframeDescriptorMatchingAlgorithm(
-    okvis::EstimatorBase& estimator, int matchingType, float distanceThreshold,
+    okvis::EstimatorBase& estimator, int matchingType,
+    const BinaryDescriptorDistanceCallback &callback,
+    float distanceThreshold,
     bool usePoseUncertainty) {
   matchingType_ = matchingType;
+  distanceCallback_ = callback;
   distanceThreshold_ = distanceThreshold;
   estimator_ = &estimator;
   usePoseUncertainty_ = usePoseUncertainty;
