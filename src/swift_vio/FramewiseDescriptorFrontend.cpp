@@ -10,7 +10,6 @@
 #include <okvis/VioKeyframeWindowMatchingAlgorithm.hpp>
 
 #include <swift_vio/FrameMatchingStats.hpp>
-#include <swift_vio/FrameTranslationOnlySacProblem.hpp>
 
 #include <okvis/CameraModelSwitch.hpp>
 #include <okvis/StereoMatchingAlgorithm.hpp>
