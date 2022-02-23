@@ -96,10 +96,12 @@ class Frame
   /// \return whether or not the operation was successful.
   inline bool getKeypointSize(size_t keypointIdx, double & keypointSize) const;
 
+  inline bool getKeypointSize(size_t keypointIdx, float &keypointSize) const;
+
   /// \brief Access the descriptor -- CAUTION: high-speed version.
   /// @param[in] keypointIdx The requested keypoint's index.
   /// \return The descriptor data pointer; NULL if out of bounds.
-  inline const unsigned char * keypointDescriptor(size_t keypointIdx);
+  inline const unsigned char * keypointDescriptor(size_t keypointIdx) const;
 
   /// \brief Provide keypoints externally.
   /// @param[in] keypoints A vector of keyoints.

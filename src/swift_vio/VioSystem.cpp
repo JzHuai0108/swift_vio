@@ -405,7 +405,7 @@ void VioSystem::matchingLoop() {
 }
 
 bool VioSystem::matchVisualFeatures(VisualMatchingTimerRefs &timerRefs) {
-  std::shared_ptr<const MultiFrame> frame;
+  std::shared_ptr<MultiFrame> frame;
   // get data and check for termination request
   if (keypointMeasurements_.PopBlocking(&frame) == false)
     return true;
@@ -450,9 +450,8 @@ bool VioSystem::matchVisualFeatures(VisualMatchingTimerRefs &timerRefs) {
   }
   OKVIS_ASSERT_TRUE_DBG(Exception, imuDataBeginTime < imuDataEndTime,
                         "imu data end time is smaller than begin time."
-                            << "current frametimestamp " << frame->timestamp()
-                            << " (id: " << frame->id() << "last timestamp "
-                            << lastAddedStateTimestamp_);
+                            << "current frametimestamp: " << frame->timestamp()
+                            << " id: " << frame->id());
 
   timerRefs.waitForImuDataTimer.start();
   // wait until all relevant imu messages have arrived and check for termination request

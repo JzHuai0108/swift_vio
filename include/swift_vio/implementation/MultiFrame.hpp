@@ -184,10 +184,17 @@ bool MultiFrame::getKeypointSize(size_t cameraIdx, size_t keypointIdx,
   return frames_[cameraIdx].getKeypointSize(keypointIdx, keypointSize);
 }
 
+bool MultiFrame::getKeypointSize(size_t cameraIdx, size_t keypointIdx,
+                                 float &keypointSize) const
+{
+  OKVIS_ASSERT_TRUE_DBG(Exception, cameraIdx < frames_.size(), "Out of range");
+  return frames_[cameraIdx].getKeypointSize(keypointIdx, keypointSize);
+}
+
 // Access the descriptor -- CAUTION: high-speed version.
 ///        returns NULL if out of bounds.
 const unsigned char * MultiFrame::keypointDescriptor(size_t cameraIdx,
-                                                     size_t keypointIdx)
+                                                     size_t keypointIdx) const
 {
   OKVIS_ASSERT_TRUE_DBG(Exception, cameraIdx < frames_.size(), "Out of range");
   return frames_[cameraIdx].keypointDescriptor(keypointIdx);

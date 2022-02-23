@@ -164,12 +164,15 @@ class MultiFrame
   inline bool getKeypointSize(size_t cameraIdx, size_t keypointIdx,
                               double & keypointSize) const;
 
+  inline bool getKeypointSize(size_t cameraIdx, size_t keypointIdx,
+                              float &keypointSize) const;
+
   /// \brief Access the descriptor -- CAUTION: high-speed version.
   /// @param[in] cameraIdx The camera index.
   /// @param[in] keypointIdx The requested keypoint's index.
   /// \return The descriptor data pointer; NULL if out of bounds.
   inline const unsigned char * keypointDescriptor(size_t cameraIdx,
-                                                  size_t keypointIdx);
+                                                  size_t keypointIdx) const;
 
 
   /// \brief provide keypoints externally

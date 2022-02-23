@@ -399,7 +399,7 @@ class VioSystem : public VioSystemBase {
   /// @{
 
   /// The queue containing multiframes with completely detected frames.
-  okvis::threadsafe::ThreadSafeQueue<std::shared_ptr<const MultiFrame> > keypointMeasurements_;
+  okvis::threadsafe::ThreadSafeQueue<std::shared_ptr<MultiFrame> > keypointMeasurements_;
   /// The queue containing multiframes with completely matched frames.
   okvis::threadsafe::ThreadSafeQueue<std::shared_ptr<VisualMatcherOutput>> matchedFrames_;
   /// \brief The IMU measurements.

@@ -58,7 +58,7 @@ class CameraFrontendBase {
    * @return True if successful.
    */
   virtual bool dataAssociation(
-      std::shared_ptr<const MultiFrame> currentNFrame,
+      std::shared_ptr<MultiFrame> currentNFrame,
       std::shared_ptr<const VisualSubmap> submap,
       VisualMatcherOutput *output) = 0;
 

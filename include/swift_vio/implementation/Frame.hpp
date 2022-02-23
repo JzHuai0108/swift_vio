@@ -171,9 +171,25 @@ bool Frame::getKeypointSize(size_t keypointIdx, double & keypointSize) const
 #endif
 }
 
+bool Frame::getKeypointSize(size_t keypointIdx, float& keypointSize) const
+{
+#ifndef NDEBUG
+  OKVIS_ASSERT_TRUE(
+      Exception,
+      keypointIdx < keypoints_.size(),
+      "keypointIdx " << keypointIdx << "out of range: keypoints has size "
+          << keypoints_.size());
+  keypointSize = keypoints_[keypointIdx].size;
+  return keypointIdx < keypoints_.size();
+#else
+  keypointSize = keypoints_[keypointIdx].size;
+  return true;
+#endif
+}
+
 // access the descriptor -- CAUTION: high-speed version.
 ///        returns NULL if out of bounds.
-const unsigned char * Frame::keypointDescriptor(size_t keypointIdx)
+const unsigned char * Frame::keypointDescriptor(size_t keypointIdx) const
 {
 #ifndef NDEBUG
   OKVIS_ASSERT_TRUE(

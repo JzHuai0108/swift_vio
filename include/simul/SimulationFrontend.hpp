@@ -83,7 +83,7 @@ class SimulationFrontend : public swift_vio::CameraFrontendBase {
   }
 
   bool dataAssociation(
-      std::shared_ptr<const swift_vio::MultiFrame> currentNFrame,
+      std::shared_ptr<swift_vio::MultiFrame> currentNFrame,
       std::shared_ptr<const swift_vio::VisualSubmap> submap,
       swift_vio::VisualMatcherOutput *output) final;
 

@@ -25,6 +25,10 @@ struct FluidObservation {
   FluidObservation(const Eigen::Vector2f &_uv, float _size,
                    const Eigen::Vector2f &vel)
       : uv(_uv), size(_size), velocity_uv(vel) {}
+
+  FluidObservation(const Eigen::Vector2d &_uv, float _size,
+                   const Eigen::Vector2d &vel)
+      : uv(_uv.cast<float>()), size(_size), velocity_uv(vel.cast<float>()) {}
 };
 
 /**
