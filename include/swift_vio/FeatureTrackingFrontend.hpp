@@ -6,14 +6,28 @@
 #ifndef INCLUDE_SWIFT_VIO_FEATURE_TRACKING_FRONTEND_HPP_
 #define INCLUDE_SWIFT_VIO_FEATURE_TRACKING_FRONTEND_HPP_
 
-#include <okvis/assert_macros.hpp>
+#include <feature_tracker/distance.h>
 
+#include <okvis/assert_macros.hpp>
+#include <okvis/DenseMatcher.hpp>
 #include <okvis/timing/Timer.hpp>
-#include <swift_vio/messages.h>
 
 #include <swift_vio/CameraFrontendBase.h>
+#include <swift_vio/messages.h>
 
 namespace swift_vio {
+/**
+* @brief merge feature track source to feature track target.
+* @param featureTracks
+* @param multiFrame2LandmarkIdMap
+* @param trackIdTarget
+* @param trackIdSource
+*/
+void mergeFeatureTracks(
+    FeatureTrackMap *featureTracks,
+    std::unordered_map<uint64_t, LandmarkIdList> *multiFrame2LandmarkIdMap,
+    uint64_t trackIdSource,
+    uint64_t trackIdTarget);
 
 /**
  * @brief Feature tracking frontend.
@@ -41,18 +55,10 @@ class FeatureTrackingFrontend : public CameraFrontendBase {
   bool detectAndDescribe(
       size_t cameraIndex, std::shared_ptr<MultiFrame> frameOut) override;
 
-  void selectSubmapKeyframesForMatching(
-      std::shared_ptr<const VisualSubmap> submap,
-      std::vector<ConstMultiFramePtr> *keyframes) const;
-
-  void selectKeyframesForMatching(
-      std::vector<ConstMultiFramePtr> *keyframes, size_t num) const;
-
   bool dataAssociation(
-      std::shared_ptr<const MultiFrame> currentNFrame,
+      std::shared_ptr<MultiFrame> currentNFrame,
       std::shared_ptr<const VisualSubmap> submap,
       VisualMatcherOutput *output) override;
-
   /// @}
 
  protected:
@@ -74,106 +80,94 @@ class FeatureTrackingFrontend : public CameraFrontendBase {
   ///@}
 
   swift_vio::FrontendOptions frontendOptions_;
-  std::map<uint64_t, MultiFramePtr> multiFramePtrMap_;
-  std::unordered_map<uint64_t, std::vector<std::vector<uint64_t>>> multiFrame2LandmarkIdMap_;
-  std::deque<uint64_t> multiFrameIdSeq_; ///< The processed multiframes in chronical order.
+  std::unique_ptr<okvis::DenseMatcher> matcher_; ///< Matcher object.
+
+  BinaryDescriptorDistanceCallback distanceCallback_;
+
+  std::map<uint64_t, MultiFramePtr> multiFramePtrMap_;  ///< The processed multiframes by the frontend in chronical order, including the current NFrame.
+  ///< It does not include those keyframes retrieved from the database.
+  std::unordered_map<uint64_t, LandmarkIdList> multiFrame2LandmarkIdMap_;
+
+  bool rotationOnly_;  ///< is the camera going through rotationOnly motion at the beginning?
+
+  VisualMatcherOutput *output_; ///< intermediate result.
+
+  /// (re)instantiates feature detectors and descriptor extractors. Used after settings changed or at startup.
+  void initialiseFeatureDetectors();
+
+  void selectKeyframesWith3dPointsForMatching(
+      std::shared_ptr<const VisualSubmap> submap,
+      std::vector<ConstMultiFramePtr> *keyframes) const;
+
+  void selectKeyframesForMatching(
+      std::vector<ConstMultiFramePtr> *keyframes, size_t num) const;
+
+  int matchToKeyframesWith3dPoints(
+      std::shared_ptr<const VisualSubmap> submap,
+      const std::vector<ConstMultiFramePtr> &dbKeyframes,
+      ConstMultiFramePtr currentNFrame);
+
+  /**
+   * @brief Match a new multiframe to existing keyframes
+   * @param[in]  currentFrameId         ID of the current frame that should be matched against keyframes.
+   * @return The number of matches in total.
+   */
+  int matchToKeyframes(const std::vector<ConstMultiFramePtr> &keyframes,
+                       ConstMultiFramePtr currentFrame);  // for wide-baseline matches (good initial guess)
+
+  /**
+   * @brief Match a new multiframe to the last frame.
+   * @param currentFrameId      ID of the current frame that should be matched against the last one.
+   * @return The number of matches in total.
+   */
+  int matchToLastFrame(ConstMultiFramePtr currentFrame);
+
+  /**
+   * @brief Match the frames inside the multiframe to each other.
+   * @param multiFrame  Multiframe containing the frames to match.
+   */
+  int matchStereoWithEpipolarCheck(ConstMultiFramePtr multiFrame);
+
+  /**
+   * @brief update feature tracks with temporal matches
+   * @param matches
+   * @param result inliers of matches
+   */
+  void updateFeatureTracks(const okvis::Matches &matches, const FrameRansacResult &result);
+
+  /**
+   * @brief update feature tracks with stereo matches with known relative frame pose, and merge tracks if needed.
+   * @param stereoMatches
+   */
+  void updateAndMergeFeatureTracks(const okvis::Matches &stereoMatches,
+                                   ConstMultiFramePtr nframe, size_t camIdA,
+                                   size_t camIdB);
 
   /**
    * @brief Decision whether a new frame should be keyframe or not.
    * Determine keyframes by checking the ratio of the area covered by feature matches and that by all features,
    * and checking the number of feature matches and the number of features in the area of matches.
-   * This method does not work well in standstill since feature matches cannot be well initialized into landmarks.
-   * @param estimator     const reference to the estimator.
    * @param currentFrame  Keyframe candidate.
    * @return True if it should be a new keyframe.
    */
-  bool doWeNeedANewKeyframe(const okvis::EstimatorBase& estimator,
-                            std::shared_ptr<okvis::MultiFrame> currentFrame);  // based on some overlap area heuristics
+  bool doWeNeedANewKeyframe(ConstMultiFramePtr currentFrame);
+
+  int runRansacFundamentalMat(ConstMultiFramePtr currentFrame,
+                              ConstMultiFramePtr olderFrame, size_t camIdx,
+                              const okvis::Matches &matches,
+                              FrameRansacResult *result);
+
+  int runRansacRotationOnly(ConstMultiFramePtr currentFrame,
+                            ConstMultiFramePtr olderFrame, size_t camIdx,
+                            const okvis::Matches &matches,
+                            FrameRansacResult *result);
+
+  int runRansacPnP(ConstMultiFramePtr currentFrame);
 
   /**
-   * @brief Match a new multiframe to existing keyframes
-   * @tparam MATCHING_ALGORITHM Algorithm to match new keypoints to existing landmarks
-   * @warning As this function uses the estimator it is not threadsafe
-   * @param      estimator              EstimatorBase.
-   * @param[in]  params                 Parameter struct.
-   * @param[in]  currentFrameId         ID of the current frame that should be matched against keyframes.
-   * @param[out] rotationOnly           Was the rotation only RANSAC motion model good enough to
-   *                                    explain the motion between the new frame and the keyframes?
-   * @param[in]  usePoseUncertainty     Use the pose uncertainty for the matching.
-   * @param[out] uncertainMatchFraction Return the fraction of uncertain matches. Set to nullptr if not interested.
-   * @param[in]  removeOutliers         Remove outliers during RANSAC.
-   * @return The number of matches in total.
+   * @brief remove old or redundant NFrames
    */
-  template<class MATCHING_ALGORITHM>
-  int matchToKeyframes(okvis::EstimatorBase& estimator,
-                       const okvis::VioParameters& params,
-                       const uint64_t currentFrameId, bool& rotationOnly,
-                       bool usePoseUncertainty = true,
-                       double* uncertainMatchFraction = 0,
-                       bool removeOutliers = true);  // for wide-baseline matches (good initial guess)
-
-  /**
-   * @brief Match a new multiframe to the last frame.
-   * @tparam MATCHING_ALGORITHM Algorithm to match new keypoints to existing landmarks
-   * @warning As this function uses the estimator it is not threadsafe.
-   * @param estimator           EstimatorBase.
-   * @param params              Parameter struct.
-   * @param currentFrameId      ID of the current frame that should be matched against the last one.
-   * @param usePoseUncertainty  Use the pose uncertainty for the matching.
-   * @param removeOutliers      Remove outliers during RANSAC.
-   * @return The number of matches in total.
-   */
-  template<class MATCHING_ALGORITHM>
-  int matchToLastFrame(okvis::EstimatorBase& estimator,
-                       const okvis::VioParameters& params,
-                       const uint64_t currentFrameId,
-                       bool usePoseUncertainty = true,
-                       bool removeOutliers = true);
-
-  /**
-   * @brief Match the frames inside the multiframe to each other to initialise new landmarks.
-   * @tparam MATCHING_ALGORITHM Algorithm to match new keypoints to existing landmarks.
-   * @warning As this function uses the estimator it is not threadsafe.
-   * @param estimator   EstimatorBase.
-   * @param multiFrame  Multiframe containing the frames to match.
-   */
-  template<class MATCHING_ALGORITHM>
-  void matchStereo(okvis::EstimatorBase& estimator,
-                   std::shared_ptr<okvis::MultiFrame> multiFrame);
-
-  /**
-   * @brief Perform 2D/2D RANSAC.
-   * @warning As this function uses the estimator it is not threadsafe.
-   * @param estimator         EstimatorBase.
-   * @param params            Parameter struct.
-   * @param currentFrameId    ID of the new multiframe containing matches with the frame with ID olderFrameId.
-   * @param olderFrameId      ID of the multiframe to which the current frame has been matched against.
-   * @param initializePose    If the pose has not yet been initialised should the function try to initialise it.
-   * @param removeOutliers    Remove observation of outliers in estimator.
-   * @param[out] rotationOnly Was the rotation only RANSAC model enough to explain the matches.
-   * @return Number of inliers.
-   */
-  int runRansac2d2d(okvis::EstimatorBase& estimator,
-                    const okvis::VioParameters& params, uint64_t currentFrameId,
-                    uint64_t olderFrameId, bool initializePose,
-                    bool removeOutliers, bool &rotationOnly);
-
-  int runRansacFundamentalMat(okvis::EstimatorBase& estimator,
-                    const okvis::VioParameters& params, uint64_t currentFrameId,
-                    uint64_t olderFrameId, bool removeOutliers);
-
-  /// (re)instantiates feature detectors and descriptor extractors. Used after settings changed or at startup.
-  void initialiseBriskFeatureDetectors();
-
-  template <class MATCHING_ALGORITHM>
-  void matchStereoWithEpipolarCheck(
-      okvis::EstimatorBase& estimator,
-      std::shared_ptr<okvis::MultiFrame> multiFrame);
-
-  void matchStereoWithEpipolarCheckSwitch(
-      okvis::cameras::NCameraSystem::DistortionType distortionType,
-      okvis::EstimatorBase& estimator,
-      std::shared_ptr<okvis::MultiFrame> framesInOut);
+  void memoryManagement(ConstMultiFramePtr currentNFrame);
 };
 
 }  // namespace swift_vio

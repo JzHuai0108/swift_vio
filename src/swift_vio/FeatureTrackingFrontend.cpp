@@ -8,13 +8,9 @@
 
 #include <brisk/brisk.h>
 
-#include <opencv2/imgproc/imgproc.hpp>
-
 #include <glog/logging.h>
 
 #include <okvis/ceres/ImuError.hpp>
-#include <okvis/StereoMatchingAlgorithm.hpp>
-
 #include <okvis/IdProvider.hpp>
 
 // cameras and distortions

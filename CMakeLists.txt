@@ -181,8 +181,12 @@ add_definitions(-fPIC -march=native -Wextra -Winit-self -Woverloaded-virtual
                 -Wnon-virtual-dtor -Wsign-promo -Wno-long-long -std=c++0x)
 
 list(APPEND SOURCEFILES
+    src/feature_tracker/distance.cpp
     src/feature_tracker/FeatureTracker.cpp
+    src/feature_tracker/Feature2d2dMatchingAlgorithm.cpp
     src/feature_tracker/KeyframeDescriptorMatchingAlgorithm.cpp
+    src/feature_tracker/SimpleFrameRelativeAdapter.cpp
+    src/feature_tracker/StereoMatchingAlgorithm.cpp
 
     src/gtsam/VioBackEndParams.cpp
     src/gtsam/ImuFactorTestHelpers.cpp

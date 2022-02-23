@@ -144,9 +144,10 @@ void ViBundleAdjustment::addStateVariables(const VisualInertialBAOptions& baOpti
     vertexIdContainer.push_back(vertexId);
 
     vertexToState_.emplace(
-        vertexId, StateInfo(refNFrameTime, vertexId, sbId,
-                            std::shared_ptr<okvis::ImuMeasurementDeque>(
-                                new okvis::ImuMeasurementDeque(imuSegment))));
+        std::piecewise_construct, std::forward_as_tuple(vertexId),
+        std::forward_as_tuple(refNFrameTime, vertexId, sbId,
+                              std::shared_ptr<okvis::ImuMeasurementDeque>(
+                                  new okvis::ImuMeasurementDeque(imuSegment))));
     lastNFrameTime = refNFrameTime;
   } while (data_->nextNFrame());
 

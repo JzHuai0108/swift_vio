@@ -80,6 +80,8 @@ void VioSystem::init() {
   configureCameraFrontend(parameters_.nCameraSystem);
 
   lastOptimizedCameraSystem_ = CameraRig::deepCopyPtr(parameters_.nCameraSystem);
+  lastOptimizedImuRig_.reset(new ImuRig());
+  lastOptimizedImuRig_->addImu(parameters_.imu);
   lastOptimizedStateTimestamp_ = okvis::Time(0.0);
   lastAddedStateTimestamp_ = okvis::Time(0.0);
 
@@ -485,7 +487,7 @@ bool VioSystem::matchVisualFeatures(VisualMatchingTimerRefs &timerRefs) {
 
   okvis::Time t0Matching = okvis::Time::now();
   timerRefs.matchingTimer.start();
-  std::shared_ptr<VisualMatcherOutput> matcherOutput(new VisualMatcherOutput(frame, imuData, false));
+  std::shared_ptr<VisualMatcherOutput> matcherOutput(new VisualMatcherOutput(frame, imuData));
   frontend_->dataAssociation(frame, vsubmap, matcherOutput.get());
   timerRefs.matchingTimer.stop();
 

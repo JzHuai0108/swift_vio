@@ -335,7 +335,8 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
 //        featureTracks = frontend_->dataAssociation(keypointIndices, mf);
           trackedFeatures = featureTracks.size();
         }
-        std::shared_ptr<swift_vio::VisualMatcherOutput> featureMatches(new swift_vio::VisualMatcherOutput(mf, imuSegment, asKeyframe));
+        mf->setKeyframe(asKeyframe);
+        std::shared_ptr<swift_vio::VisualMatcherOutput> featureMatches(new swift_vio::VisualMatcherOutput(mf, imuSegment));
         featureMatches->featureTracks = featureTracks;
         frameFeatureTally(trackedFeatures);
         estimator_->estimate(featureMatches);
@@ -712,7 +713,8 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
 
           // add landmark observations
           trackedFeatures = 0;
-          std::shared_ptr<swift_vio::VisualMatcherOutput> featureMatches(new swift_vio::VisualMatcherOutput(mf, imuSegment, asKeyframe));
+          mf->setKeyframe(asKeyframe);
+          std::shared_ptr<swift_vio::VisualMatcherOutput> featureMatches(new swift_vio::VisualMatcherOutput(mf, imuSegment));
           if (testSetting.visionParams.useImageObservs) {
             std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
             simData_->addFeaturesToNFrame(refCameraSystem_, mf,

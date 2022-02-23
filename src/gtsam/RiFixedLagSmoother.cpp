@@ -333,7 +333,8 @@ void RiFixedLagSmoother::addLandmarkSmartFactorToGraph(const LandmarkId& lmkId) 
   new_factor->setAnchorIndex(new_factor->keys().size() - 1);
 
   new_smart_factors_.emplace(lmkId, new_factor);
-  old_smart_factors_.emplace(lmkId, std::make_pair(new_factor, -1));
+  old_smart_factors_.emplace(std::piecewise_construct, std::forward_as_tuple(lmkId),
+                             std::forward_as_tuple(new_factor, -1));
 }
 
 void RiFixedLagSmoother::updateLandmarkSmartFactorInGraph(

@@ -224,7 +224,7 @@ int main(int argc, char **argv) {
 
   okvis::Duration deltaT(0.0);
   const unsigned int numCameras = parameters.nCameraSystem.numCameras();
-
+  LOG(INFO) << "Opening rosbag " << FLAGS_bagname;
   rosbag::Bag bag(FLAGS_bagname, rosbag::bagmode::Read);
   rosbag::View view(bag);
   ros::Time bagBeginTime = view.getBeginTime();

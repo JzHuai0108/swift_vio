@@ -15,37 +15,79 @@
 #include <swift_vio/MapPoint.h>
 #include <swift_vio/MultiFrame.hpp>
 #include <swift_vio/memory.h>
+#include <swift_vio/CameraIdentifier.h>
 
 namespace swift_vio {
+typedef Eigen::AlignedUnorderedMap<uint64_t, FeatureTrack> FeatureTrackMap;
+
+typedef std::vector<std::vector<uint64_t>> LandmarkIdList;
+
+enum class RansacStatus {FewMatches = 0, FewInliers, PnPOk, FundamentalMatOk, RotationOnlyOk};
+
+struct RelativePoseInfo {
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
+  CameraIdentifier cam1;  // usually a camera in an eariler nframe.
+  CameraIdentifier cam2;  // usually a camera in the current nframe.
+  okvis::kinematics::Transformation T_C1C2;
+  RansacStatus status;
+
+  RelativePoseInfo() {}
+
+  RelativePoseInfo(const CameraIdentifier &_cam1,
+                   const CameraIdentifier &_cam2,
+                   const okvis::kinematics::Transformation &_T_C1C2,
+                   RansacStatus _status)
+      : cam1(_cam1), cam2(_cam2), T_C1C2(_T_C1C2), status(_status) {}
+};
+
+typedef Eigen::AlignedUnorderedMap<CameraIdentifier, RelativePoseInfo> RelativePoseMapType;
+
+struct FrameRansacResult {
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
+  int numCorrespondences;
+  std::vector<int> inliers; ///< inlier indices within matches
+  float inlierRatio;
+
+  RelativePoseInfo relPoseInfo;
+
+  FrameRansacResult() {}
+};
+
 struct VisualMatcherOutput {
-  std::shared_ptr<const MultiFrame> currentNFrame; // Multiframe including keypoints.
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
+  std::shared_ptr<const MultiFrame> currentNFrame; // Multiframe including keypoints, and keyframe status.
   // Make sure to shallow copy the original NFrame when assigning to this member for threadsafety.
-  // The visualization will use the keypoints and images in the shallowed-copied NFrame. Note the keypoints have been deeply copied.
-  // And the frontend will use the keypoints and descriptors of the original NFrame.
+  // The visualization will use the keypoints and images in the shallowed-copied NFrame.
+  // Note the keypoints have been deeply copied.
+  // The frontend will use the keypoints and descriptors of the original NFrame.
 
   // TODO(jhuai): remove this member and modify the visualization accordingly because images in a keyframe should be released in long term VIO.
   std::shared_ptr<const MultiFrame> closestKeyframe; // Cloest keyframe used in frontend feature association whose images are copied and used for visualization.
 
   Eigen::AlignedMap<uint64_t, okvis::kinematics::Transformation> keyframePoses; // poses of previous keyframes from the database.
-  Eigen::AlignedUnorderedMap<uint64_t, FeatureTrack> featureTracks; // observations of landmarks due to the frontend feature association.
-  // They will be merged into the landmarkMap in the estimator.
-  // Some existing landmarks in the estimator may acquire new observations.
+  FeatureTrackMap featureTracks; // observations of landmarks due to the frontend feature association for the current NFrame.
+  // Previous observations for earlier NFrames will have been moved to estimator where
+  // they are merged into its landmarkMap.
 
   // the relative pose between the current NFrame and prior frames, estimated by 5-pt RANSAC.
-  Eigen::AlignedUnorderedMap<uint64_t, okvis::kinematics::Transformation> relPoseToPriorFrames;
+  RelativePoseMapType relPoseToPriorFrames;
 
   okvis::ImuMeasurementDeque imuMeasurements; // measurements since the last NFrame to the currentNFrame
-  bool asKeyframe; // Should the current NFrame be a keyframe?
+
+  bool rotationOnly; // only assigned and used at the initialization stage.
 
   VisualMatcherOutput() {}
 
   VisualMatcherOutput(std::shared_ptr<const MultiFrame> nframe,
-                      const okvis::ImuMeasurementDeque &imuMeas, bool keyframe)
-      : currentNFrame(nframe), imuMeasurements(imuMeas),  asKeyframe(keyframe) {}
-};
+                      const okvis::ImuMeasurementDeque &imuMeas)
+      : currentNFrame(nframe), imuMeasurements(imuMeas) {}
 
-struct LoopDetectorInput {
-
+  void addRelativePoseInfo(const FrameRansacResult &ransacResult) {
+    relPoseToPriorFrames.emplace(ransacResult.relPoseInfo.cam1, ransacResult.relPoseInfo);
+  }
 };
 
 /// @brief This struct contains the results of the optimization for ease of publication.
