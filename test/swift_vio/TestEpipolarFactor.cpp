@@ -69,13 +69,17 @@ TEST(EpipolarFactor, Jacobians) {
                                  projOptModelName, vio::gauss_rand(0, sigma_td), 0.0);
 
   // reference camera system
-  std::shared_ptr<okvis::cameras::NCameraSystem> cameraSystem0;
-  csc.createNominalCameraSystem(&cameraSystem0,  okvis::cameras::NCameraSystem::DistortionType::RadialTangential, {extrinsicModelName});
-  std::shared_ptr<okvis::cameras::CameraBase> cameraGeometry0 = cameraSystem0->cameraGeometryMutable(0);
+  std::shared_ptr<swift_vio::CameraRig> cameraSystem0;
+  csc.createNominalCameraSystem(
+      &cameraSystem0,
+      okvis::cameras::NCameraSystem::DistortionType::RadialTangential,
+      {extrinsicModelName});
+  std::shared_ptr<okvis::cameras::CameraBase> cameraGeometry0 =
+      cameraSystem0->cameraGeometryMutable(0);
 
   // create the camera visible landmarks, compute their observations in two
   // views
-  okvis::kinematics::Transformation T_SC = *(cameraSystem0->T_SC(0));
+  okvis::kinematics::Transformation T_SC = cameraSystem0->getCameraExtrinsic(0);
   int numValidPoint = 0;
   std::vector<Eigen::Vector3d, Eigen::aligned_allocator<Eigen::Vector3d>>
       allPointW;

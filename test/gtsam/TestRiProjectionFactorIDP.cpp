@@ -32,14 +32,14 @@ class RiProjectionFactorIDPTest : public ::testing::Test {
     simul::CameraSystemCreator csc(cameraModelId, cameraOrientationId,
                                    projOptModelName, td, tr);
     // reference camera system
-    std::shared_ptr<okvis::cameras::NCameraSystem> cameraSystemRef;
+    std::shared_ptr<swift_vio::CameraRig> cameraSystemRef;
     csc.createNominalCameraSystem(
             &cameraSystemRef, okvis::cameras::NCameraSystem::DistortionType::RadialTangential,
             {extrinsicModelName});
     std::shared_ptr<okvis::cameras::CameraBase> cameraGeometryRef = cameraSystemRef->cameraGeometryMutable(0);
 
     // camera extrinsics
-    okvis::kinematics::Transformation T_BC = *cameraSystemRef->T_SC(0u);
+    okvis::kinematics::Transformation T_BC = cameraSystemRef->getCameraExtrinsic(0u);
 
     const Eigen::Matrix<double, 2, 1> variance =
         Eigen::Matrix<double, 2, 1>::Constant(1.0);

@@ -656,7 +656,7 @@ TEST(ImuOdometry, initPoseFromImu) {
   okvis::ImuMeasurementDeque imuMeasurements;
   imuMeasurements.emplace_back(okvis::Time(1.0), okvis::ImuSensorReadings(Eigen::Vector3d::Random(), acc_B));
   okvis::kinematics::Transformation T_WB;
-  swift_vio::initPoseFromImu(imuMeasurements, T_WB);
+  swift_vio::initPoseFromImu(imuMeasurements, okvis::Time(1.0), T_WB);
   Eigen::Vector3d transVec = T_WB.q()._transformVector(acc_B);
   transVec.normalize();
   ASSERT_LT((transVec - Eigen::Vector3d(0, 0, 1)).norm(), 1e-8);

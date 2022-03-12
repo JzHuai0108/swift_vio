@@ -21,6 +21,8 @@ uint64_t CameraObservationJacobianTest::addNavStatesAndExtrinsic(
   stateEpochs_.reserve(numFrames);
   poseBlocks_.reserve(numFrames);
   speedAndBiasBlocks_.reserve(numFrames);
+  speedBlocks_.reserve(numFrames);
+  biasBlocks_.reserve(numFrames);
   for (size_t f = 0u; f < numFrames; ++f) {
     okvis::Time stateEpoch =
         startEpoch + okvis::Duration(f * timeGapBetweenStates, 0);
@@ -55,6 +57,21 @@ uint64_t CameraObservationJacobianTest::addNavStatesAndExtrinsic(
     problem_->AddParameterBlock(speedAndBiasBlock->parameters(),
                                 speedAndBiasBlock->dimension());
     speedAndBiasBlocks_.push_back(speedAndBiasBlock);
+
+    std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<3>> speedBlock(
+        new okvis::ceres::EuclideanParamBlockSized<3>(
+            speedAndBias.head<3>(), nextBlockIndex_++, stateEpoch));
+    problem_->AddParameterBlock(speedBlock->parameters(),
+                                speedBlock->dimension());
+    speedBlocks_.push_back(speedBlock);
+
+    std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<6>> biasBlock(
+        new okvis::ceres::EuclideanParamBlockSized<6>(
+            speedAndBias.tail<6>(), nextBlockIndex_++, stateEpoch));
+    problem_->AddParameterBlock(biasBlock->parameters(),
+                                biasBlock->dimension());
+    biasBlocks_.push_back(biasBlock);
+
     if (f == 2) {
       problem_->SetParameterBlockVariable(poseParameterBlock->parameters());
     } else {
@@ -458,7 +475,8 @@ void CameraObservationJacobianTest::addResidual(
           cameraParameterBlocks_[0]->parameters(),
           cameraParameterBlocks_[1]->parameters(),
           cameraParameterBlocks_[2]->parameters(),
-          speedAndBiasBlocks_[observationIndex]->parameters(),
+          speedBlocks_[observationIndex]->parameters(),
+          biasBlocks_[observationIndex]->parameters(),
           TgParameterBlocks_->parameters(), TsParameterBlocks_->parameters(),
           TaParameterBlocks_->parameters());
     }
@@ -491,10 +509,8 @@ void CameraObservationJacobianTest::verifyJacobians(
                        pointDataPtr, cameraGeometry, imagePoint);
   } else if (coo_.cameraObservationModelId ==
              okvis::ceres::RsReprojectionErrorAidpBase::kModelId) {
-    if (observationIndex > hostIndex) {
       verifyJacobiansAIDP(costFunctionPtr, observationIndex, landmarkIndex,
                           pointDataPtr, cameraGeometry, imagePoint, hostIndex);
-    }
   }
 }
 
@@ -980,7 +996,8 @@ void CameraObservationJacobianTest::verifyJacobiansAIDP(
       cameraParameterBlocks_[0]->parameters(),
       cameraParameterBlocks_[1]->parameters(),
       cameraParameterBlocks_[2]->parameters(),
-      speedAndBiasBlocks_[observationIndex]->parameters(),
+      speedBlocks_[observationIndex]->parameters(),
+      biasBlocks_[observationIndex]->parameters(),
       TgParameterBlocks_->parameters(),
       TsParameterBlocks_->parameters(),
       TaParameterBlocks_->parameters()};
@@ -1009,8 +1026,10 @@ void CameraObservationJacobianTest::verifyJacobiansAIDP(
       2, 1);
   Eigen::Matrix<double, 2, 1> duv_td_auto;
   Eigen::Matrix<double, 2, 1> duv_td_minimal_auto;
-  Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_sb_auto;
-  Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_sb_minimal_auto;
+  Eigen::Matrix<double, 2, 3, Eigen::RowMajor> duv_speed_auto;
+  Eigen::Matrix<double, 2, 3, Eigen::RowMajor> duv_speed_minimal_auto;
+  Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_biases_auto;
+  Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_biases_minimal_auto;
 
   Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_Tg_auto;
   Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_Tg_minimal_auto;
@@ -1023,14 +1042,14 @@ void CameraObservationJacobianTest::verifyJacobiansAIDP(
                            duv_deltaTWSh_auto.data(), duv_deltaTSCt_auto.data(),
                            duv_deltaTSCh_auto.data(), duv_intrinsic_auto.data(),
                            duv_tr_auto.data(),        duv_td_auto.data(),
-                           duv_sb_auto.data(),        duv_Tg_auto.data(),
+                           duv_speed_auto.data(), duv_biases_auto.data(), duv_Tg_auto.data(),
                            duv_Ts_auto.data(),        duv_Ta_auto.data()};
   double *jacobiansMinimalAD[] = {
       duv_deltaTWSt_minimal_auto.data(), duv_deltahpCh_minimal_auto.data(),
       duv_deltaTWSh_minimal_auto.data(), duv_deltaTSCt_minimal_auto.data(),
       duv_deltaTSCh_minimal_auto.data(), duv_intrinsic_minimal_auto.data(),
       duv_tr_minimal_auto.data(),        duv_td_minimal_auto.data(),
-      duv_sb_minimal_auto.data(),        duv_Tg_minimal_auto.data(),
+      duv_speed_minimal_auto.data(), duv_biases_minimal_auto.data(),   duv_Tg_minimal_auto.data(),
       duv_Ts_minimal_auto.data(),        duv_Ta_minimal_auto.data()};
 
   Eigen::Matrix<double, 2, 7, Eigen::RowMajor> duv_deltaTWSt;
@@ -1053,8 +1072,11 @@ void CameraObservationJacobianTest::verifyJacobiansAIDP(
   Eigen::Matrix<double, 2, 1> duv_tr_minimal;
   Eigen::Matrix<double, 2, 1> duv_td;
   Eigen::Matrix<double, 2, 1> duv_td_minimal;
-  Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_sb;
-  Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_sb_minimal;
+  Eigen::Matrix<double, 2, 3, Eigen::RowMajor> duv_speed;
+  Eigen::Matrix<double, 2, 3, Eigen::RowMajor> duv_speed_minimal;
+  Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_biases;
+  Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_biases_minimal;
+
 
   Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_Tg;
   Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_Tg_minimal;
@@ -1066,14 +1088,14 @@ void CameraObservationJacobianTest::verifyJacobiansAIDP(
   double *jacobians[] = {
       duv_deltaTWSt.data(), duv_deltahpCh.data(), duv_deltaTWSh.data(),
       duv_deltaTSCt.data(), duv_deltaTSCh.data(), duv_intrinsic.data(),
-      duv_tr.data(),        duv_td.data(),        duv_sb.data(),
+      duv_tr.data(),        duv_td.data(),        duv_speed.data(), duv_biases.data(),
       duv_Tg.data(),        duv_Ts.data(),        duv_Ta.data()};
   double *jacobiansMinimal[] = {
       duv_deltaTWSt_minimal.data(), duv_deltahpCh_minimal.data(),
       duv_deltaTWSh_minimal.data(), duv_deltaTSCt_minimal.data(),
       duv_deltaTSCh_minimal.data(), duv_intrinsic_minimal.data(),
       duv_tr_minimal.data(),        duv_td_minimal.data(),
-      duv_sb_minimal.data(),        duv_Tg_minimal.data(),
+      duv_speed_minimal.data(), duv_biases_minimal.data(),    duv_Tg_minimal.data(),
       duv_Ts_minimal.data(),        duv_Ta_minimal.data()};
 
   std::shared_ptr<const okvis::ceres::RsReprojectionErrorAidp<
@@ -1100,7 +1122,8 @@ void CameraObservationJacobianTest::verifyJacobiansAIDP(
   ARE_MATRICES_CLOSE(duv_intrinsic, duv_intrinsic_minimal, tol);
   ARE_MATRICES_CLOSE(duv_tr, duv_tr_minimal, tol);
   ARE_MATRICES_CLOSE(duv_td, duv_td_minimal, tol);
-  ARE_MATRICES_CLOSE(duv_sb, duv_sb_minimal, tol);
+  ARE_MATRICES_CLOSE(duv_speed, duv_speed_minimal, tol);
+  ARE_MATRICES_CLOSE(duv_biases, duv_biases_minimal, tol);
 
   // automatic vs analytic
   tol = 1e-3;
@@ -1119,17 +1142,15 @@ void CameraObservationJacobianTest::verifyJacobiansAIDP(
     ARE_MATRICES_CLOSE(duv_td_auto, duv_td, 1e-1);
   }
 
-  Eigen::Matrix<double, 2, 3> duv_ds_auto = duv_sb_auto.topLeftCorner<2, 3>();
-  Eigen::Matrix<double, 2, 3> duv_ds = duv_sb.topLeftCorner<2, 3>();
-  ARE_MATRICES_CLOSE(duv_ds_auto, duv_ds, tol);
-  Eigen::Matrix<double, 2, 3> duv_dbg_auto = duv_sb_auto.block<2, 3>(0, 3);
-  Eigen::Matrix<double, 2, 3> duv_dbg = duv_sb.block<2, 3>(0, 3);
+  ARE_MATRICES_CLOSE(duv_speed_auto, duv_speed, tol);
+  Eigen::Matrix<double, 2, 3> duv_dbg_auto = duv_biases_auto.block<2, 3>(0, 0);
+  Eigen::Matrix<double, 2, 3> duv_dbg = duv_biases.block<2, 3>(0, 0);
   EXPECT_LT((duv_dbg_auto - duv_dbg).lpNorm<Eigen::Infinity>(), 5e-2)
       << "duv_dbg_auto:\n"
       << duv_dbg_auto << "\nduv_dbg\n"
       << duv_dbg;
-  Eigen::Matrix<double, 2, 3> duv_dba_auto = duv_sb_auto.topRightCorner<2, 3>();
-  Eigen::Matrix<double, 2, 3> duv_dba = duv_sb.topRightCorner<2, 3>();
+  Eigen::Matrix<double, 2, 3> duv_dba_auto = duv_biases_auto.topRightCorner<2, 3>();
+  Eigen::Matrix<double, 2, 3> duv_dba = duv_biases.topRightCorner<2, 3>();
   EXPECT_LT((duv_dba_auto - duv_dba).lpNorm<Eigen::Infinity>(), 5e-3)
       << "duv_dba_auto\n"
       << duv_dba_auto << "\nduv_dba\n"
@@ -1149,7 +1170,6 @@ void CameraObservationJacobianTest::verifyJacobiansAIDP(
     ARE_MATRICES_CLOSE(duv_tr_minimal_auto, duv_tr_minimal, 1e-1);
     ARE_MATRICES_CLOSE(duv_td_minimal_auto, duv_td_minimal, 1e-1);
   }
-  ARE_MATRICES_CLOSE(duv_sb_minimal_auto, duv_sb_minimal_auto, tol);
 }
 
 void CameraObservationJacobianTest::solveAndCheck() {

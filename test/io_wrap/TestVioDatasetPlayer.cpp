@@ -4,7 +4,7 @@
 #include <thread>
 
 #include <okvis/Parameters.hpp>
-#include "../test/swift_vio/MockVioInterface.hpp"
+#include "../test/swift_vio/MockVioSystem.hpp"
 #include "io_wrap/Player.hpp"
 
 TEST(Player, removeTrailingSlash) {
@@ -19,7 +19,7 @@ TEST(Player, removeTrailingSlash) {
 }
 
 TEST(Player, VioDatasetPlayer) {
-  std::shared_ptr<okvis::VioInterface> mvi(new okvis::MockVioInterface());
+  std::shared_ptr<swift_vio::VioSystemBase> mvi(new swift_vio::MockVioSystem());
   okvis::VioParameters parameters;
 
   swift_vio::InputData input;

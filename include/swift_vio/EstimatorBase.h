@@ -78,6 +78,10 @@ public:
     return true;
   }
 
+  const okvis::EstimatorOptions& estimatorOptions() const {
+    return estimatorOptions_;
+  }
+
   void setEstimatorOptions(const okvis::EstimatorOptions& estimatorOptions) {
     estimatorOptions_ = estimatorOptions;
   }
@@ -138,7 +142,18 @@ public:
 //    return true;
 //  }
 
+  /**
+   * @brief add landmarks from the database to the estimator.
+   * @param databaseLandmarks with positions and variances.
+   */
+  virtual void addLandmarkStateVariables(const Eigen::AlignedMap<uint64_t, PointAndVariance> &/*databaseLandmarks*/) {}
+
   virtual void estimate(std::shared_ptr<const VisualMatcherOutput> /*featureMatches*/) {}
+
+  /**
+   * @brief copy estimated state variables from the core estimator to its peripherals, such as IMU rig, camera rig.
+   */
+  virtual void syncStateVariables() {}
 
   /**
    * @brief Applies the dropping/marginalization strategy according to the RSS'13/IJRR'14 paper.
@@ -387,7 +402,7 @@ protected:
   std::unordered_map<uint64_t, std::vector<std::vector<uint64_t>>> nframeToLandmarkIds_;
 
   // the following are updated after the optimization
-  PointMap landmarksMap_; ///< Contains all the landmarks in the local map (synched after optimisation).
+  PointMap landmarksMap_; ///< Contains all the landmarks in the local map and their observations (synched after optimisation).
 
   // parameters
   std::vector<okvis::CameraNoiseParameters,

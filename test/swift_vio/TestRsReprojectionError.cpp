@@ -94,10 +94,9 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
   jacTest.createLandmarksAndObservations(cameraGeometry, &visibleLandmarks,
                                          &pointObservationList, numberTrials);
 
-  LOG(INFO)
-      << "created " << visibleLandmarks.size()
-      << " visible points and add respective reprojection error terms... ";
-
+  LOG(INFO) << "created " << visibleLandmarks.size()
+            << " visible points and add respective reprojection error terms... ";
+  int verifyTimes = 0;
   for (size_t i = 0u; i < visibleLandmarks.size(); ++i) {
     jacTest.addLandmark(visibleLandmarks[i]);
     for (size_t j = 0; j < pointObservationList[i].size(); ++j) {
@@ -126,6 +125,7 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
         if (i % 20 == 0 && j == 2) {
           jacTest.verifyJacobians(errorInterface, j, i, pointDataPtr,
                                   cameraGeometry, pointObservationList[i][j]);
+          ++verifyTimes;
         }
       } else if (coo.cameraObservationModelId ==
                  okvis::ceres::RsReprojectionErrorAidpBase::kModelId) {
@@ -145,15 +145,17 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
             localCostFunctionPtr);
         jacTest.addResidual(costFunctionPtr, j, i);
         std::shared_ptr<swift_vio::PointSharedData> pointDataPtr;
-        if (i % 20 == 0 && j == 2) {
+        if (i % 20 == 0) {
           jacTest.verifyJacobians(errorInterface, j, i, pointDataPtr,
                                   cameraGeometry, pointObservationList[i][j]);
+          ++verifyTimes;
         }
       }
     }
   }
-  LOG(INFO)
-      << "Successfully constructed ceres solver pose optimization problem.";
+  LOG(INFO) << "Successfully constructed ceres solver pose optimization "
+               "problem and verified "
+            << verifyTimes << " Jacobians.";
 
   jacTest.solveAndCheck();
 }

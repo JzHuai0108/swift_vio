@@ -219,6 +219,10 @@ private:
   std::vector<std::shared_ptr<okvis::ceres::PoseParameterBlock>> poseBlocks_;
   std::vector<std::shared_ptr<okvis::ceres::SpeedAndBiasParameterBlock>>
       speedAndBiasBlocks_;
+  std::vector<std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<3>>>
+      speedBlocks_;
+  std::vector<std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<6>>>
+      biasBlocks_;
   std::vector<std::shared_ptr<Eigen::Matrix<double, 6, 1>>>
       positionAndVelocityLin_; // linearization points
   std::vector<std::shared_ptr<okvis::ImuMeasurementDeque>> imuWindowList_;
@@ -603,6 +607,6 @@ public:
   const int krd_;
   Eigen::VectorXd refResidual_;
   static const double h;
-};
+};  // NumericJacobianPAP
 }  // namespace swift_vio
 #endif // SMOOTHERJACOBIANUTILITIES_H
