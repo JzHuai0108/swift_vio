@@ -20,8 +20,9 @@ public:
 
   bool applyMarginalizationStrategy(MapPointVector &) final;
 
-
 private:
+  okvis::EstimatorOptions estimatorOptions_;
+
   // loss function for reprojection errors
   std::shared_ptr<::ceres::LossFunction> cauchyLossFunctionPtr_; ///< Cauchy loss.
   std::shared_ptr<::ceres::LossFunction> huberLossFunctionPtr_; ///< Huber loss.

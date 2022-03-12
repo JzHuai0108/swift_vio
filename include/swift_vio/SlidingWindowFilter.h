@@ -119,6 +119,8 @@ public:
   // state: \pi_{B_i}(=[p_{B_i}^G, q_{B_i}^G, v_{B_i}^G])
   static const int kClonedStateMinimalDimen = 9;
 
+protected:
+  okvis::EstimatorOptions estimatorOptions_;
 };
 }  // namespace swift_vio
 

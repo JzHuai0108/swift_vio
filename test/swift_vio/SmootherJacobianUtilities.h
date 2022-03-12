@@ -27,6 +27,7 @@
 #include <okvis/ceres/HomogeneousPointParameterBlock.hpp>
 #include <okvis/ceres/PoseLocalParameterization.hpp>
 #include <okvis/ceres/PoseParameterBlock.hpp>
+#include <swift_vio/ceres/RsReprojectionErrorAidp.hpp>
 #include <okvis/ceres/SpeedAndBiasParameterBlock.hpp>
 #include <okvis/kinematics/Transformation.hpp>
 
@@ -102,6 +103,14 @@ public:
         new okvis::ceres::PoseLocalParameterization());
 
     landmarkParameterizationPtr_ = swift_vio::createLandmarkLocalParameterization(coo_.landmarkModelId);
+    if (coo_.cameraObservationModelId ==
+                   okvis::ceres::RsReprojectionErrorAidpBase::kModelId) {
+      extrinsicLocalParameterization_.reset(
+          new swift_vio::PoseLocalParameterizationSimplified());
+
+      poseLocalParameterization_.reset(
+          new swift_vio::PoseLocalParameterizationSimplified());
+    }
     normalVectorParameterizationPtr_.reset(new swift_vio::NormalVectorParameterization());
     costFunctions_.reserve(200);
   }

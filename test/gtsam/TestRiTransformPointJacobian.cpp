@@ -132,6 +132,7 @@ TEST(RiMultipleTransformPointJacobian, random) {
       new gtsam::RiInverseTransformPointJacobian());
 
   mtpj.initialize(transforms, exponents, hpCa, tpj, itpj);
+  mtpj.computeJacobians();
   Eigen::Matrix<double, 4, 4> jp = mtpj.dp_dpoint();
   Eigen::AlignedVector<Eigen::Matrix<double, 4, 6>> jTList(4);
   for (size_t i = 0; i < transforms.size(); ++i) {

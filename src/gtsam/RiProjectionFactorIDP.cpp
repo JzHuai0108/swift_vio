@@ -74,6 +74,7 @@ gtsam::Vector RiProjectionFactorIDP::evaluateError(
       cameraGeometry_->projectHomogeneous(hpCj, &imagePoint, &Jp);
 
   if (status == okvis::cameras::CameraBase::ProjectionStatus::Successful) {
+    mtpj.computeJacobians();
     if (H1) {
       Eigen::Matrix<double, 2, 6> Hqp = Jp * mtpj.dp_dT(1);
       H1->resize(2, 9);

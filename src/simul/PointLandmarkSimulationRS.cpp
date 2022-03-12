@@ -36,6 +36,7 @@ okvis::cameras::CameraBase::ProjectionStatus PointLandmarkSimulationRS::projectL
       Eigen::AlignedVector<okvis::kinematics::Transformation> transformList{T_SCi, T_WBt};
       std::vector<int> exponentList{-1, -1};
       swift_vio::MultipleTransformPointJacobian mtpj(transformList, exponentList, hpW);
+      mtpj.computeJacobians();
       Eigen::Matrix<double, 4, 6> dpC_dT_WB = mtpj.dp_dT(0);
       okvis::kinematics::Transformation T_identity;
       Eigen::Vector3d v_WB = simulatedTrajectory->computeGlobalLinearVelocity(featureTime);

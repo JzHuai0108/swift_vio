@@ -297,7 +297,7 @@ bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
     if (initialNavState_.initializeToCustomPose) {
       T_WS = okvis::kinematics::Transformation(initialNavState_.p_WS, initialNavState_.q_WS);
     } else {
-      bool success0 = swift_vio::initPoseFromImu(imuMeasurements, T_WS);
+      bool success0 = swift_vio::initPoseFromImu(imuMeasurements, correctedStateTime, T_WS);
       OKVIS_ASSERT_TRUE_DBG(
           Exception, success0,
           "pose could not be initialized from imu measurements.");
@@ -1041,7 +1041,7 @@ void HybridFilter::changeAnchors(
 
       std::vector<std::pair<size_t, size_t>> startIndexToMinDim;
       Eigen::AlignedVector<Eigen::MatrixXd> dpoint_dX; // drhoxpCtj_dParameters
-
+      mtpj.computeJacobians();
       for (size_t ja = 0; ja < camIndices.size(); ++ja) {
         // Extrinsic Jacobians.
         if (!fixCameraExtrinsicParams_[camIndices[ja]]) {

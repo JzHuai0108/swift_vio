@@ -58,6 +58,7 @@ public:
       r_q->segment<2>(2 * validObservations) = observations[j] - imagePoint;
       swift_vio::MultipleTransformPointJacobian mtpj(transformList, {-1},
                                                  observedCorners[j]);
+      mtpj.computeJacobians();
       T_H->block<2, 6>(2 * validObservations, 0) = dz_dpCtj * mtpj.dp_dT(0u);
       (*R_q)(validObservations * 2, validObservations * 2) =
           std::pow(observationStddev[j][0], 2);

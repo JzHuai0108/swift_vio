@@ -4,9 +4,9 @@
 #include <swift_vio/TimingUtilities.h>
 
 namespace swift_vio {
-SlidingWindowSmoother::SlidingWindowSmoother(const okvis::EstimatorOptions &options) {
-
-}
+SlidingWindowSmoother::SlidingWindowSmoother(
+    const okvis::EstimatorOptions &options)
+    : EstimatorBase(), estimatorOptions_(options) {}
 
 void SlidingWindowSmoother::estimate(std::shared_ptr<const VisualMatcherOutput> featureMatches) {
   int maxIterations = estimatorOptions_.max_iterations;

@@ -157,6 +157,7 @@ bool HybridFilter::measurementJacobian(
   size_t cameraParamStartIndex =
       startIndexOfCameraParamsFast(kMainCameraIndex);
   size_t intactDim = cameraParamStartIndex - gravityDimInCov;
+  mtpj.computeJacobians();
   for (size_t ja = 0; ja < camIndices.size(); ++ja) { // observing camera and/or anchor camera.
     // Extrinsic Jacobians.
     int mainExtrinsicModelId =
