@@ -128,16 +128,16 @@ void VioSimTestSystem::createEstimator(const TestSetting &testSetting) {
 
   // IMU parameters to initialize the estimator.
   okvis::ImuParameters initialImuParameters = refImuParameters_;
-  if (testSetting.imuParams.noisyInitialSensorParams && testSetting.imuParams.imuModel == "BG_BA_TG_TS_TA") {
-    initialImuParameters.Tg0 =
-        refImuParameters_.Tg0 +
-        vio::Sample::gaussian(refImuParameters_.sigma_TGElement, 9);
+  if (testSetting.imuParams.noisyInitialSensorParams && testSetting.imuParams.imuModel == "BG_BA_MG_TS_MA") {
+    initialImuParameters.Mg0 =
+        refImuParameters_.Mg0 +
+        vio::Sample::gaussian(refImuParameters_.sigma_Mg_element, 9);
     initialImuParameters.Ts0 =
         refImuParameters_.Ts0 +
-        vio::Sample::gaussian(refImuParameters_.sigma_TSElement, 9);
-    initialImuParameters.Ta0 =
-        refImuParameters_.Ta0 +
-        vio::Sample::gaussian(refImuParameters_.sigma_TAElement, 9);
+        vio::Sample::gaussian(refImuParameters_.sigma_Ts_element, 9);
+    initialImuParameters.Ma0 =
+        refImuParameters_.Ma0 +
+        vio::Sample::gaussian(refImuParameters_.sigma_Ma_element, 9);
   }
 
   if (testSetting.imuParams.noisyInitialGravityDirection) {
@@ -147,9 +147,9 @@ void VioSimTestSystem::createEstimator(const TestSetting &testSetting) {
   }
 
   if (testSetting.imuParams.fixImuIntrinsicParams) {
-    initialImuParameters.sigma_TGElement = 0;
-    initialImuParameters.sigma_TSElement = 0;
-    initialImuParameters.sigma_TAElement = 0;
+    initialImuParameters.sigma_Mg_element = 0;
+    initialImuParameters.sigma_Ts_element = 0;
+    initialImuParameters.sigma_Ma_element = 0;
   }
 
   evaluationCallback_.reset(new swift_vio::VioEvaluationCallback());

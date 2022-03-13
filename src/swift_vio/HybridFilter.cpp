@@ -96,7 +96,7 @@ void HybridFilter::addImuAugmentedStates(const okvis::Time stateTime,
     const okvis::EstimatorBase::SpecificSensorStatesContainer &prevImuInfo =
         lastElementIterator->second.sensors.at(SensorStates::Imu).at(imu_id);
     switch (imuModelId) {
-    case Imu_BG_BA_TG_TS_TA::kModelId:
+    case Imu_BG_BA_MG_TS_MA::kModelId:
       imuInfo->at(ImuSensorStates::TG).id =
           prevImuInfo.at(ImuSensorStates::TG).id;
       imuInfo->at(ImuSensorStates::TS).id =
@@ -126,21 +126,21 @@ void HybridFilter::addImuAugmentedStates(const okvis::Time stateTime,
         Eigen::Matrix<double, 9, 1> TG = imuAugmentedParams.head<9>();
         uint64_t id = okvis::IdProvider::instance().newId();
         std::shared_ptr<okvis::ceres::ShapeMatrixParamBlock> tgBlockPtr(
-            new okvis::ceres::ShapeMatrixParamBlock(TG, id, stateTime));
+            new okvis::ceres::ShapeMatrixParamBlock(TG, id));
         mapPtr_->addParameterBlock(tgBlockPtr, okvis::ceres::Map::Trivial);
         imuInfo->at(ImuSensorStates::TG).id = id;
 
         const Eigen::Matrix<double, 9, 1> TS = imuAugmentedParams.segment<9>(9);
         id = okvis::IdProvider::instance().newId();
         std::shared_ptr<okvis::ceres::ShapeMatrixParamBlock> tsBlockPtr(
-            new okvis::ceres::ShapeMatrixParamBlock(TS, id, stateTime));
+            new okvis::ceres::ShapeMatrixParamBlock(TS, id));
         mapPtr_->addParameterBlock(tsBlockPtr, okvis::ceres::Map::Trivial);
         imuInfo->at(ImuSensorStates::TS).id = id;
 
         Eigen::Matrix<double, 9, 1> TA = imuAugmentedParams.tail<9>();
         id = okvis::IdProvider::instance().newId();
         std::shared_ptr<okvis::ceres::ShapeMatrixParamBlock> taBlockPtr(
-            new okvis::ceres::ShapeMatrixParamBlock(TA, id, stateTime));
+            new okvis::ceres::ShapeMatrixParamBlock(TA, id));
         mapPtr_->addParameterBlock(taBlockPtr, okvis::ceres::Map::Trivial);
         imuInfo->at(ImuSensorStates::TA).id = id;
         imuInfo->at(ImuSensorStates::TG).exists = true;
@@ -545,15 +545,15 @@ void HybridFilter::initCovariance() {
     case Imu_BG_BA_TG_TS_TA::kModelId: {
       Eigen::Matrix<double, 27, 27> covTGTSTA =
           Eigen::Matrix<double, 27, 27>::Zero();
-      const double sigmaTGElement = imuParametersVec_.at(0)->sigma_TGElement;
-      const double sigmaTSElement = imuParametersVec_.at(0)->sigma_TSElement;
-      const double sigmaTAElement = imuParametersVec_.at(0)->sigma_TAElement;
+      const double sigma_Mg_element = imuParametersVec_.at(0)->sigma_Mg_element;
+      const double sigma_Ts_element = imuParametersVec_.at(0)->sigma_Ts_element;
+      const double sigma_Ma_element = imuParametersVec_.at(0)->sigma_Ma_element;
       covTGTSTA.topLeftCorner<9, 9>() =
-          Eigen::Matrix<double, 9, 9>::Identity() * std::pow(sigmaTGElement, 2);
+          Eigen::Matrix<double, 9, 9>::Identity() * std::pow(sigma_Mg_element, 2);
       covTGTSTA.block<9, 9>(9, 9) =
-          Eigen::Matrix<double, 9, 9>::Identity() * std::pow(sigmaTSElement, 2);
+          Eigen::Matrix<double, 9, 9>::Identity() * std::pow(sigma_Ts_element, 2);
       covTGTSTA.block<9, 9>(18, 18) =
-          Eigen::Matrix<double, 9, 9>::Identity() * std::pow(sigmaTAElement, 2);
+          Eigen::Matrix<double, 9, 9>::Identity() * std::pow(sigma_Ma_element, 2);
       covariance_.block<27, 27>(15, 15) = covTGTSTA;
       imuInfo.at(ImuSensorStates::TG).startIndexInCov = 15u;
       imuInfo.at(ImuSensorStates::TS).startIndexInCov = 24u;

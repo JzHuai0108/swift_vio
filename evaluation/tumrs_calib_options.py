@@ -64,9 +64,9 @@ def tumrs_raw_swiftvio_options():
             "sigma_gw_c": 0.000044 * 0.3,
             "sigma_aw_c": 0.00172 * 0.3,
 
-            "sigma_TGElement": 0.0,
-            "sigma_TSElement": 0.0,
-            "sigma_TAElement": 0.0, },
+            "sigma_Mg_element": 0.0,
+            "sigma_Ts_element": 0.0,
+            "sigma_Ma_element": 0.0, },
         ('KSWF_03_cal_imu', 'KSWF'): {
             "sigma_g_c": 0.004 * 0.3,
             "sigma_a_c": 0.07 * 0.3,
@@ -99,9 +99,9 @@ def tumrs_raw_swiftvio_options():
             "sigma_principal_point": 0.0,
             "sigma_distortion": [0.0, 0.0, 0.0, 0.0, 0.0],
 
-            "sigma_TGElement": 0.0,
-            "sigma_TSElement": 0.0,
-            "sigma_TAElement": 0.0,
+            "sigma_Mg_element": 0.0,
+            "sigma_Ts_element": 0.0,
+            "sigma_Ma_element": 0.0,
         },
         ('OKVIS', 'KSWF'): {
             "algo_code": "OKVIS",

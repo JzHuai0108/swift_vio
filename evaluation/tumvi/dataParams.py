@@ -87,9 +87,9 @@ TUMVI_PARAMETERS = {
         'sigma_gw_c': 4.4e-5,
         'sigma_aw_c': 1.72e-3,
         'g': 9.80766,
-        'sigma_TGElement': 5e-3,
-        'sigma_TSElement': 1e-3,
-        'sigma_TAElement': 5e-3, },
+        'sigma_Mg_element': 5e-3,
+        'sigma_Ts_element': 1e-3,
+        'sigma_Ma_element': 5e-3, },
     'ceres_options': {
         'timeLimit': 1,  # in units of seconds, -1 means no limit.
     },
@@ -136,9 +136,9 @@ TUMVI_NOMINAL_PARAMETERS = {
         'sigma_gw_c': 4.4e-5,
         'sigma_aw_c': 1.72e-3,
         'g': 9.80766,
-        'sigma_TGElement': 5e-3,
-        'sigma_TSElement': 1e-3,
-        'sigma_TAElement': 5e-3, },
+        'sigma_Mg_element': 5e-3,
+        'sigma_Ts_element': 1e-3,
+        'sigma_Ma_element': 5e-3, },
     'ceres_options': {
         'timeLimit': 1,
     },

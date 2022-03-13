@@ -22,9 +22,9 @@ struct SimImuParameters {
 
   double bg_std;
   double ba_std;
-  double Tg_std;
+  double Mg_std;
   double Ts_std;
-  double Ta_std;
+  double Ma_std;
   double sigma_g_c;
   double sigma_gw_c;
   double sigma_a_c;
@@ -48,8 +48,8 @@ struct SimImuParameters {
                    bool _noisyInitialSensorParams = false,
                    bool _fixImuIntrinsicParams = true,
                    double _bg_std = 5e-3, double _ba_std = 2e-2,
-                   double _Tg_std = 5e-3, double _Ts_std = 1e-3,
-                   double _Ta_std = 5e-3, double _sigma_g_c = 1.2e-3,
+                   double _Mg_std = 5e-3, double _Ts_std = 1e-3,
+                   double _Ma_std = 5e-3, double _sigma_g_c = 1.2e-3,
                    double _sigma_gw_c = 2e-5, double _sigma_a_c = 8e-3,
                    double _sigma_aw_c = 5.5e-5,
                    double _sim_ga_noise_factor = 1.0,
@@ -61,8 +61,8 @@ struct SimImuParameters {
         noisyInitialSpeed(_noisyInitialSpeed),
         noisyInitialSensorParams(_noisyInitialSensorParams),
         fixImuIntrinsicParams(_fixImuIntrinsicParams),
-        bg_std(_bg_std), ba_std(_ba_std), Tg_std(_Tg_std), Ts_std(_Ts_std),
-        Ta_std(_Ta_std), sigma_g_c(_sigma_g_c), sigma_gw_c(_sigma_gw_c),
+        bg_std(_bg_std), ba_std(_ba_std), Mg_std(_Mg_std), Ts_std(_Ts_std),
+        Ma_std(_Ma_std), sigma_g_c(_sigma_g_c), sigma_gw_c(_sigma_gw_c),
         sigma_a_c(_sigma_a_c), sigma_aw_c(_sigma_aw_c),
         sim_ga_noise_factor(_sim_ga_noise_factor),
         sim_ga_bias_noise_factor(_sim_ga_bias_noise_factor),

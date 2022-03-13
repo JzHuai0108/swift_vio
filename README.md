@@ -190,6 +190,7 @@ rosrun swift_vio swift_vio_test
 * To run selected tests, e.g.,
 ```
 rosrun swift_vio swift_vio_test --gtest_filter="*Eigen*"
+rosrun swift_vio okvis_ceres_test --gtest_filter="*Imu_BG_BA_MG_TS_MA*"
 
 # test HybridFilter
 rosrun swift_vio swift_vio_test --log_dir="/swift_vio_sim/hf_calib_all" \
@@ -333,9 +334,9 @@ Remark: set sigma_{param} to zero to disable estimating "param" in filtering met
 | imageDelay | Used when data is loaded from a video and an IMU csv, image frame time in the video clock - imageDelay = frame time in the IMU clock | 0.0 |
 | sigma_td | For filters only, set to say 5e-3 sec to estimate time delay between the camera and IMU, set to 0 to fix the delay | 0.0 |
 | sigma_tr | For filters only, set to say 5e-3 sec to estimate the rolling shutter readout time, set to 0 to fix the readout time as image_readout_time | 0.0 |
-| sigma_TGElement | For filters only, set to say 5e-3 to estimate the Tg matrix for gyros, set to 0 to fix the matrix as Identity | 0 |
-| sigma_TSElement | For filters only, set to say 1e-3 to estimate the gravity sensitivity Ts matrix for gyros, set to 0 to fix the matrix as Zero | 0 |
-| sigma_TAElement | For filters only, set to say 5e-3 to estimate the Ta matrix for accelerometers, set to 0 to fix the matrix as Identity | 0 |
+| sigma_Mg_element | For filters only, set to say 5e-3 to estimate the Tg matrix for gyros, set to 0 to fix the matrix as Identity | 0 |
+| sigma_Ts_element | For filters only, set to say 1e-3 to estimate the gravity sensitivity Ts matrix for gyros, set to 0 to fix the matrix as Zero | 0 |
+| sigma_Ma_element | For filters only, set to say 5e-3 to estimate the Ta matrix for accelerometers, set to 0 to fix the matrix as Identity | 0 |
 | numKeyframes | Number of keyframes in estimation window | 5 |
 | numImuFrames | Number of ordinary frames in estimation window, 3 for OKVIS Estimator, 5 for filters. | 3 |
 | featureTrackingMethod | 0 BRISK brute force matching with the keyframe scheme, 1 KLT back-to-back framewise tracking, 2 BRISK back-to-back framewise brute force matching | 0 |

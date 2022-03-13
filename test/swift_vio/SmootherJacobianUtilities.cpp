@@ -60,14 +60,14 @@ uint64_t CameraObservationJacobianTest::addNavStatesAndExtrinsic(
 
     std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<3>> speedBlock(
         new okvis::ceres::EuclideanParamBlockSized<3>(
-            speedAndBias.head<3>(), nextBlockIndex_++, stateEpoch));
+            speedAndBias.head<3>(), nextBlockIndex_++));
     problem_->AddParameterBlock(speedBlock->parameters(),
                                 speedBlock->dimension());
     speedBlocks_.push_back(speedBlock);
 
     std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<6>> biasBlock(
         new okvis::ceres::EuclideanParamBlockSized<6>(
-            speedAndBias.tail<6>(), nextBlockIndex_++, stateEpoch));
+            speedAndBias.tail<6>(), nextBlockIndex_++));
     problem_->AddParameterBlock(biasBlock->parameters(),
                                 biasBlock->dimension());
     biasBlocks_.push_back(biasBlock);
@@ -334,14 +334,12 @@ uint64_t CameraObservationJacobianTest::addImuAugmentedParameterBlocks(
   eye << 1, 0, 0, 0, 1, 0, 0, 0, 1;
   Eigen::Matrix<double, 9, 1> zerovec = Eigen::Matrix<double, 9, 1>::Zero();
   std::shared_ptr<okvis::ceres::ShapeMatrixParamBlock> tgBlockPtr(
-      new okvis::ceres::ShapeMatrixParamBlock(eye, nextBlockIndex_++,
-                                              stateEpoch));
+      new okvis::ceres::ShapeMatrixParamBlock(eye, nextBlockIndex_++));
   problem_->AddParameterBlock(tgBlockPtr->parameters(), 9);
   problem_->SetParameterBlockConstant(tgBlockPtr->parameters());
 
   std::shared_ptr<okvis::ceres::ShapeMatrixParamBlock> tsBlockPtr(
-      new okvis::ceres::ShapeMatrixParamBlock(zerovec, nextBlockIndex_++,
-                                              stateEpoch));
+      new okvis::ceres::ShapeMatrixParamBlock(zerovec, nextBlockIndex_++));
   problem_->AddParameterBlock(tsBlockPtr->parameters(), 9);
   problem_->SetParameterBlockConstant(tsBlockPtr->parameters());
 
@@ -351,11 +349,11 @@ uint64_t CameraObservationJacobianTest::addImuAugmentedParameterBlocks(
     Eigen::Matrix<double, 6, 1> scaleAndMisalignment;
     scaleAndMisalignment << 1, 1, 1, 0, 0, 0;
     taBlockPtr.reset(new okvis::ceres::EuclideanParamBlockSized<6>(
-        scaleAndMisalignment, nextBlockIndex_++, stateEpoch));
+        scaleAndMisalignment, nextBlockIndex_++));
     problem_->AddParameterBlock(taBlockPtr->parameters(), 6);
   } else {
     taBlockPtr.reset(new okvis::ceres::ShapeMatrixParamBlock(
-        eye, nextBlockIndex_++, stateEpoch));
+        eye, nextBlockIndex_++));
     problem_->AddParameterBlock(taBlockPtr->parameters(), 9);
   }
   problem_->SetParameterBlockConstant(taBlockPtr->parameters());

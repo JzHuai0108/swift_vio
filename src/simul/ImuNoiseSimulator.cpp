@@ -23,9 +23,9 @@ void initImuNoiseParams(
   imuParameters->a0 = vio::Sample::gaussian(simParams.ba_std, 3);
 
   // std for every element in shape matrices.
-  imuParameters->sigma_TGElement = simParams.Tg_std;
-  imuParameters->sigma_TSElement = simParams.Ts_std;
-  imuParameters->sigma_TAElement = simParams.Ta_std;
+  imuParameters->sigma_Mg_element = simParams.Mg_std;
+  imuParameters->sigma_Ts_element = simParams.Ts_std;
+  imuParameters->sigma_Ma_element = simParams.Ma_std;
 }
 
 void
