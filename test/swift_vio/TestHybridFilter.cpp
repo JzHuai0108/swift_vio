@@ -35,10 +35,10 @@ TEST(SlidingWindowFilterMono, TrajectoryLabel) {
       FLAGS_noisy_initial_sensor_params, FLAGS_fix_Imu_intrinsic_params,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
-      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
+      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_MG_TS_MA");
   simul::SimVisionParameters visionParams(
       true, true, simul::SimCameraModelType::EUROC,
-      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_CB"},
+      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_BC_Q_BC"},
       FLAGS_fix_camera_internal_params, 2e-2, 1e-2, FLAGS_sim_camera_time_offset_sec,
       FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
       simul::LandmarkGridType::FourWalls, landmarkRadius);
@@ -73,10 +73,10 @@ TEST(SlidingWindowFilter, TrajectoryLabel) {
       FLAGS_noisy_initial_sensor_params, FLAGS_fix_Imu_intrinsic_params,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
-      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
+      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_MG_TS_MA");
   simul::SimVisionParameters visionParams(
       true, true, simul::SimCameraModelType::EUROC,
-      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_CB", "P_BC_Q_BC"},
+      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_BC_Q_BC", "P_BC_Q_BC"},
       FLAGS_fix_camera_internal_params, 2e-2, 1e-2, FLAGS_sim_camera_time_offset_sec,
       FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
       simul::LandmarkGridType::FourWalls, landmarkRadius);
@@ -111,10 +111,10 @@ TEST(SlidingWindowFilter, triangulateMapPointAIDP) {
       false, true,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
-      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
+      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_MG_TS_MA");
   simul::SimVisionParameters visionParams(
       false, true, simul::SimCameraModelType::EUROC,
-      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_CB", "P_BC_Q_BC"},
+      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_BC_Q_BC", "P_BC_Q_BC"},
       true, 0.0, 0.0, FLAGS_sim_camera_time_offset_sec,
       FLAGS_sim_frame_readout_time_sec, false,
       simul::LandmarkGridType::FourWalls, landmarkRadius);
@@ -148,10 +148,10 @@ TEST(SlidingWindowFilter, triangulateMapPointHPP) {
       false, true,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
-      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
+      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_MG_TS_MA");
   simul::SimVisionParameters visionParams(
       false, true, simul::SimCameraModelType::EUROC,
-      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_CB", "P_BC_Q_BC"},
+      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_BC_Q_BC", "P_BC_Q_BC"},
       true, 0.0, 0.0, FLAGS_sim_camera_time_offset_sec,
       FLAGS_sim_frame_readout_time_sec, false,
       simul::LandmarkGridType::FourWalls, landmarkRadius);
@@ -186,10 +186,10 @@ TEST(SlidingWindowFilter, measurementJacobianAIDP) {
       false, true,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
-      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
+      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_MG_TS_MA");
   simul::SimVisionParameters visionParams(
       false, true, simul::SimCameraModelType::EUROC,
-      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_CB", "P_BC_Q_BC"},
+      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_BC_Q_BC", "P_BC_Q_BC"},
       true, 0.0, 0.0, FLAGS_sim_camera_time_offset_sec,
       FLAGS_sim_frame_readout_time_sec, false,
       simul::LandmarkGridType::FourWalls, landmarkRadius);
@@ -224,10 +224,10 @@ TEST(SlidingWindowFilter, measurementJacobianHPP) {
       false, true,
       5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
       FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
-      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_TG_TS_TA");
+      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_MG_TS_MA");
   simul::SimVisionParameters visionParams(
       false, true, simul::SimCameraModelType::EUROC,
-      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_CB", "P_BC_Q_BC"},
+      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_BC_Q_BC", "P_BC_Q_BC"},
       true, 0.0, 0.0, FLAGS_sim_camera_time_offset_sec,
       FLAGS_sim_frame_readout_time_sec, false,
       simul::LandmarkGridType::FourWalls, landmarkRadius);

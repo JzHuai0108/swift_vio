@@ -65,9 +65,7 @@ inline void checkSelectiveRatio(Eigen::MatrixXd ref, Eigen::MatrixXd est,
   }
 }
 
-const int kNavAndImuParamsDim = 42;
-const int kImuAugmentedParamsDim = 27;
-
+template<typename ImuModelT>
 struct CovPropConfig {
  private:
   const double g;
@@ -81,24 +79,22 @@ struct CovPropConfig {
   Eigen::Quaterniond q_WS0;
   Eigen::Matrix<double, 9, 1> sb0;
   okvis::ImuMeasurementDeque imuMeasurements;
-  Eigen::Matrix<double, kImuAugmentedParamsDim, 1> vTgTsTa;
+  Eigen::Matrix<double, ImuModelT::kAugmentedMinDim, 1> imuAugmentedParams;
+
   okvis::ImuParameters imuParams;
 
-  const bool bNominalTgTsTa;  // use nominal values for Tg Ts Ta, i.e.,
-                              // identity, zero, identity?
-                              // if false, add noise to them, therefore,
-  // set true if testing a method that does not support Tg Ts Ta model
+  const bool nominalImuIntrinsics;  // use nominal or noisy values for IMU intrinsic parameters.
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
-  CovPropConfig(bool nominalPose, bool nominalTgTsTa)
+  CovPropConfig(bool nominalPose, bool _nominalImuIntrinsics)
       : g(9.81),
         sigma_g_c(5e-2),
         sigma_a_c(3e-2),
         sigma_gw_c(7e-3),
         sigma_aw_c(2e-3),
         dt(0.1),
-        bNominalTgTsTa(nominalTgTsTa) {
+        nominalImuIntrinsics(_nominalImuIntrinsics) {
     srand((unsigned int)time(0));
 
     imuParams.g_max = 7.8;
@@ -127,17 +123,12 @@ struct CovPropConfig {
       imuMeasurements.push_back(okvis::ImuMeasurement(
           okvis::Time(jack * dt), okvis::ImuSensorReadings(gyr, acc)));
     }
-    // if to test Leutenegger's propagation method, set vTgTsTa as nominal
+    // if to test Leutenegger's propagation method, set imuAugmentedParams as nominal
     // values
-    vTgTsTa = Eigen::Matrix<double, kImuAugmentedParamsDim, 1>::Zero();
+    imuAugmentedParams = ImuModelT::template getNominalAugmentedParams<double>();
     // otherwise, random initialization is OK
-    if (!bNominalTgTsTa)
-      vTgTsTa = 1e-2 * (Eigen::Matrix<double, kImuAugmentedParamsDim, 1>::Random());
-
-    for (int jack = 0; jack < 3; ++jack) {
-      vTgTsTa[jack * 4] += 1;
-      vTgTsTa[jack * 4 + 18] += 1;
-    }
+    if (!nominalImuIntrinsics)
+      imuAugmentedParams += 5e-3 * (Eigen::Matrix<double, ImuModelT::kAugmentedMinDim, 1>::Random());
   }
 
   double get_g() const { return g; }
@@ -152,7 +143,13 @@ struct CovPropConfig {
   const okvis::ImuMeasurementDeque& get_imu_measurements() const {
     return imuMeasurements;
   }
-  const Eigen::Matrix<double, kImuAugmentedParamsDim, 1>& get_vTgTsTa() const { return vTgTsTa; }
+
+  const Eigen::Matrix<double, ImuModelT::kAugmentedMinDim, 1>& getImuExtraParams() const { return imuAugmentedParams; }
+
+  const double* getImuExtraParamPtr() const {
+    return imuAugmentedParams.data();
+  }
+
   const okvis::ImuParameters& get_imu_params() const { return imuParams; }
   okvis::Time get_meas_begin_time() const {
     return imuMeasurements.begin()->timeStamp;
@@ -192,6 +189,7 @@ struct CovPropConfig {
   void check_q_near(const Eigen::Quaterniond& q_WS1, const double tol) const {
     ::check_q_near(q_WS0, q_WS1, tol);
   }
+
   void check_v_near(const Eigen::Matrix<double, 9, 1>& sb1,
                     const double tol) const {
     ::check_v_near(sb0, sb1, tol);

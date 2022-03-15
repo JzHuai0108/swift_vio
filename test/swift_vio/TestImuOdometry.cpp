@@ -36,23 +36,24 @@ public:
 
   void SetUp() override {};
 
-  CovPropConfig cpc;
+  typedef swift_vio::Imu_BG_BA_TG_TS_TA ImuModelT;
+  CovPropConfig<ImuModelT> cpc;
   Eigen::Vector3d p_WS_W;
   Eigen::Quaterniond q_WS;
   okvis::SpeedAndBiases sb;
   okvis::kinematics::Transformation T_WB;
   okvis::ImuParameters imuParams;
-private:
 };
 
 TEST_F(BackwardIntegrationTest, BackwardRK) {
-  swift_vio::ImuErrorModel<double> iem(sb.tail<6>(), cpc.get_vTgTsTa());
+  ImuModelT imuModel;
+  imuModel.updateParameters(sb.data() + 3, cpc.getImuExtraParamPtr());
   swift_vio::ImuOdometry::propagation_RungeKutta(
       cpc.get_imu_measurements(), cpc.get_imu_params(), T_WB, sb,
-      iem, cpc.get_meas_begin_time(), cpc.get_meas_end_time());
+      imuModel, cpc.get_meas_begin_time(), cpc.get_meas_end_time());
   swift_vio::ImuOdometry::propagationBackward_RungeKutta(
       cpc.get_imu_measurements(), imuParams, T_WB, sb,
-      iem, cpc.get_meas_end_time(), cpc.get_meas_begin_time());
+      imuModel, cpc.get_meas_end_time(), cpc.get_meas_begin_time());
   p_WS_W = T_WB.r();
   q_WS = T_WB.q();
 
@@ -69,19 +70,20 @@ TEST_F(BackwardIntegrationTest, BackwardRK) {
 }
 
 TEST_F(BackwardIntegrationTest, StepwiseBackwardRK) {
-  // DETAILED INTEGRATION
+  // forward
   okvis::ImuMeasurementDeque imuMeasurements = cpc.get_imu_measurements();
   auto iterLast = imuMeasurements.begin();
   for (auto iter = imuMeasurements.begin(); iter != imuMeasurements.end();
        ++iter) {
     if (iter == imuMeasurements.begin()) continue;
-    swift_vio::ImuErrorModel<double> iem(sb.tail<6>(), cpc.get_vTgTsTa());
+    ImuModelT imuModel;
+    imuModel.updateParameters(sb.data() + 3, cpc.getImuExtraParamPtr());
     swift_vio::ode::integrateOneStep_RungeKutta(
         iterLast->measurement.gyroscopes, iterLast->measurement.accelerometers,
         iter->measurement.gyroscopes, iter->measurement.accelerometers,
         cpc.get_g(), cpc.get_sigma_g_c(), cpc.get_sigma_a_c(),
         cpc.get_sigma_gw_c(), cpc.get_sigma_aw_c(), cpc.get_dt(), p_WS_W, q_WS,
-        sb, iem);
+        sb, imuModel);
     iterLast = iter;
   }
 
@@ -93,13 +95,14 @@ TEST_F(BackwardIntegrationTest, StepwiseBackwardRK) {
   for (auto iterR = imuMeasurements.rbegin(); iterR != imuMeasurements.rend();
        ++iterR) {
     if (iterR == imuMeasurements.rbegin()) continue;
-    swift_vio::ImuErrorModel<double> iem(sb.tail<6>(), cpc.get_vTgTsTa());
+    ImuModelT imuModel;
+    imuModel.updateParameters(sb.data() + 3, cpc.getImuExtraParamPtr());
     swift_vio::ode::integrateOneStepBackward_RungeKutta(
         iterR->measurement.gyroscopes, iterR->measurement.accelerometers,
         iterRLast->measurement.gyroscopes,
         iterRLast->measurement.accelerometers, cpc.get_g(), cpc.get_sigma_g_c(),
         cpc.get_sigma_a_c(), cpc.get_sigma_gw_c(), cpc.get_sigma_aw_c(),
-        cpc.get_dt(), p_WS_W, q_WS, sb, iem);
+        cpc.get_dt(), p_WS_W, q_WS, sb, imuModel);
     iterRLast = iterR;
   }
 
@@ -117,7 +120,7 @@ TEST_F(BackwardIntegrationTest, StepwiseBackwardRK) {
 
 TEST_F(BackwardIntegrationTest, BackwardEuler) {
   Eigen::Vector3d tempV_WS = sb.head<3>();
-  swift_vio::ImuErrorModel<double> iem(sb.tail<6>(), cpc.get_vTgTsTa());
+  swift_vio::ImuErrorModel<double> iem(sb.tail<6>(), cpc.getImuExtraParams());
   swift_vio::ImuOdometry::propagation(cpc.get_imu_measurements(), cpc.get_imu_params(),
                            T_WB, tempV_WS, iem, cpc.get_meas_begin_time(),
                            cpc.get_meas_end_time());
@@ -145,19 +148,20 @@ TEST_F(BackwardIntegrationTest, BackwardEuler) {
   cpc.check_p_near(p_WS_RoundTrip, 5.0);
 }
 
+template<typename ImuModelT>
 void IMUOdometryTrapezoidRule(
-    const CovPropConfig& cpc,
+    const CovPropConfig<ImuModelT>& cpc,
     Eigen::Vector3d* p_WS_W1,
     Eigen::Quaterniond* q_WS1, okvis::SpeedAndBiases* sb1,
-    Eigen::MatrixXd* covariance,
-    Eigen::MatrixXd* jacobian,
+    Eigen::MatrixXd *covariance,
+    Eigen::MatrixXd *jacobian,
     bool zeroVarianceForImuExtraParams = true,
     bool usePositionVelocityLin = true,
     bool verbose = false) {
   const Eigen::Vector3d p_WS_W0 = cpc.get_p_WS_W0();
   const Eigen::Quaterniond q_WS0 = cpc.get_q_WS0();
   const okvis::SpeedAndBiases sb0 = cpc.get_sb0();
-  const Eigen::Matrix<double, kImuAugmentedParamsDim, 1>& vTgTsTa = cpc.get_vTgTsTa();
+  const Eigen::Matrix<double, ImuModelT::kAugmentedMinDim, 1>& vTgTsTa = cpc.getImuExtraParams();
   const okvis::ImuMeasurementDeque& imuMeasurements = cpc.get_imu_measurements();
   const okvis::ImuParameters& imuParams = cpc.get_imu_params();
 
@@ -165,11 +169,11 @@ void IMUOdometryTrapezoidRule(
   okvis::SpeedAndBiases sb = sb0;
   okvis::timing::Timer okvisTimer("okvis", false);
 
-  *covariance = Eigen::Matrix<double, kNavAndImuParamsDim, kNavAndImuParamsDim>::Identity();
+  *covariance = Eigen::Matrix<double, ImuModelT::kAugmentedMinDim + swift_vio::kNavStateBiasMinDim, ImuModelT::kAugmentedMinDim + swift_vio::kNavStateBiasMinDim>::Identity();
   if (zeroVarianceForImuExtraParams) {
-    covariance->bottomRightCorner<kImuAugmentedParamsDim, kImuAugmentedParamsDim>().setZero();
+    covariance->template bottomRightCorner<ImuModelT::kAugmentedMinDim, ImuModelT::kAugmentedMinDim>().setZero();
   }
-  *jacobian = Eigen::Matrix<double, kNavAndImuParamsDim, kNavAndImuParamsDim>::Identity();
+  *jacobian = Eigen::Matrix<double, ImuModelT::kAugmentedMinDim + swift_vio::kNavStateBiasMinDim, ImuModelT::kAugmentedMinDim + swift_vio::kNavStateBiasMinDim>::Identity();
 
   int numUsedImuMeasurements = 0;
 
@@ -188,12 +192,12 @@ void IMUOdometryTrapezoidRule(
   *p_WS_W1 = T_WS.r();
   *q_WS1 = T_WS.q();
   *sb1 = sb;
-  Eigen::Matrix<double, 42, 1> covDiagonal = covariance->diagonal();
-  Eigen::Matrix<double, 42, 1> sqrtCovDiagonal = covDiagonal.cwiseSqrt();
-  Eigen::Matrix<double, 42, 1> jacobianFirstRow = jacobian->row(0);
+  Eigen::Matrix<double, ImuModelT::kAugmentedMinDim + swift_vio::kNavStateBiasMinDim, 1> covDiagonal = covariance->diagonal();
+  Eigen::Matrix<double, ImuModelT::kAugmentedMinDim + swift_vio::kNavStateBiasMinDim, 1> sqrtCovDiagonal = covDiagonal.cwiseSqrt();
+  Eigen::Matrix<double, ImuModelT::kAugmentedMinDim + swift_vio::kNavStateBiasMinDim, 1> jacobianFirstRow = jacobian->row(0);
 
   std::cout
-      << "time used by huai trapezoid rule forward propagtion with covariance "
+      << "\n>>> Time used by huai trapezoid rule forward propagtion with covariance "
       << timeElapsed << std::endl;
   if (verbose) {
     std::cout << "numUsedMeas " << numUsedImuMeasurements << " totalMeas "
@@ -213,7 +217,8 @@ void IMUOdometryTrapezoidRule(
 
 TEST(ImuOdometry, positionVelocityLin) {
   srand((unsigned int)time(0));
-  CovPropConfig cpc(false, true);
+  typedef swift_vio::Imu_BG_BA_TG_TS_TA ImuModelT;
+  CovPropConfig<ImuModelT> cpc(false, true);
   bool zeroVarForImuExtraParams = true;
   bool verbose = false;
 
@@ -253,18 +258,23 @@ TEST(ImuOdometry, IMUCovariancePropagation) {
   bool verbose = true;  // print the covariance and jacobian results
 
   srand((unsigned int)time(0));
-  CovPropConfig cpc(false, true);
+  typedef swift_vio::Imu_BG_BA_TG_TS_TA ImuModelT;
+  CovPropConfig<ImuModelT> cpc(false, true);
 
   /// method 1: RK4
   Eigen::Vector3d p_WS_W = cpc.get_p_WS_W0();
   Eigen::Quaterniond q_WS = cpc.get_q_WS0();
   okvis::SpeedAndBiases sb = cpc.get_sb0();
 
-  Eigen::MatrixXd covRK4 = Eigen::MatrixXd::Identity(kNavAndImuParamsDim, kNavAndImuParamsDim);
+  Eigen::Matrix<double, ImuModelT::kAugmentedMinDim + swift_vio::kNavStateBiasMinDim,
+      ImuModelT::kAugmentedMinDim + swift_vio::kNavStateBiasMinDim> covRK4;
+  covRK4.setIdentity();
   if (zeroVarForImuExtraParams) {
-    covRK4.bottomRightCorner<kImuAugmentedParamsDim, kImuAugmentedParamsDim>().setZero();
+    covRK4.bottomRightCorner<ImuModelT::kAugmentedMinDim, ImuModelT::kAugmentedMinDim>().setZero();
   }
-  Eigen::MatrixXd jacobianRK4 = Eigen::MatrixXd::Identity(kNavAndImuParamsDim, kNavAndImuParamsDim);
+  Eigen::Matrix<double, ImuModelT::kAugmentedMinDim + swift_vio::kNavStateBiasMinDim,
+      ImuModelT::kAugmentedMinDim + swift_vio::kNavStateBiasMinDim> jacobianRK4;
+  jacobianRK4.setIdentity();
 
   okvis::timing::Timer RK4Timer("RK4", false);
   const okvis::ImuMeasurementDeque& imuMeasurements = cpc.get_imu_measurements();
@@ -272,13 +282,14 @@ TEST(ImuOdometry, IMUCovariancePropagation) {
   for (auto iter = imuMeasurements.begin(); iter != imuMeasurements.end();
        ++iter) {
     if (iter == imuMeasurements.begin()) continue;
-    swift_vio::ImuErrorModel<double> iem(sb.tail<6>(), cpc.get_vTgTsTa());
+    ImuModelT imuModel;
+    imuModel.updateParameters(sb.data() + 3, cpc.getImuExtraParamPtr());
     swift_vio::ode::integrateOneStep_RungeKutta(
         iterLast->measurement.gyroscopes, iterLast->measurement.accelerometers,
         iter->measurement.gyroscopes, iter->measurement.accelerometers,
         cpc.get_g(), cpc.get_sigma_g_c(), cpc.get_sigma_a_c(),
         cpc.get_sigma_gw_c(), cpc.get_sigma_aw_c(), cpc.get_dt(), p_WS_W, q_WS,
-        sb, iem, &covRK4, &jacobianRK4);
+        sb, imuModel, &covRK4, &jacobianRK4);
     iterLast = iter;
   }
   double timeElapsed = RK4Timer.stop();
@@ -286,10 +297,10 @@ TEST(ImuOdometry, IMUCovariancePropagation) {
   Eigen::Vector3d p_WS_W_RK4 = p_WS_W;
   Eigen::Quaterniond q_WS_RK4 = q_WS;
   okvis::SpeedAndBiases speedAndBiasRK4 = sb;
-  Eigen::Matrix<double, 42, 1> covDiagonal = covRK4.diagonal();
-  Eigen::Matrix<double, 42, 1> sqrtCovDiagonalRK4 = covDiagonal.cwiseSqrt();
-  Eigen::Matrix<double, 42, 1> jacobianFirstRowRK4 = jacobianRK4.row(0).transpose();
-  std::cout << "time used by RK4 forward propagtion with covariance "
+  Eigen::Matrix<double, ImuModelT::kAugmentedMinDim + swift_vio::kNavStateBiasMinDim, 1> covDiagonal = covRK4.diagonal();
+  Eigen::Matrix<double, ImuModelT::kAugmentedMinDim + swift_vio::kNavStateBiasMinDim, 1> sqrtCovDiagonalRK4 = covDiagonal.cwiseSqrt();
+  Eigen::Matrix<double, ImuModelT::kAugmentedMinDim + swift_vio::kNavStateBiasMinDim, 1> jacobianFirstRowRK4 = jacobianRK4.row(0).transpose();
+  std::cout << "\n>>> Time used by RK4 forward propagtion with covariance "
             << timeElapsed << std::endl;
 
   if (verbose) {
@@ -319,8 +330,8 @@ TEST(ImuOdometry, IMUCovariancePropagation) {
                            &speedAndBiasTrapezoid, &covTrapezoid,
                            &jacobianTrapezoid, zeroVarForImuExtraParams,
                            usePositionVelocityLin, verbose);
-  Eigen::Matrix<double, 42, 1> sqrtCovDiagonalTrapezoid = covTrapezoid.diagonal().cwiseSqrt();
-  Eigen::Matrix<double, 42, 1> jacobianFirstRowTrapezoid = jacobianTrapezoid.row(0);
+  Eigen::Matrix<double, ImuModelT::kAugmentedMinDim + swift_vio::kNavStateBiasMinDim, 1> sqrtCovDiagonalTrapezoid = covTrapezoid.diagonal().cwiseSqrt();
+  Eigen::Matrix<double, ImuModelT::kAugmentedMinDim + swift_vio::kNavStateBiasMinDim, 1> jacobianFirstRowTrapezoid = jacobianTrapezoid.row(0);
 
   /// method 3 : okvis propagation leutenegger's implementation
   okvis::kinematics::Transformation T_WS =
@@ -329,7 +340,7 @@ TEST(ImuOdometry, IMUCovariancePropagation) {
   okvis::timing::Timer leutenTimer("leutenegger", false);
 
   Eigen::Matrix<double, 15, 15> covOkvis;
-  covOkvis.setIdentity();
+  covOkvis.setZero();
   Eigen::Matrix<double, 15, 15> jacobianOkvis;
   jacobianOkvis.setIdentity();
 
@@ -348,7 +359,7 @@ TEST(ImuOdometry, IMUCovariancePropagation) {
   Eigen::Matrix<double, 15, 1> sqrtCovDiagonalOkvis = covDiagonalOkvis.cwiseSqrt();
   Eigen::Matrix<double, 15, 1> jacobianFirstRowOkvis = jacobianOkvis.row(0).transpose();
 
-  std::cout << "time used by OKVIS Leutenegger forward propagtion with covariance "
+  std::cout << "\n>>> Time used by OKVIS Leutenegger forward propagtion with covariance "
             << timeElapsed << std::endl;
   if (verbose) {
     std::cout << "numUsedMeas " << numUsedImuMeasurements << " totalMeas "
@@ -365,7 +376,7 @@ TEST(ImuOdometry, IMUCovariancePropagation) {
     std::cout << jacobianFirstRowOkvis.transpose() << std::endl;
   }
 
-  /// method 4: simple integration
+  /// method 4: simple Euler integration
   Eigen::Matrix<double, 15, 15> covEuler;
   covEuler.setIdentity();
 
@@ -388,10 +399,10 @@ TEST(ImuOdometry, IMUCovariancePropagation) {
   okvis::timing::Timer simpleTimer("simple", false);
   swift_vio::ode::predictStates(T_WS0_se3, sb, time_pair, measurements,
                                    gwomegaw, q_n_aw_babw, &T_WS1_se3,
-                                   &v_WS1_Euler, &covEuler, cpc.get_vTgTsTa());
+                                   &v_WS1_Euler, &covEuler, cpc.getImuExtraParams());
   timeElapsed = simpleTimer.stop();
 
-  std::cout << "time used by 1st order propagtion with covariance "
+  std::cout << "\n>>> Time used by 1st order propagtion with covariance "
             << timeElapsed << std::endl;
 
   Eigen::Vector3d p_WS_Euler = T_WS1_se3.translation();
@@ -430,6 +441,14 @@ TEST(ImuOdometry, IMUCovariancePropagation) {
               std::fabs(q_WS_Euler.z() - q_WS_RK4.z()) < 5e-2);
   EXPECT_LT((p_WS_W_RK4 - p_WS_Euler).norm(), 2000);
   EXPECT_LT((speedAndBiasRK4 - speedAndBiasEuler).norm(), 50);
+
+  // RK4 vs OKVIS state
+  EXPECT_TRUE(std::fabs(q_WS_Okvis.w() - q_WS_RK4.w()) < 1e-5 &&
+              std::fabs(q_WS_Okvis.x() - q_WS_RK4.x()) < 1e-5 &&
+              std::fabs(q_WS_Okvis.y() - q_WS_RK4.y()) < 1e-5 &&
+              std::fabs(q_WS_Okvis.z() - q_WS_RK4.z()) < 1e-5);
+  EXPECT_LT((p_WS_W_RK4 - p_WS_Okvis).norm(), 50);
+  EXPECT_LT((speedAndBiasRK4 - speedAndBiasOkvis).norm(), 2);
 
   // RK4 vs Trapezoid covariance
   EXPECT_LT((sqrtCovDiagonalTrapezoid.head<3>() - sqrtCovDiagonalRK4.head<3>()).norm(), 300);
@@ -470,13 +489,29 @@ TEST(ImuOdometry, IMUCovariancePropagation) {
                 jacobianFirstRowRK4.segment<9>(33).norm(),
             1e-3);
 
+  // RK4 vs OKVIS jacobian
+  EXPECT_LT(
+      (jacobianFirstRowRK4.head<3>() - jacobianFirstRowOkvis.head<3>()).norm() /
+          jacobianFirstRowRK4.head<3>().norm(),
+      1e-3);
+  EXPECT_LT(
+      (jacobianFirstRowRK4.segment<6>(3) - jacobianFirstRowOkvis.segment<6>(3))
+              .norm() /
+          jacobianFirstRowRK4.segment<6>(3).norm(),
+      1e-3);
+  EXPECT_LT(
+      (jacobianFirstRowRK4.segment<6>(9) - jacobianFirstRowOkvis.segment<6>(9))
+              .norm() /
+          jacobianFirstRowRK4.segment<6>(9).norm(),
+      1e-3);
+
   // RK4 vs Euler covariance
   EXPECT_LT((sqrtCovDiagonalEuler.head<3>() - sqrtCovDiagonalRK4.head<3>()).norm() /
                 sqrtCovDiagonalEuler.head<3>().norm(),
             8e-2);
   EXPECT_LT((sqrtCovDiagonalEuler.segment<3>(3) - sqrtCovDiagonalRK4.segment<3>(3)).norm() /
                 sqrtCovDiagonalEuler.segment<3>(3).norm(),
-            5e-2);
+            7e-2);
   EXPECT_LT((sqrtCovDiagonalEuler.segment<3>(6) - sqrtCovDiagonalRK4.segment<3>(6)).norm() /
                 sqrtCovDiagonalEuler.segment<3>(6).norm(),
             0.1);
@@ -487,7 +522,7 @@ TEST(ImuOdometry, IMUCovariancePropagation) {
             1e-6);
 }
 
-TEST(ImuFactor, dokvis_dri) {
+TEST(ImuOdometry, dokvis_dri) {
   okvis::kinematics::Transformation T_WB;
   T_WB.setRandom();
   Eigen::Vector3d v_WB;
@@ -501,7 +536,7 @@ TEST(ImuFactor, dokvis_dri) {
             1e-8);
 }
 
-TEST(ImuFactor, dokvis_dforster) {
+TEST(ImuOdometry, dokvis_dforster) {
   okvis::kinematics::Transformation T_WB;
   T_WB.setRandom();
   Eigen::Matrix<double, 15, 15> permutator = swift_vio::dokvis_dforster(T_WB.C());
@@ -517,7 +552,7 @@ void propagateRiCovarianceFromZero(
     std::shared_ptr<const Eigen::Vector3d> p_WS0_ptr,
     std::shared_ptr<const Eigen::Vector3d> v_WS0_ptr, bool verbose) {
   srand((unsigned int)time(0));
-  CovPropConfig cpc(false, true);
+  CovPropConfig<swift_vio::Imu_BG_BA> cpc(false, true);
   Eigen::Vector3d initialPosition = cpc.get_p_WS_W0();
   if (p_WS0_ptr) {
     initialPosition = *p_WS0_ptr;
@@ -534,40 +569,41 @@ void propagateRiCovarianceFromZero(
       okvis::kinematics::Transformation(initialPosition, cpc.get_q_WS0());
   okvis::SpeedAndBiases sb = cpc.get_sb0();
   sb.head<3>() = initialVelocity;
-  okvis::timing::Timer okvisTimer("OKVIS Corrected", false);
-  Eigen::Matrix<double, 15, 15> covOkvis, jacobianOkvis;
-  covOkvis.setZero();
-  jacobianOkvis.setIdentity();
+  okvis::timing::Timer timer("RK4", false);
+  Eigen::Matrix<double, 15, 15> covRK4, jacobianRK4;
+  covRK4.setZero();
+  jacobianRK4.setIdentity();
 
-  int numUsedImuMeasurements =
-      okvis::ceres::ImuError::propagation(
-          cpc.get_imu_measurements(), cpc.get_imu_params(), T_WS, sb,
-          cpc.get_meas_begin_time(), cpc.get_meas_end_time(), &covOkvis,
-          &jacobianOkvis);
-  double timeElapsed = okvisTimer.stop();
+  swift_vio::Imu_BG_BA imuModel;
+  imuModel.updateParameters(sb.data() + 3, cpc.getImuExtraParamPtr());
+  int numUsedImuMeasurements = swift_vio::ImuOdometry::propagation_RungeKutta(
+      cpc.get_imu_measurements(), cpc.get_imu_params(), T_WS, sb,
+      imuModel, cpc.get_meas_begin_time(), cpc.get_meas_end_time(), &covRK4, &jacobianRK4);
 
-  Eigen::Vector3d p_WS_Okvis = T_WS.r();
-  Eigen::Quaterniond q_WS_Okvis = T_WS.q();
-  okvis::SpeedAndBiases speedAndBiasOkvis = sb;
-  Eigen::Matrix<double, 15, 1> covDiagonalOkvis = covOkvis.diagonal();
-  Eigen::Matrix<double, 15, 1> sqrtCovDiagonalOkvis = covDiagonalOkvis.cwiseSqrt();
+  double timeElapsed = timer.stop();
+
+  Eigen::Vector3d p_WS_RK4 = T_WS.r();
+  Eigen::Quaterniond q_WS_RK4 = T_WS.q();
+  okvis::SpeedAndBiases speedAndBiasRK4 = sb;
+  Eigen::Matrix<double, 15, 1> covDiagonalRK4 = covRK4.diagonal();
+  Eigen::Matrix<double, 15, 1> sqrtCovDiagonalRK4 = covDiagonalRK4.cwiseSqrt();
 
   if (verbose) {
     std::cout
-        << "time used by OKVIS Leutenegger corrected forward propagtion with "
+        << "\n>>> Time used by OKVIS Leutenegger corrected forward propagtion with "
            "0 initial covariance: "
         << timeElapsed << "\n";
     std::cout << "numUsedMeas " << numUsedImuMeasurements << " totalMeas "
               << (int)cpc.get_meas_size() << std::endl;
-    std::cout << "q_WS " << q_WS_Okvis.w() << " " << q_WS_Okvis.x() << " "
-              << q_WS_Okvis.y() << " " << q_WS_Okvis.z() << std::endl;
-    std::cout << "p_WS_W " << p_WS_Okvis.transpose() << std::endl;
-    std::cout << "speed and bias " << speedAndBiasOkvis.transpose() << std::endl;
+    std::cout << "q_WS " << q_WS_RK4.w() << " " << q_WS_RK4.x() << " "
+              << q_WS_RK4.y() << " " << q_WS_RK4.z() << std::endl;
+    std::cout << "p_WS_W " << p_WS_RK4.transpose() << std::endl;
+    std::cout << "speed and bias " << speedAndBiasRK4.transpose() << std::endl;
     std::cout << "cov diagonal sqrt " << std::endl;
-    std::cout << sqrtCovDiagonalOkvis.transpose() << std::endl;
+    std::cout << sqrtCovDiagonalRK4.transpose() << std::endl;
     std::cout << "Jacobian super diagonal " << std::endl;
-    std::cout << vio::superdiagonal(jacobianOkvis).transpose() << std::endl;
-    std::cout << "cov\n" << covOkvis << "\njac\n" << jacobianOkvis << "\n";
+    std::cout << vio::superdiagonal(jacobianRK4).transpose() << std::endl;
+    std::cout << "cov\n" << covRK4 << "\njac\n" << jacobianRK4 << "\n";
   }
 
   // Right invariant error method.
@@ -589,12 +625,12 @@ void propagateRiCovarianceFromZero(
 
   speedAndBias_ri.head<3>() = v_WS_ri;
 
-  EXPECT_LT((p_WS_Okvis - T_WS_ri.r()).norm() / p_WS_Okvis.norm(), 5e-3);
-  check_q_near(q_WS_Okvis, T_WS_ri.q(), 1e-5);
-  EXPECT_LT((speedAndBiasOkvis - speedAndBias_ri).head<3>().norm() /
-                speedAndBiasOkvis.norm(),
-            1e-3);
-  EXPECT_LT((speedAndBiasOkvis - speedAndBias_ri).tail<6>().norm(), 1e-6);
+  EXPECT_LT((p_WS_RK4 - T_WS_ri.r()).norm() / p_WS_RK4.norm(), 5e-3);
+  check_q_near(q_WS_RK4, T_WS_ri.q(), 1e-5);
+  EXPECT_LT((speedAndBiasRK4 - speedAndBias_ri).head<3>().norm() /
+                speedAndBiasRK4.norm(),
+             7e-3);
+  EXPECT_LT((speedAndBiasRK4 - speedAndBias_ri).tail<6>().norm(), 1e-6);
 
   Eigen::Matrix<double, 15, 15> permutator_j =
       swift_vio::dokvis_drightinvariant(T_WS_ri, v_WS_ri);
@@ -607,7 +643,7 @@ void propagateRiCovarianceFromZero(
   covariance_ri = permutator_j * covariance_ri * permutator_j.transpose();
 
   if (verbose) {
-    std::cout << "time used by right invariant error forward propagtion with "
+    std::cout << "\n>>> Time used by right invariant error forward propagtion with "
                  "0 initial covariance: "
               << riElapsed << "\n";
     std::cout << "cov diag sqrt\n"
@@ -618,16 +654,16 @@ void propagateRiCovarianceFromZero(
   }
 
   std::cout << "Check jacobians of okvis and right invariant error\n";
-  checkSelectiveRatio(jacobianOkvis.topLeftCorner<15, 9>(),
+  checkSelectiveRatio(jacobianRK4.topLeftCorner<15, 9>(),
                       jacobian_ri.topLeftCorner<15, 9>(), 0.09, 1e-3);
-  checkSelectiveRatio(jacobianOkvis.topRightCorner<15, 6>(),
+  checkSelectiveRatio(jacobianRK4.topRightCorner<15, 6>(),
                       jacobian_ri.topRightCorner<15, 6>(), 0.1, 1e-3);
 
   std::cout << "Check P, Q, V covariance of okvis and right invariant error\n";
-  checkSelectiveRatio(covOkvis.topLeftCorner<15, 9>(),
+  checkSelectiveRatio(covRK4.topLeftCorner<15, 9>(),
                       covariance_ri.topLeftCorner<15, 9>(), 0.35, 3, 1);
   std::cout << "Check Bg Ba covariance of okvis and right invariant error\n";
-  checkSelectiveRatio(covOkvis.topRightCorner<15, 6>(),
+  checkSelectiveRatio(covRK4.topRightCorner<15, 6>(),
                       covariance_ri.topRightCorner<15, 6>(), 2.5e-1, 10, 5);
 }
 

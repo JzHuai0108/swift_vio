@@ -81,10 +81,12 @@ inline Eigen::Matrix<typename Derived::Scalar, 3, 3> skew3d(
 }
 
 // system process model in local world frame denoted by s0 ( which has no other
-// meanings) with dcm formulation rs in s0, vs in s0, qs0 2s, covariance P
-// corresponds to error states, \delta rs in w, \delta v s in w, \psi w, ba, bg.
-// where \tilde{R}_s^w=(I-[\psi^w]_\times)R_s^w and \delta v_s^w=
-// \tilde{v}_s^w-v_s^w acc bias is assumed random walk, gyro bias also random
+// meanings) with dcm formulation rs in s0, vs in s0, qs0 2s,
+// covariance P corresponds to error states,
+// [\delta rs in w, \delta v s in w, \psi w, ba, bg].
+// where \tilde{R}_s^w=(I-[\psi^w]_\times)R_s^w
+// \delta v_s^w=\tilde{v}_s^w-v_s^w
+// acc bias is assumed random walk, gyro bias also random
 // walk acc, m/s^2, estimated acc from imu in s frame with bias removed, gyro,
 // rad/s, estimated angular rate by imu with bias removed w.r.t i frame
 // coordinated in s frame, dt, time interval for covariance update q_n_a:
@@ -159,22 +161,28 @@ void sys_local_dcm_bias(const Eigen::Matrix<Scalar, 3, 1>& /*rs0*/,
          Qd;  // covariance of the navigation states and imu error terms
 }
 
-// given pose/velocity of IMU sensor, i.e., T_sensor_to_world,
-// v_sensor_in_world, and IMU biases at epoch t(k), i.e., time_pair[0],
-// measurements from t(p^k-1) to t(p^{k+1}-1), where t(p^k-1) is the closest
-// epoch to t(k) less or equal to t(k), and gravity in world frame in m/s^2
-// which can be roughly computed using some EGM model or assume constant,
-// e.g., 9.81 m/s^2 and earth rotation rate in world frame in rad/sec which can
-// often be set to 0 predict states in terms of IMU sensor frame at epoch
-// t(k+1), i.e., time_pair[1] optionally, propagate covariance in the local
-// world frame, the covariance corresponds to states, \delta rs in w, \delta v s
-// in w, \psi w, ba, bg. where \tilde{R}_s^w=(I-[\psi^w]_\times)R_s^w covariance
-// of states can be treated more rigorously as in ethz asl sensor_fusion on
-// github by Stephan Weiss P stores covariance at t(k), update it to t(k+1)
-// optionally, shape_matrices which includes random constants T_g, T_s, T_a, can
-// be used to correct IMU measurements. each measurement has timestamp in sec,
-// gyro measurements in m/s^2, accelerometer measurements in m/s^2
-
+/**
+ * Predict nav state and covariance from t(k) to t(k+1) with IMU data.
+ * T_sk_to_w sensor frame in the world frame at t(k)
+ * speed_bias_k speed of sensor frame in the world frame and IMU biases at t(k)
+ * time_pair t(k) and t(k+1)
+ * measurements IMU data from t(p^k-1) to t(p^{k+1}-1), where t(p^k-1) is the closest epoch to t(k) less or equal to t(k),
+ * each measurement has timestamp in sec, gyro measurements in m/s^2, accelerometer measurements in m/s^2.
+ *
+ * gwomegaw gravity in world frame of unit m/s^2 and earth rotation rate vector in the world frame of unit rad/s.
+ * gravity can be computed from an EGM model or set to 9.80665 m/s^2.
+ * Earth rotation rate can be set to 0.
+ *
+ * q_n_aw_babw IMU noise parameters, covariance of accel noise, gyro noise, accel bias noise, and gyro bias noise.
+ * pred_T_skp1_to_w sensor frame in the world frame at t(k+1)
+ *
+ * P covariance of the error state, initially for the state at t(k).
+ * Error state = \f$[\delta r_s^w, \delta v_s^w, \psi w, b_a, b_g] \f$, where
+ * \f$ \tilde{R}_s^w=(I-[\psi^w]_\times)R_s^w \f$
+ *
+ * shape_matrices IMU intrinsic parameters T_g, T_s, T_a as row major order vectors to
+ * correct the IMU measurements, but are not used in covariance computation.
+ */
 template <typename Scalar>
 void predictStates(
     const Sophus::SE3Group<Scalar>& T_sk_to_w,
@@ -206,7 +214,7 @@ void predictStates(
   ImuErrorModel<Scalar> iem(speed_bias_k.template block<6, 1>(3, 0),
                             shape_matrices);
   Eigen::Vector3d w_est, a_est;
-  iem.estimate(measurements[0].template block<3, 1>(1, 0),
+  iem.correct(measurements[0].template block<3, 1>(1, 0),
                measurements[0].template block<3, 1>(4, 0), &w_est, &a_est);
 
   const Eigen::Matrix<Scalar, 3, 1> qna = q_n_aw_babw.template head<3>(),
@@ -231,7 +239,7 @@ void predictStates(
   for (; i < measurements.size() - 1; ++i) {
     dt = measurements[i + 1][0] - measurements[i][0];
 
-    iem.estimate(measurements[i].template block<3, 1>(1, 0),
+    iem.correct(measurements[i].template block<3, 1>(1, 0),
                  measurements[i].template block<3, 1>(4, 0),
                  &w_est, &a_est);
     strapdown_local_quat_bias(r_old, v_old, q_old, a_est, w_est, dt,
@@ -249,7 +257,7 @@ void predictStates(
   // assert(i==measurements.size()-1);
   dt = time_pair[1] - measurements[i][0];  // the last measurement
   assert(dt >= Scalar(0) && dt < Scalar(0.01));
-  iem.estimate(measurements[i].template block<3, 1>(1, 0),
+  iem.correct(measurements[i].template block<3, 1>(1, 0),
                measurements[i].template block<3, 1>(4, 0),
                &w_est, &a_est);
   strapdown_local_quat_bias(r_old, v_old, q_old, a_est, w_est, dt,

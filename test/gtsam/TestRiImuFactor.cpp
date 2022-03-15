@@ -20,7 +20,7 @@ class RiImuFactorTest : public ::testing::Test {
 
   void SetUp() override {
     srand((unsigned int)time(0));
-    CovPropConfig cpc(false, true);
+    CovPropConfig<swift_vio::Imu_BG_BA> cpc(false, true);
     const okvis::ImuMeasurementDeque& imuMeas = cpc.get_imu_measurements();
     Eigen::Matrix<double, 9, 1> speedAndBias_i = cpc.get_sb0();
     extendedPosei_ =
