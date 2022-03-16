@@ -355,7 +355,8 @@ bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
       LOG(WARNING) << "Latest IMU readings does not extend to corrected state "
                       "time. Is temporal_imu_data_overlap too small?";
     }
-    ImuErrorModel<double> iem(speedAndBias.tail<6>(), imuAugmentedParams);
+    Imu_BG_BA_TG_TS_TA iem;
+    iem.updateParameters(speedAndBias.data() + 3, imuAugmentedParams.data());
 
     Eigen::Vector3d v_WS = speedAndBias.head<3>();
     numUsedImuMeasurements = ImuOdometry::propagation(

@@ -24,7 +24,8 @@ void RiPreintegratedImuMeasurements::redoPreintegration(
   Eigen::Matrix<double, 6, 1> bgba;
   bgba.head<3>() = bias_i.gyroscope();
   bgba.tail<3>() = bias_i.accelerometer();
-  swift_vio::ImuErrorModel<double> iem(bgba);
+  swift_vio::Imu_BG_BA iem;
+  iem.updateParameters(bgba.data());
   covariance_.setZero();
   jacobian_.setIdentity();
 

@@ -11,7 +11,6 @@
 #include <gtsam/navigation/ImuBias.h>
 #include <gtsam/RiExtendedPose3.h>
 
-#include <swift_vio/imu/ImuErrorModel.h>
 #include <swift_vio/imu/ImuOdometry.h>
 
 #include <okvis/Measurements.hpp>
