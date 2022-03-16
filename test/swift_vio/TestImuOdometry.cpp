@@ -315,7 +315,81 @@ TEST(ImuOdometry, positionVelocityLin) {
   checkSelectiveRatio(jacobian, jacobianLin, 1e-4, 1e-4, 1e-3);
 }
 
-TEST(ImuOdometry, IMUCovariancePropagationMGTSMA) {
+TEST(ImuOdometry, StatePropagationMGTSMA) {
+  bool verbose = true;  // print the covariance and jacobian results
+
+  srand((unsigned int)time(0));
+  typedef swift_vio::Imu_BG_BA_MG_TS_MA ImuModelT;
+  CovPropConfig<ImuModelT> cpc(false, false);
+
+  /// method 1: RK4
+  Eigen::Vector3d p_WS_W = cpc.get_p_WS_W0();
+  Eigen::Quaterniond q_WS = cpc.get_q_WS0();
+  okvis::SpeedAndBiases sb = cpc.get_sb0();
+
+  okvis::timing::Timer RK4Timer("RK4", false);
+  swift_vio::Imu_BG_BA_MG_TS_MA imuModel;
+  imuModel.updateParameters(sb.data() + 3, cpc.getImuExtraParamPtr());
+  okvis::kinematics::Transformation T_WS(p_WS_W, q_WS);
+  int numUsedImuMeasurements = swift_vio::ImuOdometry::propagation_RungeKutta(
+      cpc.get_imu_measurements(), cpc.get_imu_params(), T_WS, sb,
+      imuModel, cpc.get_meas_begin_time(), cpc.get_meas_end_time());
+  double timeElapsed = RK4Timer.stop();
+
+  Eigen::Vector3d p_WS_W_RK4 = T_WS.r();
+  Eigen::Quaterniond q_WS_RK4 = T_WS.q();
+  okvis::SpeedAndBiases speedAndBiasRK4 = sb;
+
+  std::cout << "\n>>> Time used by RK4 forward state propagtion "
+            << timeElapsed << std::endl;
+
+  if (verbose) {
+    std::cout << "numUsedMeas " << numUsedImuMeasurements << " totalMeas "
+                << (int)cpc.get_imu_measurements().size() << std::endl;
+    std::cout << "q_WS " << q_WS_RK4.w() << " " << q_WS_RK4.x() << " " << q_WS_RK4.y()
+              << " " << q_WS_RK4.z() << std::endl;
+    std::cout << "p_WS_W " << p_WS_W_RK4.transpose() << std::endl;
+    std::cout << "speed and bias " << speedAndBiasRK4.transpose() << std::endl;
+  }
+
+  /// method 2 : propagation by using trapezoid rules.
+  Eigen::Vector3d p_WS_Trapezoid;
+  Eigen::Quaterniond q_WS_Trapezoid;
+  okvis::SpeedAndBiases speedAndBiasTrapezoid = cpc.get_sb0();
+
+  T_WS.set(cpc.get_p_WS_W0(), cpc.get_q_WS0());
+  Eigen::Vector3d v_WS = cpc.get_sb0().head<3>();
+  okvis::timing::Timer timer("trapezoid", false);
+  numUsedImuMeasurements = swift_vio::ImuOdometry::propagation(
+      cpc.get_imu_measurements(), cpc.get_imu_params(), T_WS, v_WS, imuModel,
+      cpc.get_meas_begin_time(), cpc.get_meas_end_time());
+  p_WS_Trapezoid = T_WS.r();
+  q_WS_Trapezoid = T_WS.q();
+  speedAndBiasTrapezoid.head<3>() = v_WS;
+  timeElapsed = timer.stop();
+
+  std::cout
+      << "\n>>> Time used by trapezoid rule forward state propagtion "
+      << timeElapsed << std::endl;
+  if (verbose) {
+    std::cout << "numUsedMeas " << numUsedImuMeasurements << " totalMeas "
+              << (int)cpc.get_imu_measurements().size() << std::endl;
+    std::cout << "q_WS " << q_WS_Trapezoid.w() << " " << q_WS_Trapezoid.x() << " " << q_WS_Trapezoid.y()
+              << " " << q_WS_Trapezoid.z() << std::endl;
+    std::cout << "p_WS_W " << p_WS_Trapezoid.transpose() << std::endl;
+    std::cout << "speed and bias " << speedAndBiasTrapezoid.transpose() << std::endl;
+  }
+
+  // RK4 vs Trapezoid state
+  EXPECT_TRUE(std::fabs(q_WS_Trapezoid.w() - q_WS_RK4.w()) < 1e-2 &&
+              std::fabs(q_WS_Trapezoid.x() - q_WS_RK4.x()) < 1e-2 &&
+              std::fabs(q_WS_Trapezoid.y() - q_WS_RK4.y()) < 1e-2 &&
+              std::fabs(q_WS_Trapezoid.z() - q_WS_RK4.z()) < 1e-2);
+  EXPECT_LT((p_WS_W_RK4 - p_WS_Trapezoid).norm(), 50);
+  EXPECT_LT((speedAndBiasRK4 - speedAndBiasTrapezoid).norm(), 5);
+}
+
+TEST(ImuOdometry, CovariancePropagationMGTSMA) {
   bool zeroVarForImuExtraParams = true;
   bool verbose = true;  // print the covariance and jacobian results
 
@@ -455,7 +529,7 @@ TEST(ImuOdometry, IMUCovariancePropagationMGTSMA) {
 
 /// test and compare the propagation for both states and covariance by both the
 /// classic RK4 and okvis's state transition method
-TEST(ImuOdometry, IMUCovariancePropagation) {
+TEST(ImuOdometry, CovariancePropagation) {
   // use positive variance for elements in Tg Ts Ta?
   bool zeroVarForImuExtraParams = true;
   bool verbose = true;  // print the covariance and jacobian results
