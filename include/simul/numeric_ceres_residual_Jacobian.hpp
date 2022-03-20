@@ -4,7 +4,8 @@
 #include <okvis/ceres/ErrorInterface.hpp>
 #include <okvis/ceres/HomogeneousPointParameterBlock.hpp>
 #include <okvis/ceres/ParameterBlock.hpp>
-#include <okvis/ceres/PoseParameterBlock.hpp>
+
+#include <swift_vio/ceres/PoseParameterBlock.hpp>
 
 #include <swift_vio/ceres/NormalVectorParameterBlock.hpp>
 #include <swift_vio/PointLandmark.hpp>
@@ -156,7 +157,7 @@ void computeNumericJac(okvis::ceres::ParameterBlock &paramBlock,
   }
 }
 
-void computeNumericJacPose(okvis::ceres::PoseParameterBlock &paramBlock,
+void computeNumericJacPose(swift_vio::PoseParameterBlock &paramBlock,
                            const okvis::ceres::ErrorInterface *costFuncPtr,
                            double const *const *parameters,
                            const Eigen::VectorXd &residuals,

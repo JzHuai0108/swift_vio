@@ -157,6 +157,13 @@ class Frame
   okvis::Time stamp_;
 };
 
+struct BareFrame {
+  okvis::Time stamp_;
+  std::vector<uint64_t> landmarkIds_;
+
+  explicit BareFrame(okvis::Time time) : stamp_(time) {}
+};
+
 inline cv::Mat selectDescriptors(const cv::Mat descriptors,
                                  const std::vector<int>& descriptorIndices);
 

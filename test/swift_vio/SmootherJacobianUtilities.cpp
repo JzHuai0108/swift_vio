@@ -43,8 +43,8 @@ uint64_t CameraObservationJacobianTest::addNavStatesAndExtrinsic(
     frameIds_.push_back(nextBlockIndex_);
     stateEpochs_.push_back(stateEpoch);
 
-    std::shared_ptr<okvis::ceres::PoseParameterBlock> poseParameterBlock(
-        new okvis::ceres::PoseParameterBlock(T_WB, nextBlockIndex_++,
+    std::shared_ptr<swift_vio::PoseParameterBlock> poseParameterBlock(
+        new swift_vio::PoseParameterBlock(T_WB, nextBlockIndex_++,
                                              stateEpoch));
     problem_->AddParameterBlock(poseParameterBlock->parameters(),
                                 poseParameterBlock->dimension(),
@@ -58,8 +58,8 @@ uint64_t CameraObservationJacobianTest::addNavStatesAndExtrinsic(
                                 speedAndBiasBlock->dimension());
     speedAndBiasBlocks_.push_back(speedAndBiasBlock);
 
-    std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<3>> speedBlock(
-        new okvis::ceres::EuclideanParamBlockSized<3>(
+    std::shared_ptr<okvis::ceres::EuclideanParamBlockSizedLin<3>> speedBlock(
+        new okvis::ceres::EuclideanParamBlockSizedLin<3>(
             speedAndBias.head<3>(), nextBlockIndex_++));
     problem_->AddParameterBlock(speedBlock->parameters(),
                                 speedBlock->dimension());
@@ -82,8 +82,8 @@ uint64_t CameraObservationJacobianTest::addNavStatesAndExtrinsic(
 
   okvis::kinematics::Transformation T_BC(
       simul::create_T_BC(simul::CameraOrientation::Right, 0));
-  std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicsParameterBlock(
-      new okvis::ceres::PoseParameterBlock(T_BC, nextBlockIndex_++,
+  std::shared_ptr<swift_vio::PoseParameterBlock> extrinsicsParameterBlock(
+      new swift_vio::PoseParameterBlock(T_BC, nextBlockIndex_++,
                                            startEpoch));
   problem_->AddParameterBlock(extrinsicsParameterBlock->parameters(),
                               extrinsicsParameterBlock->dimension(),
@@ -93,8 +93,8 @@ uint64_t CameraObservationJacobianTest::addNavStatesAndExtrinsic(
 
   if (coo_.cameraObservationModelId ==
       okvis::ceres::RsReprojectionErrorAidpBase::kModelId) {
-    std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicsParameterBlockh(
-        new okvis::ceres::PoseParameterBlock(T_BC, nextBlockIndex_++,
+    std::shared_ptr<swift_vio::PoseParameterBlock> extrinsicsParameterBlockh(
+        new swift_vio::PoseParameterBlock(T_BC, nextBlockIndex_++,
                                              startEpoch));
     problem_->AddParameterBlock(extrinsicsParameterBlockh->parameters(),
                                 extrinsicsParameterBlockh->dimension(),
@@ -369,12 +369,13 @@ void CameraObservationJacobianTest::propagatePoseAndVelocityForMapPoint(
   CHECK(frameIds[0].first == frameIds_[0] && frameIds[2].first == frameIds_[2]);
   for (int observationIndex = 0; observationIndex < 3; ++observationIndex) {
     pointDataPtr->setImuInfo(observationIndex, stateEpochs_[observationIndex],
-                             imuWindowList_[observationIndex],
-                             positionAndVelocityLin_[observationIndex]);
-    std::shared_ptr<const okvis::ceres::SpeedAndBiasParameterBlock>
-        parameterBlockPtr(speedAndBiasBlocks_[observationIndex]);
-    pointDataPtr->setVelocityParameterBlockPtr(observationIndex,
-                                               parameterBlockPtr);
+                             imuWindowList_[observationIndex]);
+    std::shared_ptr<const okvis::ceres::SpeedParameterBlock>
+        speedBlockPtr(speedBlocks_[observationIndex]);
+    std::shared_ptr<const okvis::ceres::BiasParameterBlock>
+        biasBlockPtr(biasBlocks_[observationIndex]);
+    pointDataPtr->setVelocityAndBiasParameterBlockPtr(observationIndex,
+                                                      speedBlockPtr, biasBlockPtr);
   }
   pointDataPtr->setCameraTimeParameterPtrs({cameraParameterBlocks_[3]},
                                            {cameraParameterBlocks_[2]});

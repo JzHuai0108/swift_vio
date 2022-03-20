@@ -352,6 +352,7 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
   virtual FeatureJacobianStatus
   featureJacobian(const okvis::MapPoint &mp,
                   swift_vio::PointLandmark *pointLandmark,
+                  std::shared_ptr<swift_vio::PointSharedData> pointSharedData,
                   Eigen::MatrixXd &H_oi,
                   Eigen::Matrix<double, Eigen::Dynamic, 1> &r_oi,
                   Eigen::MatrixXd &R_oi,
@@ -632,7 +633,7 @@ class HybridFilter : public okvis::Estimator, public BaseFilter {
 
   uint64_t getMinValidStateId() const;
 
-  void addImuAugmentedStates(const okvis::Time stateTime, int imu_id,
+  void addImuAugmentedStates(int imu_id,
                              okvis::EstimatorBase::SpecificSensorStatesContainer* imuInfo);
 
   /**

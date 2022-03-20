@@ -38,7 +38,9 @@ MSCKF::MSCKF() {}
 MSCKF::~MSCKF() {}
 
 FeatureJacobianStatus MSCKF::featureJacobianGeneric(
-    const okvis::MapPoint &mp, swift_vio::PointLandmark *pointLandmark, Eigen::MatrixXd &H_oi,
+    const okvis::MapPoint &mp, swift_vio::PointLandmark *pointLandmark,
+    std::shared_ptr<swift_vio::PointSharedData> pointDataPtr,
+    Eigen::MatrixXd &H_oi,
     Eigen::Matrix<double, Eigen::Dynamic, 1> &r_oi, Eigen::MatrixXd &R_oi,
     Eigen::Matrix<double, Eigen::Dynamic, 3> * /*pH_fi*/,
     std::vector<uint64_t> *orderedCulledFrameIds) const {
@@ -57,7 +59,7 @@ FeatureJacobianStatus MSCKF::featureJacobianGeneric(
   std::vector<double> vRi;         // std noise in pixels, 2Nx1
   computeHTimer.start();
 
-  std::shared_ptr<swift_vio::PointSharedData> pointDataPtr(new swift_vio::PointSharedData());
+  pointDataPtr.reset(new swift_vio::PointSharedData());
   pointLandmark->setModelId(pointLandmarkOptions_.landmarkModelId);
   jacStatus.triangulationStatus = triangulateMapPoint(
       mp, obsInPixel, *pointLandmark, vRi,
@@ -169,6 +171,7 @@ FeatureJacobianStatus MSCKF::featureJacobianGeneric(
 
 FeatureJacobianStatus MSCKF::featureJacobian(
     const okvis::MapPoint &mp, swift_vio::PointLandmark *pointLandmark,
+    std::shared_ptr<swift_vio::PointSharedData> pointSharedData,
     Eigen::MatrixXd &H_oi, Eigen::Matrix<double, Eigen::Dynamic, 1> &r_oi,
     Eigen::MatrixXd &R_oi, Eigen::Matrix<double, Eigen::Dynamic, 3> *pH_fi,
     std::vector<uint64_t> *orderedCulledFrameIds) const {
@@ -176,10 +179,12 @@ FeatureJacobianStatus MSCKF::featureJacobian(
           swift_vio::ParallaxAngleParameterization::kModelId ||
       estimatorOptions_.cameraObservationModelId !=
           okvis::ceres::ReprojectionError2dBase::kModelId) {
-    return featureJacobianGeneric(mp, pointLandmark, H_oi, r_oi, R_oi, pH_fi,
+    return featureJacobianGeneric(mp, pointLandmark, pointSharedData,
+                                  H_oi, r_oi, R_oi, pH_fi,
                                   orderedCulledFrameIds);
   } else {
-    return HybridFilter::featureJacobian(mp, pointLandmark, H_oi, r_oi, R_oi,
+    return HybridFilter::featureJacobian(mp, pointLandmark, pointSharedData,
+                                         H_oi, r_oi, R_oi,
                                          pH_fi, orderedCulledFrameIds);
   }
 }
@@ -206,7 +211,7 @@ int MSCKF::computeStackedJacobianAndResidual(
   msckfLandmarks.reserve(pointLandmarkOptions_.maxMarginalizedLandmarks);
   for (okvis::PointMap::const_iterator it = landmarksMap_.begin();
        it != landmarksMap_.end(); ++it) {
-    if (it->second.status.measurementType == FeatureTrackStatus::kMsckfTrack) {
+    if (it->second.measurementType() == FeatureTrackStatus::kMsckfTrack) {
       msckfLandmarks.emplace_back(it->first, it->second.observations.size());
     }
   }
@@ -229,25 +234,27 @@ int MSCKF::computeStackedJacobianAndResidual(
     H_oi.resize(0, featureVariableDimen);
     Eigen::Matrix<double, Eigen::Dynamic, 1> r_oi;  //(nObsDim, 1)
     Eigen::MatrixXd R_oi;                           //(nObsDim, nObsDim)
-    FeatureJacobianStatus jacStatus = featureJacobian(mapPoint, &pointLandmark, H_oi, r_oi, R_oi);
+    std::shared_ptr<swift_vio::PointSharedData> pointSharedData;
+    FeatureJacobianStatus jacStatus = featureJacobian(mapPoint, &pointLandmark, pointSharedData,
+                                                      H_oi, r_oi, R_oi);
     if (!jacStatus.successful) {
       if (estimatorOptions_.useEpipolarConstraint) {
         jacStatus = featureJacobianEpipolar(mapPoint, &H_oi, &r_oi, &R_oi,
                                             ENTIRE_TRACK);
       }
       if (!jacStatus.successful) {
-        mapPoint.status.measurementFate = FeatureTrackStatus::kComputingJacobiansFailed;
+        mapPoint.setMeasurementFate(FeatureTrackStatus::kComputingJacobiansFailed);
         ++culledPoints[0];
         continue;
       }
     }
 
     if (!FilterHelper::gatingTest(H_oi, r_oi, R_oi, variableCov, estimatorOptions_.useMahalanobisGating)) {
-      mapPoint.status.measurementFate = FeatureTrackStatus::kPotentialOutlier;
+      mapPoint.setMeasurementFate(FeatureTrackStatus::kPotentialOutlier);
       ++culledPoints[1];
       continue;
     }
-    mapPoint.status.measurementFate = FeatureTrackStatus::kSuccessful;
+    mapPoint.setMeasurementFate(FeatureTrackStatus::kSuccessful);
     vr_o.push_back(r_oi);
     vR_o.push_back(R_oi);
     vH_o.push_back(H_oi);
@@ -317,7 +324,7 @@ void MSCKF::optimize(size_t /*numIter*/, size_t /*numThreads*/, bool verbose) {
 
     for (auto it = landmarksMap_.begin(); it != landmarksMap_.end();
          ++it) {
-      if (it->second.status.measurementType != FeatureTrackStatus::kPremature ||
+      if (it->second.measurementType() != FeatureTrackStatus::kPremature ||
           it->second.observations.size() < pointLandmarkOptions_.minTrackLengthForMsckf)
         continue;
 

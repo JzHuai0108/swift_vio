@@ -77,6 +77,15 @@ class Feature2d2dMatchingAlgorithm : public okvis::MatchingAlgorithm {
     skipB_ = skipB;
   }
 
+  void setSkipBListFrom(const std::vector<uint64_t> &lmkIds) {
+    OKVIS_ASSERT_EQ_DBG(Exception, frameB_->numKeypoints(camIdB_), lmkIds.size(),
+                    "Incompatible landmark Ids size " << lmkIds.size() << "!");
+    skipB_.resize(lmkIds.size());
+    for (size_t i = 0u; i < lmkIds.size(); ++i) {
+      skipB_[i] = lmkIds[i] != 0;
+    }
+  }
+
   /**
    * @brief Calculate the distance between two keypoints.
    * @param indexA Index of the first keypoint.

@@ -16,6 +16,7 @@
 #include <swift_vio/ceres/ChordalDistance.hpp>
 #include <swift_vio/ceres/EuclideanParamBlock.hpp>
 #include <swift_vio/ceres/EuclideanParamBlockSized.hpp>
+#include <swift_vio/ceres/PoseParameterBlock.hpp>
 #include <swift_vio/imu/BoundedImuDeque.hpp>
 
 #include <okvis/Time.hpp>
@@ -26,7 +27,7 @@
 #include <okvis/ceres/HomogeneousPointLocalParameterization.hpp>
 #include <okvis/ceres/HomogeneousPointParameterBlock.hpp>
 #include <okvis/ceres/PoseLocalParameterization.hpp>
-#include <okvis/ceres/PoseParameterBlock.hpp>
+
 #include <swift_vio/ceres/RsReprojectionErrorAidp.hpp>
 #include <okvis/ceres/SpeedAndBiasParameterBlock.hpp>
 #include <okvis/kinematics/Transformation.hpp>
@@ -131,7 +132,7 @@ public:
     return T_WB_list;
   }
 
-  std::vector<std::shared_ptr<okvis::ceres::PoseParameterBlock>>
+  std::vector<std::shared_ptr<swift_vio::PoseParameterBlock>>
   poseBlocks() const {
     return poseBlocks_;
   }
@@ -225,10 +226,10 @@ private:
   // Details for the main host frame, associate host frame, and observing target frame.
   std::vector<okvis::Time> stateEpochs_;
   std::vector<uint64_t> frameIds_;
-  std::vector<std::shared_ptr<okvis::ceres::PoseParameterBlock>> poseBlocks_;
+  std::vector<std::shared_ptr<swift_vio::PoseParameterBlock>> poseBlocks_;
   std::vector<std::shared_ptr<okvis::ceres::SpeedAndBiasParameterBlock>>
       speedAndBiasBlocks_;
-  std::vector<std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<3>>>
+  std::vector<std::shared_ptr<okvis::ceres::EuclideanParamBlockSizedLin<3>>>
       speedBlocks_;
   std::vector<std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<6>>>
       biasBlocks_;
@@ -247,8 +248,8 @@ private:
   std::vector<std::shared_ptr<::ceres::CostFunction>> costFunctions_;
 
   /// camera parameters
-  std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicBlock_;
-  std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicBlockh_;
+  std::shared_ptr<swift_vio::PoseParameterBlock> extrinsicBlock_;
+  std::shared_ptr<swift_vio::PoseParameterBlock> extrinsicBlockh_;
   // projection intrinsics, distortion, readout time, time offset
   std::vector<std::shared_ptr<okvis::ceres::ParameterBlock>>
       cameraParameterBlocks_;
@@ -277,10 +278,10 @@ public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   NumericJacobianPAP(
       std::shared_ptr<const okvis::ceres::ErrorInterface> costFunctionPtr,
-      const std::vector<std::shared_ptr<okvis::ceres::PoseParameterBlock>>
+      const std::vector<std::shared_ptr<swift_vio::PoseParameterBlock>>
           &poseBlocks,
       std::shared_ptr<swift_vio::PointLandmark> pointLandmark,
-      std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicBlock,
+      std::shared_ptr<swift_vio::PoseParameterBlock> extrinsicBlock,
       const std::vector<std::shared_ptr<okvis::ceres::ParameterBlock>>
           &cameraParameterBlocks,
       const std::vector<
@@ -593,11 +594,11 @@ public:
   }
 
   std::shared_ptr<const okvis::ceres::ErrorInterface> costFunctionPtr_;
-  std::vector<std::shared_ptr<okvis::ceres::PoseParameterBlock>> poseBlocks_;
+  std::vector<std::shared_ptr<swift_vio::PoseParameterBlock>> poseBlocks_;
   std::shared_ptr<swift_vio::PointLandmark> pointLandmark_;
 
   /// camera parameters
-  std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicBlock_;
+  std::shared_ptr<swift_vio::PoseParameterBlock> extrinsicBlock_;
   // projection intrinsics, distortion, readout time, time offset
   std::vector<std::shared_ptr<okvis::ceres::ParameterBlock>>
       cameraParameterBlocks_;

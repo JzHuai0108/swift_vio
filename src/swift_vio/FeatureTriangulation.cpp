@@ -209,6 +209,34 @@ Eigen::Vector4d triangulateHomogeneousDLT(
 }
 
 bool hasLowDisparity(
+    const std::vector<Eigen::Vector3d,
+                      Eigen::aligned_allocator<Eigen::Vector3d>>& obsDirections,
+    const std::vector<
+        okvis::kinematics::Transformation,
+        Eigen::aligned_allocator<okvis::kinematics::Transformation>>& T_WSs,
+    const Eigen::AlignedVector<okvis::kinematics::Transformation>& T_BCs,
+    double focalLength,
+    const std::vector<size_t>& camIndices, double raySigmaScalar) {
+  double keypointStdFactor = 2.0;
+  double keypointAStdDev = 0.8 * keypointStdFactor / 12.0;
+  const double fourthRoot2 = 1.1892071150;
+  double raySigma = fourthRoot2 * keypointAStdDev / focalLength;
+  Eigen::Vector3d rayA_inA = obsDirections.front().normalized();
+  Eigen::Vector3d rayB_inB = obsDirections.back().normalized();
+  size_t frontCamIdx = camIndices.front();
+  size_t backCamIdx = camIndices.back();
+  Eigen::Vector3d rayB_inA =
+      (T_WSs.front().C() * T_BCs.at(frontCamIdx).C()).transpose() *
+      T_WSs.back().C() * T_BCs.at(backCamIdx).C() * rayB_inB;
+  if ((rayA_inA.cross(rayB_inB)).norm() < raySigmaScalar * raySigma ||
+      (rayA_inA.cross(rayB_inA)).norm() < raySigmaScalar * raySigma) {
+    return true;
+  } else {
+    return false;
+  }
+}
+
+bool hasLowDisparity(
     const Eigen::AlignedVector<Eigen::Vector3d>& obsDirections,
     const Eigen::AlignedVector<okvis::kinematics::Transformation>& T_CWs,
     const std::vector<double>& imageNoiseStd,

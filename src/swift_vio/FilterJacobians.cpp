@@ -1097,6 +1097,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
 
 FeatureJacobianStatus HybridFilter::featureJacobian(
     const okvis::MapPoint &mp, swift_vio::PointLandmark *pointLandmark,
+    std::shared_ptr<swift_vio::PointSharedData> pointDataPtr,
     Eigen::MatrixXd &H_oi, Eigen::Matrix<double, Eigen::Dynamic, 1> &r_oi,
     Eigen::MatrixXd &R_oi, Eigen::Matrix<double, Eigen::Dynamic, 3> *pH_fi,
     std::vector<uint64_t> *orderedCulledFrameIds) const {
@@ -1104,7 +1105,7 @@ FeatureJacobianStatus HybridFilter::featureJacobian(
   Eigen::AlignedVector<Eigen::Vector2d> obsInPixel;
   std::vector<double> imageNoiseStd; // std noise in pixels
   FeatureJacobianStatus jacobianStatus;
-  std::shared_ptr<swift_vio::PointSharedData> pointDataPtr(new swift_vio::PointSharedData());
+  pointDataPtr.reset(new swift_vio::PointSharedData());
   jacobianStatus.triangulationStatus = triangulateMapPoint(
       mp, obsInPixel, *pointLandmark, imageNoiseStd,
       pointDataPtr.get(), orderedCulledFrameIds, estimatorOptions_.useEpipolarConstraint);
@@ -1266,7 +1267,7 @@ bool HybridFilter::slamFeatureJacobian(const okvis::MapPoint &mp,
                                     parameterBlockPtr);
 
     double kpN = measurement[1] / imageHeight - 0.5;
-    pointDataPtr->addKeypointObservation(itObs->first, parameterBlockPtr, kpN,
+    pointDataPtr->addKeypointObservation(itObs->first, std::dynamic_pointer_cast<const PoseParameterBlock>(parameterBlockPtr), kpN,
                                          imageTimestamp);
 
     AnchorFrameIdentifier anchorId{mp.anchorStateId, mp.anchorCameraId, 0u};
@@ -1310,7 +1311,7 @@ bool HybridFilter::slamFeatureJacobian(const okvis::MapPoint &mp,
       uint32_t imageHeight = cameraGeometry->imageHeight();
       double kpN = measurement[1] / imageHeight - 0.5;
       pointDataPtr->addKeypointObservation(
-            itObs->first, parameterBlockPtr, kpN, imageTimestamp);
+            itObs->first, std::dynamic_pointer_cast<const PoseParameterBlock>(parameterBlockPtr), kpN, imageTimestamp);
       ++numNewObservations;
     } else {
       break;

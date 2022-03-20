@@ -22,13 +22,10 @@ enum SensorStates
 enum CameraSensorStates
 {
   T_XCi = 0, ///< Extrinsics as T_SCi or T_C0Ci
-  Intrinsics = 1, ///< Intrinsics, eg., for pinhole camera, fx ,fy, cx, cy
-  Distortion = 2,  ///< Distortion coefficients, eg., for radial tangential distoriton
-               /// of pinhole cameras, k1, k2, p1, p2, [k3], this ordering is
-               /// OpenCV style
-  TD = 3,      ///< time delay of the image timestamp with respect to the IMU
+  Intrinsics, ///< Intrinsics, eg., for pinhole camera, fx ,fy, cx, cy
+  TD,      ///< time delay of the image timestamp with respect to the IMU
                /// timescale, Raw t_Ci + t_d = t_Ci in IMU time,
-  TR = 4       ///< t_r is the read out time of a whole frames of a rolling shutter camera
+  TR       ///< t_r is the read out time of a whole frames of a rolling shutter camera
 };
 
 /// \brief ImuSensorStates The IMU-internal states enumerated
@@ -36,9 +33,9 @@ enum CameraSensorStates
 enum ImuSensorStates
 {
   Bias = 0, ///< Speed and biases as v in S-frame, then b_g and b_a
-  TG,               ///< gyro T_g, eg., SM or SMR_{GS}
+  MG,               ///< gyro correction matrix
   TS,               ///< g sensitivity
-  TA                ///< accelerometer T_a, eg, SM or SMR_{AS}
+  MA                ///< accelerometer correction matrix
 };
 
 /// \brief StateInfo This configures the state vector ordering
@@ -90,18 +87,20 @@ typedef std::array<std::vector<SpecificSensorStatesContainer>, 7> AllSensorState
 /// offset and image readout time, \f$ t_{f_{i, j}} \f$ is the time feature i is observed in frame j.
 struct States {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-  States() : isKeyframe(false), id(0) {}
-  States(bool isKeyframe, uint64_t id, okvis::Time _timestamp)
-      : isKeyframe(isKeyframe),
-        id(id),
-        timestamp(_timestamp) {}
-  GlobalStatesContainer global;
-  AllSensorStatesContainer sensors;
-  bool isKeyframe;
+  States() : id(0), isKeyframe(false) {}
+  States(uint64_t id, okvis::Time _timestamp, bool isKeyframe = false)
+      : id(id),
+        timestamp(_timestamp),
+        isKeyframe(isKeyframe) {}
+
   uint64_t id;
   const okvis::Time timestamp;         // t_j, fixed once initialized
+  bool isKeyframe;
   // IMU measurements centering at state timestamp.
   std::shared_ptr<okvis::ImuMeasurementDeque> imuReadingWindow;
+
+  GlobalStatesContainer global;
+  AllSensorStatesContainer sensors;
 };
 
 typedef

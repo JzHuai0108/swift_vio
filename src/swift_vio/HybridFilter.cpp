@@ -10,7 +10,7 @@
 #include <okvis/ceres/Map.hpp>
 #include <okvis/ceres/PoseError.hpp>
 #include <okvis/ceres/PoseLocalParameterization.hpp>
-#include <okvis/ceres/PoseParameterBlock.hpp>
+
 #include <okvis/ceres/RelativePoseError.hpp>
 #include <okvis/ceres/SpeedAndBiasError.hpp>
 #include <okvis/IdProvider.hpp>
@@ -20,6 +20,7 @@
 #include <swift_vio/ceres/CameraTimeParamBlock.hpp>
 #include <swift_vio/ceres/EuclideanParamBlock.hpp>
 #include <swift_vio/ceres/NormalVectorParameterBlock.hpp>
+#include <swift_vio/ceres/PoseParameterBlock.hpp>
 #include <swift_vio/EkfUpdater.h>
 #include <swift_vio/ExtrinsicModels.hpp>
 #include <swift_vio/FilterHelper.hpp>
@@ -81,8 +82,7 @@ void HybridFilter::setPointLandmarkOptions(const swift_vio::PointLandmarkOptions
   landmarkParamizationPtr_ = createLandmarkLocalParameterization(pointLandmarkOptions_.landmarkModelId);
 }
 
-void HybridFilter::addImuAugmentedStates(const okvis::Time stateTime,
-                                         int imu_id,
+void HybridFilter::addImuAugmentedStates(int imu_id,
                                          okvis::EstimatorBase::SpecificSensorStatesContainer* imuInfo) {
   imuInfo->at(ImuSensorStates::TG).exists = false;
   imuInfo->at(ImuSensorStates::TS).exists = false;
@@ -198,15 +198,15 @@ void HybridFilter::initializeCameraParamBlocks(
   const okvis::kinematics::Transformation T_BC0 =
       cameraRig_.getCameraExtrinsic(kMainCameraIndex);
   uint64_t id = okvis::IdProvider::instance().newId();
-  std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicsParameterBlockPtr;
+  std::shared_ptr<PoseParameterBlock> extrinsicsParameterBlockPtr;
   switch (cameraRig_.getExtrinsicOptMode(cameraIndex)) {
     case Extrinsic_p_CB::kModelId:
     case Extrinsic_p_BC_q_BC::kModelId:
       extrinsicsParameterBlockPtr.reset(
-          new okvis::ceres::PoseParameterBlock(T_BC, id, stateEpoch));
+          new PoseParameterBlock(T_BC, id, stateEpoch));
       break;
     case Extrinsic_p_C0C_q_C0C::kModelId:
-      extrinsicsParameterBlockPtr.reset(new okvis::ceres::PoseParameterBlock(
+      extrinsicsParameterBlockPtr.reset(new PoseParameterBlock(
           T_BC0.inverse() * T_BC, id, stateEpoch));
       break;
   }
@@ -319,7 +319,7 @@ bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
     OKVIS_ASSERT_TRUE_DBG(
         Exception, mapPtr_->parameterBlockExists(T_WS_id),
         "this is an okvis bug. previous pose does not exist.");
-    T_WS = std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
+    T_WS = std::static_pointer_cast<PoseParameterBlock>(
                mapPtr_->parameterBlockPtr(T_WS_id))
                ->estimate();
 
@@ -401,8 +401,8 @@ bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
                         "pose ID" << states.id << " was used before!");
 
   // create global states
-  std::shared_ptr<okvis::ceres::PoseParameterBlock> poseParameterBlock(
-      new okvis::ceres::PoseParameterBlock(T_WS, states.id,
+  std::shared_ptr<PoseParameterBlock> poseParameterBlock(
+      new PoseParameterBlock(T_WS, states.id,
                                            correctedStateTime));
   states.global.at(GlobalStates::T_WS).exists = true;
   states.global.at(GlobalStates::T_WS).id = states.id;
@@ -460,7 +460,7 @@ bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
     mapPtr_->addParameterBlock(speedAndBiasParameterBlock);
     imuInfo.at(ImuSensorStates::SpeedAndBias).id = id;
 
-    addImuAugmentedStates(correctedStateTime, i, &imuInfo);
+    addImuAugmentedStates(i, &imuInfo);
 
     statesMap_.rbegin()
         ->second.sensors.at(SensorStates::Imu)
@@ -777,9 +777,9 @@ int HybridFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t numImuF
     Eigen::MatrixXd H_oi;                           //(nObsDim, dimH_o[1])
     Eigen::Matrix<double, Eigen::Dynamic, 1> r_oi;  //(nObsDim, 1)
     Eigen::MatrixXd R_oi;                           //(nObsDim, nObsDim)
-
+    std::shared_ptr<swift_vio::PointSharedData> pointSharedData;
     FeatureJacobianStatus status =
-        featureJacobian(it->second, &landmark, H_oi, r_oi, R_oi, nullptr, &involved_cam_state_ids);
+        featureJacobian(it->second, &landmark, pointSharedData, H_oi, r_oi, R_oi, nullptr, &involved_cam_state_ids);
     if (!status.successful) {
       // Do we use epipolar constraints for the marginalized feature
       // observations when they do not exhibit enough disparity? It is probably
@@ -1126,7 +1126,7 @@ bool HybridFilter::applyMarginalizationStrategy(okvis::MapPointVector& removedLa
   toRemoveLmIds.reserve(10);
   for (okvis::PointMap::iterator pit = landmarksMap_.begin();
        pit != landmarksMap_.end();) {
-    FeatureTrackStatus status = pit->second.status;
+    bool lmkInState = pit->second.inState();
     if (pit->second.shouldRemove(pointLandmarkOptions_.maxHibernationFrames)) {
       ++mTrackLengthAccumulator[pit->second.observations.size()];
       std::map<okvis::KeypointIdentifier, uint64_t> &observationList =
@@ -1143,7 +1143,7 @@ bool HybridFilter::applyMarginalizationStrategy(okvis::MapPointVector& removedLa
         mfp->second->setLandmarkId(kpi.cameraIndex, kpi.keypointIndex, 0);
       }
 
-      if (status.inState) {
+      if (lmkInState) {
         toRemoveLmIds.push_back(pit->first);
       }
 
@@ -1399,8 +1399,8 @@ void HybridFilter::updateCameraSensorStates(const States& stateInQuestion,
                                  .at(camIdx)
                                  .at(okvis::EstimatorBase::CameraSensorStates::T_XCi)
                                  .id;
-      std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicParamBlockPtr =
-          std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
+      std::shared_ptr<PoseParameterBlock> extrinsicParamBlockPtr =
+          std::static_pointer_cast<PoseParameterBlock>(
               mapPtr_->parameterBlockPtr(extrinsicId));
 
       okvis::kinematics::Transformation T_XC = extrinsicParamBlockPtr->estimate();
@@ -1732,8 +1732,8 @@ void HybridFilter::updateStates(
   uint64_t stateId = stateInQuestion.id;
 
   // update global states
-  std::shared_ptr<okvis::ceres::PoseParameterBlock> poseParamBlockPtr =
-      std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
+  std::shared_ptr<PoseParameterBlock> poseParamBlockPtr =
+      std::static_pointer_cast<PoseParameterBlock>(
           mapPtr_->parameterBlockPtr(stateId));
   okvis::kinematics::Transformation T_WS = poseParamBlockPtr->estimate();
   swift_vio::PoseLocalParameterizationSimplified::oplus(
@@ -1781,7 +1781,7 @@ void HybridFilter::updateStates(
     stateId = iter->first;
     size_t pOffset = startIndexOfClonedStatesFast() + kClonedStateMinimalDimen * jack;
 
-    poseParamBlockPtr = std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
+    poseParamBlockPtr = std::static_pointer_cast<PoseParameterBlock>(
         mapPtr_->parameterBlockPtr(stateId));
     T_WS = poseParamBlockPtr->estimate();
     swift_vio::PoseLocalParameterizationSimplified::oplus(
@@ -1835,7 +1835,7 @@ Eigen::Vector4d HybridFilter::anchoredInverseDepthToWorldCoordinates(
     const Eigen::Vector4d &ab1rho, uint64_t anchorStateId,
     size_t anchorCameraId) const {
   okvis::kinematics::Transformation T_WB =
-      std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
+      std::static_pointer_cast<PoseParameterBlock>(
           mapPtr_->parameterBlockPtr(anchorStateId))
           ->estimate();
   const okvis::kinematics::Transformation T_BCa =
@@ -1912,7 +1912,7 @@ void HybridFilter::removeExtraneousStatesAtStart(const std::vector<uint64_t> &st
        it != landmarksMap_.end();) {
     okvis::MapPoint &mapPoint = it->second;
     OKVIS_ASSERT_FALSE(
-        Exception, mapPoint.status.inState,
+        Exception, mapPoint.inState(),
         "Landmarks should not be in state at the initialization stage.");
 
     std::map<okvis::KeypointIdentifier, uint64_t>::iterator obsIter =
@@ -2161,8 +2161,8 @@ size_t HybridFilter::restoreSpeedAndBiases() {
 void HybridFilter::updatePositionVelocityLin() {
   const int imuIdx = 0;
   for (auto iter = statesMap_.begin(); iter != statesMap_.end(); ++iter) {
-    std::shared_ptr<okvis::ceres::PoseParameterBlock> poseParamBlockPtr =
-        std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
+    std::shared_ptr<PoseParameterBlock> poseParamBlockPtr =
+        std::static_pointer_cast<PoseParameterBlock>(
             mapPtr_->parameterBlockPtr(iter->first));
     iter->second.positionVelocityLin->head<3>() =
         poseParamBlockPtr->estimate().r();
@@ -2193,9 +2193,9 @@ void HybridFilter::adaptCameraExtrinsicParamBlock(bool adaptToOptimizer) {
         switch (cameraRig_.getExtrinsicOptMode(camIdx)) {
         case Extrinsic_p_C0C_q_C0C::kModelId: {
 
-          std::shared_ptr<okvis::ceres::PoseParameterBlock>
+          std::shared_ptr<PoseParameterBlock>
               extrinsicParamBlockPtr =
-                  std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
+                  std::static_pointer_cast<PoseParameterBlock>(
                       mapPtr_->parameterBlockPtr(extrinsicId));
 
           extrinsicParamBlockPtr->setEstimate(
@@ -2216,9 +2216,9 @@ void HybridFilter::adaptCameraExtrinsicParamBlock(bool adaptToOptimizer) {
                   .at(camIdx)
                   .at(okvis::EstimatorBase::CameraSensorStates::T_XCi)
                   .id;
-          std::shared_ptr<okvis::ceres::PoseParameterBlock>
+          std::shared_ptr<PoseParameterBlock>
               extrinsicParamBlockPtr =
-                  std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
+                  std::static_pointer_cast<PoseParameterBlock>(
                       mapPtr_->parameterBlockPtr(extrinsicId));
 
           extrinsicParamBlockPtr->setEstimate(
@@ -2332,10 +2332,10 @@ bool HybridFilter::tryToInitializeWithOptimizer(
       if (structureless) {
         for (okvis::PointMap::iterator it = landmarksMap_.begin();
              it != landmarksMap_.end(); ++it) {
-          if (it->second.status.inState) {
+          if (it->second.inState()) {
             // This landmark's position will not be used so we discard it.
             mapPtr_->removeParameterBlock(it->second.id);
-            it->second.status.inState = false;
+            it->second.setInState(false);
           }
         }
       } else {
@@ -2343,7 +2343,7 @@ bool HybridFilter::tryToInitializeWithOptimizer(
         uint64_t currFrameId = currentFrameId();
         for (okvis::PointMap::iterator it = landmarksMap_.begin();
              it != landmarksMap_.end(); ++it) {
-          if (it->second.status.inState) {
+          if (it->second.inState()) {
             int anchorCameraId = -1;
             for (auto observationIter = it->second.observations.rbegin();
                  observationIter != it->second.observations.rend();
@@ -2364,7 +2364,7 @@ bool HybridFilter::tryToInitializeWithOptimizer(
               // This landmark's position will not be used so we discard it.
               mapPtr_->removeParameterBlock(it->second.id);
             }
-            it->second.status.inState = false;
+            it->second.setInState(false);
           }
         }
 
@@ -2473,9 +2473,9 @@ void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
     it->second.updateStatus(currFrameId,
                             pointLandmarkOptions_.minTrackLengthForMsckf,
                             pointLandmarkOptions_.minTrackLengthForSlam);
-    if (it->second.status.measurementType == FeatureTrackStatus::kMsckfTrack) {
+    if (it->second.measurementType() == FeatureTrackStatus::kMsckfTrack) {
       msckfLandmarks.emplace_back(it->first, it->second.observations.size());
-    } else if (it->second.status.measurementType ==
+    } else if (it->second.measurementType() ==
                FeatureTrackStatus::kSlamObservation) {
       slamLandmarks.emplace_back(it->first, it->second.observations.size());
     }
@@ -2505,8 +2505,9 @@ void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
     Eigen::MatrixXd H_oi;                          //(2n-3, dimH_o[1])
     Eigen::Matrix<double, Eigen::Dynamic, 1> r_oi; //(2n-3, 1)
     Eigen::MatrixXd R_oi;                          //(2n-3, 2n-3)
+    std::shared_ptr<swift_vio::PointSharedData> pointSharedData;
     FeatureJacobianStatus jacStatus =
-        featureJacobian(mapPoint, &landmark, H_oi, r_oi, R_oi);
+        featureJacobian(mapPoint, &landmark, pointSharedData, H_oi, r_oi, R_oi);
     if (!jacStatus.successful) {
       mapPoint.setMeasurementFate(
           FeatureTrackStatus::kComputingJacobiansFailed);
@@ -2516,7 +2517,7 @@ void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
       mapPoint.setMeasurementFate(FeatureTrackStatus::kPotentialOutlier);
       continue;
     }
-    mapPoint.status.measurementFate = FeatureTrackStatus::kSuccessful;
+    mapPoint.setMeasurementFate(FeatureTrackStatus::kSuccessful);
     vr_o.push_back(r_oi);
     vR_o.push_back(R_oi);
     vH_o.push_back(H_oi);
@@ -2565,7 +2566,7 @@ void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
       mapPoint.setMeasurementFate(FeatureTrackStatus::kPotentialOutlier);
       continue;
     }
-    mapPoint.status.measurementFate = FeatureTrackStatus::kSuccessful;
+    mapPoint.setMeasurementFate(FeatureTrackStatus::kSuccessful);
     vr_i.push_back(r_i);
     vH_x.push_back(H_x);
     vH_f.push_back(H_f);
@@ -2646,7 +2647,7 @@ void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
   // (1) landmark coordinates are used to predict the points projection in
   // new frames OR (2) to visualize the points.
   for (auto it = landmarksMap_.begin(); it != landmarksMap_.end(); ++it) {
-    if (it->second.status.inState) {
+    if (it->second.inState()) {
       // SLAM features
       it->second.quality = 1.0;
       uint64_t toFind = it->first;
@@ -2666,7 +2667,7 @@ void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
       if (depth < 1e-6) {
         it->second.quality = 0.0;
       }
-      it->second.initialized = true;
+      it->second.setInitialized(true);
     } else {  // update landmark positions for visualization.
       constexpr bool showPrematureLandmarks = false;
       if (showPrematureLandmarks) {
@@ -2736,7 +2737,7 @@ void HybridFilter::initializeLandmarksInFilter() {
   landmarksToAdd.reserve(16);
   for (okvis::PointMap::iterator pit = landmarksMap_.begin();
        pit != landmarksMap_.end(); ++pit) {
-    if (pit->second.status.measurementType == FeatureTrackStatus::kSlamInitialization) {
+    if (pit->second.measurementType() == FeatureTrackStatus::kSlamInitialization) {
       if (capacity <= numQualified) {
         pit->second.setMeasurementFate(FeatureTrackStatus::kLeftOver);
         continue;
@@ -2744,8 +2745,9 @@ void HybridFilter::initializeLandmarksInFilter() {
       swift_vio::PointLandmark pointLandmark(
           pit->first, pointLandmarkOptions_.landmarkModelId,
           landmarkParamizationPtr_.get());
+      std::shared_ptr<swift_vio::PointSharedData> pointSharedData;
       FeatureJacobianStatus jacStatus =
-          featureJacobian(pit->second, &pointLandmark, H_i, r_i, R_i, &H_fi);
+          featureJacobian(pit->second, &pointLandmark, pointSharedData, H_i, r_i, R_i, &H_fi);
       if (!jacStatus.successful || jacStatus.triangulationStatus.raysParallel) {
         // We do not initialize points at infinity to the state vector which causes numerical problems.
         pit->second.setMeasurementFate(
@@ -2781,9 +2783,11 @@ void HybridFilter::initializeLandmarksInFilter() {
                         "Anchor image not found!");
         pit->second.anchorStateId = currFrameId;
         pit->second.anchorCameraId = anchorCameraId;
+        OKVIS_ASSERT_EQ(Exception, currFrameId, pointSharedData->anchorIds()[0].frameId_, "Jacobian is computed using different anchor nframe!");
+        OKVIS_ASSERT_EQ(Exception, anchorCameraId, (int)(pointSharedData->anchorIds()[0].cameraIndex_), "Jacobian is computed using different anchor camera!");
       }
 
-      pit->second.status.inState = true;
+      pit->second.setInState(true);
       pit->second.setMeasurementFate(FeatureTrackStatus::kSuccessful);
       ++numQualified;
       landmarksToAdd.emplace_back(pointLandmark);
@@ -2990,7 +2994,8 @@ size_t HybridFilter::gatherMapPointObservations(
     uint32_t imageHeight = cameraGeometry->imageHeight();
     double kpN = measurement[1] / imageHeight - 0.5;
     pointDataPtr->addKeypointObservation(
-          itObs->first, parameterBlockPtr, kpN, imageTimestamp);
+          itObs->first, std::dynamic_pointer_cast<const PoseParameterBlock>(parameterBlockPtr),
+          kpN, imageTimestamp);
   }
   return pointDataPtr->numObservations();
 }
@@ -3003,16 +3008,15 @@ void HybridFilter::propagatePoseAndVelocityForMapPoint(
     uint64_t frameId = frameAndCameraIndex.first;
     auto statesIter = statesMap_.find(frameId);
     pointDataPtr->setImuInfo(observationIndex, statesIter->second.timestamp,
-                             statesIter->second.imuReadingWindow,
-                             statesIter->second.positionVelocityLin);
+                             statesIter->second.imuReadingWindow);
 
     std::shared_ptr<okvis::ceres::ParameterBlock> parameterBlockPtr;
     const int imuIdx = 0;
     getSensorStateParameterBlockPtr(frameId, imuIdx, SensorStates::Imu,
                                     ImuSensorStates::SpeedAndBias,
                                     parameterBlockPtr);
-    pointDataPtr->setVelocityParameterBlockPtr(observationIndex,
-                                               parameterBlockPtr);
+    pointDataPtr->setVelocityAndBiasParameterBlockPtr(observationIndex,
+                                                      parameterBlockPtr);
     ++observationIndex;
   }
 
@@ -3502,8 +3506,8 @@ Eigen::VectorXd HybridFilter::computeCameraParamsError(
               .at(camIdx)
               .at(okvis::EstimatorBase::CameraSensorStates::T_XCi)
               .id;
-      std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicParamBlockPtr =
-          std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
+      std::shared_ptr<PoseParameterBlock> extrinsicParamBlockPtr =
+          std::static_pointer_cast<PoseParameterBlock>(
               mapPtr_->parameterBlockPtr(extrinsicId));
 
       okvis::kinematics::Transformation T_XCi =

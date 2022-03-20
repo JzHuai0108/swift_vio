@@ -280,8 +280,26 @@ class MultiFrame
   bool isKeyframe_;
 };
 
+struct BareMultiFrame {
+  okvis::Time timestamp_;
+  uint64_t id_;
+  std::vector<BareFrame> frames_;
+
+  BareMultiFrame(okvis::Time time, uint64_t id) : timestamp_(time), id_(id) {
+  }
+
+  const std::vector<uint64_t> landmarkIds(size_t camId) const {
+    return frames_.at(camId).landmarkIds_;
+  }
+
+  okvis::Time timestamp(size_t camId) const {
+    return frames_.at(camId).stamp_;
+  }
+};
+
 typedef std::shared_ptr<MultiFrame> MultiFramePtr;  ///< For convenience.
 typedef std::shared_ptr<const MultiFrame> ConstMultiFramePtr;
+typedef std::unordered_map<uint64_t, BareMultiFrame> BareMultiFrameMap;
 
 }  // namespace swift_vio
 

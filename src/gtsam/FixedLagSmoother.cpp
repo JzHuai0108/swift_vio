@@ -635,7 +635,7 @@ bool FixedLagSmoother::applyMarginalizationStrategy(okvis::MapPointVector& remov
     for (auto lmkId : itemPtr->second) {
       // This landmark is still in landmarksMap_ because its feature track still
       // overlaps the sliding window.
-      landmarksMap_.at(lmkId).status.inState = false;  // set to not in state.
+      landmarksMap_.at(lmkId).setInState(false);  // set to not in state.
     }
     navStateToLandmarks_.erase(itemPtr);
   }
@@ -652,7 +652,7 @@ bool FixedLagSmoother::applyMarginalizationStrategy(okvis::MapPointVector& remov
     Slot slot_id = old_smart_factor_it->second.second;
     if (!graph.exists(slot_id)) {
       old_smart_factor_it = old_smart_factors_.erase(old_smart_factor_it);
-      landmarksMap_.at(lmkId).status.inState = false;
+      landmarksMap_.at(lmkId).setInState(false);
       continue;
     }
 
@@ -667,7 +667,7 @@ bool FixedLagSmoother::applyMarginalizationStrategy(okvis::MapPointVector& remov
                  << "lmk with id: " << lmkId << "\n."
                  << "Deleting old_smart_factor of the lmk";
       old_smart_factor_it = old_smart_factors_.erase(old_smart_factor_it);
-      landmarksMap_.at(lmkId).status.inState = false;
+      landmarksMap_.at(lmkId).setInState(false);
       continue;
     }
     ++old_smart_factor_it;
@@ -789,7 +789,7 @@ bool FixedLagSmoother::addLandmarkToGraph(uint64_t lmkId, const Eigen::Vector4d&
     lastImageId =
         okvis::IsObservedInFrame(obsIter->first.frameId, obsIter->first.cameraIndex);
   }
-  mp.status.inState = true;
+  mp.setInState(true);
   return true;
 }
 
@@ -867,7 +867,7 @@ void FixedLagSmoother::addLandmarkSmartFactorToGraph(const LandmarkId& lmkId) {
     lastImageId =
         okvis::IsObservedInFrame(obsIter->first.frameId, obsIter->first.cameraIndex);
   }
-  mp.status.inState = true;
+  mp.setInState(true);
 
   new_smart_factors_.emplace(lmkId, new_factor);
   old_smart_factors_.emplace(std::piecewise_construct, std::forward_as_tuple(lmkId),
@@ -1057,7 +1057,7 @@ void FixedLagSmoother::updateStates() {
   {
     updateLandmarksTimer.start();
     for (auto it = landmarksMap_.begin(); it != landmarksMap_.end(); ++it) {
-      if (it->second.status.inState == false) continue;
+      if (it->second.inState() == false) continue;
       uint64_t lmkId = it->first;
       auto estimatesIter = estimates.find(gtsam::Symbol('l', lmkId));
       if (estimatesIter == estimates.end()) {
@@ -1357,8 +1357,8 @@ void FixedLagSmoother::optimize(size_t /*numIter*/, size_t /*numThreads*/,
         break;
       }
     }
-    FeatureTrackStatus landmarkStatus = it->second.status;
-    if (landmarkStatus.inState == false) {
+    bool landmarkInState = it->second.inState();
+    if (landmarkInState == false) {
       // The landmark has not been added to the graph.
       if (observedInCurrentFrame) {
         if (backendParams_.backendModality_ == BackendModality::PROJECTION) {

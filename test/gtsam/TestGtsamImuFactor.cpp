@@ -167,22 +167,24 @@ TEST(ImuOdometry, CovariancePropagationFromZero) {
   CovPropConfig<swift_vio::Imu_BG_BA> cpc(false, true);
   okvis::kinematics::Transformation T_WS =
       okvis::kinematics::Transformation(cpc.get_p_WS_W0(), cpc.get_q_WS0());
-  okvis::SpeedAndBiases sb = cpc.get_sb0();
+  Eigen::Vector3d speed = cpc.get_v_WS0();
+  Eigen::Matrix<double, 6, 1> bias = cpc.get_bias0();
   okvis::timing::Timer timer("RK4", false);
   Eigen::Matrix<double, 15, 15> covRK4, jacobianRK4;
   covRK4.setZero();
   jacobianRK4.setIdentity();
 
   swift_vio::Imu_BG_BA imuModel;
-  imuModel.updateParameters(sb.data() + 3, cpc.getImuExtraParamPtr());
+  imuModel.updateParameters(bias.data(), cpc.getImuExtraParamPtr());
   int numUsedImuMeasurements = swift_vio::ImuOdometry::propagation_RungeKutta(
-      cpc.get_imu_measurements(), cpc.get_imu_params(), T_WS, sb,
+      cpc.get_imu_measurements(), cpc.get_imu_params(), T_WS, speed, bias,
       imuModel, cpc.get_meas_begin_time(), cpc.get_meas_end_time(), &covRK4, &jacobianRK4);
   double timeElapsed = timer.stop();
 
   Eigen::Vector3d p_WS_RK4 = T_WS.r();
   Eigen::Quaterniond q_WS_RK4 = T_WS.q();
-  okvis::SpeedAndBiases speedAndBiasRK4 = sb;
+  Eigen::Vector3d speedRK4 = speed;
+  Eigen::Matrix<double, 6, 1> biasRK4 = bias;
   Eigen::Matrix<double, 15, 1> covDiagonalRK4 = covRK4.diagonal();
   Eigen::Matrix<double, 15, 1> sqrtCovDiagonalRK4 = covDiagonalRK4.cwiseSqrt();
 
@@ -194,7 +196,7 @@ TEST(ImuOdometry, CovariancePropagationFromZero) {
     std::cout << "q_WS " << q_WS_RK4.w() << " " << q_WS_RK4.x() << " "
               << q_WS_RK4.y() << " " << q_WS_RK4.z() << std::endl;
     std::cout << "p_WS_W " << p_WS_RK4.transpose() << std::endl;
-    std::cout << "speed and bias " << speedAndBiasRK4.transpose() << std::endl;
+    std::cout << "speed and bias " << speedRK4.transpose() << " " << biasRK4.transpose() << std::endl;
     std::cout << "cov diagonal sqrt " << std::endl;
     std::cout << sqrtCovDiagonalRK4.transpose() << std::endl;
     std::cout << "Jacobian super diagonal " << std::endl;
@@ -215,8 +217,8 @@ TEST(ImuOdometry, CovariancePropagationFromZero) {
 
   EXPECT_LT((p_WS_RK4 - p_WS_gtsam).norm() / p_WS_RK4.norm(),  5e-3);
   check_q_near(q_WS_RK4, q_WS_gtsam, 1e-5);
-  EXPECT_LT((speedAndBiasRK4 - speedAndBiasGtsam).head<3>().norm() / speedAndBiasRK4.norm(), 3e-3);
-  EXPECT_LT((speedAndBiasRK4 - speedAndBiasGtsam).tail<6>().norm(), 1e-6);
+  EXPECT_LT((speedRK4 - speedAndBiasGtsam.head<3>()).norm() / speedRK4.norm(), 3e-3);
+  EXPECT_LT((biasRK4 - speedAndBiasGtsam.tail<6>()).norm(), 1e-6);
 
   std::cout << "Check jacobians of RK4 and gtsam\n";
   checkSelectiveRatio(jacobianRK4.topLeftCorner<15, 9>(),

@@ -19,10 +19,10 @@ inline void check_q_near(const Eigen::Quaterniond& q_WS0,
   EXPECT_LT(std::fabs(dq.z()), tol);
 }
 
-inline void check_v_near(const Eigen::Matrix<double, 9, 1>& sb0,
-                         const Eigen::Matrix<double, 9, 1>& sb1,
+inline void check_v_near(const Eigen::Matrix<double, 3, 1>& v0,
+                         const Eigen::Matrix<double, 3, 1>& v1,
                          const double tol) {
-  EXPECT_LT(((sb1 - sb0).head<3>().norm()), tol);
+  EXPECT_LT(((v1 - v0).norm()), tol);
 }
 
 inline void check_p_near(const Eigen::Matrix<double, 3, 1>& p_WS_W0,
@@ -40,6 +40,15 @@ inline void print_p_q_sb(const Eigen::Vector3d& p_WS_W,
             << q_WS.w() << std::endl;
   std::cout << "v:" << sb.head<3>().transpose() << std::endl;
   std::cout << "bg ba:" << sb.tail<6>().transpose() << std::endl;
+}
+
+inline void print_p_q_v(const Eigen::Vector3d& p_WS_W,
+                         const Eigen::Quaterniond& q_WS,
+                         const Eigen::Matrix<double, 3, 1>& speed) {
+  std::cout << "p:" << p_WS_W.transpose() << std::endl;
+  std::cout << "q:" << q_WS.x() << " " << q_WS.y() << " " << q_WS.z() << " "
+            << q_WS.w() << std::endl;
+  std::cout << "v:" << speed.transpose() << std::endl;
 }
 
 inline void checkSelectiveRatio(Eigen::MatrixXd ref, Eigen::MatrixXd est,
@@ -140,6 +149,8 @@ struct CovPropConfig {
   Eigen::Vector3d get_p_WS_W0() const { return p_WS_W0; }
   Eigen::Quaterniond get_q_WS0() const { return q_WS0; }
   Eigen::Matrix<double, 9, 1> get_sb0() const { return sb0; }
+  Eigen::Matrix<double, 3, 1> get_v_WS0() const { return sb0.head<3>(); }
+  Eigen::Matrix<double, 6, 1> get_bias0() const { return sb0.tail<6>(); }
   const okvis::ImuMeasurementDeque& get_imu_measurements() const {
     return imuMeasurements;
   }
@@ -190,9 +201,9 @@ struct CovPropConfig {
     ::check_q_near(q_WS0, q_WS1, tol);
   }
 
-  void check_v_near(const Eigen::Matrix<double, 9, 1>& sb1,
+  void check_v_near(const Eigen::Matrix<double, 3, 1>& speed1,
                     const double tol) const {
-    ::check_v_near(sb0, sb1, tol);
+    ::check_v_near(get_v_WS0(), speed1, tol);
   }
 
   void check_p_near(const Eigen::Matrix<double, 3, 1>& p_WS_W1,

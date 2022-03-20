@@ -237,7 +237,7 @@ bool RiFixedLagSmoother::addLandmarkToGraph(
     lastImageId =
         okvis::IsObservedInFrame(obsIter->first.frameId, obsIter->first.cameraIndex);
   }
-  mp.status.inState = true;
+  mp.setInState(true);
   return true;
 }
 
@@ -329,7 +329,7 @@ void RiFixedLagSmoother::addLandmarkSmartFactorToGraph(const LandmarkId& lmkId) 
     lastImageId =
         okvis::IsObservedInFrame(obsIter->first.frameId, obsIter->first.cameraIndex);
   }
-  mp.status.inState = true;
+  mp.setInState(true);
   new_factor->setAnchorIndex(new_factor->keys().size() - 1);
 
   new_smart_factors_.emplace(lmkId, new_factor);
@@ -437,7 +437,7 @@ void RiFixedLagSmoother::updateStates() {
   {
     updateLandmarksTimer.start();
     for (auto it = landmarksMap_.begin(); it != landmarksMap_.end(); ++it) {
-      if (it->second.status.inState == false) continue;
+      if (it->second.inState() == false) continue;
       uint64_t lmkId = it->first;
       auto estimatesIter = estimates.find(gtsam::Symbol('l', lmkId));
       if (estimatesIter == estimates.end()) {
