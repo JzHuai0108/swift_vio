@@ -26,7 +26,7 @@
 #include <okvis/EstimatorBase.hpp>
 #include <okvis/timing/Timer.hpp>
 
-#include <swift_vio/BaseFilter.h>
+#include <swift_vio/FilterBase.h>
 #include <swift_vio/CameraRig.hpp>
 #include <swift_vio/MotionAndStructureStats.h>
 #include <swift_vio/ParallaxAnglePoint.hpp>
@@ -55,7 +55,7 @@ enum RetrieveObsSeqType {
  B: Body, defined by the IMU model, e.g., Imu_BG_BA, usually defined close to S.
  Its relation to the camera frame is modeled by the extrinsic model, e.g., Extrinsic_p_CB.
  */
-class HybridFilter : public okvis::Estimator, public BaseFilter {
+class HybridFilter : public okvis::Estimator, public FilterBase {
  public:
   OKVIS_DEFINE_EXCEPTION(Exception, std::runtime_error)
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW

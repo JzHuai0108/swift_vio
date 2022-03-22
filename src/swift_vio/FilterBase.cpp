@@ -1,27 +1,27 @@
 
-#include "swift_vio/BaseFilter.h"
+#include "swift_vio/FilterBase.h"
 #include "swift_vio/EkfUpdater.h"
 
 #include <Eigen/Dense>
 
 namespace swift_vio {
-BaseFilter::BaseFilter()
+FilterBase::FilterBase()
     : numResiduals_(0),
       computeKalmanGainTimer("3.1.2 computeKalmanGain", true),
       updateStatesTimer("3.1.3 updateStates", true),
       updateCovarianceTimer("3.1.4 updateCovariance", true) {}
 
-BaseFilter::~BaseFilter() {
+FilterBase::~FilterBase() {
 
 }
 
-int BaseFilter::computeStackedJacobianAndResidual(
+int FilterBase::computeStackedJacobianAndResidual(
     Eigen::MatrixXd */*T_H*/, Eigen::Matrix<double, Eigen::Dynamic, 1> */*r_q*/,
     Eigen::MatrixXd */*R_q*/) {
   return 0;
 }
 
-void BaseFilter::updateIekf(int variableStartIndex, int variableDim,
+void FilterBase::updateIekf(int variableStartIndex, int variableDim,
                             int maxNumIteration,
                             double updateVecNormTermination) {
   // (1) Iterated extended Kalman filter based visual-inertial odometry using
@@ -75,7 +75,7 @@ void BaseFilter::updateIekf(int variableStartIndex, int variableDim,
   updateCovarianceTimer.stop();
 }
 
-void BaseFilter::updateEkf(int variableStartIndex, int variableDim) {
+void FilterBase::updateEkf(int variableStartIndex, int variableDim) {
   Eigen::MatrixXd T_H, R_q;
   Eigen::Matrix<double, Eigen::Dynamic, 1> r_q;
   numResiduals_ = computeStackedJacobianAndResidual(&T_H, &r_q, &R_q);

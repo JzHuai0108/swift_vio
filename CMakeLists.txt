@@ -205,14 +205,16 @@ list(APPEND SOURCEFILES
     src/loop_closure/LcdThirdPartyWrapper.cpp
     src/loop_closure/LoopClosureDetectorParams.cpp
 
-    src/swift_vio/BaseFilter.cpp
+    src/swift_vio/FilterBase.cpp
     src/swift_vio/EkfUpdater.cpp
     src/swift_vio/EstimatorBase.cpp
+    src/swift_vio/EstimationHelper.cpp
     src/swift_vio/FrameSynchronizer.cpp
     src/swift_vio/FeatureTrackingFrontend.cpp
     src/swift_vio/FeatureTriangulation.cpp
     src/swift_vio/FilterEpipolarMeasurement.cpp
     src/swift_vio/FilterHelper.cpp
+    src/swift_vio/filterJacobians.cpp
     src/swift_vio/FilterJacobians.cpp
     src/swift_vio/FramewiseDescriptorFrontend.cpp
     src/swift_vio/HybridFilter.cpp

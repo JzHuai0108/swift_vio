@@ -1,5 +1,5 @@
-#ifndef BASEFILTER_H
-#define BASEFILTER_H
+#ifndef FILTER_BASE_H
+#define FILTER_BASE_H
 
 #include <memory>
 
@@ -24,13 +24,13 @@ typedef std::vector<StatePointerAndEstimate,
                     Eigen::aligned_allocator<StatePointerAndEstimate>>
     StatePointerAndEstimateList;
 
-class BaseFilter {
+class FilterBase {
 public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
-  BaseFilter();
+  FilterBase();
 
-  virtual ~BaseFilter();
+  virtual ~FilterBase();
 
   virtual void
   cloneFilterStates(StatePointerAndEstimateList *currentStates) const = 0;
@@ -79,4 +79,4 @@ protected:
 };
 } // namespace swift_vio
 
-#endif // BASEFILTER_H
+#endif // FILTER_BASE_H

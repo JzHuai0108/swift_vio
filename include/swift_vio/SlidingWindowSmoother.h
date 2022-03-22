@@ -10,6 +10,8 @@ namespace swift_vio {
 class SlidingWindowSmoother : public EstimatorBase
 {
 public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
   SlidingWindowSmoother(const okvis::EstimatorOptions &options);
 
 //  bool addStates(okvis::MultiFramePtr, const okvis::ImuMeasurementDeque &, bool) final;

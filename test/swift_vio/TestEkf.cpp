@@ -4,7 +4,7 @@
 #include <random>
 
 #include "swift_vio/memory.h"
-#include <swift_vio/BaseFilter.h>
+#include <swift_vio/FilterBase.h>
 #include <swift_vio/MultipleTransformPointJacobian.hpp>
 
 #include <okvis/cameras/CameraBase.hpp>
@@ -16,7 +16,7 @@
 #include <okvis/kinematics/sophus_operators.hpp>
 
 namespace swift_vio {
-class SimPoseFilter : public BaseFilter {
+class SimPoseFilter : public FilterBase {
 public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
@@ -130,11 +130,11 @@ public:
 };
 } // namespace swift_vio
 
-class BaseFilterTest : public ::testing::Test {
+class FilterBaseTest : public ::testing::Test {
 public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 protected:
-  BaseFilterTest() {
+  FilterBaseTest() {
 
     corners.resize(cols * rows);
     for (int i = 0; i < rows; ++i) {
@@ -249,7 +249,7 @@ isTranslationClose(const okvis::kinematics::Transformation &T_expected,
       << "\nT_actual r:" << T_actual.q().coeffs().transpose();
 }
 
-TEST_F(BaseFilterTest, EkfUpdate) {
+TEST_F(FilterBaseTest, EkfUpdate) {
   okvis::kinematics::Transformation T_shift(
       Eigen::Vector3d(0.3, 0.4, 2),
       Eigen::AngleAxisd(0.01, Eigen::Vector3d::UnitX()) *
@@ -272,7 +272,7 @@ TEST_F(BaseFilterTest, EkfUpdate) {
 //            << filter.covariance();
 }
 
-TEST_F(BaseFilterTest, IekfUpdate) {
+TEST_F(FilterBaseTest, IekfUpdate) {
   okvis::kinematics::Transformation T_shift(
       Eigen::Vector3d(0.3, 0.4, 2),
       Eigen::AngleAxisd(0.01, Eigen::Vector3d::UnitX()) *
