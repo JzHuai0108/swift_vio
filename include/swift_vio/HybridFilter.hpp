@@ -433,7 +433,7 @@ class HybridFilter : public okvis::Estimator, public FilterBase {
       Eigen::VectorXd *errors) const override;
 
   Eigen::VectorXd
-  computeCameraParamsError(const States &stateInQuestion,
+  computeCameraParamsError(const States &currentState,
                            std::shared_ptr<const okvis::cameras::NCameraSystem>
                                refCameraSystem) const;
 
@@ -493,10 +493,10 @@ class HybridFilter : public okvis::Estimator, public FilterBase {
    * @warning call this no earlier than first call of addStates().
    * @return
    */
-  inline size_t cameraParamPoseAndLandmarkMinimalDimen() const {
+  inline size_t cameraParamPoseAndLandmarkMinimalDim() const {
     return (imuParametersVec_.at(0)->estimateGravityDirection ? 2u : 0u) +
            minimalDimOfAllCameraParams() +
-           kClonedStateMinimalDimen * statesMap_.size() +
+           kClonedStateMinimalDim * statesMap_.size() +
            3 * orderedLandmarks_.size();
   }
 
@@ -504,7 +504,7 @@ class HybridFilter : public okvis::Estimator, public FilterBase {
     size_t dim = swift_vio::kNavErrorStateDim + imuRig_.getImuParamsMinimalDim(0);
     dim += (imuParametersVec_.at(0)->estimateGravityDirection ? 2u : 0u);
     for (size_t j = 0; j < cameraRig_.numCameras(); ++j) {
-      dim += cameraParamsMinimalDimen(j);
+      dim += cameraParamsMinimalDim(j);
     }
     return dim;
   }
@@ -527,7 +527,7 @@ class HybridFilter : public okvis::Estimator, public FilterBase {
     size_t dim = swift_vio::kNavErrorStateDim + imuRig_.getImuParamsMinimalDim(0);
     dim += (imuParametersVec_.at(0)->estimateGravityDirection ? 2u : 0u);
     for (size_t i = 0u; i < camIdx; ++i) {
-      dim += cameraParamsMinimalDimen(i);
+      dim += cameraParamsMinimalDim(i);
     }
     return dim;
   }
@@ -566,7 +566,7 @@ class HybridFilter : public okvis::Estimator, public FilterBase {
 
   // error state: \delta p, \alpha for q, \delta v
   // state: \pi_{B_i}(=[p_{B_i}^G, q_{B_i}^G, v_{B_i}^G])
-  static const int kClonedStateMinimalDimen = 9;
+  static const int kClonedStateMinimalDim = 9;
 
  protected:
   /**
@@ -593,7 +593,7 @@ class HybridFilter : public okvis::Estimator, public FilterBase {
    */
   void updatePositionVelocityLin();
 
-  void findRedundantCamStates(
+  void findRedundantNavStates(
       std::vector<uint64_t>* toRemoveStateIds,
       size_t numImuFrames);
 
@@ -623,11 +623,11 @@ class HybridFilter : public okvis::Estimator, public FilterBase {
       std::shared_ptr<LoopQueryKeyframeMessage> queryKeyframe) const final;
 
   void cloneImuAugmentedStates(
-      const States &stateInQuestion,
+      const States &currentState,
       StatePointerAndEstimateList *currentStates) const;
 
   void cloneCameraParameterStates(
-      const States &stateInQuestion,
+      const States &currentState,
       StatePointerAndEstimateList *currentStates,
       size_t camIdx) const;
 
@@ -646,13 +646,13 @@ class HybridFilter : public okvis::Estimator, public FilterBase {
 
   /**
    * @brief updateImuAugmentedStates update states with correction.
-   * @param stateInQuestion
+   * @param currentState
    * @param deltaAugmentedParams
    */
-  void updateImuAugmentedStates(const States& stateInQuestion,
+  void updateImuAugmentedStates(const States& currentState,
                                 const Eigen::VectorXd deltaAugmentedParams);
 
-  void updateCameraSensorStates(const States& stateInQuestion,
+  void updateCameraSensorStates(const States& currentState,
                                 const Eigen::VectorXd& deltaX);
 
   void usePreviousCameraParamBlocks(
@@ -825,28 +825,6 @@ private:
   // initialization?
   bool cameraExtrinsicAdaptedToOptimizer_;
 };
-
-/**
- * @brief compute the Jacobians of T_BCi relative to extrinsic parameters.
- * Perturbation in T_BC is defined by kinematics::oplus.
- * Perturbation in extrinsic parameters are defined by extrinsic models.
- * @param T_BCi Transform from i camera frame to body frame.
- * @param T_BC0 Transform from main camera frame to body frame.
- * @param camiExtrinsicModelId
- * @param cam0ExtrinsicModelId
- * @param camiIndex
- * @param cam0Index
- * @param dT_BCi_dExtrinsics list of Jacobians for T_BCi.
- * @param camIndices Indices of cameras in the camera rig. For these cameras, 
- * the Jacobians relative to their extrinsics are computed.
- */
-void computeExtrinsicJacobians(
-    const okvis::kinematics::Transformation& T_BCi,
-    const okvis::kinematics::Transformation& T_BC0,
-    int camiExtrinsicModelId, int cam0ExtrinsicModelId,
-    size_t camiIndex, size_t cam0Index,
-    Eigen::AlignedVector<Eigen::MatrixXd>* dT_BCi_dExtrinsics,
-    std::vector<size_t>* camIndices);
 
 }  // namespace swift_vio
 #endif  // INCLUDE_OKVIS_HYBRID_FILTER_HPP_

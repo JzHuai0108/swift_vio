@@ -1,5 +1,7 @@
 #include "swift_vio/MapPoint.h"
 
+#include <okvis/assert_macros.hpp>
+
 namespace swift_vio {
 uint64_t MapPoint::shouldChangeAnchor(
     const std::vector<uint64_t> &sortedToRemoveStateIds) const {
@@ -67,5 +69,17 @@ void MapPoint::updateStatus(uint64_t currentFrameId,
   status.measurementType = measurementType;
   status.measurementFate = swift_vio::FeatureTrackStatus::kUndetermined;
 }
+
+void MapPoint::addObservations(
+    const std::map<okvis::KeypointIdentifier, FluidObservation>
+        &newObservations) {
+  for (const auto &newObs : newObservations) {
+    auto res = observations.emplace(
+        std::piecewise_construct, std::forward_as_tuple(newObs.first),
+        std::forward_as_tuple(KeypointObservation(newObs.second)));
+    OKVIS_ASSERT_TRUE(std::runtime_error, res.second, "The observation has been added before!");
+  }
+}
+
 
 } // namespace swift_vio

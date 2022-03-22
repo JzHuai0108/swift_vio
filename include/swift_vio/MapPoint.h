@@ -3,20 +3,10 @@
 
 #include <Eigen/Core>
 #include <okvis/FrameTypedefs.hpp>
+#include <swift_vio/CameraIdentifier.h>
 #include <swift_vio/memory.h>
 
 namespace swift_vio {
-
-struct KeypointObservation {
-    EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-    Eigen::Vector2f uv;
-    float size;
-    uint64_t residualId;
-    KeypointObservation(const Eigen::Vector2f &_uv, float _size, uint64_t _residualId = 0) :
-        uv(_uv), size(_size), residualId(_residualId) {
-    }
-};
-
 struct FluidObservation {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   Eigen::Vector2f uv;
@@ -31,6 +21,43 @@ struct FluidObservation {
       : uv(_uv.cast<float>()), size(_size), velocity_uv(vel.cast<float>()) {}
 };
 
+struct KeypointObservation {
+    EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+    Eigen::Vector2f uv;
+    float size;
+    uint64_t residualId;
+    KeypointObservation(const Eigen::Vector2f &_uv, float _size, uint64_t _residualId = 0) :
+        uv(_uv), size(_size), residualId(_residualId) {
+    }
+
+    KeypointObservation(const FluidObservation & fluidObs) :
+      uv(fluidObs.uv), size(fluidObs.size), residualId(0) {}
+};
+
+struct IsObservedInNFrame {
+  IsObservedInNFrame(uint64_t x) : frameId(x) {}
+  bool operator()(
+      const std::pair<okvis::KeypointIdentifier, KeypointObservation> &v) const {
+    return v.first.frameId == frameId;
+  }
+
+ private:
+  uint64_t frameId;  ///< Multiframe ID.
+};
+
+struct IsObservedInFrame {
+  IsObservedInFrame(uint64_t _frameId, size_t _camIdx)
+      : frameId(_frameId), cameraIndex(_camIdx) {}
+  bool
+  operator()(const std::pair<okvis::KeypointIdentifier, KeypointObservation> &v) const {
+    return v.first.frameId == frameId && v.first.cameraIndex == cameraIndex;
+  }
+
+private:
+  uint64_t frameId; ///< Multiframe ID.
+  size_t cameraIndex;
+};
+
 /**
  * @brief A type to store information about a point in the world map.
  */
@@ -38,16 +65,6 @@ struct MapPoint
 {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
-  /// \brief Default constructor. Point is at origin with quality 0.0 and ID 0.
-  MapPoint()
-      : id(0),
-        quality(0.0),
-        distance(0.0),
-        anchorStateId(0u),
-        anchorCameraId(0u),
-        initialized(false)
-  {
-  }
   /**
    * @brief Constructor.
    * @param id        ID of the point. E.g. landmark ID.
@@ -55,20 +72,25 @@ struct MapPoint
    * @param quality   Quality of the point. Usually between 0 and 1.
    * @param distance  Distance to origin of the frame the coordinates are given in.
    */
-  MapPoint(uint64_t id, const Eigen::Vector4d & point,
-           double quality, double distance)
+  MapPoint(uint64_t id = 0, const Eigen::Vector4d & point = Eigen::Vector4d::Zero(),
+           double quality = 0.0, double distance = 0.0, uint64_t anchorState = 0u,
+           uint64_t anchorCamera = 0u, bool inited = false)
       : id(id),
         pointHomog(point),
         quality(quality),
         distance(distance),
-        anchorStateId(0u),
-        anchorCameraId(0u),
-        initialized(false)
+        anchorStateId(anchorState),
+        anchorCameraId(anchorCamera),
+        initialized(inited)
   {
   }
 
   bool trackedInCurrentFrame(uint64_t currentFrameId) const {
     return observations.rbegin()->first.frameId == currentFrameId;
+  }
+
+  CameraIdentifier anchorCamera() const {
+    return CameraIdentifier(anchorStateId, anchorCameraId);
   }
 
   bool shouldRemove(size_t maxHibernationFrames) const {
@@ -112,6 +134,30 @@ struct MapPoint
     status.measurementFate = measurementFate;
   }
 
+  void setInState(bool instate) {
+    status.inState = instate;
+  }
+
+  void setInitialized(bool inited) {
+    initialized = inited;
+  }
+
+  swift_vio::FeatureTrackStatus::MeasurementType measurementType() const {
+    return status.measurementType;
+  }
+
+  swift_vio::FeatureTrackStatus::MeasurementFate measurementFate() const {
+    return status.measurementFate;
+  }
+
+  bool inState() const {
+    return status.inState;
+  }
+
+  bool isInitialized() const {
+    return initialized;
+  }
+
   bool hasObservationInImage(uint64_t frameId, size_t cameraId) const {
     auto iter = observations.lower_bound(okvis::KeypointIdentifier(frameId, cameraId, 0u));
     if (iter != observations.end() && iter->first.frameId == frameId && iter->first.cameraIndex == cameraId) {
@@ -119,6 +165,8 @@ struct MapPoint
     }
     return false;
   }
+
+  void addObservations(const std::map<okvis::KeypointIdentifier, FluidObservation> &newObservations);
 
   uint64_t id;            ///< ID of the point. E.g. landmark ID.
   Eigen::Vector4d pointHomog;  ///< Homogeneous coordinate of the point in the World frame.
@@ -130,8 +178,9 @@ struct MapPoint
   uint64_t anchorStateId;
   size_t anchorCameraId;
 
-  FeatureTrackStatus status;
-  bool initialized; // is this landmark initialized in position?
+private:
+  mutable FeatureTrackStatus status;
+  mutable bool initialized; // is this landmark initialized in position?
 };
 
 struct BareMapPoint {
@@ -155,9 +204,20 @@ struct FeatureTrack {
   FeatureTrack(uint64_t _id) : id(_id) {}
 };
 
+typedef Eigen::AlignedUnorderedMap<uint64_t, FeatureTrack> FeatureTrackMap;
+
 typedef Eigen::AlignedVector<BareMapPoint> MapPointVector;
+
 typedef std::map<uint64_t, MapPoint, std::less<uint64_t>,
     Eigen::aligned_allocator<MapPoint> > PointMap;
+
+struct PointAndVariance {
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+  Eigen::Vector4d point;
+  Eigen::Vector3d variance;
+
+  PointAndVariance() {}
+};
 
 }  // namespace swift_vio
 

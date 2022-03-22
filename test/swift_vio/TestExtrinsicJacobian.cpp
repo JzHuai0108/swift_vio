@@ -2,6 +2,7 @@
 #include "gtest/gtest.h"
 
 #include <swift_vio/ExtrinsicModels.hpp>
+#include <swift_vio/filterJacobians.h>
 #include <swift_vio/MSCKF.hpp>
 
 class ExtrinsicJacobianTest : public ::testing::Test {
@@ -89,7 +90,7 @@ class ExtrinsicJacobianTest : public ::testing::Test {
     {
       std::vector<size_t> involvedCameraIndices;
       Eigen::AlignedVector<Eigen::MatrixXd> dT_BCi_dExtrinsics;
-      swift_vio::computeExtrinsicJacobians(
+      swift_vio::FilterJacobians::computeExtrinsicJacobians(
           T_BC_list_[0], T_BC_list_[0], mainCamExtModelId, mainCamExtModelId,
           0u, kMainCameraIndex,
           &dT_BCi_dExtrinsics, &involvedCameraIndices);
@@ -110,7 +111,7 @@ class ExtrinsicJacobianTest : public ::testing::Test {
     {
       std::vector<size_t> involvedCameraIndices;
       Eigen::AlignedVector<Eigen::MatrixXd> dT_BCi_dExtrinsics;
-      swift_vio::computeExtrinsicJacobians(
+      swift_vio::FilterJacobians::computeExtrinsicJacobians(
           T_BC_list_[1], T_BC_list_[0], secondCamExtModelId, mainCamExtModelId,
           1u, kMainCameraIndex,
           &dT_BCi_dExtrinsics, &involvedCameraIndices);

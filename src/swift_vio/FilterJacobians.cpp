@@ -8,6 +8,7 @@
 #include <swift_vio/ceres/RsReprojectionError.hpp>
 
 #include <swift_vio/FilterHelper.hpp>
+#include <swift_vio/filterJacobians.h>
 #include <swift_vio/imu/SimpleImuPropagationJacobian.hpp>
 #include <swift_vio/MultipleTransformPointJacobian.hpp>
 
@@ -166,13 +167,13 @@ bool HybridFilter::measurementJacobian(
       Eigen::Matrix<double, 4, 6> dpoint_dT_BC = mtpj.dp_dT(mtpjExtrinsicIndices[ja]);
       std::vector<size_t> involvedCameraIndices;
       Eigen::AlignedVector<Eigen::MatrixXd> dT_BC_dExtrinsics;
-      computeExtrinsicJacobians(T_BC_list[ja], T_BC0, extrinsicModelIdList[ja],
+      FilterJacobians::computeExtrinsicJacobians(T_BC_list[ja], T_BC0, extrinsicModelIdList[ja],
                                 mainExtrinsicModelId, camIndices[ja], kMainCameraIndex,
                                 &dT_BC_dExtrinsics, &involvedCameraIndices);
       size_t camParamIdx = 0u;
       for (auto idx : involvedCameraIndices) {
         size_t extrinsicStartIndex = startIndexOfCameraParamsFast(idx);
-        size_t extrinsicDim = cameraRig_.getMinimalExtrinsicDimen(idx);
+        size_t extrinsicDim = cameraRig_.getMinimalExtrinsicDim(idx);
         startIndexToMinDim.emplace_back(extrinsicStartIndex, extrinsicDim);
         dpoint_dX.emplace_back(dpoint_dT_BC * dT_BC_dExtrinsics[camParamIdx]);
         ++camParamIdx;
@@ -395,7 +396,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
     // project Jacobians to minimal extrinsic and intrinsic parameterization.
     Eigen::AlignedVector<Eigen::MatrixXd> dT_BCi_dExtrinsics;
     std::vector<size_t> involvedCameraIndices;
-    computeExtrinsicJacobians(
+    FilterJacobians::computeExtrinsicJacobians(
         T_BCt, T_BC0, extrinsicModelId, mainCameraExtrinsicModelId, camIdx,
         kMainCameraIndex, &dT_BCi_dExtrinsics, &involvedCameraIndices);
 
@@ -627,11 +628,11 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
         dT_BC_dExtrinsics[2]; // two components correspond to target and host
                               // extrinsics.
     std::vector<size_t> involvedCameraIndices[2];
-    computeExtrinsicJacobians(
+    FilterJacobians::computeExtrinsicJacobians(
         T_BCt, T_BC0, extrinsicModelId, mainCameraExtrinsicModelId, camIdx,
         kMainCameraIndex, &dT_BC_dExtrinsics[0], &involvedCameraIndices[0]);
     int hostExtrinsicModelId = cameraRig_.getExtrinsicOptMode(anchorCameraId);
-    computeExtrinsicJacobians(T_BCh, T_BC0, hostExtrinsicModelId,
+    FilterJacobians::computeExtrinsicJacobians(T_BCh, T_BC0, hostExtrinsicModelId,
                               mainCameraExtrinsicModelId, anchorCameraId,
                               kMainCameraIndex, &dT_BC_dExtrinsics[1],
                               &involvedCameraIndices[1]);
@@ -875,7 +876,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
             AssociateAnchorProjectionFailed;
       }
     }
-    int cameraParamsDim = cameraParamsMinimalDimen(camIdx);
+    int cameraParamsDim = cameraParamsMinimalDim(camIdx);
     J_X->setZero();
     if (fixCameraExtrinsicParams_[camIdx]) {
       if (fixCameraIntrinsicParams_[camIdx]) {
@@ -905,7 +906,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
       auto smIter = statesMap_.find(frameId);
       size_t orderInCov =
           smIter->second.global.at(GlobalStates::T_WS).startIndexInCov;
-      J_X->block<krd, kClonedStateMinimalDimen>(0, orderInCov -
+      J_X->block<krd, kClonedStateMinimalDim>(0, orderInCov -
                                                        cameraParamStartIndex)
           << de_dTWB_minimal[f],
           de_dSpeedAndBias_minimal[f].template topLeftCorner<krd, 3>();
@@ -1048,7 +1049,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
             AssociateAnchorProjectionFailed;
       }
     }
-    int cameraParamsDim = cameraParamsMinimalDimen();
+    int cameraParamsDim = cameraParamsMinimalDim();
     J_X->setZero();
     if (fixCameraExtrinsicParams_[camIdx]) {
       if (fixCameraIntrinsicParams_[camIdx]) {
@@ -1078,7 +1079,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
       auto smIter = statesMap_.find(frameId);
       size_t orderInCov =
           smIter->second.global.at(GlobalStates::T_WS).startIndexInCov;
-      J_X->block<krd, kClonedStateMinimalDimen>(0, orderInCov -
+      J_X->block<krd, kClonedStateMinimalDim>(0, orderInCov -
                                                        cameraParamStartIndex)
           << de_dTWB_minimal[f],
           de_dSpeedAndBias_minimal[f].template topLeftCorner<krd, 3>();
@@ -1123,14 +1124,14 @@ FeatureJacobianStatus HybridFilter::featureJacobian(
   // dimension of variables used in computing feature Jacobians, including
   // gravity direction, camera intrinsics and cloned states except the most recent one
   // in which an observation should never occur for a MSCKF feature.
-  int featureVariableDimen = gravityDimInCov + minimalDimOfAllCameraParams() +
-                             kClonedStateMinimalDimen * (statesMap_.size() - 1);
+  int featureVariableDim = gravityDimInCov + minimalDimOfAllCameraParams() +
+                             kClonedStateMinimalDim * (statesMap_.size() - 1);
   if (pH_fi == NULL) {
     CHECK_NE(statesMap_.rbegin()->first, pointDataPtr->lastFrameId())
         << "The landmark should not be observed by the latest frame for an "
            "MSCKF feature.";
   } else {
-    featureVariableDimen += 9;
+    featureVariableDim += 9;
   }
   pointDataPtr->computePoseAndVelocityForJacobians();
   pointDataPtr->computeSharedJacobians(estimatorOptions_.cameraObservationModelId);
@@ -1150,7 +1151,7 @@ FeatureJacobianStatus HybridFilter::featureJacobian(
   auto imageNoiseIter = imageNoiseStd.begin();
   // compute Jacobians for a measurement in image j of the current feature i
   for (size_t observationIndex = 0; observationIndex < numObservations; ++observationIndex) {
-    Eigen::Matrix<double, 2, Eigen::Dynamic> J_x(2, featureVariableDimen);
+    Eigen::Matrix<double, 2, Eigen::Dynamic> J_x(2, featureVariableDim);
     Eigen::Matrix<double, 2, 3> J_pfi;
     Eigen::Vector2d residual;
     bool validJacobian = measurementJacobian(
@@ -1179,14 +1180,14 @@ FeatureJacobianStatus HybridFilter::featureJacobian(
 
   // Now we stack the Jacobians and marginalize the point position related
   // dimensions by projecting \f$H_{x_i}\f$ onto the nullspace of $H_{f^i}$.
-  Eigen::MatrixXd H_xi(2 * numValidObs, featureVariableDimen);
+  Eigen::MatrixXd H_xi(2 * numValidObs, featureVariableDim);
   Eigen::MatrixXd H_fi(2 * numValidObs, 3);
   Eigen::Matrix<double, Eigen::Dynamic, 1> ri(2 * numValidObs, 1);
   Eigen::MatrixXd Ri =
       Eigen::MatrixXd::Identity(2 * numValidObs, 2 * numValidObs);
   for (size_t saga = 0; saga < numValidObs; ++saga) {
     size_t saga2 = saga * 2;
-    H_xi.block(saga2, 0, 2, featureVariableDimen) = vJ_X[saga];
+    H_xi.block(saga2, 0, 2, featureVariableDim) = vJ_X[saga];
     H_fi.block<2, 3>(saga2, 0) = vJ_pfi[saga];
     ri.segment<2>(saga2) = vri[saga];
     Ri(saga2, saga2) = imageNoiseStd[saga2] * imageNoiseStd[saga2];
@@ -1330,8 +1331,8 @@ bool HybridFilter::slamFeatureJacobian(const okvis::MapPoint &mp,
   const size_t gravityDimInCov = imuParametersVec_.at(0)->estimateGravityDirection ? 2u : 0u;
   // dimension of variables used in computing feature Jacobians, including
   // gravity direction, camera intrinsics, and all cloned states.
-  int featureVariableDimen = gravityDimInCov + minimalDimOfAllCameraParams() +
-                             kClonedStateMinimalDimen * statesMap_.size();
+  int featureVariableDim = gravityDimInCov + minimalDimOfAllCameraParams() +
+                             kClonedStateMinimalDim * statesMap_.size();
 
   pointDataPtr->computePoseAndVelocityForJacobians();
   pointDataPtr->computeSharedJacobians(estimatorOptions_.cameraObservationModelId);
@@ -1358,7 +1359,7 @@ bool HybridFilter::slamFeatureJacobian(const okvis::MapPoint &mp,
 
   size_t numValidObs = 0u;
   for (; observationIndex < numObservations; ++observationIndex) {
-    Eigen::Matrix<double, 2, Eigen::Dynamic> J_x(2, featureVariableDimen);
+    Eigen::Matrix<double, 2, Eigen::Dynamic> J_x(2, featureVariableDim);
     Eigen::Matrix<double, 2, 3> J_pfi;
     Eigen::Vector2d residual;
     // TODO(jhuai): A point in the state vector and expressed in the world frame should
@@ -1382,13 +1383,13 @@ bool HybridFilter::slamFeatureJacobian(const okvis::MapPoint &mp,
     imageNoiseIter += 2;
   }
 
-  H_x.resize(2 * numValidObs, featureVariableDimen);
+  H_x.resize(2 * numValidObs, featureVariableDim);
   subH_f.resize(2 * numValidObs, 3);
   r_i.resize(2 * numValidObs, 1);
   R_i = Eigen::MatrixXd::Identity(2 * numValidObs, 2 * numValidObs);
   for (size_t saga = 0; saga < numValidObs; ++saga) {
     size_t saga2 = saga * 2;
-    H_x.block(saga2, 0, 2, featureVariableDimen) = vJ_X[saga];
+    H_x.block(saga2, 0, 2, featureVariableDim) = vJ_X[saga];
     subH_f.block<2, 3>(saga2, 0) = vJ_pfi[saga];
     r_i.segment<2>(saga2) = vri[saga];
     R_i(saga2, saga2) = imageNoiseStd[saga2] * imageNoiseStd[saga2];

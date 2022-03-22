@@ -295,6 +295,10 @@ struct BareMultiFrame {
   okvis::Time timestamp(size_t camId) const {
     return frames_.at(camId).stamp_;
   }
+
+  void setLandmarkId(size_t camId, size_t keypointIdx, uint64_t id) {
+    frames_.at(camId).landmarkIds_.at(keypointIdx) = id;
+  }
 };
 
 typedef std::shared_ptr<MultiFrame> MultiFramePtr;  ///< For convenience.

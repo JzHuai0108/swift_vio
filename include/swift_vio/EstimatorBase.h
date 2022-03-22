@@ -86,7 +86,7 @@ public:
     estimatorOptions_ = estimatorOptions;
   }
 
-  void setPointLandmarkOptions(const PointLandmarkOptions& plOptions) {
+  virtual void setPointLandmarkOptions(const PointLandmarkOptions& plOptions) {
     pointLandmarkOptions_ = plOptions;
   }
 
@@ -150,10 +150,6 @@ public:
 
   virtual void estimate(std::shared_ptr<const VisualMatcherOutput> /*featureMatches*/) {}
 
-  /**
-   * @brief copy estimated state variables from the core estimator to its peripherals, such as IMU rig, camera rig.
-   */
-  virtual void syncStateVariables() {}
 
   /**
    * @brief Applies the dropping/marginalization strategy according to the RSS'13/IJRR'14 paper.
@@ -168,7 +164,7 @@ public:
   virtual bool computeErrors(
       const okvis::kinematics::Transformation &ref_T_WS,
       const Eigen::Vector3d &ref_v_WS,
-      const okvis::ImuParameters &refImuParams,
+      const okvis::ImuParameters &refImuParameters,
       std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
       Eigen::VectorXd *errors) const;
 
@@ -201,7 +197,7 @@ public:
    * @return True if initialised.
    */
   bool isLandmarkInitialized(uint64_t landmarkId) const {
-    return landmarksMap_.at(landmarkId).initialized;
+    return landmarksMap_.at(landmarkId).isInitialized();
   }
 
   /**
@@ -250,7 +246,7 @@ public:
   }
 
   void frameLandmarkIds(uint64_t nframeId, size_t camId, std::vector<uint64_t> *landmarkIds) const {
-    *landmarkIds = nframeToLandmarkIds_.at(nframeId).at(camId);
+    *landmarkIds = nframeToLandmarkIds_.at(nframeId).landmarkIds(camId);
   }
 
   /// \}
@@ -393,21 +389,22 @@ public:
    */
   virtual std::string rmseHeaderLine(const std::string delimiter=" ") const;
 
+  okvis::Time removeState(uint64_t stateId);
+
 protected:
   // the following keeps track of all the states at different time instances (key=poseId)
   StateMap statesMap_; ///< Buffer for currently considered states.
 
   std::shared_ptr<okvis::ceres::Map> mapPtr_; ///< For generality, we keep state variables in okvis::Map.
 
-  std::unordered_map<uint64_t, std::vector<std::vector<uint64_t>>> nframeToLandmarkIds_;
+  std::unordered_map<uint64_t, BareMultiFrame> nframeToLandmarkIds_;
 
   // the following are updated after the optimization
   PointMap landmarksMap_; ///< Contains all the landmarks in the local map and their observations (synched after optimisation).
 
   // parameters
-  std::vector<okvis::CameraNoiseParameters,
-      Eigen::aligned_allocator<okvis::CameraNoiseParameters> > cameraNoiseParametersVec_; ///< Extrinsics parameters.
-  std::vector<std::shared_ptr<okvis::ImuParameters>> imuParametersVec_; ///< IMU parameters.
+  okvis::CameraNoiseParametersVec cameraNoiseParametersVec_; ///< Extrinsics parameters.
+  std::vector<std::shared_ptr<okvis::ImuNoiseParameters>> imuParametersVec_; ///< IMU parameters.
 
   // An evolving camera rig to store the optimized camera
   // parameters and interface with the camera models.
@@ -439,7 +436,6 @@ public:
   // half_window_ is recommended to take a value greater than (t_d + t_r) / 2.
   static const okvis::Duration half_window_;
 
-  static const size_t kMainCameraIndex = 0u;
 
 };
 }  // namespace swift_vio

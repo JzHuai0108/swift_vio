@@ -313,7 +313,7 @@ FeatureJacobianStatus HybridFilter::featureJacobianEpipolar(
   std::vector<std::pair<int, int>> featurePairs =
       TwoViewPair::getFramePairs(numValidDirectionJac, TwoViewPair::SINGLE_HEAD_TAIL);
   const int numConstraints = featurePairs.size();
-  int featureVariableDimen = Hi->cols();
+  int featureVariableDim = Hi->cols();
   Hi->resize(numConstraints, Eigen::NoChange);
   ri->resize(numConstraints, 1);
 
@@ -325,9 +325,9 @@ FeatureJacobianStatus HybridFilter::featureJacobianEpipolar(
   cov_fi.setZero();
 
   int extrinsicModelId = cameraRig_.getExtrinsicOptMode(camIdx);
-  int minExtrinsicDim = cameraRig_.getMinimalExtrinsicDimen(camIdx);
-  int minProjDim = cameraRig_.getMinimalProjectionDimen(camIdx);
-  int minDistortDim = cameraRig_.getDistortionDimen(camIdx);
+  int minExtrinsicDim = cameraRig_.getMinimalExtrinsicDim(camIdx);
+  int minProjDim = cameraRig_.getMinimalProjectionDim(camIdx);
+  int minDistortDim = cameraRig_.getDistortionDim(camIdx);
   if (fixCameraIntrinsicParams_[camIdx]) {
     minProjDim = 0;
     minDistortDim = 0;
@@ -341,7 +341,7 @@ FeatureJacobianStatus HybridFilter::featureJacobianEpipolar(
   for (int count = 0; count < numConstraints; ++count) {
     const std::pair<int, int>& feature_pair = featurePairs[count];
     std::vector<int> index_vec{feature_pair.first, feature_pair.second};
-    Eigen::Matrix<double, 1, Eigen::Dynamic> H_xjk(1, featureVariableDimen);
+    Eigen::Matrix<double, 1, Eigen::Dynamic> H_xjk(1, featureVariableDim);
     std::vector<Eigen::Matrix<double, 1, 3>,
                 Eigen::aligned_allocator<Eigen::Matrix<double, 1, 3>>>
         H_fjk;

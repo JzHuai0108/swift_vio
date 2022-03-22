@@ -30,13 +30,31 @@ void mergeFeatureTracks(
     uint64_t trackIdTarget);
 
 /**
+ * @brief findMatches
+ * @param landmarkIdListA
+ * @param landmarkIdListB
+ * @param[in, out] matches the found matches of the same landmark id will be appended to the existing matches.
+ */
+void findMatches(const std::vector<uint64_t> &landmarkIdListA,
+                 const std::vector<uint64_t> &landmarkIdListB,
+                 okvis::Matches *matches);
+
+/**
  * @brief Feature tracking frontend.
  * This frontend matches features of the current frame and last frame,
- * features of keyframes and current frames, 
+ * features of keyframes and current frames,
  * filter outliers by using RANSAC, and select keyframes.
  * Feature matching for 2 N-frames includes 2d-2d matching and 3d-2d matching.
- * The 3d-2d matching requires the submap of motion and structure from the Estimator.
- * Compared to other Frontend, this frontend does not depend on Estimator.
+ * The 3d-2d matching requires the submap of motion and structure from the
+ * Estimator. Compared to other Frontend, this frontend does not depend on
+ * Estimator.
+ *
+ * TODO(jhuai): implement a frontend based on KLT,
+ * use KLT to track between the last frame and current frame and compute the
+ * optic flow for rolling shutter compensation, then extract keypoints for
+ * tracked points and use descriptor-based matching between keyframes and current
+ * frame to handle large motion.
+ *
  */
 class FeatureTrackingFrontend : public CameraFrontendBase {
  public:
@@ -132,14 +150,16 @@ class FeatureTrackingFrontend : public CameraFrontendBase {
    * @brief update feature tracks with temporal matches
    * @param matches
    * @param result inliers of matches
+   * @return number of new observations
    */
-  void updateFeatureTracks(const okvis::Matches &matches, const FrameRansacResult &result);
+  int updateFeatureTracks(const okvis::Matches &matches, const FrameRansacResult &result, int numExistingMatches);
 
   /**
    * @brief update feature tracks with stereo matches with known relative frame pose, and merge tracks if needed.
    * @param stereoMatches
+   * @return number of new observations
    */
-  void updateAndMergeFeatureTracks(const okvis::Matches &stereoMatches,
+  int updateAndMergeFeatureTracks(const okvis::Matches &stereoMatches,
                                    ConstMultiFramePtr nframe, size_t camIdA,
                                    size_t camIdB);
 

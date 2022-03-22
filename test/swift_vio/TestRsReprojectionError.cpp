@@ -68,7 +68,7 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
   double initialCameraTimeOffset(0.0); // camera time offset's initial estimate.
   double cameraTimeOffset(0.0);        // true camera time offset.
   jacTest.setImageTimes(cameraTimeOffset);
-  jacTest.addImuAugmentedParameterBlocks(startEpoch);
+  jacTest.addImuAugmentedParameterBlocks();
   jacTest.addImuData(imuMeasurements);
 
   std::shared_ptr<swift_vio::DistortedPinholeCameraGeometry> cameraGeometry =

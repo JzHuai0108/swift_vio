@@ -2,6 +2,7 @@
 #define SLIDINGWINDOWFILTER_H
 
 #include <okvis/Parameters.hpp>
+#include <okvis/timing/Timers.hpp>
 #include <swift_vio/EstimatorBase.h>
 #include <swift_vio/PointLandmark.hpp>
 #include <swift_vio/PointSharedData.hpp>
@@ -11,45 +12,50 @@ namespace swift_vio {
 class SlidingWindowFilter : public EstimatorBase
 {
 public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
   SlidingWindowFilter(const okvis::EstimatorOptions &options);
 
-  /**
-   * @brief triangulateMapPoint initialize a landmark with proper
-   * parameterization. If not PAP, then it does not support rays which arise
-   * from static mode, pure rotation, or points at infinity. Assume the same
-   * camera model for all observations, and rolling shutter effect is not
-   * accounted for in triangulation.
-   * This function will determine the anchor frames if applicable.
-   * @param mp
-   * @param obsInPixel
-   * @param frameIds, id of frames observing this feature in the ascending order
-   *    because the MapPoint.observations is an ordinary ordered map
-   * @param pointLandmark, stores [X,Y,Z,1] in the global frame,
-   *  or [X,Y,Z,1] in the anchor frame,
-   *  or [cos\theta, sin\theta, n_x, n_y, n_z] depending on anchorSeqId.
-   * @param vSigmai, the diagonal elements of the observation noise matrix, in
-   *    pixels, size 2Nx1
-   * @param pointDataPtr[in/out] shared data of the map point for computing
-   * poses and velocity at observation.
-   * The anchor frames will be set depending on the landmarkModelId_.
-   * If 0, none anchor.
-   * else if 1, last frame (of orderedCulledFrameIds if not null) observing the map point
-   * else if 2, last frame (of orderedCulledFrameIds if not null) is main anchor,
-   * first frame is associate anchor.
-   * @param orderedCulledFrameIds[in/out] Ordered Ids of frames to be used for
-   * update, e.g., in marginalization. Some frame Ids may be erased in this
-   * function due to bad back projection.
-   * @return true if triangulation successful
-   */
-  swift_vio::TriangulationStatus triangulateMapPoint(
-      const MapPoint &mp,
-      Eigen::AlignedVector<Eigen::Vector2d> &obsInPixel,
-      PointLandmark& pointLandmark,
-      std::vector<double> &vSigmai,
-      swift_vio::PointSharedData* pointDataPtr,
-      std::vector<uint64_t>* orderedCulledFrameIds,
-      bool checkDisparity = false) const;
+  virtual ~SlidingWindowFilter();
 
+  void setPointLandmarkOptions(const swift_vio::PointLandmarkOptions& plOptions) final;
+
+  void initializeLandmarksInFilter();
+
+  void addCameraSystem(const okvis::cameras::NCameraSystem &cameras);
+
+  void assignFrom(std::shared_ptr<EstimatorBase> other) override;
+
+  void estimate(std::shared_ptr<const VisualMatcherOutput> featureMatches) override;
+
+  void updateWithCameraObservations();
+
+  bool removeLandmarkParameterBlock(uint64_t landmarkId);
+
+  bool hasLandmarkParameterBlock(uint64_t landmarkId) const;
+
+  void decimateCovarianceForLandmarks(const std::vector<uint64_t>& toRemoveLmIds);
+
+  bool applyMarginalizationStrategy(MapPointVector &/*removedLandmarks*/) override;
+
+  void findRedundantNavStates(
+      std::vector<uint64_t>* toRemoveStateIds,
+      size_t numImuFrames);
+
+  void updateStates(const Eigen::Matrix<double, Eigen::Dynamic, 1>& deltaX);
+
+  int marginalizeRedundantFrames(size_t numKeyframes, size_t numImuFrames);
+
+  void changeAnchors(const std::vector<uint64_t> &sortedRemovedStateIds);
+
+  TriangulationStatus triangulateMapPoint(
+      const MapPoint &mp,
+      std::vector<Eigen::Vector2d, Eigen::aligned_allocator<Eigen::Vector2d>>
+          &obsInPixel,
+      swift_vio::PointLandmark &pointLandmark, std::vector<double> &vSigmai,
+      swift_vio::PointSharedData *pointDataPtr,
+      std::vector<uint64_t> *orderedCulledFrameIds,
+      bool checkDisparity = false) const;
 
   /**
    * @brief measurementJacobian compute Jacobians for a reprojection residual error.
@@ -115,12 +121,150 @@ public:
     return totalCamDim - totalImuDim;
   }
 
+  mutable okvis::TimerSwitchable triangulateTimer;
+  mutable okvis::TimerSwitchable computeHTimer;
+  mutable okvis::TimerSwitchable updateLandmarksTimer;
+  mutable okvis::TimerSwitchable optimizerCovarianceTimer;
+  mutable okvis::TimerSwitchable zeroVelocityUpdateTimer;
+
+  mutable okvis::TimerSwitchable computeKalmanGainTimer;
+  mutable okvis::TimerSwitchable updateStatesTimer;
+  mutable okvis::TimerSwitchable updateCovarianceTimer;
+
+  std::vector<size_t>
+      trackLengthAccumulator;  // histogram of the track lengths, start from
+                                // 0,1,2, to a fixed number
+
+  // minimum number of culled frames in each prune frame state
+  // step if cloned states size hit maxClonedStates_
+  // should be at least 3 for the monocular case so that
+  // the marginalized observations can contribute innovation to the states,
+  // see Sun 2017 Robust stereo appendix D
+  size_t minCulledFrames_;
+
+  std::shared_ptr<okvis::ceres::LocalParamizationAdditionalInterfaces> landmarkParamizationPtr_;
+  okvis::ceres::HomogeneousPointLocalParameterization homogeneousLandmarkParamization_;
+
   // error state: \delta p, \alpha for q, \delta v
   // state: \pi_{B_i}(=[p_{B_i}^G, q_{B_i}^G, v_{B_i}^G])
-  static const int kClonedStateMinimalDimen = 9;
+  static const int kClonedStateMinimalDim = 9;
+  static const int kNavErrorStateDim = 9;
 
 protected:
+  /**
+   * Order of error state in covariance,
+   * \f$ p_{WB}, q_{WB}, v_{WB}, X_{imu,1}, X_{imu,2}, g^W, X_{cam,1}, X_{cam,2}, X_{clone}, L \f$
+   * \f$ X_{imu,i} \f$ includes bias and other intrinsic parameters for IMU i.
+   * \f$ X_{cam,i} \f$ includes focal length, distortion parameters for camera i.
+   * \f$ X_{clone, i} \in X_{clone} \f$ is the cloned (position, quaternion, velocity) for state i.
+   * \f$ L_{i} \in L \f$ is the parameters for landamrk i.
+   * Index of error state variables except for landmarks are recorded in the state map.
+   * The cloned nav state variables are ordered according to the state map which is ordered by time.
+   * This ordering supports marginalizing a cloned state in the middle of the cloned state array.
+   * Index of landmark error state variables can be computed from the ordered landmark array.
+   */
+
+  /**
+   * @brief startIndexOfClonedStates
+   * @return
+   */
+  size_t startIndexOfClonedStates() const {
+    size_t dim = kClonedStateMinimalDim;
+    for (size_t j = 0; j < imuRig_.numImus(); ++j) {
+      dim += imuRig_.getImuParamsMinimalDim(j);
+    }
+    dim += 2u; // gravity direction
+    for (size_t j = 0; j < cameraRig_.numCameras(); ++j) {
+      dim += cameraRig_.getCameraParamsMinimalDim(j);
+    }
+    return dim;
+  }
+
+  size_t startIndexOfGravity() const {
+    size_t dim = kClonedStateMinimalDim;
+    for (size_t j = 0; j < imuRig_.numImus(); ++j) {
+      dim += imuRig_.getImuParamsMinimalDim(j);
+    }
+    return dim;
+  }
+
+  /**
+   * @brief startIndexOfClonedStatesFast
+   * @warning call this no earlier than first call of addStates().
+   * @return
+   */
+  inline size_t startIndexOfClonedStatesFast() const {
+    return statesMap_.rbegin()
+               ->second.sensors.at(SensorStates::Camera)
+               .back()
+               .at(CameraSensorStates::TR)
+               .startIndexInCov +
+           1;
+  }
+
+  inline size_t startIndexOfImuBias(size_t imuIdx = 0u) const {
+    size_t dim = kClonedStateMinimalDim;
+    for (size_t j = 0; j < imuIdx; ++j) {
+      dim += imuRig_.getImuParamsMinimalDim(j);
+    }
+    return dim;
+  }
+
+  size_t startIndexOfCameraParams(size_t camIdx = 0u) const {
+    size_t dim = kClonedStateMinimalDim;
+    for (size_t j = 0; j < imuRig_.numImus(); ++j) {
+      dim += imuRig_.getImuParamsMinimalDim(j);
+    }
+    dim += 2u;
+    for (size_t j = 0; j < camIdx; ++j) {
+      dim += cameraRig_.getCameraParamsMinimalDim(j);
+    }
+    return dim;
+  }
+
+  /**
+   * @brief startIndexOfCameraParamsFast
+   * @warning call this no earlier than first call of addStates().
+   * @param camIdx
+   * @return
+   */
+  size_t startIndexOfCameraParamsFast(
+      size_t camIdx,
+      CameraSensorStates camParamBlockName = CameraSensorStates::T_XCi) const {
+    return statesMap_.rbegin()
+        ->second.sensors.at(SensorStates::Camera)
+        .at(camIdx)
+        .at(camParamBlockName)
+        .startIndexInCov;
+  }
+
+  /**
+   * @brief minimal dim of gravity direction, camera parameters, and all cloned states including the last
+   * inserted one and all landmarks.
+   * Ex: \delta(gW), C_p_B, f_x, f_y, c_x, c_y, k_1, k_2, p_1, p_2, [k_3], t_d, t_r,
+   * C0_p_Ci, C0_q_Ci, f_x, f_y, c_x, c_y, k_1, k_2, p_1, p_2, [k_3], t_d, t_r,
+   * \pi_{B_i}(=[p_{B_i}^G, q_{B_i}^G, v_{B_i}^G]), l_i
+   * @warning call this no earlier than first call of addStates().
+   * @return
+   */
+  inline size_t cameraParamPoseAndLandmarkMinimalDim() const {
+    return 2u +
+           minimalDimOfAllCameraParams() +
+           kClonedStateMinimalDim * statesMap_.size() +
+           3 * orderedLandmarks_.size();
+  }
+
+  void updateCovarianceIndex();
+
   okvis::EstimatorOptions estimatorOptions_;
+
+  // landmark parameters estimated by the filter, ordered according to the covariance matrix.
+  std::deque<PointLandmark> orderedLandmarks_;
+
+  Eigen::MatrixXd
+      covariance_; ///< covariance of the error vector of all states, error is
+                   ///< defined as \tilde{x} = x - \hat{x} except for rotations
+  int numResiduals_;
 };
 }  // namespace swift_vio
 

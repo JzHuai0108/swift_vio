@@ -328,8 +328,7 @@ void CameraObservationJacobianTest::addImuData(const okvis::ImuMeasurementDeque 
   }
 }
 
-uint64_t CameraObservationJacobianTest::addImuAugmentedParameterBlocks(
-    okvis::Time stateEpoch) {
+uint64_t CameraObservationJacobianTest::addImuAugmentedParameterBlocks() {
   Eigen::Matrix<double, 9, 1> eye;
   eye << 1, 0, 0, 0, 1, 0, 0, 0, 1;
   Eigen::Matrix<double, 9, 1> zerovec = Eigen::Matrix<double, 9, 1>::Zero();

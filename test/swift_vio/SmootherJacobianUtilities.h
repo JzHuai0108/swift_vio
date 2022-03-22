@@ -166,7 +166,7 @@ public:
       std::shared_ptr<const simul::CircularSinusoidalTrajectory> cameraMotion,
       okvis::Time startEpoch, double timeGapBetweenStates);
 
-  uint64_t addImuAugmentedParameterBlocks(okvis::Time stateEpoch);
+  uint64_t addImuAugmentedParameterBlocks();
 
   uint64_t addCameraParameterBlocks(const Eigen::VectorXd &intrinsicParams,
                                     okvis::Time startEpoch, double frameReadoutTime,

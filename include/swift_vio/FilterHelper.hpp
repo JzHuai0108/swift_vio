@@ -5,6 +5,12 @@
 #include <Eigen/StdVector>
 #include <vector>
 
+#include <okvis/ceres/Map.hpp>
+
+#include <swift_vio/States.h>
+#include <swift_vio/CameraRig.hpp>
+#include <swift_vio/imu/ImuRig.hpp>
+
 namespace swift_vio {
 class FilterHelper {
 public:
@@ -47,6 +53,33 @@ public:
       Eigen::MatrixXd *Hf, Eigen::MatrixXd *Hx,
       Eigen::Matrix<double, Eigen::Dynamic, 1> *residual, Eigen::MatrixXd *R,
       int columnRankHint);
+
+  static void addCovForClonedNavState(Eigen::MatrixXd *covariance, size_t insertionIndex);
+
+  static void initializeClonedNavStateCov(StateMap *stateMap, Eigen::MatrixXd *covariance, size_t clonedStateStartIdx);
+
+  static void initializeNavStateCov(const InitialNavState &initialNavState,
+                                    const okvis::ImuParameters &gParams,
+                                    Eigen::MatrixXd *covariance, size_t gWStartIndex);
+
+  static void initializeImuStateCov(
+      const std::vector<std::shared_ptr<okvis::ImuParameters>> &imuParametersVec,
+      const ImuRig &imuRig,
+      Eigen::MatrixXd *covariance, States *currentState, size_t imuParamStartIdx);
+
+  static void initializeCameraStateCov(
+      const okvis::CameraNoiseParametersVec &cameraNoiseParametersVec,
+      const CameraRig &cameraRig, Eigen::MatrixXd *covariance,
+      States *currentState, size_t camParamStartIdx);
+
+  static void updateImuStates(const States &currentState,
+                              const Eigen::VectorXd &deltaX,
+                              const ImuRig &imuRig,
+                              std::shared_ptr<okvis::ceres::Map> mapPtr);
+
+  static void updateCameraSensorStates(
+      const States &currentState, const Eigen::VectorXd &deltaX,
+      const CameraRig &cameraRig, std::shared_ptr<okvis::ceres::Map> mapPtr);
 
   /**
    * Chi-square thresholds based on the DOF of state (chi2(0.95,DOF))

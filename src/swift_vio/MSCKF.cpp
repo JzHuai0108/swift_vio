@@ -49,8 +49,8 @@ FeatureJacobianStatus MSCKF::featureJacobianGeneric(
   // dimension of variables used in computing feature Jacobians, including
   // camera intrinsics and all cloned states except the most recent one
   // in which the marginalized observations should never occur.
-  int featureVariableDimen = minimalDimOfAllCameraParams() +
-                             kClonedStateMinimalDimen * (statesMap_.size() - 1);
+  int featureVariableDim = minimalDimOfAllCameraParams() +
+                             kClonedStateMinimalDim * (statesMap_.size() - 1);
   int residualBlockDim = CameraObservationModel::residualDim(
         estimatorOptions_.cameraObservationModelId);
   // all observations for this feature point
@@ -92,7 +92,7 @@ FeatureJacobianStatus MSCKF::featureJacobianGeneric(
 
   // compute Jacobians for a measurement in image j of the current feature i
   for (size_t observationIndex = 0; observationIndex < numPoses; ++observationIndex) {
-    Eigen::MatrixXd J_x(residualBlockDim, featureVariableDimen);
+    Eigen::MatrixXd J_x(residualBlockDim, featureVariableDim);
     Eigen::Matrix<double, Eigen::Dynamic, 3> J_pfi(residualBlockDim, 3);
     Eigen::VectorXd residual(residualBlockDim, 1);
 
@@ -134,14 +134,14 @@ FeatureJacobianStatus MSCKF::featureJacobianGeneric(
   // Now we stack the Jacobians and marginalize the point position related
   // dimensions. In other words, project $H_{x_i}$ onto the nullspace of
   // $H_{f^i}$
-  Eigen::MatrixXd H_xi(residualBlockDim * numValidObs, featureVariableDimen);
+  Eigen::MatrixXd H_xi(residualBlockDim * numValidObs, featureVariableDim);
   Eigen::MatrixXd H_fi(residualBlockDim * numValidObs, 3);
   Eigen::VectorXd ri(residualBlockDim * numValidObs, 1);
   Eigen::MatrixXd Ri =
       Eigen::MatrixXd::Identity(residualBlockDim * numValidObs, residualBlockDim * numValidObs);
   for (size_t saga = 0; saga < numValidObs; ++saga) {
     size_t sagax = saga * residualBlockDim;
-    H_xi.block(sagax, 0, residualBlockDim, featureVariableDimen) = vJ_X[saga];
+    H_xi.block(sagax, 0, residualBlockDim, featureVariableDim) = vJ_X[saga];
     H_fi.block(sagax, 0, residualBlockDim, 3) = vJ_pfi[saga];
     ri.segment(sagax, residualBlockDim) = vri[saga];
     Ri.block(sagax, sagax, residualBlockDim, residualBlockDim).setIdentity();
@@ -196,9 +196,9 @@ int MSCKF::computeStackedJacobianAndResidual(
   int numMarginalizedLandmarks = 0;
   int culledPoints[2] = {0};
   const size_t gravityDimInCov = imuParametersVec_.at(0)->estimateGravityDirection ? 2u : 0u;
-  int featureVariableDimen = gravityDimInCov + minimalDimOfAllCameraParams() +
-      kClonedStateMinimalDimen * (statesMap_.size() - 1);
-  int dimH_o[2] = {0, featureVariableDimen};
+  int featureVariableDim = gravityDimInCov + minimalDimOfAllCameraParams() +
+      kClonedStateMinimalDim * (statesMap_.size() - 1);
+  int dimH_o[2] = {0, featureVariableDim};
   const int camParamStartIndex = navStateAndImuParamsMinimalDim(0u);
   const Eigen::MatrixXd variableCov =
       covariance_.block(camParamStartIndex, camParamStartIndex, dimH_o[1], dimH_o[1]);
@@ -231,7 +231,7 @@ int MSCKF::computeStackedJacobianAndResidual(
         mapPoint.id, pointLandmarkOptions_.landmarkModelId,
         landmarkParamizationPtr_.get());
     Eigen::MatrixXd H_oi;                           //(nObsDim, dimH_o[1])
-    H_oi.resize(0, featureVariableDimen);
+    H_oi.resize(0, featureVariableDim);
     Eigen::Matrix<double, Eigen::Dynamic, 1> r_oi;  //(nObsDim, 1)
     Eigen::MatrixXd R_oi;                           //(nObsDim, nObsDim)
     std::shared_ptr<swift_vio::PointSharedData> pointSharedData;
@@ -267,7 +267,7 @@ int MSCKF::computeStackedJacobianAndResidual(
   if (dimH_o[0] == 0) {
     return 0;
   }
-  Eigen::MatrixXd H_o = Eigen::MatrixXd::Zero(dimH_o[0], featureVariableDimen);
+  Eigen::MatrixXd H_o = Eigen::MatrixXd::Zero(dimH_o[0], featureVariableDim);
   Eigen::Matrix<double, -1, 1> r_o(dimH_o[0], 1);
   Eigen::MatrixXd R_o = Eigen::MatrixXd::Zero(dimH_o[0], dimH_o[0]);
   FilterHelper::stackJacobianAndResidual(vH_o, vr_o, vR_o, &H_o, &r_o, &R_o);
@@ -280,7 +280,7 @@ void MSCKF::optimize(size_t /*numIter*/, size_t /*numThreads*/, bool verbose) {
   OKVIS_ASSERT_EQ(
       Exception,
       covariance_.rows() - startIndexOfClonedStatesFast(),
-      kClonedStateMinimalDimen * statesMap_.size(), "Inconsistent covDim and number of states");
+      kClonedStateMinimalDim * statesMap_.size(), "Inconsistent covDim and number of states");
   if (loopFrameAndMatchesList_.size() > 0) {
     LOG(INFO) << "MSCKF receives #loop frames " << loopFrameAndMatchesList_.size()
               << " but has not implemented relocalization yet!";
@@ -289,8 +289,8 @@ void MSCKF::optimize(size_t /*numIter*/, size_t /*numThreads*/, bool verbose) {
 
   // mark tracks of features that are not tracked in current frame.
   int numTracked = 0;
-  int featureVariableDimen = minimalDimOfAllCameraParams() +
-      kClonedStateMinimalDimen * (statesMap_.size() - 1);
+  int featureVariableDim = minimalDimOfAllCameraParams() +
+      kClonedStateMinimalDim * (statesMap_.size() - 1);
   int navAndImuParamsDim = navStateAndImuParamsMinimalDim();
   for (okvis::PointMap::iterator it = landmarksMap_.begin();
        it != landmarksMap_.end(); ++it) {
@@ -302,9 +302,9 @@ void MSCKF::optimize(size_t /*numIter*/, size_t /*numThreads*/, bool verbose) {
       static_cast<double>(landmarksMap_.size());
 
   if (FLAGS_use_Iekf) {
-    updateIekf(navAndImuParamsDim, featureVariableDimen);
+    updateIekf(navAndImuParamsDim, featureVariableDim);
   } else {
-    updateEkf(navAndImuParamsDim, featureVariableDimen);
+    updateEkf(navAndImuParamsDim, featureVariableDim);
   }
   if (numResiduals_ == 0) {
     return;

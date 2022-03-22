@@ -534,10 +534,9 @@ void ViBundleAdjustment::saveImuParams(const std::string& imuFile) const {
   std::string pad = "  ";
   Eigen::Matrix<double, 4, 4> T_i_b = Eigen::Matrix<double, 4, 4>::Identity();
   YamlHelpers::writeMatToYaml(T_i_b, "T_i_b", stream, pad);
-  double *unitg = nullptr;
+
   auto iter = idToParameterBlocks_.find(gravityDirectionBlockId_);
   if (iter != idToParameterBlocks_.end()) {
-    unitg = iter->second->parameters();
     std::shared_ptr<okvis::ceres::NormalVectorParameterBlock> sptr =
         std::static_pointer_cast<okvis::ceres::NormalVectorParameterBlock>(iter->second);
     Eigen::Vector3d unitgW = sptr->estimate();

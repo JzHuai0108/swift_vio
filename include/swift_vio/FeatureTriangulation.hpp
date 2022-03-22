@@ -294,6 +294,16 @@ Eigen::Vector4d triangulateHomogeneousDLT(
     const Eigen::AlignedVector<Eigen::Vector3d>& obsDirections,
     const Eigen::AlignedVector<okvis::kinematics::Transformation>& T_CWs);
 
+bool hasLowDisparity(
+    const std::vector<Eigen::Vector3d,
+                      Eigen::aligned_allocator<Eigen::Vector3d>>& obsDirections,
+    const std::vector<
+        okvis::kinematics::Transformation,
+        Eigen::aligned_allocator<okvis::kinematics::Transformation>>& T_WSs,
+    const Eigen::AlignedVector<okvis::kinematics::Transformation>& T_BCs,
+    double focalLength,
+    const std::vector<size_t>& camIndices, double raySigmaScalar);
+
 /**
  * @brief hasLowDisparity check if a feature track has low disparity at its endpoints
  * @param obsDirections [x, y, 1]

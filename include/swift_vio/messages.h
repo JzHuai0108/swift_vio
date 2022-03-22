@@ -18,8 +18,6 @@
 #include <swift_vio/CameraIdentifier.h>
 
 namespace swift_vio {
-typedef Eigen::AlignedUnorderedMap<uint64_t, FeatureTrack> FeatureTrackMap;
-
 typedef std::vector<std::vector<uint64_t>> LandmarkIdList;
 
 enum class RansacStatus {FewMatches = 0, FewInliers, PnPOk, FundamentalMatOk, RotationOnlyOk};
@@ -58,6 +56,8 @@ struct FrameRansacResult {
 struct VisualMatcherOutput {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
+  /// @name visualization members
+  /// @{
   std::shared_ptr<const MultiFrame> currentNFrame; // Multiframe including keypoints, and keyframe status.
   // Make sure to shallow copy the original NFrame when assigning to this member for threadsafety.
   // The visualization will use the keypoints and images in the shallowed-copied NFrame.
@@ -66,8 +66,16 @@ struct VisualMatcherOutput {
 
   // TODO(jhuai): remove this member and modify the visualization accordingly because images in a keyframe should be released in long term VIO.
   std::shared_ptr<const MultiFrame> closestKeyframe; // Cloest keyframe used in frontend feature association whose images are copied and used for visualization.
+  /// @}
 
-  Eigen::AlignedMap<uint64_t, okvis::kinematics::Transformation> keyframePoses; // poses of previous keyframes from the database.
+  /// @name localization members
+  /// @{
+  // homogeneous coordinates in the world frame of landmarks from the database which are observed in the current NFrame.
+  Eigen::AlignedMap<uint64_t, PointAndVariance> databaseLandmarks;
+  /// @}
+
+  /// @name sequential camera and IMU data
+  /// @{
   FeatureTrackMap featureTracks; // observations of landmarks due to the frontend feature association for the current NFrame.
   // Previous observations for earlier NFrames will have been moved to estimator where
   // they are merged into its landmarkMap.
@@ -77,7 +85,8 @@ struct VisualMatcherOutput {
 
   okvis::ImuMeasurementDeque imuMeasurements; // measurements since the last NFrame to the currentNFrame
 
-  bool rotationOnly; // only assigned and used at the initialization stage.
+  bool rotationOnly;
+  /// @}
 
   VisualMatcherOutput() {}
 

@@ -551,7 +551,7 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
     int stateMapSize = estimator_->statesMapSize();
     int featureVariableDim =
         filter->minimalDimOfAllCameraParams() +
-        filter->kClonedStateMinimalDimen * stateMapSize;
+        filter->kClonedStateMinimalDim * stateMapSize;
 
     Eigen::Matrix<double, 2, Eigen::Dynamic> J_x(2, featureVariableDim);
     Eigen::Matrix<double, 2, 3> J_pfi;
