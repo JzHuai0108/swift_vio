@@ -52,6 +52,7 @@ int EstimatorBase::addImu(const okvis::ImuParameters & imuParameters)
     return -1;
   }
   imuParametersVec_.emplace_back(new okvis::ImuParameters(imuParameters));
+  imuParametersVec_.back()->imuIdx = imuParametersVec_.size() - 1;
   imuRig_.addImu(imuParameters);
   return imuParametersVec_.size() - 1;
 }
@@ -146,7 +147,8 @@ bool EstimatorBase::setImuBiases(uint64_t poseId, size_t imuIdx, const Eigen::Ma
 
 bool EstimatorBase::computeErrors(
     const okvis::kinematics::Transformation &ref_T_WS,
-    const Eigen::Vector3d &ref_v_WS, const okvis::ImuParameters &refImuParams,
+    const Eigen::Vector3d &ref_v_WS, const Eigen::Matrix<double, 6, 1> &biasRef,
+    const okvis::ImuParameters &/*refImuParameters*/,
     std::shared_ptr<const CameraRig> /*refCameraSystem*/,
     Eigen::VectorXd *errors) const {
   errors->resize(15);
@@ -160,9 +162,11 @@ bool EstimatorBase::computeErrors(
   Eigen::Vector3d speed;
   Eigen::Matrix<double, 6, 1> biases;
   getSpeed(currFrameId, speed);
+  getImuBiases(currFrameId, 0u, biases);
+
   errors->segment<3>(6) = speed - ref_v_WS;
-  errors->segment<3>(9) = biases.head<3>() - refImuParams.g0;
-  errors->segment<3>(12) = biases.tail<3>() - refImuParams.a0;
+  errors->segment<3>(9) = biases.head<3>() - biasRef.head<3>();
+  errors->segment<3>(12) = biases.tail<3>() - biasRef.tail<3>();
   return true;
 }
 
@@ -231,9 +235,9 @@ void EstimatorBase::getImuBiases(uint64_t poseId, size_t imuIdx, Eigen::Matrix<d
 
 void EstimatorBase::getVariableCameraExtrinsics(
     size_t camIdx, Eigen::Matrix<double, Eigen::Dynamic, 1> *extrinsicParams) const {
-  const States &stateInQuestion = statesMap_.rbegin()->second;
+  const States &currentState = statesMap_.rbegin()->second;
   if (!cameraRig_.fixCameraExtrinsics(camIdx)) {
-    uint64_t extrinsicId = stateInQuestion.sensors.at(SensorStates::Camera)
+    uint64_t extrinsicId = currentState.sensors.at(SensorStates::Camera)
                                .at(camIdx)
                                .at(CameraSensorStates::T_XCi)
                                .id;
@@ -296,6 +300,17 @@ std::string EstimatorBase::rmseHeaderLine(const std::string delimiter) const {
     ss << variable << delimiter;
   }
   return ss.str();
+}
+
+okvis::Time EstimatorBase::removeState(uint64_t stateId) {
+  std::map<uint64_t, States>::iterator it = statesMap_.find(stateId);
+  okvis::Time removedStateTime = it->second.timestamp;
+  mapPtr_->removeParameterBlock(it->second.global[GlobalStates::T_WS].id);
+  mapPtr_->removeParameterBlock(it->second.global.at(GlobalStates::v_WS).id);
+
+  nframeToLandmarkIds_.erase(stateId);
+  statesMap_.erase(it);
+  return removedStateTime;
 }
 
 const okvis::Duration EstimatorBase::half_window_(0.5);

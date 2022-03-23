@@ -75,11 +75,11 @@ TEST(BoundedImuDeque, Find) {
   swift_vio::BoundedImuDeque bid;
   bid.push_back(imu_meas_deque);
   okvis::ImuMeasurementDeque imu_meas1 =
-      bid.find(okvis::Time(2.0), okvis::Time(2.0));
+      bid.find(okvis::Time(2.0), okvis::Time(2.0), false);
   okvis::ImuMeasurementDeque imu_meas2 =
-      bid.find(okvis::Time(3.5), okvis::Time(6.0));
+      bid.find(okvis::Time(3.5), okvis::Time(6.0), false);
   okvis::ImuMeasurementDeque imu_meas3 =
-      bid.find(okvis::Time(0.0), okvis::Time(11.5));
+      bid.find(okvis::Time(0.0), okvis::Time(11.5), false);
 
   checkEqual(imu_meas1, createMeasDeque(2, 3));
   checkEqual(imu_meas2, createMeasDeque(3, 7));

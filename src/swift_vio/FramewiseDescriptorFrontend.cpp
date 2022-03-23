@@ -70,8 +70,8 @@ bool FramewiseDescriptorFrontend::dataAssociationAndInitialization(
   // first frame? (did do addStates before, so 1 frame minimum in estimator)
   if (estimator.numFrames() > 1) {
     int requiredMatches = 5;
-    double uncertainMatchFraction = 0;
-    bool rotationOnly = false;
+//    double uncertainMatchFraction = 0;
+//    bool rotationOnly = false;
 
     okvis::TimerSwitchable matchToLastFrameTimer("2.4.2 matchToLastFrame");
     bool framewiseRotationOnly = false;

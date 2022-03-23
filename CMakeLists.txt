@@ -247,7 +247,7 @@ list(APPEND SOURCEFILES
     src/simul/LandmarkGrid.cpp
     src/simul/numeric_ceres_residual_Jacobian.cpp
     src/simul/PointLandmarkSimulationRS.cpp
-    src/simul/SimDataInterface.cpp
+    src/simul/SimulatorBase.cpp
     src/simul/SimulationFrontend.cpp
     src/simul/VioSimTestSystem.cpp
 )

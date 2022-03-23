@@ -276,7 +276,7 @@ void FixedLagSmoother::addImuFactor() {
   okvis::Time t_start = penultimateElementIter->second.timestamp;
   okvis::Time t_end = lastElementIter->second.timestamp;
   okvis::ImuMeasurementDeque imuMeasurements =
-      inertialMeasForStates_.find(t_start, t_end);
+      inertialMeasForStates_.find(t_start, t_end, true);
   Eigen::Matrix<double, 9, 1> speedAndBias;
   getSpeedAndBias(penultimateElementIter->first, 0u, speedAndBias);
   ImuFrontEnd::PimPtr resultPim;
@@ -423,8 +423,8 @@ bool FixedLagSmoother::addStates(
     }
     speedAndBias.setZero();
     speedAndBias.head<3>() = initialNavState_.v_WS;
-    speedAndBias.segment<3>(3) = imuParametersVec_.at(0)->g0;
-    speedAndBias.tail<3>() = imuParametersVec_.at(0)->a0;
+    speedAndBias.segment<3>(3) = imuParametersVec_.at(0)->initialGyroBias();
+    speedAndBias.tail<3>() = imuParametersVec_.at(0)->initialAccelBias();
   } else {
     // get the previous states
     uint64_t T_WS_id = statesMap_.rbegin()->second.id;

@@ -50,9 +50,9 @@ public:
 
   TriangulationStatus triangulateMapPoint(
       const MapPoint &mp,
-      std::vector<Eigen::Vector2d, Eigen::aligned_allocator<Eigen::Vector2d>>
-          &obsInPixel,
-      swift_vio::PointLandmark &pointLandmark, std::vector<double> &vSigmai,
+      Eigen::AlignedVector<Eigen::Vector2d> *obsList,
+      swift_vio::PointLandmark *pointLandmark,
+      Eigen::AlignedVector<Eigen::Vector2d> *obsStdList,
       swift_vio::PointSharedData *pointDataPtr,
       std::vector<uint64_t> *orderedCulledFrameIds,
       bool checkDisparity = false) const;

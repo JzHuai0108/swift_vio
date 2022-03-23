@@ -105,7 +105,7 @@ void RiFixedLagSmoother::addImuFactor() {
   okvis::Time t_start = penultimateElementIter->second.timestamp;
   okvis::Time t_end = lastElementIter->second.timestamp;
   okvis::ImuMeasurementDeque imuMeasurements =
-      inertialMeasForStates_.find(t_start, t_end);
+      inertialMeasForStates_.find(t_start, t_end, true);
 
   okvis::kinematics::Transformation T_WB;
   get_T_WS(penultimateElementIter->first, T_WB);

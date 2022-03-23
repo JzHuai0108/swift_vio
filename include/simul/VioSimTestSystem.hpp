@@ -4,7 +4,7 @@
 #include <gtsam/VioBackEndParams.h>
 
 #include <simul/SimulationFrontend.hpp>
-#include <simul/SimDataInterface.hpp>
+#include <simul/SimulatorBase.hpp>
 #include <simul/SimParameters.h>
 
 #include <swift_vio/EstimatorBase.h>
@@ -50,7 +50,7 @@ public:
   }
 
 private:
-  std::shared_ptr<SimDataInterface> simData_;
+  std::shared_ptr<SimulatorBase> simData_;
 
   std::shared_ptr<swift_vio::CameraRig> refCameraSystem_;       // camera system used for projecting landmarks.
   std::shared_ptr<swift_vio::CameraRig> initialCameraSystem_;   // camera system used for initilizing the estimator.

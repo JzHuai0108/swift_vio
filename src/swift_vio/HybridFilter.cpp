@@ -307,8 +307,8 @@ bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
     }
 
     speedAndBias.head<3>() = initialNavState_.v_WS;
-    speedAndBias.segment<3>(3) = imuParametersVec_.at(0)->g0;
-    speedAndBias.tail<3>() = imuParametersVec_.at(0)->a0;
+    speedAndBias.segment<3>(3) = imuParametersVec_.at(0)->initialGyroBias();
+    speedAndBias.tail<3>() = imuParametersVec_.at(0)->initialAccelBias();
   } else {
     // get the previous states
     uint64_t T_WS_id = statesMap_.rbegin()->second.id;
@@ -2062,7 +2062,7 @@ bool HybridFilter::tryToInitializeWithHeuristics(
         T_WB0.C().transpose() * imuParametersVec_.at(0)->gravity();
     okvis::ImuMeasurement biases;
     okvis::ImuMeasurementDeque imuMeas =
-        inertialMeasForStates_.find(staticStart, staticEnd);
+        inertialMeasForStates_.find(staticStart, staticEnd, false);
     swift_vio::initBiasesFromStaticImu(imuMeas, gravityB, &biases);
 
     // reset the velocity and biases in the state parameter blocks.
@@ -3445,10 +3445,11 @@ bool HybridFilter::getDesiredStdevs(Eigen::VectorXd *desiredStdevs) const {
 
 bool HybridFilter::computeErrors(
     const okvis::kinematics::Transformation &ref_T_WS,
-    const Eigen::Vector3d &ref_v_WS, const okvis::ImuParameters &refImuParams,
+    const Eigen::Vector3d &ref_v_WS, const Eigen::Matrix<double, 6, 1> &biases,
+    const okvis::ImuParameters &refImuParams,
     std::shared_ptr<const okvis::cameras::NCameraSystem> refCameraSystem,
     Eigen::VectorXd *errors) const {
-  EstimatorBase::computeErrors(ref_T_WS, ref_v_WS, refImuParams, refCameraSystem, errors);
+  EstimatorBase::computeErrors(ref_T_WS, ref_v_WS, biases, refImuParams, refCameraSystem, errors);
 
   Eigen::VectorXd imuIntrinsicsError = imuRig_.computeImuAugmentedParamsError(0);
 
@@ -3472,7 +3473,7 @@ bool HybridFilter::computeErrors(
     errors->segment<2>(navStateAndImuParamsMinimalDim()) =
         NormalVectorElement::boxMinus(refImuParams.gravityDirection(),
                                       paramBlockPtr->estimate()) *
-        imuParametersVec_.at(0)->g;
+        refImuParams.g;
   }
 
   errors->segment(navStateAndImuParamsGravityMinDim(),

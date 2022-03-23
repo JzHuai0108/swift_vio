@@ -177,7 +177,7 @@ TEST(ImuOdometry, CovariancePropagationFromZero) {
   swift_vio::Imu_BG_BA imuModel;
   imuModel.updateParameters(bias.data(), cpc.getImuExtraParamPtr());
   int numUsedImuMeasurements = swift_vio::ImuOdometry::propagation_RungeKutta(
-      cpc.get_imu_measurements(), cpc.get_imu_params(), T_WS, speed, bias,
+      cpc.get_imu_measurements(), cpc.get_imu_params(), T_WS, speed,
       imuModel, cpc.get_meas_begin_time(), cpc.get_meas_end_time(), &covRK4, &jacobianRK4);
   double timeElapsed = timer.stop();
 

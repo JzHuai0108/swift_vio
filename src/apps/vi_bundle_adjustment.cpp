@@ -8,7 +8,7 @@
 #include <gtest/gtest.h>
 
 #include <simul/gflags.hpp>
-#include <simul/SimDataInterface.hpp>
+#include <simul/SimulatorBase.hpp>
 
 #include <swift_vio/ViBundleAdjustment.h>
 
@@ -49,7 +49,7 @@ int main(int argc, char **argv) {
 
   okvis::ImuParameters imuParameters;
   std::string imuyaml = FLAGS_imu_yaml;
-  std::shared_ptr<simul::SimDataInterface> data(new simul::SimFromRealData(
+  std::shared_ptr<simul::SimulatorBase> data(new simul::SimFromRealData(
       csvdir, imuyaml, imuParameters, false, false));
   imuParameters = data->imuParameters();
 

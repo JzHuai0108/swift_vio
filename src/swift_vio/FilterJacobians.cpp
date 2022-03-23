@@ -1134,7 +1134,6 @@ FeatureJacobianStatus HybridFilter::featureJacobian(
     featureVariableDim += 9;
   }
   pointDataPtr->computePoseAndVelocityForJacobians();
-  pointDataPtr->computeSharedJacobians(estimatorOptions_.cameraObservationModelId);
 
   size_t numObservations = pointDataPtr->numObservations();
   Eigen::AlignedVector<Eigen::Matrix<double, 2, 3>> vJ_pfi;
@@ -1335,7 +1334,6 @@ bool HybridFilter::slamFeatureJacobian(const okvis::MapPoint &mp,
                              kClonedStateMinimalDim * statesMap_.size();
 
   pointDataPtr->computePoseAndVelocityForJacobians();
-  pointDataPtr->computeSharedJacobians(estimatorOptions_.cameraObservationModelId);
 
   auto observationIter = pointDataPtr->begin();
   auto imageNoiseIter = imageNoiseStd.begin();
@@ -1401,61 +1399,5 @@ bool HybridFilter::slamFeatureJacobian(const okvis::MapPoint &mp,
   vJ_X.clear();
   computeHTimer.stop();
   return numValidObs > 0;
-}
-
-
-void computeExtrinsicJacobians(
-    const okvis::kinematics::Transformation& T_BCi,
-    const okvis::kinematics::Transformation& T_BC0,
-    int cameraExtrinsicModelId,
-    int mainCameraExtrinsicModelId,
-    size_t camiIndex, size_t cam0Index,
-    Eigen::AlignedVector<Eigen::MatrixXd>* dT_BCi_dExtrinsics,
-    std::vector<size_t>* involvedCameraIndices) {
-  dT_BCi_dExtrinsics->reserve(2);
-  involvedCameraIndices->clear();
-  involvedCameraIndices->reserve(2);
-  involvedCameraIndices->push_back(camiIndex);
-  switch (cameraExtrinsicModelId) {
-    case Extrinsic_p_CB::kModelId: {
-      Eigen::Matrix<double, 6, Extrinsic_p_CB::kNumParams> dT_BC_dExtrinsic;
-      Extrinsic_p_CB::dT_BC_dExtrinsic(T_BCi, nullptr, &dT_BC_dExtrinsic);
-      dT_BCi_dExtrinsics->push_back(dT_BC_dExtrinsic);
-    } break;
-    case Extrinsic_p_BC_q_BC::kModelId: {
-      Eigen::Matrix<double, 6, Extrinsic_p_BC_q_BC::kNumParams>
-          dT_BC_dExtrinsic;
-      Extrinsic_p_BC_q_BC::dT_BC_dExtrinsic(T_BCi, nullptr, &dT_BC_dExtrinsic);
-      dT_BCi_dExtrinsics->push_back(dT_BC_dExtrinsic);
-    } break;
-    case Extrinsic_p_C0C_q_C0C::kModelId: {
-      involvedCameraIndices->push_back(cam0Index);
-      Eigen::Matrix<double, 6, Extrinsic_p_C0C_q_C0C::kNumParams> dT_BC_dT_C0Ci;
-      Eigen::Matrix<double, 6, Extrinsic_p_C0C_q_C0C::kNumParams> dT_BC_dT_BC0;
-      Extrinsic_p_C0C_q_C0C::dT_BC_dExtrinsic(T_BCi, &T_BC0, &dT_BC_dT_C0Ci);
-      Extrinsic_p_C0C_q_C0C::dT_BC_dT_BC0(T_BCi, &T_BC0, &dT_BC_dT_BC0);
-      dT_BCi_dExtrinsics->push_back(dT_BC_dT_C0Ci);
-
-      switch (mainCameraExtrinsicModelId) {
-        case Extrinsic_p_CB::kModelId: {
-          Eigen::Matrix<double, 6, Extrinsic_p_CB::kNumParams>
-              dT_BC0_dExtrinsic;
-          Extrinsic_p_CB::dT_BC_dExtrinsic(T_BC0, nullptr, &dT_BC0_dExtrinsic);
-          dT_BCi_dExtrinsics->push_back(dT_BC_dT_BC0 * dT_BC0_dExtrinsic);
-        } break;
-        case Extrinsic_p_BC_q_BC::kModelId: {
-          Eigen::Matrix<double, 6, Extrinsic_p_BC_q_BC::kNumParams>
-              dT_BC0_dExtrinsic;
-          Extrinsic_p_BC_q_BC::dT_BC_dExtrinsic(T_BC0, nullptr, &dT_BC0_dExtrinsic);
-          dT_BCi_dExtrinsics->push_back(dT_BC_dT_BC0 * dT_BC0_dExtrinsic);
-        } break;
-        default:
-          throw std::runtime_error(
-              "Unknown extrinsic model type for main camera!");
-      }
-    } break;
-    default:
-      throw std::runtime_error("Unknown extrinsic model type for a camera!");
-  }
 }
 }  // namespace swift_vio

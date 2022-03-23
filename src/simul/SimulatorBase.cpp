@@ -1,4 +1,4 @@
-#include <simul/SimDataInterface.hpp>
+#include <simul/SimulatorBase.hpp>
 
 #include <random>
 
@@ -19,7 +19,7 @@
 DEFINE_int32(sim_start_index, 0, "start index in real data");
 
 namespace simul {
-const double SimDataInterface::imageNoiseMag_ = 1.0;
+const double SimulatorBase::imageNoiseMag_ = 1.0;
 
 okvis::ImuSensorReadings interpolate(const okvis::ImuSensorReadings &left,
                                      const okvis::ImuSensorReadings &right,
@@ -43,14 +43,18 @@ void loadImuYaml(const std::string &imuYaml,
   imuParameters->sigma_gw_c = file["gyroscope_random_walk"];
   imuParameters->rate = file["update_rate"];
   if (file["initial_gyro_bias"].isSeq()) {
+    Eigen::Vector3d g0;
     for (int i = 0; i < 3; ++i) {
-      imuParameters->g0[i] = file["initial_gyro_bias"][i];
+      g0[i] = file["initial_gyro_bias"][i];
     }
+    imuParameters->setInitialGyroBias(g0);
   }
   if (file["initial_accelerometer_bias"].isSeq()) {
+    Eigen::Vector3d a0;
     for (int i = 0; i < 3; ++i) {
-      imuParameters->a0[i] = file["initial_accelerometer_bias"][i];
+      a0[i] = file["initial_accelerometer_bias"][i];
     }
+    imuParameters->setInitialAccelBias(a0);
   }
 
   const cv::FileNode &gravityNode = file["gravity_in_target"];
@@ -64,7 +68,7 @@ void loadImuYaml(const std::string &imuYaml,
   file.release();
 }
 
-void SimDataInterface::resetImuBiases(const okvis::ImuParameters &imuParameters,
+void SimulatorBase::resetImuBiases(const okvis::ImuParameters &imuParameters,
                                       const SimImuParameters &simParameters,
                                       const std::string &imuLogFile) {
   if (addImuNoise_) {
@@ -85,7 +89,7 @@ void SimDataInterface::resetImuBiases(const okvis::ImuParameters &imuParameters,
   }
 }
 
-void SimDataInterface::saveRefMotion(const std::string &truthFile) {
+void SimulatorBase::saveRefMotion(const std::string &truthFile) {
   std::ofstream truthStream;
   truthStream.open(truthFile, std::ofstream::out);
   truthStream << "%state timestamp, nframeId, T_WS(xyz, qxyzw), v_WS" << std::endl;
@@ -109,11 +113,11 @@ void SimDataInterface::saveRefMotion(const std::string &truthFile) {
   truthStream.close();
 }
 
-void SimDataInterface::saveLandmarkGrid(const std::string &gridFile) const {
+void SimulatorBase::saveLandmarkGrid(const std::string &gridFile) const {
   return simul::saveLandmarkGrid(homogeneousPoints_, lmIds_, gridFile);
 }
 
-okvis::ImuSensorReadings SimDataInterface::currentBiases() const {
+okvis::ImuSensorReadings SimulatorBase::currentBiases() const {
   okvis::Time timenow = currentTime();
   if (refBiasIter_->timeStamp < timenow) {
     if ((timenow - refBiasIter_->timeStamp).toSec() < 1e-5) {
@@ -183,7 +187,7 @@ void saveCameraParameters(
 SimFromRealData::SimFromRealData(const std::string &dataDir, const std::string& imuYaml,
                                  const okvis::ImuParameters& imuParameters,
                                  bool addImageNoise, bool addImuNoise)
-    : SimDataInterface(imuParameters, addImageNoise, addImuNoise) {
+    : SimulatorBase(imuParameters, addImageNoise, addImuNoise) {
   vimap_.loadVimapFromFolder(dataDir);
   const auto& imuData = vimap_.imuData();
 
@@ -409,7 +413,7 @@ SimFromSplineData::SimFromSplineData(const std::string &tumTrajFile,
                                      const std::string &imuYaml,
                                      const okvis::ImuParameters &imuParameters,
                                      bool addImageNoise, bool addImuNoise) :
-  SimDataInterface(imuParameters, addImageNoise, addImuNoise),
+  SimulatorBase(imuParameters, addImageNoise, addImuNoise),
   translation_(new bsplines::EuclideanBSpline<kSplineOrder, 3, bsplines::NsecTimePolicy>()),
   rotation_(new bsplines::SO3BSpline<kSplineOrder, bsplines::NsecTimePolicy>()),
   dtCamera(1.0 / kCameraRate),
@@ -647,7 +651,7 @@ void SimFromSplineData::navStateAtStart(swift_vio::InitialNavState* initialState
 CurveData::CurveData(SimulatedTrajectoryType trajectoryType,
                      const okvis::ImuParameters& imuParameters,
                      bool addImageNoise, bool addImuNoise) :
-  SimDataInterface(imuParameters, addImageNoise, addImuNoise) {
+  SimulatorBase(imuParameters, addImageNoise, addImuNoise) {
   startTime_ = okvis::Time(100);
   finishTime_ =  startTime_ + okvis::Duration(kDuration);
 

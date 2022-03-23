@@ -22,7 +22,7 @@ okvis::ImuSensorReadings interpolate(const okvis::ImuSensorReadings &left,
                                      const okvis::ImuSensorReadings &right,
                                      double ratio);
 
-class SimDataInterface {
+class SimulatorBase {
  protected:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
@@ -63,10 +63,10 @@ class SimDataInterface {
   okvis::Time lastRefNFrameTime_;
 
 public:
-  SimDataInterface(const okvis::ImuParameters& imuParams, bool addImageNoise, bool addImuNoise) :
+  SimulatorBase(const okvis::ImuParameters& imuParams, bool addImageNoise, bool addImuNoise) :
     addImageNoise_(addImageNoise), addImuNoise_(addImuNoise), imuParameters_(imuParams) {}
 
-  virtual ~SimDataInterface() {}
+  virtual ~SimulatorBase() {}
 
   /**
    * @brief rewind prepare for iteration at the start. Call this after resetImuBiases.
@@ -153,21 +153,13 @@ public:
   const okvis::ImuParameters& imuParameters() const {
     return imuParameters_;
   }
-
-  okvis::ImuParameters referenceImuParameters() const {
-    okvis::ImuParameters imuParams(imuParameters_);
-    okvis::ImuSensorReadings biases = currentBiases();
-    imuParams.g0 = biases.gyroscopes;
-    imuParams.a0 = biases.accelerometers;
-    return imuParams;
-  }
 };
 
 /**
  * @brief Load and play VIO discrete time trajectory, landmarks, and observations, in maplab csv format.
  * This class may add noise to the observations and IMU data.
  */
-class SimFromRealData : public SimDataInterface {
+class SimFromRealData : public SimulatorBase {
 public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
@@ -214,7 +206,7 @@ private:
  * @brief Given a specified continuous-time curve, and predefined landmark grid,
  * simulate IMU data, and landmark observations.
  */
-class CurveData : public SimDataInterface {
+class CurveData : public SimulatorBase {
 private:
   static const int kCameraIntervalRatio = 10; // #imu meas. for 1 camera nframe.
   const double kDuration = 300.0; // length of motion in seconds
@@ -252,7 +244,7 @@ public:
  * then either simulate the landmarks so that there are enough observations in each frame or load predefined landmarks,
  * at last generate the landmark observations.
  */
-class SimFromSplineData : public SimDataInterface {
+class SimFromSplineData : public SimulatorBase {
 public:
   const int kCameraRate = 20;
   const int kImuRate = 200;

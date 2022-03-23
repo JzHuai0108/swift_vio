@@ -34,7 +34,7 @@ void RiPreintegratedImuMeasurements::redoPreintegration(
       &jacobian_);
 
   // compute deltaXij_
-  Eigen::Vector3d gW(0, 0, -imuParams_.g);
+  Eigen::Vector3d gW = imuParams_.gravity();
   double tij = (tj_ - ti_).toSec();
   Eigen::Quaterniond qij = x_i.rotation().toQuaternion().inverse() * T_WB.q();
   deltaXij_ = RiExtendedPose3(
@@ -43,8 +43,7 @@ void RiPreintegratedImuMeasurements::redoPreintegration(
                                   x_i.velocity() * tij - gW * tij * tij * 0.5));
 
   // set bias linearization point.
-  imuParams_.g0 = bias_i.gyroscope();
-  imuParams_.a0 = bias_i.accelerometer();
+  biasi_ = bias_i;
   RiLin_ = x_i.rotation();
 }
 

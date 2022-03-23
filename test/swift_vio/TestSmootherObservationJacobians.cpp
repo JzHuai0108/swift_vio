@@ -89,7 +89,6 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
     pointDataPtr->setAnchors(anchorIds);
 
     pointDataPtr->computePoseAndVelocityForJacobians();
-    pointDataPtr->computeSharedJacobians(cameraObservationModelId);
 
     // add landmark observations (residuals) to the problem.
     for (int observationIndex = 0; observationIndex < 3; ++observationIndex) {

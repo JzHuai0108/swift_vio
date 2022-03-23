@@ -64,7 +64,7 @@ public:
 
   static void setImuWindow(const swift_vio::BoundedImuDeque &inertialMeasForStates, States *oneState, okvis::Duration halfBuffer);
 
-  static void predictNavState(
+  static int predictNavState(
       const okvis::ImuMeasurementDeque &imuMeasurements,
       const States &previousState, std::shared_ptr<const okvis::ceres::Map> mapPtr,
       const okvis::ImuParameters &imuParameters,
@@ -89,16 +89,12 @@ public:
       std::unordered_map<uint64_t, BareMultiFrame> *nframe2LandmarkIds);
 
   static size_t gatherMapPointObservationsRs(
-      const MapPoint &mp,
-      std::shared_ptr<const okvis::ceres::Map> mapPtr,
-      const BareMultiFrameMap &frameTimeMap,
-      const CameraRig &cameraRig,
+      const MapPoint &mp, std::shared_ptr<const okvis::ceres::Map> mapPtr,
+      const BareMultiFrameMap &frameTimeMap, const CameraRig &cameraRig,
       swift_vio::PointSharedData *pointDataPtr,
-      std::vector<Eigen::Vector3d, Eigen::aligned_allocator<Eigen::Vector3d>>
-          *obsDirections,
-      std::vector<Eigen::Vector2d, Eigen::aligned_allocator<Eigen::Vector2d>>
-          *obsInPixel,
-      std::vector<double> *imageNoiseStd,
+      Eigen::AlignedVector<Eigen::Vector3d> *obsDirections,
+      Eigen::AlignedVector<Eigen::Vector2d> *obsList,
+      Eigen::AlignedVector<Eigen::Vector2d> *obsStdList,
       std::vector<std::pair<uint64_t, int>> *orderedBadFrameIds);
 
   static size_t gatherMapPointObservations(
@@ -106,11 +102,9 @@ public:
       std::shared_ptr<const okvis::ceres::Map> mapPtr,
       const CameraRig &cameraRig,
       swift_vio::PointSharedData *pointDataPtr,
-      std::vector<Eigen::Vector3d, Eigen::aligned_allocator<Eigen::Vector3d>>
-          *obsDirections,
-      std::vector<Eigen::Vector2d, Eigen::aligned_allocator<Eigen::Vector2d>>
-          *obsInPixel,
-      std::vector<double> *imageNoiseStd,
+      Eigen::AlignedVector<Eigen::Vector3d> *obsDirections,
+      Eigen::AlignedVector<Eigen::Vector2d> *obsList,
+      Eigen::AlignedVector<Eigen::Vector2d> *obsStdList,
       std::vector<std::pair<uint64_t, int>> *orderedBadFrameIds);
 
   static void getCameraTimeParameterPtrs(
@@ -123,7 +117,8 @@ public:
 
   static std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
   getImuAugmentedParameterPtrs(const States &currentState,
-                               std::shared_ptr<const okvis::ceres::Map> mapPtr);
+                               std::shared_ptr<const okvis::ceres::Map> mapPtr,
+                               const size_t imuIdx);
 
   static void propagatePoseAndVelocityForMapPoint(
       const StateMap & statesMap, std::shared_ptr<const okvis::ceres::Map> mapPtr,
@@ -136,9 +131,8 @@ public:
       const BareMultiFrameMap &frameTimeMap, const CameraRig &cameraRig,
       std::shared_ptr<const okvis::ImuParameters> imuParams,
       swift_vio::PointLandmark *landmark,
-      std::vector<Eigen::Vector2d, Eigen::aligned_allocator<Eigen::Vector2d>>
-          &obsInPixel,
-      std::vector<double> &imageNoiseStd,
+      Eigen::AlignedVector<Eigen::Vector2d> *obsList,
+      Eigen::AlignedVector<Eigen::Vector2d> *obsStdList,
       swift_vio::PointSharedData *pointDataPtr,
       std::vector<uint64_t> *orderedFrameIdsToUse, size_t minTrackLength,
       size_t minCulledFrames, bool checkDisparity = false);
@@ -148,9 +142,8 @@ public:
       std::shared_ptr<const okvis::ceres::Map> mapPtr,
       const CameraRig &cameraRig,
       swift_vio::PointLandmark *landmark,
-      std::vector<Eigen::Vector2d, Eigen::aligned_allocator<Eigen::Vector2d>>
-          &obsInPixel,
-      std::vector<double> &imageNoiseStd,
+      Eigen::AlignedVector<Eigen::Vector2d> *obsList,
+      Eigen::AlignedVector<Eigen::Vector2d> *obsStdList,
       swift_vio::PointSharedData *pointDataPtr,
       size_t minTrackLength, bool checkDisparity);
 
@@ -182,6 +175,10 @@ public:
                            std::shared_ptr<const okvis::ceres::Map> mapPtr,
                            ImuRig *imuRig);
 
+  static void updateImuParametersVector(
+      const States &lastState, std::shared_ptr<const okvis::ceres::Map> mapPtr,
+      std::vector<std::shared_ptr<okvis::ImuNoiseParameters>> *imuParamsVec);
+
   template <class GEOMETRY_TYPE>
   static ::ceres::ResidualBlockId addPointFrameAidpResidual(
       const States &targetState, const States &hostState,
@@ -190,8 +187,8 @@ public:
       const CameraIdentifier &hostCamera, std::shared_ptr<okvis::ceres::Map> mapPtr,
       std::shared_ptr<const okvis::ImuParameters> imuParameters,
       okvis::Time targetImageTime, ::ceres::LossFunction *lossFunctionPtr) {
-    double pixelVar = (obs.size * obs.size) / 64.0;
-    Eigen::Matrix2d covariance = Eigen::Vector2d(pixelVar, pixelVar).asDiagonal();
+    double obsVar = (obs.size * obs.size) / 64.0;
+    Eigen::Matrix2d covariance = Eigen::Vector2d(obsVar, obsVar).asDiagonal();
     std::shared_ptr<okvis::ceres::RsReprojectionErrorAidp<GEOMETRY_TYPE>>
         reprojectionError(
             new okvis::ceres::RsReprojectionErrorAidp<GEOMETRY_TYPE>(

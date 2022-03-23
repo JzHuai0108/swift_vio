@@ -10,7 +10,7 @@
 #include <okvis/ceres/LocalParamizationAdditionalInterfaces.hpp>
 #include <okvis/ceres/ParameterBlock.hpp>
 
-#include <simul/SimDataInterface.hpp>
+#include <simul/SimulatorBase.hpp>
 #include <simul/SimParameters.h>
 
 #include <swift_vio/InitialNavState.hpp>
@@ -142,7 +142,7 @@ public:
   // Add an IMU to the configuration.
   int addImu(const okvis::ImuParameters &imuParameters);
 
-  void buildOptimizationProblem(std::shared_ptr<simul::SimDataInterface> data,
+  void buildOptimizationProblem(std::shared_ptr<simul::SimulatorBase> data,
                                 const VisualInertialBAOptions &baOptions);
 
   /**
@@ -229,7 +229,7 @@ public:
   void checkHist(const std::string& msg = "") const;
 
 private:
-  std::shared_ptr<simul::SimDataInterface> data_;
+  std::shared_ptr<simul::SimulatorBase> data_;
 
   std::shared_ptr<::ceres::Problem> problem_;
   std::unordered_map<uint64_t, std::shared_ptr<okvis::ceres::ParameterBlock>>

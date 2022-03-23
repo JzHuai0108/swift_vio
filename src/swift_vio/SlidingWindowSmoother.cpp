@@ -9,14 +9,14 @@ SlidingWindowSmoother::SlidingWindowSmoother(
     : EstimatorBase(), estimatorOptions_(options) {}
 
 void SlidingWindowSmoother::estimate(std::shared_ptr<const VisualMatcherOutput> featureMatches) {
-  int maxIterations = estimatorOptions_.max_iterations;
-  int numThreads = estimatorOptions_.numThreads;
-  bool verbose = estimatorOptions_.verbose;
+//  int maxIterations = estimatorOptions_.max_iterations;
+//  int numThreads = estimatorOptions_.numThreads;
+//  bool verbose = estimatorOptions_.verbose;
 
   okvis::Time stateEpoch = TimingUtilities::computeStateTimestamp(cameraRig_, featureMatches->currentNFrame);
 }
 
-bool SlidingWindowSmoother::applyMarginalizationStrategy(MapPointVector &removedLandmarks) {
+bool SlidingWindowSmoother::applyMarginalizationStrategy(MapPointVector &/*removedLandmarks*/) {
   return true;
 }
 

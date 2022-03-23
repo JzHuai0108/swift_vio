@@ -345,7 +345,6 @@ public:
 
       pointDataPtr_->computePoseAndVelocityForJacobians();
       int cameraObservationModelId = 2;
-      pointDataPtr_->computeSharedJacobians(cameraObservationModelId);
       costFunctionPtr_->EvaluateWithMinimalJacobians(
           parameters_, residual.data(), nullptr, nullptr);
       de_deltaTWB_minimal->col(j) = (residual - refResidual_) / h;
@@ -355,7 +354,6 @@ public:
       positionAndVelocityLpList_[majIndex]->head<3>() = ref_T_WB.r();
       pointDataPtr_->computePoseAndVelocityAtObservation();
       pointDataPtr_->computePoseAndVelocityForJacobians();
-      pointDataPtr_->computeSharedJacobians(cameraObservationModelId);
     }
     Eigen::Matrix<double, 6, 7, Eigen::RowMajor> jLift;
     okvis::ceres::PoseLocalParameterization::liftJacobian(
@@ -378,7 +376,6 @@ public:
 
       pointDataPtr_->computePoseAndVelocityForJacobians();
       int cameraObservationModelId = 2;
-      pointDataPtr_->computeSharedJacobians(cameraObservationModelId);
       costFunctionPtr_->EvaluateWithMinimalJacobians(
           parameters_, residual.data(), nullptr, nullptr);
       de_dSpeedAndBias->col(j) = (residual - refResidual_) / h;
@@ -389,7 +386,6 @@ public:
           refSpeedAndBias.head<3>();
       pointDataPtr_->computePoseAndVelocityAtObservation();
       pointDataPtr_->computePoseAndVelocityForJacobians();
-      pointDataPtr_->computeSharedJacobians(cameraObservationModelId);
     }
   }
 
@@ -562,7 +558,6 @@ public:
     pointDataPtr_->computePoseAndVelocityAtObservation();
     pointDataPtr_->computePoseAndVelocityForJacobians();
     int cameraObservationModelId = 2;
-    pointDataPtr_->computeSharedJacobians(cameraObservationModelId);
     costFunctionPtr_->EvaluateWithMinimalJacobians(parameters_, residual.data(),
                                                    nullptr, nullptr);
     *de_dtr = (residual - refResidual_) / h;
@@ -570,7 +565,6 @@ public:
     cameraParameterBlocks_[2]->parameters()[0] = refReadoutTime;
     pointDataPtr_->computePoseAndVelocityAtObservation();
     pointDataPtr_->computePoseAndVelocityForJacobians();
-    pointDataPtr_->computeSharedJacobians(cameraObservationModelId);
   }
 
   void computeNumericJacobianForCameraDelay(
@@ -582,7 +576,6 @@ public:
 
     pointDataPtr_->computePoseAndVelocityForJacobians();
     int cameraObservationModelId = 2;
-    pointDataPtr_->computeSharedJacobians(cameraObservationModelId);
     costFunctionPtr_->EvaluateWithMinimalJacobians(parameters_, residual.data(),
                                                    nullptr, nullptr);
     *de_dtd = (residual - refResidual_) / h;
@@ -590,7 +583,6 @@ public:
     cameraParameterBlocks_[3]->parameters()[0] = refCameraDelay;
     pointDataPtr_->computePoseAndVelocityAtObservation();
     pointDataPtr_->computePoseAndVelocityForJacobians();
-    pointDataPtr_->computeSharedJacobians(cameraObservationModelId);
   }
 
   std::shared_ptr<const okvis::ceres::ErrorInterface> costFunctionPtr_;

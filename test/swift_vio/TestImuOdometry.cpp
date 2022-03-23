@@ -60,10 +60,10 @@ TEST_F(ImuOdometryBackwardTest, BackwardRK) {
   Eigen::Matrix<double, 6, 1> bias = bias0;
   okvis::kinematics::Transformation T_WS = T_WS0;
   swift_vio::ImuOdometry::propagation_RungeKutta(
-      cpc.get_imu_measurements(), cpc.get_imu_params(), T_WS, v_WS, bias,
+      cpc.get_imu_measurements(), cpc.get_imu_params(), T_WS, v_WS,
       imuModel, cpc.get_meas_begin_time(), cpc.get_meas_end_time());
   swift_vio::ImuOdometry::propagationBackward_RungeKutta(
-      cpc.get_imu_measurements(), imuParams, T_WS, v_WS, bias,
+      cpc.get_imu_measurements(), imuParams, T_WS, v_WS,
       imuModel, cpc.get_meas_end_time(), cpc.get_meas_begin_time());
 
   Eigen::Vector3d p_WS_RoundTrip = T_WS.r();
@@ -97,7 +97,7 @@ TEST_F(ImuOdometryBackwardTest, StepwiseBackwardRK) {
         iter->measurement.gyroscopes, iter->measurement.accelerometers,
         cpc.get_g(), cpc.get_sigma_g_c(), cpc.get_sigma_a_c(),
         cpc.get_sigma_gw_c(), cpc.get_sigma_aw_c(), cpc.get_dt(), p_WS_W, q_WS,
-        v_WS, bias, imuModel);
+        v_WS, imuModel);
     iterLast = iter;
   }
 
@@ -116,7 +116,7 @@ TEST_F(ImuOdometryBackwardTest, StepwiseBackwardRK) {
         iterRLast->measurement.gyroscopes,
         iterRLast->measurement.accelerometers, cpc.get_g(), cpc.get_sigma_g_c(),
         cpc.get_sigma_a_c(), cpc.get_sigma_gw_c(), cpc.get_sigma_aw_c(),
-        cpc.get_dt(), p_WS_W, q_WS, v_WS, bias, imuModel);
+        cpc.get_dt(), p_WS_W, q_WS, v_WS, imuModel);
     iterRLast = iterR;
   }
 
@@ -348,7 +348,7 @@ TEST(ImuOdometry, StatePropagationMGTSMA) {
   imuModel.updateParameters(bias.data(), cpc.getImuExtraParamPtr());
   okvis::kinematics::Transformation T_WS(p_WS_W, q_WS);
   int numUsedImuMeasurements = swift_vio::ImuOdometry::propagation_RungeKutta(
-      cpc.get_imu_measurements(), cpc.get_imu_params(), T_WS, v_WS, bias,
+      cpc.get_imu_measurements(), cpc.get_imu_params(), T_WS, v_WS,
       imuModel, cpc.get_meas_begin_time(), cpc.get_meas_end_time());
   double timeElapsed = RK4Timer.stop();
 
@@ -442,7 +442,7 @@ TEST(ImuOdometry, CovariancePropagationMGTSMA) {
         iter->measurement.gyroscopes, iter->measurement.accelerometers,
         cpc.get_g(), cpc.get_sigma_g_c(), cpc.get_sigma_a_c(),
         cpc.get_sigma_gw_c(), cpc.get_sigma_aw_c(), cpc.get_dt(), p_WS_W, q_WS,
-        v_WS, bias, imuModel, &covRK4, &jacobianRK4);
+        v_WS, imuModel, &covRK4, &jacobianRK4);
     iterLast = iter;
   }
   double timeElapsed = RK4Timer.stop();
@@ -585,7 +585,7 @@ TEST(ImuOdometry, CovariancePropagation) {
         iter->measurement.gyroscopes, iter->measurement.accelerometers,
         cpc.get_g(), cpc.get_sigma_g_c(), cpc.get_sigma_a_c(),
         cpc.get_sigma_gw_c(), cpc.get_sigma_aw_c(), cpc.get_dt(), p_WS_W, q_WS,
-        v_WS, bias, imuModel, &covRK4, &jacobianRK4);
+        v_WS, imuModel, &covRK4, &jacobianRK4);
     iterLast = iter;
   }
   double timeElapsed = RK4Timer.stop();
@@ -875,7 +875,7 @@ void propagateRiCovarianceFromZero(
   swift_vio::Imu_BG_BA imuModel;
   imuModel.updateParameters(bias.data(), cpc.getImuExtraParamPtr());
   int numUsedImuMeasurements = swift_vio::ImuOdometry::propagation_RungeKutta(
-      cpc.get_imu_measurements(), cpc.get_imu_params(), T_WS, v_WS, bias,
+      cpc.get_imu_measurements(), cpc.get_imu_params(), T_WS, v_WS,
       imuModel, cpc.get_meas_begin_time(), cpc.get_meas_end_time(), &covRK4, &jacobianRK4);
 
   double timeElapsed = timer.stop();

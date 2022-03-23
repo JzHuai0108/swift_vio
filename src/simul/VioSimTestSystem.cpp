@@ -129,15 +129,15 @@ void VioSimTestSystem::createEstimator(const TestSetting &testSetting) {
   // IMU parameters to initialize the estimator.
   okvis::ImuParameters initialImuParameters = refImuParameters_;
   if (testSetting.imuParams.noisyInitialSensorParams && testSetting.imuParams.imuModel == "BG_BA_MG_TS_MA") {
-    initialImuParameters.Mg0 =
-        refImuParameters_.Mg0 +
-        vio::Sample::gaussian(refImuParameters_.sigma_Mg_element, 9);
-    initialImuParameters.Ts0 =
-        refImuParameters_.Ts0 +
-        vio::Sample::gaussian(refImuParameters_.sigma_Ts_element, 9);
-    initialImuParameters.Ma0 =
-        refImuParameters_.Ma0 +
-        vio::Sample::gaussian(refImuParameters_.sigma_Ma_element, 9);
+    initialImuParameters.setGyroCorrectionMatrix(
+        refImuParameters_.gyroCorrectionMatrix() +
+        vio::Sample::gaussian(refImuParameters_.sigma_Mg_element, 9));
+    initialImuParameters.setGyroGSensitivity(
+        refImuParameters_.gyroGSensitivity() +
+        vio::Sample::gaussian(refImuParameters_.sigma_Ts_element, 9));
+    initialImuParameters.setAccelCorrectionMatrix(
+        refImuParameters_.accelCorrectionMatrix() +
+        vio::Sample::gaussian(refImuParameters_.sigma_Ma_element, 6));
   }
 
   if (testSetting.imuParams.noisyInitialGravityDirection) {
@@ -200,14 +200,14 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
   createSensorSystem(testSetting);
 
   if (testSetting.simDataPath.empty()) {
-    simData_ = std::shared_ptr<SimDataInterface>(
+    simData_ = std::shared_ptr<SimulatorBase>(
         new CurveData(testSetting.imuParams.trajectoryId, refImuParameters_,
                       testSetting.visionParams.addImageNoise, testSetting.imuParams.addImuNoise));
   } else if (vio::endswith(testSetting.simDataPath, ".txt") || vio::endswith(testSetting.simDataPath, ".csv")) {
     std::string imuYaml = FLAGS_sim_imu_yaml;
     std::string landmarkCsv = FLAGS_sim_landmark_csv;
 #ifdef HAVE_BSPLINES
-    simData_ = std::shared_ptr<SimDataInterface>(
+    simData_ = std::shared_ptr<SimulatorBase>(
         new SimFromSplineData(testSetting.simDataPath, landmarkCsv, imuYaml, refImuParameters_,
                             testSetting.visionParams.addImageNoise,
                             testSetting.imuParams.addImuNoise));
@@ -216,7 +216,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
 #endif
   } else {
     std::string imuYaml = FLAGS_sim_imu_yaml;
-    simData_ = std::shared_ptr<SimDataInterface>(
+    simData_ = std::shared_ptr<SimulatorBase>(
         new SimFromRealData(testSetting.simDataPath, imuYaml, refImuParameters_,
                             testSetting.visionParams.addImageNoise,
                             testSetting.imuParams.addImuNoise));
@@ -294,7 +294,10 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
         okvis::Time refNFrameTime = simData_->currentTime();
         okvis::kinematics::Transformation T_WS_ref = simData_->currentPose();
         Eigen::Vector3d v_WS_ref = simData_->currentVelocity();
-        okvis::ImuParameters refImuParams = simData_->referenceImuParameters();
+        const okvis::ImuSensorReadings imuBias = simData_->currentBiases();
+        Eigen::Matrix<double, 6, 1> biasRef;
+        biasRef << imuBias.gyroscopes, imuBias.accelerometers;
+        const okvis::ImuParameters &refImuParams = simData_->imuParameters();
 
         okvis::ImuMeasurementDeque imuSegment =
             simData_->imuMeasurementsSinceLastNFrame();
@@ -341,15 +344,13 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
         frameFeatureTally(trackedFeatures);
         estimator_->estimate(featureMatches);
 
-        swift_vio::MapPointVector removedLandmarks;
-        estimator_->applyMarginalizationStrategy(removedLandmarks);
         estimator_->printStatesAndStdevs(debugStream);
         debugStream << std::endl;
 
         Eigen::MatrixXd covariance;
         estimator_->computeCovariance(&covariance);
         Eigen::VectorXd errors;
-        estimator_->computeErrors(T_WS_ref, v_WS_ref, refImuParams, refCameraSystem_,
+        estimator_->computeErrors(T_WS_ref, v_WS_ref, biasRef, refImuParams, refCameraSystem_,
                                   &errors);
         Eigen::VectorXd squaredError = errors.cwiseAbs2();
         Eigen::VectorXd normalizedSquaredError =
@@ -452,10 +453,8 @@ void VioSimTestSystem::checkTriangulation(int landmarkModelId) {
     }
     std::shared_ptr<swift_vio::PointSharedData> pointDataPtr(
         new swift_vio::PointSharedData());
-    std::vector<Eigen::Vector2d,
-                Eigen::aligned_allocator<Eigen::Vector2d>>
-        obsInPixel;
-    std::vector<double> imageNoiseStd2List; // std noise in pixels
+    Eigen::AlignedVector<Eigen::Vector2d> obsList;
+    Eigen::AlignedVector<Eigen::Vector2d> obsStdList;
 
     const swift_vio::MapPoint &mp = iter->second;
     swift_vio::PointLandmark pointLandmark(
@@ -467,7 +466,7 @@ void VioSimTestSystem::checkTriangulation(int landmarkModelId) {
       selectedObservations.emplace_back(obs.first.frameId);
     }
     swift_vio::TriangulationStatus status = filter->triangulateMapPoint(
-        mp, obsInPixel, pointLandmark, imageNoiseStd2List,
+        mp, &obsList, &pointLandmark, &obsStdList,
         pointDataPtr.get(), &selectedObservations, false);
     Eigen::Vector4d hpW = simData_->landmarkInWorld(mp.id);
     if (!status.triangulationOk) {
@@ -521,10 +520,8 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
 
     std::shared_ptr<swift_vio::PointSharedData> pointDataPtr(
         new swift_vio::PointSharedData());
-    std::vector<Eigen::Vector2d,
-                Eigen::aligned_allocator<Eigen::Vector2d>>
-        obsInPixel;
-    std::vector<double> imageNoiseStd2List; // std noise in pixels
+    Eigen::AlignedVector<Eigen::Vector2d> obsList;
+    Eigen::AlignedVector<Eigen::Vector2d> obsStdList;
 
     const swift_vio::MapPoint &mp = iter->second;
     swift_vio::PointLandmark pointLandmark(
@@ -537,14 +534,12 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
     }
 
     auto status = filter->triangulateMapPoint(
-        mp, obsInPixel, pointLandmark, imageNoiseStd2List,
+        mp, &obsList, &pointLandmark, &obsStdList,
         pointDataPtr.get(), &selectedObservations, false);
 
     if (!status.triangulationOk) {
       continue;
     }
-
-    pointDataPtr->removeExtraObservations(selectedObservations, &imageNoiseStd2List);
 
     pointDataPtr->computePoseAndVelocityForJacobians();
 
@@ -558,14 +553,14 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
     Eigen::Vector2d residual;
     size_t observationIndex = std::rand() % 2;
     bool result = filter->measurementJacobian(
-          pointLandmark, obsInPixel[observationIndex], observationIndex,
+          pointLandmark, obsList[observationIndex], observationIndex,
           pointDataPtr, &J_x, &J_pfi, &residual);
 
     Eigen::Matrix<double, -1, Eigen::Dynamic> J_x_auto(2, featureVariableDim);
     Eigen::Matrix<double, -1, 3> J_pfi_auto(2, 3);
     Eigen::VectorXd residualAuto(2, 1);
     swift_vio::MeasurementJacobianStatus jacStatus = filter->measurementJacobianAutoDiff(
-          pointLandmark, obsInPixel[observationIndex], observationIndex,
+          pointLandmark, obsList[observationIndex], observationIndex,
           pointDataPtr, &J_x_auto, &J_pfi_auto, &residualAuto);
     bool resultRef = jacStatus == swift_vio::MeasurementJacobianStatus::Successful;
     if (result != resultRef) {
@@ -601,7 +596,7 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
 
     createSensorSystem(testSetting);
 
-    simData_ = std::shared_ptr<SimDataInterface>(
+    simData_ = std::shared_ptr<SimulatorBase>(
         new CurveData(testSetting.imuParams.trajectoryId, refImuParameters_,
                       testSetting.visionParams.addImageNoise, testSetting.imuParams.addImuNoise));
 
@@ -669,8 +664,10 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
           okvis::Time refNFrameTime = simData_->currentTime();
           okvis::kinematics::Transformation T_WS_ref = simData_->currentPose();
           Eigen::Vector3d v_WS_ref = simData_->currentVelocity();
-          okvis::ImuParameters refImuParams = simData_->referenceImuParameters();
-
+          okvis::ImuSensorReadings imuBias = simData_->currentBiases();
+          Eigen::Matrix<double, 6, 1> biasRef;
+          biasRef << imuBias.gyroscopes, imuBias.accelerometers;
+          const okvis::ImuParameters &refImuParams = simData_->imuParameters();
           okvis::ImuMeasurementDeque imuSegment =
               simData_->imuMeasurementsSinceLastNFrame();
 
@@ -698,12 +695,8 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
           {  // set pose and velocity and biases to true values.
             uint64_t latestPoseId = estimator_->currentFrameId();
             estimator_->set_T_WS(latestPoseId, T_WS_ref);
-            Eigen::Matrix<double, 6, 1> bgba;
-
-            bgba.head<3>() = refImuParams.g0;
-            bgba.tail<3>() = refImuParams.a0;
             estimator_->setSpeed(latestPoseId, v_WS_ref);
-            estimator_->setImuBiases(latestPoseId, 0u, bgba);
+            estimator_->setImuBiases(latestPoseId, 0u, biasRef);
           }
 
           ++frameCount;
@@ -737,7 +730,7 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
           Eigen::MatrixXd covariance;
           estimator_->computeCovariance(&covariance);
           Eigen::VectorXd errors;
-          estimator_->computeErrors(T_WS_ref, v_WS_ref, refImuParams, refCameraSystem_,
+          estimator_->computeErrors(T_WS_ref, v_WS_ref, biasRef, refImuParams, refCameraSystem_,
                                     &errors);
           Eigen::VectorXd squaredError = errors.cwiseAbs2();
           Eigen::VectorXd normalizedSquaredError =

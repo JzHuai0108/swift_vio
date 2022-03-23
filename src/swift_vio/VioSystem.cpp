@@ -536,7 +536,6 @@ void VioSystem::imuConsumerLoop() {
 
     if (parameters_.publishing.publishImuPropagatedState &&
         repropagationNeeded_) {
-      ImuModel imuModel;
       {
         std::lock_guard<std::mutex> lastStateLock(lastState_mutex_);
         start = lastOptimizedStateTimestamp_;
@@ -546,9 +545,7 @@ void VioSystem::imuConsumerLoop() {
             lastOptimizedImuRig_->at(0).getGyroBias();
         speedAndBiases_propagated_.tail<3>() =
             lastOptimizedImuRig_->at(0).getAccelBias();
-        imuModel = lastOptimizedImuRig_->at(0);
       } // unlock lastState_mutex_
-      imuModel.assignTo(&imu_params_);
       repropagationNeeded_ = false;
     }
 

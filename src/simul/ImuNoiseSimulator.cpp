@@ -19,8 +19,8 @@ void initImuNoiseParams(
 
   imuParameters->sigma_bg = simParams.bg_std;
   imuParameters->sigma_ba = simParams.ba_std;
-  imuParameters->g0 = vio::Sample::gaussian(simParams.bg_std, 3);
-  imuParameters->a0 = vio::Sample::gaussian(simParams.ba_std, 3);
+  imuParameters->setInitialGyroBias(vio::Sample::gaussian(simParams.bg_std, 3));
+  imuParameters->setInitialAccelBias(vio::Sample::gaussian(simParams.ba_std, 3));
 
   // std for every element in shape matrices.
   imuParameters->sigma_Mg_element = simParams.Mg_std;
@@ -42,8 +42,8 @@ addNoiseToImuReadings(const okvis::ImuParameters& imuParameters,
   double sqrtRate = std::sqrt(imuParameters.rate);
   double sqrtDeltaT = 1 / sqrtRate;
   *trueBiases = (*imuMeasurements);
-  Eigen::Vector3d bgk = imuParameters.g0;
-  Eigen::Vector3d bak = imuParameters.a0;
+  Eigen::Vector3d bgk = imuParameters.initialGyroBias();
+  Eigen::Vector3d bak = imuParameters.initialAccelBias();
 
   for (size_t i = 0; i < imuMeasurements->size(); ++i) {
     if (inertialStream) {

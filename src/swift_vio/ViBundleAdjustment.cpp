@@ -69,7 +69,7 @@ int ViBundleAdjustment::addImu(const okvis::ImuParameters &imuParameters) {
 }
 
 void ViBundleAdjustment::buildOptimizationProblem(
-    std::shared_ptr<simul::SimDataInterface> data, const VisualInertialBAOptions& baOptions) {
+    std::shared_ptr<simul::SimulatorBase> data, const VisualInertialBAOptions& baOptions) {
   ::ceres::Problem::Options problemOptions;
   problemOptions.local_parameterization_ownership =
       ::ceres::Ownership::DO_NOT_TAKE_OWNERSHIP;
@@ -103,7 +103,7 @@ void ViBundleAdjustment::addStateVariables(const VisualInertialBAOptions& baOpti
     okvis::Time refNFrameTime = data_->currentTime();
     okvis::kinematics::Transformation T_WS_ref = data_->currentPose();
     Eigen::Vector3d v_WS_ref = data_->currentVelocity();
-    okvis::ImuParameters refImuParams = data_->referenceImuParameters();
+    okvis::ImuSensorReadings biasRef = data_->currentBiases();
 
     okvis::ImuMeasurementDeque imuSegment;
     if (lastNFrameTime == okvis::Time(0)) {
@@ -120,8 +120,8 @@ void ViBundleAdjustment::addStateVariables(const VisualInertialBAOptions& baOpti
     // add speed and IMU biases
     okvis::SpeedAndBiases speedAndBias;
     speedAndBias.head<3>() = v_WS_ref;
-    speedAndBias.segment<3>(3) = refImuParams.g0;
-    speedAndBias.tail<3>() = refImuParams.a0;
+    speedAndBias.segment<3>(3) = biasRef.gyroscopes;
+    speedAndBias.tail<3>() = biasRef.accelerometers;
 
     uint64_t sbId = okvis::IdProvider::instance().newId();
     std::shared_ptr<okvis::ceres::SpeedAndBiasParameterBlock>

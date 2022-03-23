@@ -43,7 +43,8 @@ class RiPreintegratedImuMeasurements {
       : imuMeasurements_(imuMeasurements),
         imuParams_(imuParams),
         ti_(startTime),
-        tj_(finishTime), covariance_(Eigen::Matrix<double, 15, 15>::Zero()),
+        tj_(finishTime), biasi_(imuParams.initialAccelBias(), imuParams.initialGyroBias()),
+        covariance_(Eigen::Matrix<double, 15, 15>::Zero()),
         jacobian_(Eigen::Matrix<double, 15, 15>::Identity()) {}
 
   RiPreintegratedImuMeasurements(const RiPreintegratedImuMeasurements& other)
@@ -52,6 +53,7 @@ class RiPreintegratedImuMeasurements {
         ti_(other.ti()),
         tj_(other.tj()),
         RiLin_(other.RotiLin()),
+        biasi_(imuParams_.initialAccelBias(), imuParams_.initialGyroBias()),
         deltaXij_(other.deltaXij_),
         covariance_(other.covariance_),
         jacobian_(other.jacobian_) {}
@@ -65,6 +67,7 @@ class RiPreintegratedImuMeasurements {
       tj_ = other.tj();
 
       RiLin_ = other.RotiLin();
+      biasi_ = other.biasLin();
       deltaXij_ = other.deltaXij_;
       covariance_ = other.covariance_;
       jacobian_ = other.jacobian_;
@@ -73,8 +76,8 @@ class RiPreintegratedImuMeasurements {
   }
 
   bool needToRedoPreintegration(const imuBias::ConstantBias& bias_i) const {
-    Eigen::Vector3d deltaBg = bias_i.gyroscope() - imuParams_.g0;
-    Eigen::Vector3d deltaBa = bias_i.accelerometer() - imuParams_.a0;
+    Eigen::Vector3d deltaBg = bias_i.gyroscope() - biasi_.gyroscope();
+    Eigen::Vector3d deltaBa = bias_i.accelerometer() - biasi_.accelerometer();
     return deltaBg.norm() * (tj_ - ti_).toSec() > kRelinThresholdGyro ||
            deltaBa.norm() * (tj_ - ti_).toSec() > kRelinThresholdAccelerometer;
   }
@@ -92,7 +95,7 @@ class RiPreintegratedImuMeasurements {
    * @return
    */
   imuBias::ConstantBias biasLin() const {
-    return imuBias::ConstantBias(imuParams_.a0, imuParams_.g0);
+    return biasi_;
   }
 
   /**
@@ -132,13 +135,13 @@ class RiPreintegratedImuMeasurements {
    * @return
    */
   RiExtendedPose3 transformByGravity() const {
-    Eigen::Vector3d gW(0, 0, -imuParams_.g);
+    Eigen::Vector3d gW = imuParams_.gravity();
     double tij = (tj_ - ti_).toSec();
     return RiExtendedPose3(Rot3(), gW * tij, gW * tij * tij * 0.5);
   }
 
   RiExtendedPose3 predict(const RiExtendedPose3& x_i) const {
-    Eigen::Vector3d gW(0, 0, -imuParams_.g);
+    Eigen::Vector3d gW = imuParams_.gravity();
     double tij = (tj_ - ti_).toSec();
     return RiExtendedPose3(
         x_i.rotation() * deltaXij_.rotation(),
@@ -179,6 +182,7 @@ class RiPreintegratedImuMeasurements {
   okvis::Time tj_;
 
   Rot3 RiLin_; // R_i lastly used in redoPreintegration.
+  imuBias::ConstantBias biasi_;
 
 public:
   RiExtendedPose3 deltaXij_; //! R_ij, v_ij, p_ij

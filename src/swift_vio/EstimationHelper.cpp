@@ -1,0 +1,1168 @@
+/**
+ * @file   EstimationHelper.cpp
+ * @brief  EstimationHelper source file.
+ * @author Jianzhu Huai
+ */
+
+#include "swift_vio/EstimationHelper.h"
+
+#include <swift_vio/ceres/CameraTimeParamBlock.hpp>
+#include <swift_vio/ceres/DynamicImuError.hpp>
+#include <swift_vio/ceres/EuclideanParamBlock.hpp>
+#include <swift_vio/ceres/EuclideanParamBlockSizedLin.hpp>
+#include <swift_vio/ceres/EuclideanParamError.hpp>
+
+#include <swift_vio/ceres/NormalVectorParameterBlock.hpp>
+#include <swift_vio/ceres/PoseError.hpp>
+#include <swift_vio/ceres/PoseParameterBlock.hpp>
+#include <swift_vio/ceres/RelativePoseError.hpp>
+#include <swift_vio/FeatureTriangulation.hpp>
+#include <swift_vio/imu/ImuOdometry.h>
+#include <swift_vio/PointSharedData.hpp>
+
+#include <okvis/CameraModelSwitch.hpp>
+#include <okvis/IdProvider.hpp>
+#include <okvis/ceres/ImuError.hpp>
+
+namespace swift_vio {
+EstimationHelper::EstimationHelper() {}
+
+void EstimationHelper::addNavStateVariables(
+    const okvis::kinematics::Transformation &T_WS, const Eigen::Vector3d &v_WS,
+    States *latestState, std::shared_ptr<okvis::ceres::Map> mapPtr,
+    bool fixLinPoint) {
+  std::shared_ptr<swift_vio::PoseParameterBlock> poseParameterBlock(
+      new swift_vio::PoseParameterBlock(T_WS, latestState->id,
+                                        latestState->timestamp));
+  latestState->global.at(GlobalStates::T_WS).exists = true;
+  latestState->global.at(GlobalStates::T_WS).id = latestState->id;
+
+  uint64_t vid = okvis::IdProvider::instance().newId();
+  std::shared_ptr<okvis::ceres::EuclideanParamBlockSizedLin<3>>
+      velParameterBlock(
+          new okvis::ceres::EuclideanParamBlockSizedLin<3>(v_WS, vid));
+  latestState->global.at(GlobalStates::v_WS).exists = true;
+  latestState->global.at(GlobalStates::v_WS).id = vid;
+  if (fixLinPoint) {
+    poseParameterBlock->fixPositionLinPoint(T_WS);
+    velParameterBlock->fixLinPoint(v_WS);
+  }
+  mapPtr->addParameterBlock(poseParameterBlock,
+                            okvis::ceres::Map::Parameterization::Pose6dSimple);
+  mapPtr->addParameterBlock(velParameterBlock,
+                            okvis::ceres::Map::Parameterization::Trivial);
+}
+
+void EstimationHelper::addGravityVariable(
+    const Eigen::Vector3d &gW, States *latestState,
+    std::shared_ptr<okvis::ceres::Map> mapPtr, bool estimateGravityDirection) {
+  uint64_t gid = okvis::IdProvider::instance().newId();
+  std::shared_ptr<okvis::ceres::NormalVectorParameterBlock>
+      gDirectionParamBlock(
+          new okvis::ceres::NormalVectorParameterBlock(gW.normalized(), gid));
+  mapPtr->addParameterBlock(gDirectionParamBlock,
+                            okvis::ceres::Map::Parameterization::UnitVector);
+
+  latestState->global.at(GlobalStates::GravityDirection).id = gid;
+  latestState->global.at(GlobalStates::GravityDirection).exists = true;
+  if (estimateGravityDirection) {
+    mapPtr->setParameterBlockVariable(gid);
+  } else {
+    mapPtr->setParameterBlockConstant(gid);
+  }
+}
+
+void EstimationHelper::addImuBiasParameters(
+    const ImuRig &imuRig, States *latestState,
+    std::shared_ptr<okvis::ceres::Map> mapPtr) {
+  for (size_t i = 0; i < imuRig.numImus(); ++i) {
+    SpecificSensorStatesContainer imuInfo(4);
+    imuInfo.at(ImuSensorStates::Bias).exists = true;
+
+    uint64_t id = okvis::IdProvider::instance().newId();
+    Eigen::Matrix<double, 6, 1> bgba;
+    bgba << imuRig.at(i).getGyroBias(), imuRig.at(i).getAccelBias();
+    std::shared_ptr<okvis::ceres::BiasParameterBlock> biasParameterBlock(
+        new okvis::ceres::BiasParameterBlock(bgba, id));
+
+    mapPtr->addParameterBlock(biasParameterBlock);
+    imuInfo.at(ImuSensorStates::Bias).id = id;
+    latestState->sensors.at(SensorStates::Imu).push_back(imuInfo);
+  }
+}
+
+void EstimationHelper::addImuParameters(
+    const ImuRig &imuRig, States *latestState,
+    std::shared_ptr<okvis::ceres::Map> mapPtr) {
+  addImuBiasParameters(imuRig, latestState, mapPtr);
+
+  for (size_t i = 0; i < imuRig.numImus(); ++i) {
+    SpecificSensorStatesContainer &imuInfo =
+        latestState->sensors.at(SensorStates::Imu).at(i);
+    int imuModelId = imuRig.getModelId(i);
+    Eigen::VectorXd imuAugmentedParams = imuRig.getImuAugmentedParams();
+    switch (imuModelId) {
+    case Imu_BG_BA_MG_TS_MA::kModelId: {
+      Eigen::Matrix<double, 9, 1> MG = imuAugmentedParams.head<9>();
+      uint64_t id = okvis::IdProvider::instance().newId();
+      std::shared_ptr<okvis::ceres::ShapeMatrixParamBlock> MgBlockPtr(
+          new okvis::ceres::ShapeMatrixParamBlock(MG, id));
+      mapPtr->addParameterBlock(MgBlockPtr, okvis::ceres::Map::Trivial);
+      imuInfo.at(ImuSensorStates::MG).id = id;
+
+      const Eigen::Matrix<double, 9, 1> TS = imuAugmentedParams.segment<9>(9);
+      id = okvis::IdProvider::instance().newId();
+      std::shared_ptr<okvis::ceres::ShapeMatrixParamBlock> TsBlockPtr(
+          new okvis::ceres::ShapeMatrixParamBlock(TS, id));
+      mapPtr->addParameterBlock(TsBlockPtr, okvis::ceres::Map::Trivial);
+      imuInfo.at(ImuSensorStates::TS).id = id;
+
+      Eigen::Matrix<double, 6, 1> MA = imuAugmentedParams.tail<6>();
+      id = okvis::IdProvider::instance().newId();
+      std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<6>> MaBlockPtr(
+          new okvis::ceres::EuclideanParamBlockSized<6>(MA, id));
+      mapPtr->addParameterBlock(MaBlockPtr, okvis::ceres::Map::Trivial);
+      imuInfo.at(ImuSensorStates::MA).id = id;
+      imuInfo.at(ImuSensorStates::MG).exists = true;
+      imuInfo.at(ImuSensorStates::TS).exists = true;
+      imuInfo.at(ImuSensorStates::MA).exists = true;
+    } break;
+    case Imu_BG_BA::kModelId:
+      break;
+    default:
+      LOG(WARNING) << "Adding parameter block not implemented for IMU model "
+                   << imuModelId;
+      break;
+    }
+  }
+}
+
+void EstimationHelper::addCameraParameters(
+    const CameraRig &cameraRig, States *latestState,
+    std::shared_ptr<okvis::ceres::Map> mapPtr) {
+  for (size_t i = 0; i < cameraRig.numCameras(); ++i) {
+    SpecificSensorStatesContainer cameraInfos(5);
+    cameraInfos.at(CameraSensorStates::T_XCi).exists = true;
+    cameraInfos.at(CameraSensorStates::Intrinsics).exists = true;
+    cameraInfos.at(CameraSensorStates::TD).exists = true;
+    cameraInfos.at(CameraSensorStates::TR).exists = true;
+
+    const okvis::kinematics::Transformation T_BC =
+        cameraRig.getCameraExtrinsic(i);
+    const okvis::kinematics::Transformation T_BC0 =
+        cameraRig.getCameraExtrinsic(kMainCameraIndex);
+    uint64_t id = okvis::IdProvider::instance().newId();
+    okvis::Time stateEpoch = latestState->timestamp;
+    std::shared_ptr<PoseParameterBlock> extrinsicsParameterBlockPtr;
+    switch (cameraRig.getExtrinsicOptMode(i)) {
+    case Extrinsic_p_CB::kModelId:
+    case Extrinsic_p_BC_q_BC::kModelId:
+      extrinsicsParameterBlockPtr.reset(
+          new PoseParameterBlock(T_BC, id, stateEpoch));
+      break;
+    case Extrinsic_p_C0C_q_C0C::kModelId:
+      extrinsicsParameterBlockPtr.reset(
+          new PoseParameterBlock(T_BC0.inverse() * T_BC, id, stateEpoch));
+      break;
+    }
+
+    mapPtr->addParameterBlock(extrinsicsParameterBlockPtr,
+                              okvis::ceres::Map::Pose6dSimple);
+    cameraInfos.at(CameraSensorStates::T_XCi).id = id;
+    if (cameraRig.fixCameraExtrinsics(i)) {
+      mapPtr->setParameterBlockConstant(id);
+    }
+
+    Eigen::VectorXd allIntrinsics;
+    cameraRig.cameraGeometry(i)->getIntrinsics(allIntrinsics);
+    id = okvis::IdProvider::instance().newId();
+    std::shared_ptr<okvis::ceres::EuclideanParamBlock>
+        intrinsicParamBlockPtr(new okvis::ceres::EuclideanParamBlock(
+            allIntrinsics, id, stateEpoch, allIntrinsics.size()));
+    mapPtr->addParameterBlock(intrinsicParamBlockPtr,
+                              okvis::ceres::Map::Parameterization::Trivial);
+    cameraInfos.at(CameraSensorStates::Intrinsics).id = id;
+    if (cameraRig.fixCameraIntrinsics(i)) {
+      mapPtr->setParameterBlockConstant(id);
+    }
+
+    id = okvis::IdProvider::instance().newId();
+    std::shared_ptr<okvis::ceres::CameraTimeParamBlock> tdParamBlockPtr(
+        new okvis::ceres::CameraTimeParamBlock(cameraRig.getImageDelay(i), id,
+                                               stateEpoch));
+    mapPtr->addParameterBlock(tdParamBlockPtr,
+                              okvis::ceres::Map::Parameterization::Trivial);
+    cameraInfos.at(CameraSensorStates::TD).id = id;
+
+    id = okvis::IdProvider::instance().newId();
+    std::shared_ptr<okvis::ceres::CameraTimeParamBlock> trParamBlockPtr(
+        new okvis::ceres::CameraTimeParamBlock(cameraRig.getReadoutTime(i), id,
+                                               stateEpoch));
+    mapPtr->addParameterBlock(trParamBlockPtr,
+                              okvis::ceres::Map::Parameterization::Trivial);
+    cameraInfos.at(CameraSensorStates::TR).id = id;
+
+    latestState->sensors.at(SensorStates::Camera).push_back(cameraInfos);
+  }
+}
+
+void EstimationHelper::addNavStatePriorFactor(
+    const InitialNavState &initialNavState, States *latestState,
+    std::shared_ptr<okvis::ceres::Map> mapPtr) {
+  uint64_t id = latestState->global.at(GlobalStates::T_WS).id;
+  std::shared_ptr<PoseParameterBlock> poseParameterBlock =
+      std::static_pointer_cast<PoseParameterBlock>(
+          mapPtr->parameterBlockPtr(id));
+  okvis::kinematics::Transformation T_WS = poseParameterBlock->estimate();
+
+  uint64_t vid = latestState->global.at(GlobalStates::v_WS).id;
+  std::shared_ptr<okvis::ceres::SpeedParameterBlock> speedParameterBlock =
+      std::static_pointer_cast<okvis::ceres::SpeedParameterBlock>(
+          mapPtr->parameterBlockPtr(vid));
+  Eigen::Vector3d v_WS = speedParameterBlock->estimate();
+
+  Eigen::Matrix<double, 6, 6> information;
+  initialNavState.toInformation(&information);
+  std::shared_ptr<PoseError> poseError(new PoseError(T_WS, information));
+  mapPtr->addResidualBlock(poseError, NULL, poseParameterBlock);
+
+  Eigen::Vector3d speedvariance = initialNavState.std_v_WS.cwiseAbs2();
+  std::shared_ptr<okvis::ceres::SpeedParameterError> speedError(
+      new okvis::ceres::SpeedParameterError(v_WS, speedvariance));
+
+  mapPtr->addResidualBlock(speedError, NULL, speedParameterBlock);
+}
+
+void EstimationHelper::addCameraParamPriorFactor(
+    const okvis::CameraNoiseParametersVec &cameraNoiseParametersList,
+    const CameraRig &cameraRig, States *latestState,
+    std::shared_ptr<okvis::ceres::Map> mapPtr) {
+  for (size_t i = 0; i < cameraNoiseParametersList.size(); ++i) {
+    double translationStdev =
+        cameraNoiseParametersList.at(i).sigma_absolute_translation;
+    double translationVariance = translationStdev * translationStdev;
+    double rotationStdev =
+        cameraNoiseParametersList.at(i).sigma_absolute_orientation;
+    double rotationVariance = rotationStdev * rotationStdev;
+    if (translationVariance > 1.0e-16 && rotationVariance > 1.0e-16) {
+      const okvis::kinematics::Transformation T_SC =
+          cameraRig.getCameraExtrinsic(i);
+      std::shared_ptr<PoseError> cameraPoseError(
+          new PoseError(T_SC, translationVariance, rotationVariance));
+      mapPtr->addResidualBlock(cameraPoseError, NULL,
+                               mapPtr->parameterBlockPtr(
+                                   latestState->sensors.at(SensorStates::Camera)
+                                       .at(i)
+                                       .at(CameraSensorStates::T_XCi)
+                                       .id));
+
+    } else {
+      mapPtr->setParameterBlockConstant(
+          latestState->sensors.at(SensorStates::Camera)
+              .at(i)
+              .at(CameraSensorStates::T_XCi)
+              .id);
+    }
+  }
+}
+
+void EstimationHelper::addImuPriorFactor(
+    const std::vector<std::shared_ptr<okvis::ImuNoiseParameters>>
+        &imuParametersVec,
+    States *latestState, std::shared_ptr<okvis::ceres::Map> mapPtr) {
+  for (size_t i = 0; i < imuParametersVec.size(); ++i) {
+    Eigen::Matrix<double, 6, 1> variances;
+    const double sigma_bg = imuParametersVec.at(i)->sigma_bg;
+    const double sigma_ba = imuParametersVec.at(i)->sigma_ba;
+
+    uint64_t bid = latestState->sensors.at(SensorStates::Imu)
+                       .at(i)
+                       .at(ImuSensorStates::Bias)
+                       .id;
+    std::shared_ptr<okvis::ceres::BiasParameterBlock> biasParameterBlock =
+        std::static_pointer_cast<okvis::ceres::BiasParameterBlock>(
+            mapPtr->parameterBlockPtr(bid));
+    Eigen::Matrix<double, 6, 1> bias = biasParameterBlock->estimate();
+    Eigen::Matrix<double, 6, 1> biasVariance;
+    double bgVar = sigma_bg * sigma_bg;
+    double baVar = sigma_ba * sigma_ba;
+    biasVariance.head<3>() = Eigen::Vector3d(bgVar, bgVar, bgVar);
+    biasVariance.tail<3>() = Eigen::Vector3d(baVar, baVar, baVar);
+
+    std::shared_ptr<okvis::ceres::BiasParameterError> biasError(
+        new okvis::ceres::BiasParameterError(bias, biasVariance));
+    mapPtr->addResidualBlock(biasError, NULL, biasParameterBlock);
+  }
+}
+
+void EstimationHelper::usePreviousGravity(const States &previousState,
+                                          States *currentState) {
+  currentState->global.at(GlobalStates::GravityDirection) =
+      previousState.global.at(GlobalStates::GravityDirection);
+}
+
+void EstimationHelper::usePreviousImuBias(const States &previousState,
+                                          States *currentState) {
+  for (size_t i = 0; i < previousState.sensors.at(SensorStates::Imu).size();
+       ++i) {
+    SpecificSensorStatesContainer imuInfo(4);
+    imuInfo.at(ImuSensorStates::Bias) =
+        previousState.sensors.at(SensorStates::Imu)
+            .at(i)
+            .at(ImuSensorStates::Bias);
+    currentState->sensors.at(SensorStates::Imu).push_back(imuInfo);
+  }
+}
+
+void EstimationHelper::usePreviousImuAugmentedParameters(
+    const States &previousState, States *currentState) {
+  for (size_t i = 0; i < previousState.sensors.at(SensorStates::Imu).size();
+       ++i) {
+    const SpecificSensorStatesContainer &prevImuInfo =
+        previousState.sensors.at(SensorStates::Imu).at(i);
+    SpecificSensorStatesContainer &imuInfo =
+        currentState->sensors.at(SensorStates::Imu).at(i);
+    for (size_t j = ImuSensorStates::Bias + 1; j < prevImuInfo.size(); ++j) {
+      imuInfo.at(j) = prevImuInfo.at(j);
+    }
+  }
+}
+
+void EstimationHelper::usePreviousCameraParameters(const States &previousState,
+                                                   States *currentState) {
+  currentState->sensors.at(SensorStates::Camera) =
+      previousState.sensors.at(SensorStates::Camera);
+}
+
+void EstimationHelper::setImuWindow(
+    const swift_vio::BoundedImuDeque &inertialMeasForStates, States *oneState,
+    okvis::Duration halfBuffer) {
+  auto imuMeasCover =
+      inertialMeasForStates.findWindow(oneState->timestamp, halfBuffer);
+  oneState->imuReadingWindow.reset(
+      new okvis::ImuMeasurementDeque(imuMeasCover));
+}
+
+int EstimationHelper::predictNavState(
+    const okvis::ImuMeasurementDeque &imuMeasurements,
+    const States &previousState,
+    std::shared_ptr<const okvis::ceres::Map> mapPtr,
+    const okvis::ImuParameters &imuParameters, okvis::Time currentStateTime,
+    okvis::kinematics::Transformation *T_WS, Eigen::Vector3d *v_WS) {
+  // imu propagation to predict the current frame pose from the last frame.
+
+  // get the previous states
+  okvis::Time lastStateTime = previousState.timestamp;
+  uint64_t T_WS_id = previousState.id;
+  uint64_t speedId = previousState.global.at(GlobalStates::v_WS).id;
+  uint64_t biasId = previousState.sensors.at(SensorStates::Imu)
+                        .at(0)
+                        .at(ImuSensorStates::Bias)
+                        .id;
+
+  OKVIS_ASSERT_TRUE_DBG(std::runtime_error,
+                        mapPtr->parameterBlockExists(T_WS_id),
+                        "this is an okvis bug. previous pose does not exist.");
+
+  *T_WS = std::static_pointer_cast<const PoseParameterBlock>(
+              mapPtr->parameterBlockPtr(T_WS_id))
+              ->estimate();
+
+  *v_WS =
+      std::static_pointer_cast<const okvis::ceres::EuclideanParamBlockSized<3>>(
+          mapPtr->parameterBlockPtr(speedId))
+          ->estimate();
+
+  Eigen::Matrix<double, 6, 1> bgba =
+      std::static_pointer_cast<const okvis::ceres::EuclideanParamBlockSized<6>>(
+          mapPtr->parameterBlockPtr(biasId))
+          ->estimate();
+
+  // propagate pose and speedAndBias
+  Eigen::Matrix<double, 9, 1> speedAndBias;
+  speedAndBias.head<3>() = *v_WS;
+  speedAndBias.tail<6>() = bgba;
+
+  int numUsedImuMeasurements = okvis::ceres::ImuError::propagation(
+      imuMeasurements, imuParameters, *T_WS, speedAndBias, lastStateTime,
+      currentStateTime);
+  *v_WS = speedAndBias.head<3>();
+  if (numUsedImuMeasurements < 1) {
+    LOG(INFO) << "predictNavState used IMU measurements " << numUsedImuMeasurements << ".";
+  }
+  return numUsedImuMeasurements;
+}
+
+void EstimationHelper::addImuObservations(
+    const okvis::ImuMeasurementDeque &imuMeasurements, size_t imuId,
+    int imuModelId, const okvis::ImuParameters &imuParameters,
+    States &lastState, States &currentState,
+    std::shared_ptr<okvis::ceres::Map> mapPtr) {
+  switch (imuModelId) {
+  case Imu_BG_BA_MG_TS_MA::kModelId: {
+    typedef okvis::ceres::DynamicImuError<Imu_BG_BA_MG_TS_MA> DynamicImuErrorT;
+    std::shared_ptr<DynamicImuErrorT> imuError(
+        new DynamicImuErrorT(imuMeasurements, imuParameters,
+                             lastState.timestamp, currentState.timestamp));
+
+    imuError->AddParameterBlock(7);
+    imuError->AddParameterBlock(3);
+    imuError->AddParameterBlock(6);
+    imuError->AddParameterBlock(7);
+    imuError->AddParameterBlock(3);
+    imuError->AddParameterBlock(6);
+    imuError->AddParameterBlock(3);
+    imuError->AddParameterBlock(9);
+    imuError->AddParameterBlock(9);
+    imuError->AddParameterBlock(6);
+    imuError->SetNumResiduals(15);
+
+    mapPtr->addResidualBlock(
+        imuError, NULL, mapPtr->parameterBlockPtr(lastState.id),
+        mapPtr->parameterBlockPtr(lastState.global.at(GlobalStates::v_WS).id),
+        mapPtr->parameterBlockPtr(lastState.sensors.at(SensorStates::Imu)
+                                      .at(imuId)
+                                      .at(ImuSensorStates::Bias)
+                                      .id),
+        mapPtr->parameterBlockPtr(currentState.id),
+        mapPtr->parameterBlockPtr(
+            currentState.global.at(GlobalStates::v_WS).id),
+        mapPtr->parameterBlockPtr(currentState.sensors.at(SensorStates::Imu)
+                                      .at(imuId)
+                                      .at(ImuSensorStates::Bias)
+                                      .id),
+        mapPtr->parameterBlockPtr(
+            lastState.global.at(GlobalStates::GravityDirection).id),
+        mapPtr->parameterBlockPtr(currentState.sensors.at(SensorStates::Imu)
+                                      .at(imuId)
+                                      .at(ImuSensorStates::MG)
+                                      .id),
+        mapPtr->parameterBlockPtr(currentState.sensors.at(SensorStates::Imu)
+                                      .at(imuId)
+                                      .at(ImuSensorStates::TS)
+                                      .id),
+        mapPtr->parameterBlockPtr(currentState.sensors.at(SensorStates::Imu)
+                                      .at(imuId)
+                                      .at(ImuSensorStates::MA)
+                                      .id));
+    break;
+  }
+
+  case Imu_BG_BA::kModelId:
+  default: {
+    typedef okvis::ceres::DynamicImuError<Imu_BG_BA> DynamicImuErrorT;
+    std::shared_ptr<DynamicImuErrorT> imuError(
+        new DynamicImuErrorT(imuMeasurements, imuParameters,
+                             lastState.timestamp, currentState.timestamp));
+    imuError->AddParameterBlock(7);
+    imuError->AddParameterBlock(3);
+    imuError->AddParameterBlock(6);
+    imuError->AddParameterBlock(7);
+    imuError->AddParameterBlock(3);
+    imuError->AddParameterBlock(6);
+    imuError->AddParameterBlock(3);
+    imuError->SetNumResiduals(15);
+
+    mapPtr->addResidualBlock(
+        imuError, NULL, mapPtr->parameterBlockPtr(lastState.id),
+        mapPtr->parameterBlockPtr(lastState.global.at(GlobalStates::v_WS).id),
+        mapPtr->parameterBlockPtr(lastState.sensors.at(SensorStates::Imu)
+                                      .at(imuId)
+                                      .at(ImuSensorStates::Bias)
+                                      .id),
+        mapPtr->parameterBlockPtr(currentState.id),
+        mapPtr->parameterBlockPtr(
+            currentState.global.at(GlobalStates::v_WS).id),
+        mapPtr->parameterBlockPtr(currentState.sensors.at(SensorStates::Imu)
+                                      .at(imuId)
+                                      .at(ImuSensorStates::Bias)
+                                      .id),
+        mapPtr->parameterBlockPtr(
+            lastState.global.at(GlobalStates::GravityDirection).id));
+    break;
+  }
+  }
+}
+
+void EstimationHelper::addCameraParameterConstraints(
+    const okvis::CameraNoiseParametersVec &cameraNoiseParametersList,
+    const States &lastState, const States &currentState,
+    std::shared_ptr<okvis::ceres::Map> mapPtr) {
+  for (size_t i = 0; i < cameraNoiseParametersList.size(); ++i) {
+    if (lastState.sensors.at(SensorStates::Camera)
+            .at(i)
+            .at(CameraSensorStates::T_XCi)
+            .id != currentState.sensors.at(SensorStates::Camera)
+                       .at(i)
+                       .at(CameraSensorStates::T_XCi)
+                       .id) {
+      double dt = (currentState.timestamp - lastState.timestamp).toSec();
+      double translationSigmaC =
+          cameraNoiseParametersList.at(i).sigma_c_relative_translation;
+      double translationVariance = translationSigmaC * translationSigmaC * dt;
+      double rotationSigmaC =
+          cameraNoiseParametersList.at(i).sigma_c_relative_orientation;
+      double rotationVariance = rotationSigmaC * rotationSigmaC * dt;
+      std::shared_ptr<RelativePoseError> relativeExtrinsicsError(
+          new RelativePoseError(translationVariance, rotationVariance));
+      mapPtr->addResidualBlock(
+          relativeExtrinsicsError, NULL,
+          mapPtr->parameterBlockPtr(lastState.sensors.at(SensorStates::Camera)
+                                        .at(i)
+                                        .at(CameraSensorStates::T_XCi)
+                                        .id),
+          mapPtr->parameterBlockPtr(
+              currentState.sensors.at(SensorStates::Camera)
+                  .at(i)
+                  .at(CameraSensorStates::T_XCi)
+                  .id));
+    }
+  }
+}
+
+void EstimationHelper::updateFeatureTracks(const FeatureTrackMap &newObservations,
+                        std::shared_ptr<const MultiFrame> currentNFrame,
+                        PointMap *trackMap,
+                        std::unordered_map<uint64_t, BareMultiFrame> *nframe2LandmarkIds) {
+  auto res = nframe2LandmarkIds->emplace(currentNFrame->id(), BareMultiFrame(currentNFrame->timestamp(), currentNFrame->id()));
+  for (size_t i = 0; i < currentNFrame->numFrames(); ++i) {
+    auto frame = res.first->second.frames_.emplace_back(currentNFrame->timestamp(i));
+    res.first->second.frames_.back().landmarkIds_.resize(currentNFrame->numKeypoints(i), 0u);
+  }
+  for (const auto &track : newObservations) {
+    PointMap::iterator iter = trackMap->find(track.first);
+    if (iter == trackMap->end()) {
+      auto res = trackMap->emplace(std::piecewise_construct,
+                                   std::forward_as_tuple(track.first),
+                                   std::forward_as_tuple(track.first));
+      res.first->second.addObservations(track.second.observations);
+    } else {
+      iter->second.addObservations(track.second.observations);
+    }
+    for (const auto &obs : track.second.observations) {
+      auto nframe = nframe2LandmarkIds->find(obs.first.frameId);
+      if (nframe != nframe2LandmarkIds->end()) {
+        nframe->second.setLandmarkId(obs.first.cameraIndex, obs.first.keypointIndex, track.first);
+      }
+    }
+  }
+}
+
+size_t EstimationHelper::gatherMapPointObservationsRs(
+    const MapPoint &mp,
+    std::shared_ptr<const okvis::ceres::Map> mapPtr,
+    const BareMultiFrameMap &frameTimeMap,
+    const CameraRig &cameraRig,
+    swift_vio::PointSharedData *pointDataPtr,
+    Eigen::AlignedVector<Eigen::Vector3d> *obsDirections,
+    Eigen::AlignedVector<Eigen::Vector2d> *obsList,
+    Eigen::AlignedVector<Eigen::Vector2d> *obsStdList,
+    std::vector<std::pair<uint64_t, int>> *orderedBadFrameIds) {
+  obsDirections->clear();
+  obsList->clear();
+  obsStdList->clear();
+  const std::map<okvis::KeypointIdentifier, KeypointObservation> &observations =
+      mp.observations;
+  obsDirections->reserve(observations.size());
+  obsList->reserve(observations.size());
+  obsStdList->reserve(observations.size());
+
+  for (auto itObs = observations.begin(), iteObs = observations.end();
+       itObs != iteObs; ++itObs) {
+    uint64_t poseId = itObs->first.frameId;
+    Eigen::Vector2d measurement = itObs->second.uv.cast<double>();
+    auto multiFrameIter = frameTimeMap.find(poseId);
+    //    OKVIS_ASSERT_TRUE(Exception, multiFrameIter !=
+    //    multiFramePtrMap_.end(), "multiframe not found");
+    const BareMultiFrame &multiframe = multiFrameIter->second;
+
+    okvis::Time imageTimestamp = multiframe.timestamp(itObs->first.cameraIndex);
+    Eigen::Vector3d backProjectionDirection;
+    std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry =
+        cameraRig.cameraGeometry(itObs->first.cameraIndex);
+    bool validDirection =
+        cameraGeometry->backProject(measurement, &backProjectionDirection);
+    if (!validDirection) {
+      orderedBadFrameIds->emplace_back(poseId, itObs->first.cameraIndex);
+      continue;
+    }
+    obsDirections->push_back(backProjectionDirection);
+    obsList->push_back(measurement);
+
+    double kpSize = itObs->second.size;
+    double sigma = kpSize / 8;
+    obsStdList->emplace_back(sigma, sigma);
+
+    std::shared_ptr<const PoseParameterBlock> parameterBlockPtr =
+        std::static_pointer_cast<const PoseParameterBlock>(mapPtr->parameterBlockPtr(poseId));
+
+    uint32_t imageHeight = cameraGeometry->imageHeight();
+    double kpN = measurement[1] / imageHeight - 0.5;
+    pointDataPtr->addKeypointObservation(itObs->first, parameterBlockPtr, kpN,
+                                         imageTimestamp);
+  }
+  return pointDataPtr->numObservations();
+}
+
+size_t EstimationHelper::gatherMapPointObservations(
+    const MapPoint &mp,
+    std::shared_ptr<const okvis::ceres::Map> mapPtr,
+    const CameraRig &cameraRig,
+    swift_vio::PointSharedData *pointDataPtr,
+    Eigen::AlignedVector<Eigen::Vector3d> *obsDirections,
+    Eigen::AlignedVector<Eigen::Vector2d> *obsList,
+    Eigen::AlignedVector<Eigen::Vector2d> *obsStdList,
+    std::vector<std::pair<uint64_t, int>> *orderedBadFrameIds) {
+  obsDirections->clear();
+  obsList->clear();
+  obsStdList->clear();
+  const std::map<okvis::KeypointIdentifier, KeypointObservation> &observations =
+      mp.observations;
+  obsDirections->reserve(observations.size());
+  obsList->reserve(observations.size());
+  obsStdList->reserve(observations.size());
+
+  for (auto itObs = observations.begin(), iteObs = observations.end();
+       itObs != iteObs; ++itObs) {
+    uint64_t poseId = itObs->first.frameId;
+    Eigen::Vector2d measurement = itObs->second.uv.cast<double>();
+
+    // use the latest estimates for camera intrinsic parameters
+    Eigen::Vector3d backProjectionDirection;
+    std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry =
+        cameraRig.cameraGeometry(itObs->first.cameraIndex);
+    bool validDirection =
+        cameraGeometry->backProject(measurement, &backProjectionDirection);
+    if (!validDirection) {
+      orderedBadFrameIds->emplace_back(poseId, itObs->first.cameraIndex);
+      continue;
+    }
+    obsDirections->push_back(backProjectionDirection);
+    obsList->push_back(measurement);
+
+    double kpSize = itObs->second.size;
+    double sigma = kpSize / 8;
+    obsStdList->emplace_back(sigma, sigma);
+
+    std::shared_ptr<const PoseParameterBlock> parameterBlockPtr =
+        std::static_pointer_cast<const PoseParameterBlock>(mapPtr->parameterBlockPtr(poseId));
+
+    uint32_t imageHeight = cameraGeometry->imageHeight();
+    double kpN = measurement[1] / imageHeight - 0.5;
+    pointDataPtr->addKeypointObservation(itObs->first, parameterBlockPtr, kpN,
+                                         okvis::Time());
+  }
+  return pointDataPtr->numObservations();
+}
+
+void EstimationHelper::getCameraTimeParameterPtrs(
+    const States &currentState,
+    std::shared_ptr<const okvis::ceres::Map> mapPtr,
+    std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
+        *cameraDelayParameterPtrs,
+    std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
+        *cameraReadoutTimeParameterPtrs) {
+  size_t numCameras = currentState.sensors.at(SensorStates::Camera).size();
+  cameraDelayParameterPtrs->reserve(numCameras);
+  cameraReadoutTimeParameterPtrs->reserve(numCameras);
+
+  for (size_t camIdx = 0u; camIdx < numCameras; ++camIdx) {
+    const SpecificSensorStatesContainer & camInfo = currentState.sensors.at(SensorStates::Camera)
+        .at(camIdx);
+    uint64_t tdId = camInfo.at(CameraSensorStates::TD).id;
+    std::shared_ptr<const okvis::ceres::ParameterBlock> tdParamBlockPtr =
+        mapPtr->parameterBlockPtr(tdId);
+    uint64_t trId = camInfo.at(CameraSensorStates::TR).id;
+    std::shared_ptr<const okvis::ceres::ParameterBlock> trParamBlockPtr =
+        mapPtr->parameterBlockPtr(trId);
+    cameraDelayParameterPtrs->push_back(tdParamBlockPtr);
+    cameraReadoutTimeParameterPtrs->push_back(trParamBlockPtr);
+  }
+}
+
+std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
+EstimationHelper::getImuAugmentedParameterPtrs(
+    const States &currentState, std::shared_ptr<const okvis::ceres::Map> mapPtr,
+    const size_t imuIdx) {
+  std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
+      imuParameterPtrs;
+  const SpecificSensorStatesContainer &oneImu =
+      currentState.sensors.at(SensorStates::Imu).at(imuIdx);
+  imuParameterPtrs.reserve(3);
+  for (size_t i = ImuSensorStates::Bias + 1; i < oneImu.size(); ++i) {
+    if (oneImu.at(i).exists) {
+      imuParameterPtrs.push_back(mapPtr->parameterBlockPtr(oneImu.at(i).id));
+    }
+  }
+  return imuParameterPtrs;
+}
+
+void EstimationHelper::propagatePoseAndVelocityForMapPoint(
+    const StateMap &statesMap, std::shared_ptr<const okvis::ceres::Map> mapPtr,
+    std::shared_ptr<const okvis::ImuParameters> &imuParams,
+    swift_vio::PointSharedData* pointDataPtr) {
+  std::vector<std::pair<uint64_t, size_t>> frameIds = pointDataPtr->frameIds();
+  int observationIndex = 0;
+  for (const std::pair<uint64_t, size_t>& frameAndCameraIndex : frameIds) {
+    uint64_t frameId = frameAndCameraIndex.first;
+    auto statesIter = statesMap.find(frameId);
+    pointDataPtr->setImuInfo(observationIndex, statesIter->second.timestamp,
+                             statesIter->second.imuReadingWindow);
+
+    std::shared_ptr<okvis::ceres::ParameterBlock> parameterBlockPtr;
+    const size_t imuIdx = imuParams->imuIdx;
+    uint64_t vid = statesMap.at(frameId).global.at(GlobalStates::v_WS).id;
+    uint64_t bid = statesMap.at(frameId).sensors.at(SensorStates::Imu).at(imuIdx).at(ImuSensorStates::Bias).id;
+    std::shared_ptr<const okvis::ceres::SpeedParameterBlock> speedParameterBlockPtr =
+        std::static_pointer_cast<const okvis::ceres::SpeedParameterBlock>(mapPtr->parameterBlockPtr(vid));
+    std::shared_ptr<const okvis::ceres::BiasParameterBlock> biasParameterBlockPtr =
+        std::static_pointer_cast<const okvis::ceres::BiasParameterBlock>(mapPtr->parameterBlockPtr(bid));
+
+    pointDataPtr->setVelocityAndBiasParameterBlockPtr(observationIndex,
+                                               speedParameterBlockPtr, biasParameterBlockPtr);
+    ++observationIndex;
+  }
+
+  std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
+      cameraDelayParameterPtrs;
+  std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
+      cameraReadoutTimeParameterPtrs;
+  getCameraTimeParameterPtrs(
+        statesMap.rbegin()->second, mapPtr, &cameraDelayParameterPtrs,
+                             &cameraReadoutTimeParameterPtrs);
+  pointDataPtr->setCameraTimeParameterPtrs(cameraDelayParameterPtrs,
+                                           cameraReadoutTimeParameterPtrs);
+
+  std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
+      imuAugmentedParameterPtrs = getImuAugmentedParameterPtrs(
+          statesMap.rbegin()->second, mapPtr, imuParams->imuIdx);
+  pointDataPtr->setImuAugmentedParameterPtrs(imuAugmentedParameterPtrs,
+                                             imuParams);
+  pointDataPtr->computePoseAndVelocityAtObservation();
+}
+
+TriangulationStatus EstimationHelper::triangulateMapPoint(
+    const MapPoint &mp,
+    std::shared_ptr<const okvis::ceres::Map> mapPtr,
+    const CameraRig &cameraRig,
+    swift_vio::PointLandmark *landmark,
+    Eigen::AlignedVector<Eigen::Vector2d> *obsList,
+    Eigen::AlignedVector<Eigen::Vector2d> *obsStdList,
+    swift_vio::PointSharedData *pointDataPtr,
+    size_t minTrackLength, bool checkDisparity) {
+  TriangulationStatus status;
+  // each entry is undistorted coordinates in image plane at
+  // z=1 in the specific camera frame, [\bar{x},\bar{y},1]
+  std::vector<Eigen::Vector3d, Eigen::aligned_allocator<Eigen::Vector3d>>
+      obsDirections;
+  std::vector<std::pair<uint64_t, int>> badObservationIdentifiers;
+  size_t numObs = gatherMapPointObservations(
+      mp, mapPtr, cameraRig, pointDataPtr, &obsDirections,
+      obsList, obsStdList, &badObservationIdentifiers);
+
+  if (numObs < minTrackLength) {
+    status.lackObservations = true;
+    return status;
+  }
+
+  std::vector<okvis::kinematics::Transformation,
+              Eigen::aligned_allocator<okvis::kinematics::Transformation>>
+      T_WSs = pointDataPtr->poseAtFrameList();
+
+  std::vector<size_t> camIndices = pointDataPtr->cameraIndexList();
+  size_t numCameras = cameraRig.numCameras();
+  Eigen::AlignedVector<okvis::kinematics::Transformation> T_BCs;
+  T_BCs.reserve(numCameras);
+  for (size_t j = 0u; j < numCameras; ++j) {
+    T_BCs.push_back(cameraRig.getCameraExtrinsic(j));
+  }
+
+  if (checkDisparity) {
+    double focalLength = cameraRig.cameraGeometry(0)->focalLengthU();
+    if (hasLowDisparity(obsDirections, T_WSs, T_BCs, focalLength, camIndices,
+                        6.0)) {
+      status.raysParallel = true;
+      return status;
+    }
+  }
+
+  std::vector<std::pair<uint64_t, size_t>> frameIds = pointDataPtr->frameIds();
+  std::vector<AnchorFrameIdentifier> anchorIds;
+
+  swift_vio::decideAnchors(frameIds, landmark->modelId(), &anchorIds);
+
+  pointDataPtr->setAnchors(anchorIds);
+  std::vector<size_t> anchorSeqIds;
+  anchorSeqIds.reserve(anchorIds.size());
+
+  for (auto anchorId : anchorIds) {
+    size_t anchorObsIndex = anchorId.observationIndex_;
+    anchorSeqIds.push_back(anchorObsIndex);
+  }
+
+  std::vector<okvis::kinematics::Transformation,
+              Eigen::aligned_allocator<okvis::kinematics::Transformation>>
+      T_WCa_list;
+  T_WCa_list.reserve(anchorIds.size());
+
+  // anchor body frame is at the state epoch, so its pose does not depend on td
+  // and tr any more.
+  for (auto anchorId : anchorIds) {
+    size_t anchorObsIndex = anchorId.observationIndex_;
+    okvis::kinematics::Transformation T_WB =
+        pointDataPtr->poseParameterBlockPtr(anchorObsIndex)->estimate();
+    T_WCa_list.push_back(T_WB * T_BCs[camIndices[anchorObsIndex]]);
+  }
+
+  status = landmark->initialize(T_WSs, obsDirections, T_BCs, T_WCa_list,
+                                camIndices, anchorSeqIds);
+  return status;
+}
+
+TriangulationStatus EstimationHelper::triangulateMapPointRs(
+    const MapPoint &mp, const StateMap &statesMap,
+    std::shared_ptr<const okvis::ceres::Map> mapPtr,
+    const BareMultiFrameMap &frameTimeMap, const CameraRig &cameraRig,
+    std::shared_ptr<const okvis::ImuParameters> imuParams,
+    swift_vio::PointLandmark *landmark,
+    Eigen::AlignedVector<Eigen::Vector2d> *obsList,
+    Eigen::AlignedVector<Eigen::Vector2d> *obsStdList,
+    swift_vio::PointSharedData *pointDataPtr,
+    std::vector<uint64_t> *orderedFrameIdsToUse, size_t minTrackLength,
+    size_t minCulledFrames, bool checkDisparity) {
+  TriangulationStatus status;
+  // each entry is undistorted coordinates in image plane at
+  // z=1 in the specific camera frame, [\bar{x},\bar{y},1]
+  std::vector<Eigen::Vector3d, Eigen::aligned_allocator<Eigen::Vector3d>>
+      obsDirections;
+  std::vector<std::pair<uint64_t, int>> badObservationIdentifiers;
+  size_t numObs = gatherMapPointObservationsRs(
+      mp, mapPtr, frameTimeMap, cameraRig, pointDataPtr, &obsDirections,
+      obsList, obsStdList, &badObservationIdentifiers);
+
+  if (numObs < minTrackLength) {
+    status.lackObservations = true;
+    return status;
+  }
+
+  propagatePoseAndVelocityForMapPoint(statesMap, mapPtr, imuParams,
+                                      pointDataPtr);
+
+  std::vector<okvis::kinematics::Transformation,
+              Eigen::aligned_allocator<okvis::kinematics::Transformation>>
+      T_WSs = pointDataPtr->poseAtObservationList();
+
+  std::vector<size_t> camIndices = pointDataPtr->cameraIndexList();
+  size_t numCameras = cameraRig.numCameras();
+  Eigen::AlignedVector<okvis::kinematics::Transformation> T_BCs;
+  T_BCs.reserve(numCameras);
+  for (size_t j = 0u; j < numCameras; ++j) {
+    T_BCs.push_back(cameraRig.getCameraExtrinsic(j));
+  }
+
+  if (checkDisparity) {
+    double focalLength = cameraRig.cameraGeometry(0)->focalLengthU();
+    if (hasLowDisparity(obsDirections, T_WSs, T_BCs, focalLength, camIndices,
+                        6.0)) {
+      status.raysParallel = true;
+      return status;
+    }
+  }
+
+  std::vector<std::pair<uint64_t, size_t>> frameIds = pointDataPtr->frameIds();
+  std::vector<AnchorFrameIdentifier> anchorIds;
+
+  if (orderedFrameIdsToUse) {
+    swift_vio::eraseBadObservations(badObservationIdentifiers,
+                                    orderedFrameIdsToUse);
+    if (orderedFrameIdsToUse->size() < minCulledFrames) {
+      status.lackObservations = true;
+      return status;
+    }
+    swift_vio::decideAnchors(frameIds, *orderedFrameIdsToUse,
+                             landmark->modelId(), &anchorIds);
+  } else {
+    swift_vio::decideAnchors(frameIds, landmark->modelId(), &anchorIds);
+  }
+  pointDataPtr->setAnchors(anchorIds);
+  std::vector<size_t> anchorSeqIds;
+  anchorSeqIds.reserve(anchorIds.size());
+
+  for (auto anchorId : anchorIds) {
+    size_t anchorObsIndex = anchorId.observationIndex_;
+    anchorSeqIds.push_back(anchorObsIndex);
+  }
+
+  std::vector<okvis::kinematics::Transformation,
+              Eigen::aligned_allocator<okvis::kinematics::Transformation>>
+      T_WCa_list;
+  T_WCa_list.reserve(anchorIds.size());
+
+  // anchor body frame is at the state epoch, so its pose does not depend on td
+  // and tr any more.
+  for (auto anchorId : anchorIds) {
+    size_t anchorObsIndex = anchorId.observationIndex_;
+    okvis::kinematics::Transformation T_WB =
+        pointDataPtr->poseParameterBlockPtr(anchorObsIndex)->estimate();
+    T_WCa_list.push_back(T_WB * T_BCs[camIndices[anchorObsIndex]]);
+  }
+
+  status = landmark->initialize(T_WSs, obsDirections, T_BCs, T_WCa_list,
+                                camIndices, anchorSeqIds);
+  // set those well triangulated landmarks initialized
+  if (status.triangulationOk && orderedFrameIdsToUse) {
+    pointDataPtr->removeExtraObservations(*orderedFrameIdsToUse);
+  }
+  return status;
+}
+
+Eigen::Vector4d EstimationHelper::anchoredInverseDepthToWorldCoordinates(
+    std::shared_ptr<const okvis::ceres::Map> mapPtr, const CameraRig &cameraRig,
+    const Eigen::Vector4d &ab1rho, const CameraIdentifier &anchorCamera) {
+  okvis::kinematics::Transformation T_WB =
+      std::static_pointer_cast<const PoseParameterBlock>(
+          mapPtr->parameterBlockPtr(anchorCamera.frameId))
+          ->estimate();
+  const okvis::kinematics::Transformation T_BCa =
+      cameraRig.getCameraExtrinsic(anchorCamera.cameraIndex);
+  Eigen::Vector4d hpW = T_WB * T_BCa * ab1rho;
+  double inverseW = 1.0 / hpW[3];
+  return hpW * inverseW;
+}
+
+void EstimationHelper::addCameraObservations(
+    const StateMap &statesMap,
+    const std::unordered_map<uint64_t, BareMultiFrame> &frameTimeMap,
+    const CameraRig &cameraRig, PointMap *landmarksMap,
+    std::shared_ptr<okvis::ceres::Map> mapPtr,
+    std::shared_ptr<const okvis::ImuParameters> imuParameters,
+    ::ceres::LossFunction * lossFuncPtr) {
+  // TODO: add observations for database landmarks which have Euclidean coordinates.
+
+  // add opportunistic landmark observations.
+  for (PointMap::iterator pit = landmarksMap->begin();
+       pit != landmarksMap->end(); ++pit) {
+    if (!pit->second.inState()) {
+      MapPoint &mp = pit->second;
+      for (std::map<okvis::KeypointIdentifier,
+                    KeypointObservation>::reverse_iterator riter =
+               mp.observations.rbegin();
+           riter != mp.observations.rend(); ++riter) {
+        ::ceres::ResidualBlockId retVal = 0u;
+        if (riter->second.residualId == 0u) {
+          okvis::cameras::NCameraSystem::DistortionType distortionType =
+              cameraRig.distortionType(riter->first.cameraIndex);
+
+#define DISTORTION_MODEL_CASE(camera_geometry_t)                               \
+  {                                                                            \
+    std::shared_ptr<const camera_geometry_t> cameraGeometry =                  \
+        cameraRig.template geometryAs<camera_geometry_t>(                      \
+            riter->first.cameraIndex);                                         \
+    okvis::Time targetImageTime = frameTimeMap.at(riter->first.frameId)        \
+                                      .timestamp(riter->first.cameraIndex);    \
+    retVal = addPointFrameAidpResidual(                                        \
+        statesMap.at(riter->first.frameId), statesMap.at(mp.anchorStateId),    \
+        cameraGeometry, pit->first, riter->first, riter->second,               \
+        mp.anchorCamera(), mapPtr, imuParameters, targetImageTime,             \
+        lossFuncPtr);                                                          \
+    riter->second.residualId = reinterpret_cast<uint64_t>(retVal);             \
+  }
+
+          switch (distortionType) { DISTORTION_MODEL_SWITCH_CASES }
+
+#undef DISTORTION_MODEL_CASE
+        }
+      }
+    }
+  }
+}
+
+void EstimationHelper::configureSolver(
+    std::shared_ptr<okvis::ceres::Map> mapPtr, size_t numIter,
+    size_t numThreads, bool verbose) {
+  // assemble options
+  mapPtr->options.linear_solver_type = ::ceres::SPARSE_SCHUR;
+  // mapPtr->options.initial_trust_region_radius = 1.0e4;
+  // mapPtr->options.initial_trust_region_radius = 2.0e6;
+  // mapPtr->options.preconditioner_type = ::ceres::IDENTITY;
+  mapPtr->options.trust_region_strategy_type = ::ceres::DOGLEG;
+  // mapPtr->options.trust_region_strategy_type =
+  // ::ceres::LEVENBERG_MARQUARDT; mapPtr->options.use_nonmonotonic_steps =
+  // true; mapPtr->options.max_consecutive_nonmonotonic_steps = 10;
+  // mapPtr->options.function_tolerance = 1e-12;
+  // mapPtr->options.gradient_tolerance = 1e-12;
+  // mapPtr->options.jacobi_scaling = false;
+#ifdef USE_OPENMP
+  mapPtr->options.num_threads = numThreads;
+#endif
+  mapPtr->options.max_num_iterations = numIter;
+
+  if (verbose) {
+    mapPtr->options.minimizer_progress_to_stdout = true;
+  } else {
+    mapPtr->options.minimizer_progress_to_stdout = false;
+  }
+}
+
+void EstimationHelper::updateLandmarksFromMap(
+    std::shared_ptr<const okvis::ceres::Map> mapPtr, const CameraRig &cameraRig,
+    PointMap *landmarksMap) {
+  okvis::ceres::HomogeneousPointLocalParameterization
+      homogeneousLandmarkParamization;
+  for (auto it = landmarksMap->begin(); it != landmarksMap->end(); ++it) {
+    if (it->second.inState()) {
+      it->second.quality = 1.0;
+      Eigen::Vector4d lmkParams = Eigen::Map<const Eigen::Vector4d>(
+          mapPtr->parameterBlockPtr(it->first)->parameters());
+      if (it->second.anchorStateId == 0u) {
+        it->second.pointHomog = lmkParams;
+      } else {
+        it->second.pointHomog =
+            EstimationHelper::anchoredInverseDepthToWorldCoordinates(
+                mapPtr, cameraRig, lmkParams, it->second.anchorCamera());
+      }
+      double depth = it->second.pointHomog[2];
+      if (depth < 1e-3) {
+        it->second.quality = 0.0;
+      }
+    } else { // update landmark positions for visualization.
+      constexpr bool showPrematureLandmarks = false;
+      if (showPrematureLandmarks) {
+        if (it->second.observations.size() < 3u) {
+          continue;
+        }
+        swift_vio::PointLandmark pointLandmark(
+            it->first,
+            okvis::ceres::HomogeneousPointLocalParameterization::kModelId,
+            &homogeneousLandmarkParamization);
+        Eigen::AlignedVector<Eigen::Vector2d> obsList;
+        Eigen::AlignedVector<Eigen::Vector2d> obsStdList;
+        std::shared_ptr<swift_vio::PointSharedData> pointDataPtr(
+            new swift_vio::PointSharedData());
+        swift_vio::TriangulationStatus status = triangulateMapPoint(
+            it->second, mapPtr, cameraRig, &pointLandmark, &obsList,
+            &obsStdList, pointDataPtr.get(), 2, true);
+        if (status.triangulationOk) {
+          it->second.quality = 1.0;
+          it->second.pointHomog = pointLandmark.estimate();
+        } else {
+          it->second.quality = 0.0;
+        }
+      }
+    }
+  }
+}
+
+void EstimationHelper::updateCameraRig(
+    const States &lastState, std::shared_ptr<const okvis::ceres::Map> mapPtr,
+    CameraRig *cameraRig) {
+  size_t numCameras = cameraRig->numCameras();
+
+  uint64_t id = lastState.sensors.at(SensorStates::Camera)
+                    .at(kMainCameraIndex)
+                    .at(CameraSensorStates::T_XCi)
+                    .id;
+  std::shared_ptr<const PoseParameterBlock> parameterBlockPtr =
+      std::dynamic_pointer_cast<const PoseParameterBlock>(
+          mapPtr->parameterBlockPtr(id));
+  okvis::kinematics::Transformation T_BC0 = parameterBlockPtr->estimate();
+
+  for (size_t camIdx = 0u; camIdx < numCameras; ++camIdx) {
+    const SpecificSensorStatesContainer &camInfo = lastState.sensors.at(SensorStates::Camera)
+          .at(camIdx);
+    if (!cameraRig->fixCameraExtrinsics(camIdx)) {
+      int extrinsicModelId = cameraRig->getExtrinsicOptMode(camIdx);
+      okvis::kinematics::Transformation T_XCi;
+      uint64_t eid = camInfo.at(CameraSensorStates::T_XCi).id;
+      std::shared_ptr<const PoseParameterBlock> parameterBlockPtr =
+          std::dynamic_pointer_cast<const PoseParameterBlock>(
+              mapPtr->parameterBlockPtr(eid));
+      switch (extrinsicModelId) {
+      case Extrinsic_p_CB::kModelId:
+      case Extrinsic_p_BC_q_BC::kModelId: {
+        cameraRig->setCameraExtrinsic(camIdx, parameterBlockPtr->estimate());
+      } break;
+      case Extrinsic_p_C0C_q_C0C::kModelId: {
+        T_XCi = parameterBlockPtr->estimate();
+        cameraRig->setCameraExtrinsic(camIdx, T_BC0 * T_XCi);
+      } break;
+      }
+    }
+    if (!cameraRig->fixCameraIntrinsics(camIdx)) {
+      uint64_t inid = camInfo.at(CameraSensorStates::Intrinsics).id;
+      std::shared_ptr<const okvis::ceres::EuclideanParamBlock> intrinsicPtr =
+          std::dynamic_pointer_cast<const okvis::ceres::EuclideanParamBlock>(
+              mapPtr->parameterBlockPtr(inid));
+      cameraRig->setCameraIntrinsics(camIdx, intrinsicPtr->estimate());
+    }
+    uint64_t tdid = camInfo.at(CameraSensorStates::TD).id;
+    std::shared_ptr<const okvis::ceres::CameraTimeParamBlock> tdBlockPtr =
+        std::dynamic_pointer_cast<const okvis::ceres::CameraTimeParamBlock>(
+            mapPtr->parameterBlockPtr(tdid));
+    double tdEstimate = tdBlockPtr->estimate();
+    cameraRig->setImageDelay(camIdx, tdEstimate);
+
+    uint64_t trid = camInfo.at(CameraSensorStates::TR).id;
+    std::shared_ptr<const okvis::ceres::CameraTimeParamBlock> trBlockPtr =
+        std::dynamic_pointer_cast<const okvis::ceres::CameraTimeParamBlock>(
+            mapPtr->parameterBlockPtr(trid));
+    double trEstimate = trBlockPtr->estimate();
+    cameraRig->setReadoutTime(camIdx, trEstimate);
+  } // every camera
+}
+
+void EstimationHelper::updateImuRig(
+    const States &lastState, std::shared_ptr<const okvis::ceres::Map> mapPtr,
+    ImuRig *imuRig) {
+  for (size_t i = 0; i < imuRig->numImus(); ++i) {
+    std::shared_ptr<const okvis::ceres::BiasParameterBlock> bPtr = std::static_pointer_cast<const okvis::ceres::BiasParameterBlock>(
+          mapPtr->parameterBlockPtr(lastState.sensors.at(SensorStates::Imu).at(i).at(ImuSensorStates::Bias).id));
+    imuRig->at(i).setGyroBias(bPtr->estimate().head<3>());
+    imuRig->at(i).setAccelBias(bPtr->estimate().tail<3>());
+    std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
+        imuAugmentedParamPtrs = getImuAugmentedParameterPtrs(lastState, mapPtr, i);
+    Eigen::Matrix<double, Eigen::Dynamic, 1> extraParams;
+    getImuAugmentedStatesEstimate(
+            imuAugmentedParamPtrs, &extraParams, imuRig->getModelId(i));
+    imuRig->setImuAugmentedParams(i, extraParams);
+  }
+}
+
+void EstimationHelper::updateImuParametersVector(
+    const States &lastState, std::shared_ptr<const okvis::ceres::Map> mapPtr,
+    std::vector<std::shared_ptr<okvis::ImuNoiseParameters>> *imuParamsVec) {
+  uint64_t gWId = lastState.global.at(GlobalStates::GravityDirection).id;
+  std::shared_ptr<const okvis::ceres::NormalVectorParameterBlock>
+      paramBlockPtr = std::static_pointer_cast<
+          const okvis::ceres::NormalVectorParameterBlock>(
+          mapPtr->parameterBlockPtr(gWId));
+  Eigen::Vector3d unitgW = paramBlockPtr->estimate();
+
+  for (size_t i = 0; i < imuParamsVec->size(); ++i) {
+    imuParamsVec->at(i)->setGravityDirection(unitgW);
+  }
+}
+
+void EstimationHelper::get_T_WB(std::shared_ptr<const okvis::ceres::Map> mapPtr,
+                                uint64_t poseId,
+                                okvis::kinematics::Transformation &T_WB) {
+  std::shared_ptr<const okvis::ceres::ParameterBlock> parameterBlockPtr =
+      mapPtr->parameterBlockPtr(poseId);
+  std::shared_ptr<const swift_vio::PoseParameterBlock> stateParameterBlockPtr =
+      std::static_pointer_cast<const swift_vio::PoseParameterBlock>(
+          parameterBlockPtr);
+  T_WB = stateParameterBlockPtr->estimate();
+}
+
+void EstimationHelper::get_T_WB_lin(
+    std::shared_ptr<const okvis::ceres::Map> mapPtr, uint64_t poseId,
+    okvis::kinematics::Transformation &T_WB) {
+  std::shared_ptr<const okvis::ceres::ParameterBlock> parameterBlockPtr =
+      mapPtr->parameterBlockPtr(poseId);
+  std::shared_ptr<const swift_vio::PoseParameterBlock> stateParameterBlockPtr =
+      std::static_pointer_cast<const swift_vio::PoseParameterBlock>(
+          parameterBlockPtr);
+  T_WB = stateParameterBlockPtr->linPoint();
+}
+
+} // namespace swift_vio
