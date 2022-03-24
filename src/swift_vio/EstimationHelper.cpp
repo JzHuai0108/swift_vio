@@ -529,8 +529,8 @@ void EstimationHelper::updateFeatureTracks(const FeatureTrackMap &newObservation
         std::forward_as_tuple(currentNFrame->timestamp(), currentNFrame->id(),
                               currentNFrame->numFrames()));
   for (size_t i = 0; i < currentNFrame->numFrames(); ++i) {
-    auto frame = res.first->second.frames_.emplace_back(currentNFrame->timestamp(i));
-    res.first->second.frames_.back().landmarkIds_.resize(currentNFrame->numKeypoints(i), 0u);
+    res.first->second.setTimestamp(i, currentNFrame->timestamp(i));
+    res.first->second.landmarkIdsMutable(i).resize(currentNFrame->numKeypoints(i), 0u);
   }
   for (const auto &track : newObservations) {
     PointMap::iterator iter = trackMap->find(track.first);
@@ -564,8 +564,7 @@ size_t EstimationHelper::gatherMapPointObservationsRs(
   obsDirections->clear();
   obsList->clear();
   obsStdList->clear();
-  const std::map<okvis::KeypointIdentifier, KeypointObservation> &observations =
-      mp.observations;
+  const ObservationMap &observations = mp.observations;
   obsDirections->reserve(observations.size());
   obsList->reserve(observations.size());
   obsStdList->reserve(observations.size());
@@ -619,8 +618,7 @@ size_t EstimationHelper::gatherMapPointObservations(
   obsDirections->clear();
   obsList->clear();
   obsStdList->clear();
-  const std::map<okvis::KeypointIdentifier, KeypointObservation> &observations =
-      mp.observations;
+  const ObservationMap &observations = mp.observations;
   obsDirections->reserve(observations.size());
   obsList->reserve(observations.size());
   obsStdList->reserve(observations.size());
@@ -945,10 +943,9 @@ void EstimationHelper::addCameraObservations(
   // add opportunistic landmark observations.
   for (PointMap::iterator pit = landmarksMap->begin();
        pit != landmarksMap->end(); ++pit) {
-    if (!pit->second.inState()) {
+    if (pit->second.inState()) {
       MapPoint &mp = pit->second;
-      for (std::map<okvis::KeypointIdentifier,
-                    KeypointObservation>::reverse_iterator riter =
+      for (ObservationMap::reverse_iterator riter =
                mp.observations.rbegin();
            riter != mp.observations.rend(); ++riter) {
         ::ceres::ResidualBlockId retVal = 0u;

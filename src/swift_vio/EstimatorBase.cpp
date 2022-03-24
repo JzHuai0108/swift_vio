@@ -303,7 +303,7 @@ std::string EstimatorBase::rmseHeaderLine(const std::string delimiter) const {
 }
 
 okvis::Time EstimatorBase::removeState(uint64_t stateId) {
-  std::map<uint64_t, States>::iterator it = statesMap_.find(stateId);
+  StateMap::iterator it = statesMap_.find(stateId);
   okvis::Time removedStateTime = it->second.timestamp;
   mapPtr_->removeParameterBlock(it->second.global[GlobalStates::T_WS].id);
   mapPtr_->removeParameterBlock(it->second.global.at(GlobalStates::v_WS).id);

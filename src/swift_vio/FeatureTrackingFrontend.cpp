@@ -158,10 +158,10 @@ bool FeatureTrackingFrontend::detectAndDescribe(size_t cameraIndex,
                               numCameras_));
     nframePtr = result.first;
   }
-  nframePtr->second.frames_.at(cameraIndex).stamp_ =
-      frameOut->timestamp(cameraIndex);
-  nframePtr->second.frames_.at(cameraIndex)
-      .landmarkIds_.resize(frameOut->keypoints(cameraIndex).size(), 0u);
+  nframePtr->second.setTimestamp(cameraIndex,
+      frameOut->timestamp(cameraIndex));
+  nframePtr->second.landmarkIdsMutable(cameraIndex)
+      .resize(frameOut->keypoints(cameraIndex).size(), 0u);
   return true;
 }
 

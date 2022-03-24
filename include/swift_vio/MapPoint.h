@@ -166,14 +166,14 @@ struct MapPoint
     return false;
   }
 
-  void addObservations(const std::map<okvis::KeypointIdentifier, FluidObservation> &newObservations);
+  void addObservations(const Eigen::AlignedMap<okvis::KeypointIdentifier, FluidObservation> &newObservations);
 
   uint64_t id;            ///< ID of the point. E.g. landmark ID.
   Eigen::Vector4d pointHomog;  ///< Homogeneous coordinate of the point in the World frame.
 
   double quality;         ///< Quality of the point. Usually between 0 and 1.
   double distance;        ///< Distance to origin of the frame the coordinates are given in.
-  std::map<okvis::KeypointIdentifier, KeypointObservation> observations;   ///< Observations of this point.
+  Eigen::AlignedMap<okvis::KeypointIdentifier, KeypointObservation> observations;   ///< Observations of this point.
 
   uint64_t anchorStateId;
   size_t anchorCameraId;
@@ -199,17 +199,10 @@ struct BareMapPoint {
 
 struct FeatureTrack {
   uint64_t id;
-  std::map<okvis::KeypointIdentifier, FluidObservation> observations;
+  Eigen::AlignedMap<okvis::KeypointIdentifier, FluidObservation> observations;
 
   FeatureTrack(uint64_t _id) : id(_id) {}
 };
-
-typedef Eigen::AlignedUnorderedMap<uint64_t, FeatureTrack> FeatureTrackMap;
-
-typedef Eigen::AlignedVector<BareMapPoint> MapPointVector;
-
-typedef std::map<uint64_t, MapPoint, std::less<uint64_t>,
-    Eigen::aligned_allocator<MapPoint> > PointMap;
 
 struct PointAndVariance {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
@@ -218,6 +211,16 @@ struct PointAndVariance {
 
   PointAndVariance() {}
 };
+
+typedef Eigen::AlignedUnorderedMap<uint64_t, FeatureTrack> FeatureTrackMap;
+
+typedef Eigen::AlignedVector<BareMapPoint> MapPointVector;
+
+typedef Eigen::AlignedMap<uint64_t, MapPoint> PointMap;
+
+typedef Eigen::AlignedMap<okvis::KeypointIdentifier, KeypointObservation> ObservationMap;
+
+typedef Eigen::AlignedMap<okvis::KeypointIdentifier, FluidObservation> FluidObservationMap;
 
 }  // namespace swift_vio
 

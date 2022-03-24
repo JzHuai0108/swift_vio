@@ -71,8 +71,7 @@ void MapPoint::updateStatus(uint64_t currentFrameId,
 }
 
 void MapPoint::addObservations(
-    const std::map<okvis::KeypointIdentifier, FluidObservation>
-        &newObservations) {
+    const FluidObservationMap &newObservations) {
   for (const auto &newObs : newObservations) {
     auto res = observations.emplace(
         std::piecewise_construct, std::forward_as_tuple(newObs.first),

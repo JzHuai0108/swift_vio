@@ -146,7 +146,7 @@ public:
    * @brief add landmarks from the database to the estimator.
    * @param databaseLandmarks with positions and variances.
    */
-  virtual void addLandmarkStateVariables(const Eigen::AlignedMap<uint64_t, PointAndVariance> &/*databaseLandmarks*/) {}
+  virtual void addLandmarksFromDatabase(const Eigen::AlignedMap<uint64_t, PointAndVariance> &/*databaseLandmarks*/) {}
 
   virtual void estimate(std::shared_ptr<const VisualMatcherOutput> /*featureMatches*/) {}
 

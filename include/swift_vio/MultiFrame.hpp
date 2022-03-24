@@ -283,7 +283,6 @@ class MultiFrame
 struct BareMultiFrame {
   okvis::Time timestamp_;
   uint64_t id_;
-  std::vector<BareFrame> frames_;
 
   BareMultiFrame(okvis::Time time, uint64_t id, size_t numCams) : timestamp_(time), id_(id) {
     frames_.resize(numCams, BareFrame(okvis::Time(0)));
@@ -301,9 +300,16 @@ struct BareMultiFrame {
     return frames_.at(camId).stamp_;
   }
 
+  void setTimestamp(size_t camId, okvis::Time time) {
+    frames_.at(camId).stamp_ = time;
+  }
+
   void setLandmarkId(size_t camId, size_t keypointIdx, uint64_t id) {
     frames_.at(camId).landmarkIds_.at(keypointIdx) = id;
   }
+private:
+  std::vector<BareFrame> frames_;
+
 };
 
 typedef std::shared_ptr<MultiFrame> MultiFramePtr;  ///< For convenience.

@@ -17,7 +17,7 @@ public:
    * @brief add to the state vector landmarks from the database
    * @param databaseLandmarks
    */
-  void addLandmarkStateVariables(const Eigen::AlignedMap<uint64_t, PointAndVariance> &databaseLandmarks) final;
+  void addLandmarksFromDatabase(const Eigen::AlignedMap<uint64_t, PointAndVariance> &databaseLandmarks) final;
 
   bool applyMarginalizationStrategy(MapPointVector &removedPoints) final;
 
@@ -32,7 +32,7 @@ private:
   std::shared_ptr< ::ceres::LossFunction> cauchyLossFunctionPtr_; ///< Cauchy loss.
   std::shared_ptr< ::ceres::LossFunction> huberLossFunctionPtr_; ///< Huber loss.
 
-  uint64_t numNFrames_;
+  size_t numNFrames_;
 };
 
 }  // namespace swift_vio
