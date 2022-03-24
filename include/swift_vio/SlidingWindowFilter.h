@@ -38,10 +38,6 @@ public:
 
   bool applyMarginalizationStrategy(MapPointVector &/*removedLandmarks*/) override;
 
-  void findRedundantNavStates(
-      std::vector<uint64_t>* toRemoveStateIds,
-      size_t numImuFrames);
-
   void updateStates(const Eigen::Matrix<double, Eigen::Dynamic, 1>& deltaX);
 
   int marginalizeRedundantFrames(size_t numKeyframes, size_t numImuFrames);
@@ -261,10 +257,7 @@ protected:
   // landmark parameters estimated by the filter, ordered according to the covariance matrix.
   std::deque<PointLandmark> orderedLandmarks_;
 
-  Eigen::MatrixXd
-      covariance_; ///< covariance of the error vector of all states, error is
-                   ///< defined as \tilde{x} = x - \hat{x} except for rotations
-  int numResiduals_;
+  Eigen::MatrixXd  covariance_;
 };
 }  // namespace swift_vio
 

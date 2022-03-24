@@ -593,10 +593,6 @@ class HybridFilter : public okvis::Estimator, public FilterBase {
    */
   void updatePositionVelocityLin();
 
-  void findRedundantNavStates(
-      std::vector<uint64_t>* toRemoveStateIds,
-      size_t numImuFrames);
-
   /**
    * @brief marginalizeRedundantFrames
    * @param numKeyframes

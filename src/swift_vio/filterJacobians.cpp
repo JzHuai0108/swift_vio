@@ -1453,7 +1453,6 @@ void FilterJacobians::computeExtrinsicJacobians(
   }
 }
 
-// TODO(jhuai): Refactor common code shared with measurementJacobian().
 void FilterJacobians::changeAnchors(
     const std::vector<uint64_t> &sortedRemovedStateIds,
     const StateMap &statesMap, std::shared_ptr<const okvis::ceres::Map> mapPtr,

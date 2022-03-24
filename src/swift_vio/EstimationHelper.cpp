@@ -833,7 +833,7 @@ TriangulationStatus EstimationHelper::triangulateMapPointRs(
     size_t minCulledFrames, bool checkDisparity) {
   TriangulationStatus status;
   // each entry is undistorted coordinates in image plane at
-  // z=1 in the specific camera frame, [\bar{x},\bar{y},1]
+  // z=1 in the specific camera frame, \f$ [\bar{x},\bar{y},1] \f$.
   std::vector<Eigen::Vector3d, Eigen::aligned_allocator<Eigen::Vector3d>>
       obsDirections;
   std::vector<std::pair<uint64_t, int>> badObservationIdentifiers;

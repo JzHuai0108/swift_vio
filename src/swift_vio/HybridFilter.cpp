@@ -689,50 +689,12 @@ void HybridFilter::addCovForClonedStates() {
   covariance_ = covarianceAugmented;
 }
 
-// TODO: pass minCullFrames_ as an argument
-// There is a potential bug since we should try to keep at least one keyframe
-// I think removing one frame does not make much difference to removing several frames at once.
-void HybridFilter::findRedundantNavStates(
-    std::vector<uint64_t>* toRemoveStateIds,
-    size_t numImuFrames) {
-  int closeFrames(0), oldFrames(0);
-  toRemoveStateIds->clear();
-  toRemoveStateIds->reserve(minCulledFrames_);
-  auto rit = statesMap_.rbegin();
-  for (size_t j = 0; j < numImuFrames; ++j) {
-    ++rit;
-  }
-  for (; rit != statesMap_.rend(); ++rit) {
-    if (toRemoveStateIds->size() >= minCulledFrames_) {
-      break;
-    }
-    if (!rit->second.isKeyframe) {
-      toRemoveStateIds->push_back(rit->first);
-      ++closeFrames;
-    }
-  }
-  if (toRemoveStateIds->size() < minCulledFrames_) {
-    for (auto it = statesMap_.begin(); it != --statesMap_.end(); ++it) {
-      if (it->second.isKeyframe) {
-        toRemoveStateIds->push_back(it->first);
-        ++oldFrames;
-      }
-      if (toRemoveStateIds->size() >= minCulledFrames_) {
-        break;
-      }
-    }
-  }
-
-  sort(toRemoveStateIds->begin(), toRemoveStateIds->end());
-  return;
-}
-
 int HybridFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t numImuFrames) {
   if (statesMap_.size() < numKeyframes + numImuFrames) {
     return 0;
   }
   std::vector<uint64_t> toRemoveStateIds;
-  findRedundantNavStates(&toRemoveStateIds, numImuFrames);
+  FilterHelper::findRedundantNavStates(statesMap_, &toRemoveStateIds, numImuFrames, minCulledFrames_);
 
   size_t numMsckfLandmarks = 0u;
   const size_t gravityDimInCov = imuParametersVec_.at(0)->estimateGravityDirection ? 2u: 0u;
@@ -2907,7 +2869,7 @@ void HybridFilter::initializeLandmarksInFilter() {
             okvis::ceres::HomogeneousPointLocalParameterization::kModelId &&
         FLAGS_use_first_estimate) {
       for (size_t j = 0u; j < nNewFeatures; ++j) {
-        landmarksToAdd[j].setLinearizationPoint();
+        landmarksToAdd[j].fixLinPoint();
       }
     }
   }

@@ -7,9 +7,10 @@
 
 #include <okvis/ceres/Map.hpp>
 
-#include <swift_vio/States.h>
 #include <swift_vio/CameraRig.hpp>
+#include <swift_vio/ceres/PoseParameterBlock.hpp>
 #include <swift_vio/imu/ImuRig.hpp>
+#include <swift_vio/States.h>
 
 namespace swift_vio {
 class FilterHelper {
@@ -80,6 +81,110 @@ public:
   static void updateCameraSensorStates(
       const States &currentState, const Eigen::VectorXd &deltaX,
       const CameraRig &cameraRig, std::shared_ptr<okvis::ceres::Map> mapPtr);
+
+  // we may identify redundant states by their relative poses to the current pose.
+  template <typename StateMapT>
+  static void findRedundantNavStates(
+      const StateMapT &statesMap,
+      std::vector<uint64_t>* toRemoveStateIds,
+      size_t numImuFrames, size_t minCulledFrames) {
+    int closeFrames(0), oldFrames(0);
+    uint64_t latestKeyframeId = 0;
+    toRemoveStateIds->clear();
+    toRemoveStateIds->reserve(minCulledFrames);
+    auto rit = statesMap.rbegin();
+    for (size_t j = 0; j < numImuFrames; ++j) {
+      if (rit->second.isKeyframe && latestKeyframeId == 0) {
+        latestKeyframeId = rit->first;
+      }
+      ++rit;
+    }
+    for (; rit != statesMap.rend(); ++rit) {
+      if (toRemoveStateIds->size() >= minCulledFrames) {
+        break;
+      }
+      if (!rit->second.isKeyframe) {
+        toRemoveStateIds->push_back(rit->first);
+        ++closeFrames;
+      } else {
+        if (latestKeyframeId == 0) {
+          latestKeyframeId = rit->first;
+        }
+      }
+    }
+    if (toRemoveStateIds->size() < minCulledFrames) {
+      for (auto it = statesMap.begin(); it != --statesMap.end(); ++it) {
+        if (it->first == latestKeyframeId) {
+          break;
+        }
+        if (it->second.isKeyframe) {
+          toRemoveStateIds->push_back(it->first);
+          ++oldFrames;
+        }
+        if (toRemoveStateIds->size() >= minCulledFrames)
+          break;
+      }
+    }
+    sort(toRemoveStateIds->begin(), toRemoveStateIds->end());
+  }
+
+  template <typename StateMapT>
+  static void
+  findRedundantNavStates(const StateMapT &statesMap,
+                         std::shared_ptr<const okvis::ceres::Map> mapPtr,
+                         std::vector<uint64_t> *toRemoveStateIds,
+                         size_t numImuFrames, size_t minCulledFrames) {
+    toRemoveStateIds->clear();
+    toRemoveStateIds->reserve(minCulledFrames);
+    auto rit = statesMap.rbegin();
+    for (size_t j = 0; j < numImuFrames; ++j) {
+      ++rit;
+    }
+    for (; rit != statesMap.rend(); ++rit) {
+      if (toRemoveStateIds->size() >= minCulledFrames) {
+        break;
+      }
+      if (!rit->second.isKeyframe) {
+        toRemoveStateIds->push_back(rit->first);
+      }
+    }
+    if (toRemoveStateIds->size() < minCulledFrames) {
+      // pick up the keyframes most distant to the current frame.
+      okvis::kinematics::Transformation T_WBc =
+          std::static_pointer_cast<const PoseParameterBlock>(
+              mapPtr->parameterBlockPtr(statesMap.rbegin()->first))
+              ->estimate();
+      std::vector<std::pair<uint64_t, double>> keyframeIdToDistances;
+      keyframeIdToDistances.reserve(4);
+      auto rend = statesMap.end();
+      for (size_t j = 0; j < numImuFrames; ++j) {
+        --rend;
+      }
+      for (auto it = statesMap.begin(); it != rend; ++it) {
+        if (it->second.isKeyframe) {
+          okvis::kinematics::Transformation T_WBk =
+              std::static_pointer_cast<const PoseParameterBlock>(
+                  mapPtr->parameterBlockPtr(it->first))
+                  ->estimate();
+          double dist = (T_WBc.r() - T_WBk.r()).norm();
+          keyframeIdToDistances.emplace_back(it->first, dist);
+        }
+      }
+      std::sort(keyframeIdToDistances.begin(), keyframeIdToDistances.end(),
+                [](const std::pair<uint64_t, double> &a,
+                   const std::pair<uint64_t, double> &b) -> bool {
+                  return a.second > b.second;
+                });
+      for (auto it = keyframeIdToDistances.begin();
+           it != --keyframeIdToDistances.end(); ++it) {
+        toRemoveStateIds->push_back(it->first);
+        if (toRemoveStateIds->size() >= minCulledFrames) {
+          break;
+        }
+      }
+    }
+    sort(toRemoveStateIds->begin(), toRemoveStateIds->end());
+  }
 
   /**
    * Chi-square thresholds based on the DOF of state (chi2(0.95,DOF))

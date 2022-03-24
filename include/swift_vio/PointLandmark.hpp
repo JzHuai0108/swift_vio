@@ -64,7 +64,7 @@ public:
   PointLandmark(uint64_t id, int modelId,
                 okvis::ceres::LocalParamizationAdditionalInterfaces
                     *localParameterizationPtr)
-      : id_(id), modelId_(modelId), fixed_(false), initialized_(false), linearized_(false),
+      : id_(id), modelId_(modelId), fixed_(false), initialized_(false), linPointFixed_(false),
         localParameterizationPtr_(localParameterizationPtr) {
   }
 
@@ -116,7 +116,7 @@ public:
 
   void setEstimate(const std::vector<double> &params) {
     parameters_ = params;
-    if (!linearized_) {
+    if (!linPointFixed_) {
       parametersLin_ = parameters_;
     }
     initialized_ = true;
@@ -125,7 +125,7 @@ public:
   void setEstimate(const Eigen::VectorXd &params) {
     parameters_.resize(params.size());
     memcpy(parameters_.data(), params.data(), params.size() * sizeof(double));
-    if (!linearized_) {
+    if (!linPointFixed_) {
       parametersLin_ = parameters_;
     }
     initialized_ = true;
@@ -144,7 +144,7 @@ public:
   Eigen::VectorXd getLinearizationPoint() const {
     Eigen::VectorXd result;
     result.resize(parameters_.size());
-    if (linearized_) {
+    if (linPointFixed_) {
       memcpy(result.data(), parametersLin_.data(),
              parametersLin_.size() * sizeof(double));
     } else {
@@ -154,18 +154,18 @@ public:
     return result;
   }
 
-  void setLinearizationPoint(const Eigen::VectorXd &params) {
+  void fixLinPoint(const Eigen::VectorXd &params) {
     setEstimate(params);
-    linearized_ = true;
+    linPointFixed_ = true;
   }
 
-  void setLinearizationPoint() {
-    linearized_ = true;
+  void fixLinPoint() {
+    linPointFixed_ = true;
   }
 
   void Plus(const double *Delta_Chi) {
     localParameterizationPtr_->Plus(parameters_.data(), Delta_Chi, parameters_.data());
-    if (!linearized_) {
+    if (!linPointFixed_) {
       parametersLin_ = parameters_;
     }
   }
@@ -186,7 +186,7 @@ private:
   std::vector<double> parametersLin_;
   bool fixed_;
   bool initialized_;
-  bool linearized_;
+  bool linPointFixed_;
 
   okvis::ceres::LocalParamizationAdditionalInterfaces
       *localParameterizationPtr_;
