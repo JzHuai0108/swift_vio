@@ -344,7 +344,6 @@ public:
       pointDataPtr_->computePoseAndVelocityAtObservation();
 
       pointDataPtr_->computePoseAndVelocityForJacobians();
-      int cameraObservationModelId = 2;
       costFunctionPtr_->EvaluateWithMinimalJacobians(
           parameters_, residual.data(), nullptr, nullptr);
       de_deltaTWB_minimal->col(j) = (residual - refResidual_) / h;
@@ -375,7 +374,6 @@ public:
       pointDataPtr_->computePoseAndVelocityAtObservation();
 
       pointDataPtr_->computePoseAndVelocityForJacobians();
-      int cameraObservationModelId = 2;
       costFunctionPtr_->EvaluateWithMinimalJacobians(
           parameters_, residual.data(), nullptr, nullptr);
       de_dSpeedAndBias->col(j) = (residual - refResidual_) / h;
@@ -557,7 +555,6 @@ public:
     cameraParameterBlocks_[2]->parameters()[0] += h;
     pointDataPtr_->computePoseAndVelocityAtObservation();
     pointDataPtr_->computePoseAndVelocityForJacobians();
-    int cameraObservationModelId = 2;
     costFunctionPtr_->EvaluateWithMinimalJacobians(parameters_, residual.data(),
                                                    nullptr, nullptr);
     *de_dtr = (residual - refResidual_) / h;
@@ -575,7 +572,6 @@ public:
     pointDataPtr_->computePoseAndVelocityAtObservation();
 
     pointDataPtr_->computePoseAndVelocityForJacobians();
-    int cameraObservationModelId = 2;
     costFunctionPtr_->EvaluateWithMinimalJacobians(parameters_, residual.data(),
                                                    nullptr, nullptr);
     *de_dtd = (residual - refResidual_) / h;

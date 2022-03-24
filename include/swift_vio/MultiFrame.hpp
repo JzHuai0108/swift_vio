@@ -285,10 +285,15 @@ struct BareMultiFrame {
   uint64_t id_;
   std::vector<BareFrame> frames_;
 
-  BareMultiFrame(okvis::Time time, uint64_t id) : timestamp_(time), id_(id) {
+  BareMultiFrame(okvis::Time time, uint64_t id, size_t numCams) : timestamp_(time), id_(id) {
+    frames_.resize(numCams, BareFrame(okvis::Time(0)));
   }
 
-  const std::vector<uint64_t> landmarkIds(size_t camId) const {
+  const std::vector<uint64_t> &landmarkIds(size_t camId) const {
+    return frames_.at(camId).landmarkIds_;
+  }
+
+  std::vector<uint64_t> &landmarkIdsMutable (size_t camId) {
     return frames_.at(camId).landmarkIds_;
   }
 

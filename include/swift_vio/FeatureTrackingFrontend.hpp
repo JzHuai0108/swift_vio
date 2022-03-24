@@ -23,9 +23,9 @@ namespace swift_vio {
 * @param trackIdTarget
 * @param trackIdSource
 */
-void mergeFeatureTracks(
+void mergeTwoFeatureTracks(
     FeatureTrackMap *featureTracks,
-    std::unordered_map<uint64_t, LandmarkIdList> *multiFrame2LandmarkIdMap,
+    std::unordered_map<uint64_t, BareMultiFrame> *multiFrame2LandmarkIdMap,
     uint64_t trackIdSource,
     uint64_t trackIdTarget);
 
@@ -104,7 +104,7 @@ class FeatureTrackingFrontend : public CameraFrontendBase {
 
   std::map<uint64_t, MultiFramePtr> multiFramePtrMap_;  ///< The processed multiframes by the frontend in chronical order, including the current NFrame.
   ///< It does not include those keyframes retrieved from the database.
-  std::unordered_map<uint64_t, LandmarkIdList> multiFrame2LandmarkIdMap_;
+  std::unordered_map<uint64_t, BareMultiFrame> multiFrame2LandmarkIdMap_;
 
   bool rotationOnly_;  ///< is the camera going through rotationOnly motion at the beginning?
 
@@ -170,7 +170,7 @@ class FeatureTrackingFrontend : public CameraFrontendBase {
    * @param currentFrame  Keyframe candidate.
    * @return True if it should be a new keyframe.
    */
-  bool doWeNeedANewKeyframe(ConstMultiFramePtr currentFrame);
+  bool doWeNeedANewKeyframe(ConstMultiFramePtr currentFrame) const;
 
   int runRansacFundamentalMat(ConstMultiFramePtr currentFrame,
                               ConstMultiFramePtr olderFrame, size_t camIdx,

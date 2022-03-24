@@ -524,7 +524,10 @@ void EstimationHelper::updateFeatureTracks(const FeatureTrackMap &newObservation
                         std::shared_ptr<const MultiFrame> currentNFrame,
                         PointMap *trackMap,
                         std::unordered_map<uint64_t, BareMultiFrame> *nframe2LandmarkIds) {
-  auto res = nframe2LandmarkIds->emplace(currentNFrame->id(), BareMultiFrame(currentNFrame->timestamp(), currentNFrame->id()));
+  auto res = nframe2LandmarkIds->emplace(
+        std::piecewise_construct, std::forward_as_tuple(currentNFrame->id()),
+        std::forward_as_tuple(currentNFrame->timestamp(), currentNFrame->id(),
+                              currentNFrame->numFrames()));
   for (size_t i = 0; i < currentNFrame->numFrames(); ++i) {
     auto frame = res.first->second.frames_.emplace_back(currentNFrame->timestamp(i));
     res.first->second.frames_.back().landmarkIds_.resize(currentNFrame->numKeypoints(i), 0u);

@@ -147,7 +147,7 @@ void Feature2d2dMatchingAlgorithm::doSetup() {
   const size_t numB = frameB_->numKeypoints(camIdB_);
   if (skipB_.size() != numB) {
     skipB_.clear();
-    skipB_.reserve(numB);
+    skipB_.resize(numB, false);
   }
 //  raySigmasB_.resize(numB);
   // do the projections for each keypoint, if applicable
@@ -190,19 +190,15 @@ void Feature2d2dMatchingAlgorithm::doSetup() {
 //  }
 }
 
-// What is the size of list A?
-
 size_t Feature2d2dMatchingAlgorithm::sizeA() const {
   return frameA_->numKeypoints(camIdA_);
 }
-// What is the size of list B?
 
 size_t Feature2d2dMatchingAlgorithm::sizeB() const {
   return frameB_->numKeypoints(camIdB_);
 }
 
 // Set the distance threshold for which matches exceeding it will not be returned as matches.
-
 void Feature2d2dMatchingAlgorithm::setDistanceThreshold(
     float distanceThreshold) {
   distanceThreshold_ = distanceThreshold;
@@ -259,8 +255,6 @@ void Feature2d2dMatchingAlgorithm::reserveMatches(
 size_t Feature2d2dMatchingAlgorithm::numMatches() {
   return numMatches_;
 }
-
-// Get the number of uncertain matches.
 
 //size_t Feature2d2dMatchingAlgorithm::numUncertainMatches() {
 //  return numUncertainMatches_;

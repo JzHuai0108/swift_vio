@@ -73,7 +73,7 @@ void StereoMatchingAlgorithm::doSetup() {
   const size_t numB = frameA_->numKeypoints(camIdB_);
   if (skipB_.size() != numB) {
     skipB_.clear();
-    skipB_.reserve(numB);
+    skipB_.resize(numB, false);
   }
 
   raySigmasB_.resize(numB);

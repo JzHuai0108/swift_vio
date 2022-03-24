@@ -332,33 +332,27 @@ uint64_t CameraObservationJacobianTest::addImuAugmentedParameterBlocks() {
   Eigen::Matrix<double, 9, 1> eye;
   eye << 1, 0, 0, 0, 1, 0, 0, 0, 1;
   Eigen::Matrix<double, 9, 1> zerovec = Eigen::Matrix<double, 9, 1>::Zero();
-  std::shared_ptr<okvis::ceres::ShapeMatrixParamBlock> tgBlockPtr(
+  std::shared_ptr<okvis::ceres::ShapeMatrixParamBlock> MgBlockPtr(
       new okvis::ceres::ShapeMatrixParamBlock(eye, nextBlockIndex_++));
-  problem_->AddParameterBlock(tgBlockPtr->parameters(), 9);
-  problem_->SetParameterBlockConstant(tgBlockPtr->parameters());
+  problem_->AddParameterBlock(MgBlockPtr->parameters(), 9);
+  problem_->SetParameterBlockConstant(MgBlockPtr->parameters());
 
-  std::shared_ptr<okvis::ceres::ShapeMatrixParamBlock> tsBlockPtr(
+  std::shared_ptr<okvis::ceres::ShapeMatrixParamBlock> TsBlockPtr(
       new okvis::ceres::ShapeMatrixParamBlock(zerovec, nextBlockIndex_++));
-  problem_->AddParameterBlock(tsBlockPtr->parameters(), 9);
-  problem_->SetParameterBlockConstant(tsBlockPtr->parameters());
+  problem_->AddParameterBlock(TsBlockPtr->parameters(), 9);
+  problem_->SetParameterBlockConstant(TsBlockPtr->parameters());
 
-  std::shared_ptr<okvis::ceres::ParameterBlock> taBlockPtr;
-  if (coo_.cameraObservationModelId ==
-      okvis::ceres::RsReprojectionErrorAidpBase::kModelId) {
-    Eigen::Matrix<double, 6, 1> scaleAndMisalignment;
-    scaleAndMisalignment << 1, 1, 1, 0, 0, 0;
-    taBlockPtr.reset(new okvis::ceres::EuclideanParamBlockSized<6>(
-        scaleAndMisalignment, nextBlockIndex_++));
-    problem_->AddParameterBlock(taBlockPtr->parameters(), 6);
-  } else {
-    taBlockPtr.reset(new okvis::ceres::ShapeMatrixParamBlock(
-        eye, nextBlockIndex_++));
-    problem_->AddParameterBlock(taBlockPtr->parameters(), 9);
-  }
-  problem_->SetParameterBlockConstant(taBlockPtr->parameters());
-  imuAugmentedBlocks_.push_back(tgBlockPtr);
-  imuAugmentedBlocks_.push_back(tsBlockPtr);
-  imuAugmentedBlocks_.push_back(taBlockPtr);
+  std::shared_ptr<okvis::ceres::ParameterBlock> MaBlockPtr;
+  Eigen::Matrix<double, 6, 1> scaleAndMisalignment;
+  scaleAndMisalignment << 1, 0, 1, 0, 0, 1;
+  MaBlockPtr.reset(new okvis::ceres::EuclideanParamBlockSized<6>(
+      scaleAndMisalignment, nextBlockIndex_++));
+  problem_->AddParameterBlock(MaBlockPtr->parameters(), 6);
+  problem_->SetParameterBlockConstant(MaBlockPtr->parameters());
+
+  imuAugmentedBlocks_.push_back(MgBlockPtr);
+  imuAugmentedBlocks_.push_back(TsBlockPtr);
+  imuAugmentedBlocks_.push_back(MaBlockPtr);
   return nextBlockIndex_;
 }
 

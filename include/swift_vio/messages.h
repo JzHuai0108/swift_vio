@@ -18,8 +18,6 @@
 #include <swift_vio/CameraIdentifier.h>
 
 namespace swift_vio {
-typedef std::vector<std::vector<uint64_t>> LandmarkIdList;
-
 enum class RansacStatus {FewMatches = 0, FewInliers, PnPOk, FundamentalMatOk, RotationOnlyOk};
 
 struct RelativePoseInfo {

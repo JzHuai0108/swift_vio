@@ -26,14 +26,64 @@
 // Kneip RANSAC
 #include <opengv/sac/Ransac.hpp>
 #include <opengv/sac_problems/absolute_pose/FrameAbsolutePoseSacProblem.hpp>
-#include <opengv/sac_problems/relative_pose/FrameRelativePoseSacProblem.hpp>
-#include <opengv/sac_problems/relative_pose/FrameRotationOnlySacProblem.hpp>
+
+#include "feature_tracker/Feature2d2dMatchingAlgorithm.hpp"
+#include "feature_tracker/StereoMatchingAlgorithm.hpp"
+#include <feature_tracker/SimpleFrameRelativeAdapter.h>
+#include <feature_tracker/SimpleFrameRelativePoseSacProblem.h>
+#include <feature_tracker/SimpleFrameRotationOnlySacProblem.h>
 
 namespace swift_vio {
+void mergeTwoFeatureTracks(
+    FeatureTrackMap *featureTracks,
+    std::unordered_map<uint64_t, BareMultiFrame> *multiFrame2LandmarkIdMap,
+    uint64_t trackIdSource,
+    uint64_t trackIdTarget) {
+  // move every obsrevation of source to target
+  auto source = featureTracks->find(trackIdSource);
+  auto target = featureTracks->find(trackIdTarget);
+  if (source != featureTracks->end() && target != featureTracks->end()) {
+    for (const auto observation : source->second.observations) {
+      target->second.observations.emplace(observation);
+      auto framePtr = multiFrame2LandmarkIdMap->find(observation.first.frameId);
+      OKVIS_ASSERT_TRUE(
+          std::runtime_error, framePtr != multiFrame2LandmarkIdMap->end(),
+          "An observation in feature track "
+              << trackIdSource << " corresponds to a non-exist NFrame!");
+      framePtr->second.setLandmarkId(observation.first.cameraIndex, observation.first.keypointIndex, trackIdTarget);
+    }
+  }
+}
+
+void findMatches(const std::vector<uint64_t> &landmarkIdListA,
+                 const std::vector<uint64_t> &landmarkIdListB,
+                 okvis::Matches *matches) {
+  size_t numKeypointsA = landmarkIdListA.size();
+  size_t numKeypointsB = landmarkIdListB.size();
+  matches->reserve(std::min(numKeypointsA, numKeypointsB));
+  std::unordered_map<uint64_t, size_t> idMap;
+  for (size_t k = 0; k < numKeypointsA; ++k) {
+    uint64_t lmId = landmarkIdListA[k];
+    if (lmId != 0)
+      idMap.emplace(lmId, k);
+  }
+
+  for (size_t k = 0; k < numKeypointsB; ++k) {
+    uint64_t lmId = landmarkIdListB[k];
+    if (lmId == 0)
+      continue;
+    std::unordered_map<uint64_t, size_t>::const_iterator it = idMap.find(lmId);
+    if (it != idMap.end()) {
+      matches->emplace_back(it->second, k, 0.0);
+    }
+  }
+}
+
 FeatureTrackingFrontend::FeatureTrackingFrontend(
     size_t numCameras, const swift_vio::FrontendOptions &frontendOptions)
-    : CameraFrontendBase(numCameras),
-      frontendOptions_(frontendOptions) {
+    : CameraFrontendBase(numCameras), frontendOptions_(frontendOptions),
+      matcher_(std::unique_ptr<okvis::DenseMatcher>(
+          new okvis::DenseMatcher(frontendOptions.numThreads))), rotationOnly_(true) {
   // create mutexes for feature detectors and descriptor extractors
   for (size_t i = 0; i < numCameras_; ++i) {
     featureDetectorMutexes_.push_back(
@@ -47,158 +97,543 @@ FeatureTrackingFrontend::~FeatureTrackingFrontend() {
             << " NFrames, and selected " << numKeyframes_ << " keyframes.";
 }
 
-// Detection and descriptor extraction on a per image basis.
+void FeatureTrackingFrontend::initialiseFeatureDetectors() {
+  for (auto it = featureDetectorMutexes_.begin();
+      it != featureDetectorMutexes_.end(); ++it) {
+    (*it)->lock();
+  }
+  featureDetectors_.clear();
+  descriptorExtractors_.clear();
+  for (size_t i = 0; i < numCameras_; ++i) {
+    featureDetectors_.push_back(
+        std::shared_ptr<cv::FeatureDetector>(
+#ifdef __ARM_NEON__
+            new cv::GridAdaptedFeatureDetector(
+            new cv::FastFeatureDetector(frontendOptions_.detectionThreshold),
+                frontendOptions_.maxNoKeypoints, 7, 4)));
+#else
+            new brisk::ScaleSpaceFeatureDetector<brisk::HarrisScoreCalculator>(
+                frontendOptions_.detectionThreshold, frontendOptions_.detectionOctaves,
+                frontendOptions_.brisk.detectionAbsoluteThreshold,
+                frontendOptions_.maxNoKeypoints)));
+#endif
+    // TODO(jhuai): use FREAK descriptor, see maplab. What's the time cost of feature detection versus feature description?
+    descriptorExtractors_.push_back(
+        std::shared_ptr<cv::DescriptorExtractor>(
+            new brisk::BriskDescriptorExtractor(
+                frontendOptions_.brisk.descriptionRotationInvariance,
+                frontendOptions_.brisk.descriptionScaleInvariance)));
+  }
+
+  distanceCallback_ = std::bind(&aslBriskDistance, std::placeholders::_1, std::placeholders::_2);
+
+  for (auto it = featureDetectorMutexes_.begin();
+      it != featureDetectorMutexes_.end(); ++it) {
+    (*it)->unlock();
+  }
+}
+
 bool FeatureTrackingFrontend::detectAndDescribe(size_t cameraIndex,
-                                 std::shared_ptr<okvis::MultiFrame> frameOut) {
+                                 std::shared_ptr<MultiFrame> frameOut) {
   OKVIS_ASSERT_TRUE_DBG(Exception, cameraIndex < numCameras_, "Camera index exceeds number of cameras.");
   std::lock_guard<std::mutex> lock(*featureDetectorMutexes_[cameraIndex]);
-
-  std::vector<cv::KeyPoint> keypoints;
   featureDetectors_[cameraIndex]->detect(frameOut->image(cameraIndex),
-                                         keypoints);
-  for (cv::KeyPoint &kp : keypoints) {
+                                         frameOut->keypoints(cameraIndex));
+  // Comment the below 3 lines if the detector provides an informative angle or the angle is obtained from say the gravity direction.
+  // BRISK will use the angle in computing a descriptor if it is not -1.
+  // see comments about this in maplab/algorithms/feature-tracking/src/feature-detection-extraction.cc.
+  for (cv::KeyPoint &kp : frameOut->keypoints(cameraIndex)) {
     kp.angle = -1.0f;
   }
-  cv::Mat descriptors;
   descriptorExtractors_[cameraIndex]->compute(frameOut->image(cameraIndex),
-                                              keypoints, descriptors);
+                                              frameOut->keypoints(cameraIndex),
+                                              frameOut->descriptors(cameraIndex));
 
-  frameOut->resetKeypoints(cameraIndex, keypoints);
-  frameOut->resetDescriptors(cameraIndex, descriptors);
+  multiFramePtrMap_.emplace(frameOut->id(), frameOut);
+  auto nframePtr = multiFrame2LandmarkIdMap_.find(frameOut->id());
+  if (nframePtr == multiFrame2LandmarkIdMap_.end()) {
+    auto result = multiFrame2LandmarkIdMap_.emplace(
+        std::piecewise_construct, std::forward_as_tuple(frameOut->id()),
+        std::forward_as_tuple(frameOut->timestamp(), frameOut->id(),
+                              numCameras_));
+    nframePtr = result.first;
+  }
+  nframePtr->second.frames_.at(cameraIndex).stamp_ =
+      frameOut->timestamp(cameraIndex);
+  nframePtr->second.frames_.at(cameraIndex)
+      .landmarkIds_.resize(frameOut->keypoints(cameraIndex).size(), 0u);
   return true;
 }
 
-// Matching as well as initialization of landmarks and state.
-bool FeatureTrackingFrontend::dataAssociationAndInitialization(
-    okvis::EstimatorBase& estimator,
-    const okvis::VioParameters &params,
-    std::shared_ptr<okvis::MultiFrame> framesInOut,
-    bool *asKeyframe) {
-  // match new keypoints to existing landmarks/keypoints
-  // initialise new landmarks (states)
-  // outlier rejection by consistency check
-  // RANSAC (2D2D / 3D2D)
-  // decide keyframe
-  // left-right stereo match & init
-
-  // find distortion type
-  okvis::cameras::NCameraSystem::DistortionType distortionType = params.nCameraSystem
-      .distortionType(0);
-  for (size_t i = 1; i < params.nCameraSystem.numCameras(); ++i) {
-    OKVIS_ASSERT_TRUE(Exception,
-                      distortionType == params.nCameraSystem.distortionType(i),
-                      "mixed frame types are not supported yet");
+void FeatureTrackingFrontend::selectKeyframesWith3dPointsForMatching(
+    std::shared_ptr<const VisualSubmap> submap,
+    std::vector<ConstMultiFramePtr> *keyframes) const {
+  if (submap) {
+  for (auto it = submap->multiFramePtrMap.begin(); it != submap->multiFramePtrMap.end(); it++) {
+    keyframes->push_back(it->second);
+    if (keyframes->size() >= frontendOptions_.numOldKeyframesToMatch) {
+        break;
+    }
   }
-  int num3dMatches = 0;
+  }
+}
 
-  // first frame? (did do addStates before, so 1 frame minimum in estimator)
-  if (estimator.numFrames() > 1) {
-    int requiredMatches = 5;
-    double uncertainMatchFraction = 0;
-    bool rotationOnly = false;
-
-    TimerSwitchable matchKeyframesTimer("2.4.1 matchToKeyframes");
-
-#define DISTORTION_MODEL_CASE(camera_geometry_t)                               \
-  num3dMatches =                                                               \
-      matchToKeyframes<KeyframeDescriptorMatchingAlgorithm<camera_geometry_t>>(    \
-          estimator, params, framesInOut->id(), rotationOnly, false,           \
-          &uncertainMatchFraction);
-
-    switch (distortionType) { DISTORTION_MODEL_NO_NODISTORTION_SWITCH_CASES }
-
-#undef DISTORTION_MODEL_CASE
-
-    matchKeyframesTimer.stop();
-    if (!isInitialized_) {
-      if (!rotationOnly) {
-        isInitialized_ = true;
-        LOG(INFO) << "Initialized!";
-      }
+void FeatureTrackingFrontend::selectKeyframesForMatching(
+    std::vector<ConstMultiFramePtr> *keyframes, size_t num) const {
+  for (auto rit = multiFramePtrMap_.rbegin(); rit != multiFramePtrMap_.rend(); rit++) {
+    if (rit->second->isKeyframe()) {
+      keyframes->push_back(rit->second);
     }
-
-    if (num3dMatches <= requiredMatches) {
-      LOG(WARNING) << "Tracking failure. Number of 3d2d-matches: " << num3dMatches;
+    if (keyframes->size() >= num) {
+        break;
     }
+  }
+}
 
-    // keyframe decision, at the moment only landmarks that match with keyframe are initialised
-    *asKeyframe = *asKeyframe || doWeNeedANewKeyframe(estimator, framesInOut);
+bool FeatureTrackingFrontend::dataAssociation(
+    MultiFramePtr currentNFrame,
+    std::shared_ptr<const VisualSubmap> submap,
+    VisualMatcherOutput *output) {
+  // select keyframes and frames for feature matching
+  std::vector<ConstMultiFramePtr> dbKeyframes;
+  selectKeyframesWith3dPointsForMatching(submap, &dbKeyframes);
 
-    // match to last frame
-    TimerSwitchable matchToLastFrameTimer("2.4.2 matchToLastFrame");
+  std::vector<ConstMultiFramePtr> keyframes;
+  size_t num = 0;
+  if (frontendOptions_.numKeyframesToMatch > dbKeyframes.size()) {
+    num = frontendOptions_.numKeyframesToMatch - dbKeyframes.size();
+  }
+  selectKeyframesForMatching(&keyframes, num);
 
-#define DISTORTION_MODEL_CASE(camera_geometry_t)                               \
-  matchToLastFrame<KeyframeDescriptorMatchingAlgorithm<camera_geometry_t>>(     \
-      estimator, params, framesInOut->id(), false);
+  output_ = output;
 
-    switch (distortionType) { DISTORTION_MODEL_NO_NODISTORTION_SWITCH_CASES }
+  matchToKeyframesWith3dPoints(submap, dbKeyframes, currentNFrame);
 
-#undef DISTORTION_MODEL_CASE
+  matchToKeyframes(keyframes, currentNFrame);
 
-    matchToLastFrameTimer.stop();
-  } else
-    *asKeyframe = true;  // first frame needs to be keyframe
+  // keyframe decision, at the moment only landmarks that match with keyframe or submap are recorded.
+  bool asKeyframe = doWeNeedANewKeyframe(currentNFrame);
+  currentNFrame->setKeyframe(asKeyframe);
+  multiFramePtrMap_.at(currentNFrame->id())->setKeyframe(asKeyframe);
 
-  // do stereo match to get new landmarks
-  matchStereoWithEpipolarCheckSwitch(distortionType, estimator, framesInOut);
+  matchToLastFrame(currentNFrame);
+
+  matchStereoWithEpipolarCheck(currentNFrame);
+
+  memoryManagement(currentNFrame);
+
+  output->currentNFrame.reset(new MultiFrame(*currentNFrame));
 
   ++numNFrames_;
-  numKeyframes_ += (*asKeyframe ? 1 : 0);
+  numKeyframes_ += (asKeyframe ? 1 : 0);
   return true;
 }
 
-// Decision whether a new frame should be keyframe or not.
-bool FeatureTrackingFrontend::doWeNeedANewKeyframe(
-    const okvis::EstimatorBase& estimator,
-    std::shared_ptr<okvis::MultiFrame> currentFrame) {
+int FeatureTrackingFrontend::matchToKeyframesWith3dPoints(
+    std::shared_ptr<const VisualSubmap> /*submap*/,
+    const std::vector<ConstMultiFramePtr> &/*dbKeyframes*/,
+    ConstMultiFramePtr currentNFrame) {
+  okvis::TimerSwitchable matchKeyframesTimer("2.4.1 matchToKeyframesWith3dPoints");
+  // for landmarks in the submap,
+  // perform 3d-2d matching to the current Nframe
+  // run ransacPnP which works on all frame in current NFrame at once to remove outliers, and solve the relative pose.
+  runRansacPnP(currentNFrame);
+  // save the feature matches into FeatureTracks, also record the landmark ids for keypoints of the current NFrame.
 
-  if (estimator.numFrames() < 2) {
-    // just starting, so yes, we need this as a new keyframe
-    return true;
+  // for each of say two keyframes in the submap
+  // perform 2d-2d matching to the current Nframe with epipolar check.
+  // save the feature matches into FeatureTracks, also record the landmark ids for keypoints of the current NFrame.
+
+  matchKeyframesTimer.stop();
+  return 0;
+}
+
+bool decideOnRotationOnly(const FrameRansacResult &relativePoseResult, const FrameRansacResult &rotationOnlyResult) {
+  bool rotationOnly = true;
+  if (rotationOnlyResult.inlierRatio > relativePoseResult.inlierRatio || rotationOnlyResult.inlierRatio > 0.8) {
+    rotationOnly = true;
+  } else {
+    if (relativePoseResult.inliers.size() > 10) {
+      rotationOnly = false;
+    }
+  }
+  return rotationOnly;
+}
+
+int FeatureTrackingFrontend::matchToKeyframes(
+    const std::vector<ConstMultiFramePtr> &keyframes,
+    ConstMultiFramePtr currentNFrame) {
+  okvis::TimerSwitchable matchKeyframesTimer("2.4.2 matchToKeyframes");
+  if (numNFrames_ < 2) {
+    return 0;
+  }
+  int retCtr = 0;
+  for (size_t kfcounter = 0; kfcounter < keyframes.size(); ++kfcounter) {
+    // How about RANSAC with NoncentralRelativePoseSacProblem for all frames of a NFrame? see
+    // https://laurentkneip.github.io/opengv/page_how_to_use.html#sec_ransac.
+    // Empirically, its time cost is larger than the combined time cost for each image pair.
+    for (size_t im = 0; im < nCameraSystem_->numCameras(); ++im) {
+      Feature2d2dMatchingAlgorithm matchingAlgorithm(
+          keyframes[kfcounter], currentNFrame, im, im,
+          distanceCallback_,
+          frontendOptions_.brisk.matchingThreshold);
+
+      // mask those matches in im of the current NFrame.
+      matchingAlgorithm.setSkipBListFrom(multiFrame2LandmarkIdMap_.at(currentNFrame->id()).landmarkIds(im));
+
+      matcher_->match<Feature2d2dMatchingAlgorithm>(matchingAlgorithm);
+
+      const okvis::Matches &matches = matchingAlgorithm.getMatches();
+      size_t numMatches = matches.size();
+
+      // collect more matches between the currentNFrame and the ealier keyframe by
+      // considering the common feature tracks in both NFrames, which were masked out just now.
+      okvis::Matches existingMatches;
+      findMatches(multiFrame2LandmarkIdMap_.at(keyframes[kfcounter]->id()).landmarkIds(im),
+                  multiFrame2LandmarkIdMap_.at(currentNFrame->id()).landmarkIds(im),
+                  &existingMatches);
+      existingMatches.insert(existingMatches.end(), matches.begin(), matches.end());
+      // TODO(jhuai): if existingMatches are many, we may compute an essential mat, and use it to prune outliers in the newly found matches.
+      FrameRansacResult resultF; // it contains match status
+      FrameRansacResult resultH;
+      FrameRansacResult *keepResult;
+      if (kfcounter == 0 && rotationOnly_) {
+        runRansacFundamentalMat(currentNFrame, keyframes[kfcounter], im, existingMatches, &resultF);
+        runRansacRotationOnly(currentNFrame, keyframes[kfcounter], im, existingMatches, &resultH);
+        rotationOnly_ = decideOnRotationOnly(resultF, resultH);
+        keepResult = resultF.inliers.size() > resultH.inliers.size() ? &resultF : &resultH;
+      } else {
+        runRansacFundamentalMat(currentNFrame, keyframes[kfcounter], im, existingMatches, &resultF);
+        keepResult = &resultF;
+      }
+      output_->addRelativePoseInfo(*keepResult);
+      int numNewObservations = updateFeatureTracks(existingMatches, *keepResult, (int)(existingMatches.size() - numMatches));
+      retCtr += numNewObservations;
+    }
+  }
+  output_->rotationOnly = rotationOnly_;
+  matchKeyframesTimer.stop();
+  return retCtr;
+}
+
+int FeatureTrackingFrontend::matchToLastFrame(ConstMultiFramePtr currentNFrame) {
+  if (numNFrames_ < 2) {
+      return 0;
   }
 
-  if (!isInitialized_) { // do not add keyframes when starting with standstill
-    // in which case matches may not be recorded due to failed triangulation.
-    return false;
+  okvis::TimerSwitchable matchToLastFrameTimer("2.4.3 matchToLastFrame");
+  int retCtr = 0;
+  OKVIS_ASSERT_EQ(Exception, multiFramePtrMap_.rbegin()->second->id(), currentNFrame->id(),
+                  "The current NFrame should have been included in the multiframe map!");
+  ConstMultiFramePtr lastNFrame = (++multiFramePtrMap_.rbegin())->second;
+  if (lastNFrame->isKeyframe()) {
+    // already done.
+    return 0;
+  }
+  for (size_t im = 0u; im < nCameraSystem_->numCameras(); ++im) {
+    Feature2d2dMatchingAlgorithm matchingAlgorithm(
+        lastNFrame, currentNFrame, im, im, distanceCallback_,
+        frontendOptions_.brisk.matchingThreshold);
+
+    // mask those matches in im of the current NFrame.
+    matchingAlgorithm.setSkipBListFrom(multiFrame2LandmarkIdMap_.at(currentNFrame->id()).landmarkIds(im));
+
+    matcher_->match<Feature2d2dMatchingAlgorithm>(matchingAlgorithm);
+    const okvis::Matches &matches = matchingAlgorithm.getMatches();
+    size_t numMatches = matches.size();
+
+    // collect more matches between the currentNFrame and the last NFrame by
+    // considering the common feature tracks in both NFrames, which were masked out just now.
+    okvis::Matches existingMatches;
+    findMatches(multiFrame2LandmarkIdMap_.at(lastNFrame->id()).landmarkIds(im),
+                multiFrame2LandmarkIdMap_.at(currentNFrame->id()).landmarkIds(im),
+                &existingMatches);
+    existingMatches.insert(existingMatches.end(), matches.begin(),
+                           matches.end());
+
+    FrameRansacResult resultF;
+    runRansacFundamentalMat(currentNFrame, lastNFrame, im, existingMatches, &resultF);
+    int numNewObservations = updateFeatureTracks(existingMatches, resultF, (int)(existingMatches.size() - numMatches));
+    retCtr += numNewObservations;
+  }
+  matchToLastFrameTimer.stop();
+  return retCtr;
+}
+
+int FeatureTrackingFrontend::matchStereoWithEpipolarCheck(
+    ConstMultiFramePtr multiFrame) {
+  okvis::TimerSwitchable matchStereoTimer("2.4.4 matchStereo");
+  const size_t camNumber = multiFrame->numFrames();
+  int retCtr = 0;
+  for (size_t im0 = 0; im0 < camNumber; im0++) {
+    for (size_t im1 = im0 + 1; im1 < camNumber; im1++) {
+      if(!nCameraSystem_->hasOverlap(im0, im1)){
+        continue;
+      }
+      StereoMatchingAlgorithm matchingAlgorithm(
+          multiFrame, nCameraSystem_, im0, im1, distanceCallback_,
+          frontendOptions_.brisk.matchingThreshold,
+          frontendOptions_.epipolarDistanceThreshold);
+
+      matcher_->match<StereoMatchingAlgorithm>(matchingAlgorithm);
+      const okvis::Matches &matches = matchingAlgorithm.getMatches();
+      int numNewObservations = updateAndMergeFeatureTracks(matches, multiFrame, im0, im1);
+      retCtr += numNewObservations;
+    }
+  }
+  matchStereoTimer.stop();
+  return retCtr;
+}
+
+int FeatureTrackingFrontend::updateFeatureTracks(
+    const okvis::Matches &matches, const FrameRansacResult &result, int numExistingMatches) {
+  // A refers to an earlier Nframe, B always refers to the current Nframe.
+  uint64_t frameA = result.relPoseInfo.cam1.frameId;
+  uint64_t frameB = result.relPoseInfo.cam2.frameId;
+  size_t camIdA = result.relPoseInfo.cam1.cameraIndex;
+  size_t camIdB = result.relPoseInfo.cam2.cameraIndex;
+
+  ConstMultiFramePtr frameAPtr = multiFramePtrMap_.at(frameA);
+  ConstMultiFramePtr frameBPtr = multiFramePtrMap_.at(frameB);
+  std::vector<uint64_t> &frameALandmarks =
+      multiFrame2LandmarkIdMap_.at(frameA).landmarkIdsMutable(camIdA);
+  std::vector<uint64_t> &frameBLandmarks =
+      multiFrame2LandmarkIdMap_.at(frameB).landmarkIdsMutable(camIdB);
+  int numNewObservations = 0;
+  for (auto i : result.inliers) {
+    if (i < numExistingMatches)  // do not consider matches found earlier.
+        continue;
+    const okvis::Match &match = matches[i];
+    uint64_t trackIdA = frameALandmarks[match.idxA];
+    uint64_t trackIdB = frameBLandmarks[match.idxB];
+
+    if (trackIdA == 0) {
+      if (trackIdB == 0) {
+        uint64_t id = okvis::IdProvider::instance().newId();
+        auto res = output_->featureTracks.emplace(id, FeatureTrack(id));
+        Eigen::Vector2d uv, veluv;
+        float size;
+        frameAPtr->getKeypoint(camIdA, match.idxA, uv);
+        frameAPtr->getKeypointSize(camIdA, match.idxA, size);
+        veluv.setZero();
+        res.first->second.observations.emplace(
+            std::piecewise_construct,
+            std::forward_as_tuple(frameA, camIdA, match.idxA),
+            std::forward_as_tuple(uv, size, veluv));
+
+        frameBPtr->getKeypoint(camIdB, match.idxB, uv);
+        frameBPtr->getKeypointSize(camIdB, match.idxB, size);
+        veluv.setZero();
+        res.first->second.observations.emplace(
+            std::piecewise_construct,
+            std::forward_as_tuple(frameB, camIdB, match.idxB),
+            std::forward_as_tuple(uv, size, veluv));
+
+        frameALandmarks[match.idxA] = id;
+        frameBLandmarks[match.idxB] = id;
+        numNewObservations += 2;
+      } else { // trackIdB != 0
+        auto res = output_->featureTracks.find(trackIdB);
+        OKVIS_ASSERT_TRUE(Exception, res != output_->featureTracks.end(),
+                          "Landmark in urrent frame should have been added to "
+                          "the feature tracks!");
+
+        Eigen::Vector2d uv, veluv;
+        float size;
+        frameAPtr->getKeypoint(camIdA, match.idxA, uv);
+        frameAPtr->getKeypointSize(camIdA, match.idxA, size);
+        veluv.setZero();
+        res->second.observations.emplace(
+            std::piecewise_construct,
+            std::forward_as_tuple(frameA, camIdA, match.idxA),
+            std::forward_as_tuple(uv, size, veluv));
+
+        frameALandmarks[match.idxA] = trackIdB;
+        ++numNewObservations;
+      }
+    } else { // trackIdA != 0
+      if (trackIdB == 0) {
+        auto res = output_->featureTracks.emplace(trackIdA, FeatureTrack(trackIdA));
+        OKVIS_ASSERT_TRUE(Exception, res.second,
+                          "The feature track has been added before, implying that "
+                          "two keypoints in current frame is matched to the same landmark!");
+        Eigen::Vector2d uv, veluv;
+        float size;
+        frameBPtr->getKeypoint(camIdB, match.idxB, uv);
+        frameBPtr->getKeypointSize(camIdB, match.idxB, size);
+        veluv.setZero();
+        res.first->second.observations.emplace(
+            std::piecewise_construct,
+            std::forward_as_tuple(frameB, camIdB, match.idxB),
+            std::forward_as_tuple(uv, size, veluv));
+
+        frameBLandmarks[match.idxB] = trackIdA;
+        ++numNewObservations;
+      } else { // trackIdB != 0
+        if (trackIdA != trackIdB) {
+          LOG(WARNING) << "A recent match is discarded for linking two feature "
+                          "tracks in respect of the earlier matches!";
+        } else {
+          // This observation has been recorded earlier for the feature track.
+        }
+      }
+    }
+  }
+  return numNewObservations;
+}
+
+int FeatureTrackingFrontend::updateAndMergeFeatureTracks(
+    const okvis::Matches &stereoMatches, ConstMultiFramePtr framePtr, size_t camIdA, size_t camIdB) {
+  uint64_t frameId = framePtr->id();
+  std::vector<uint64_t> &frameALandmarks = multiFrame2LandmarkIdMap_.at(frameId).landmarkIdsMutable(camIdA);
+  std::vector<uint64_t> &frameBLandmarks = multiFrame2LandmarkIdMap_.at(frameId).landmarkIdsMutable(camIdB);
+  int numNewObservations = 0;
+  for (const okvis::Match &match : stereoMatches) {
+    uint64_t trackIdA = frameALandmarks[match.idxA];
+    uint64_t trackIdB = frameBLandmarks[match.idxB];
+    if (trackIdA == 0) {
+      if (trackIdB == 0) {
+         uint64_t id = okvis::IdProvider::instance().newId();
+         auto res = output_->featureTracks.emplace(id, FeatureTrack(id));
+         Eigen::Vector2d uv, veluv;
+         float size;
+         framePtr->getKeypoint(camIdA, match.idxA, uv);
+         framePtr->getKeypointSize(camIdA, match.idxA, size);
+         veluv.setZero();
+         res.first->second.observations.emplace(
+             std::piecewise_construct,
+             std::forward_as_tuple(frameId, camIdA, match.idxA),
+             std::forward_as_tuple(uv, size, veluv));
+
+         framePtr->getKeypoint(camIdB, match.idxB, uv);
+         framePtr->getKeypointSize(camIdB, match.idxB, size);
+         veluv.setZero();
+         res.first->second.observations.emplace(
+             std::piecewise_construct,
+             std::forward_as_tuple(frameId, camIdB, match.idxB),
+             std::forward_as_tuple(uv, size, veluv));
+
+         frameALandmarks[match.idxA] = id;
+         frameBLandmarks[match.idxB] = id;
+         numNewObservations += 2;
+      } else { // trackIdB != 0
+        auto res = output_->featureTracks.find(trackIdB);
+        OKVIS_ASSERT_TRUE(
+            Exception, res != output_->featureTracks.end(),
+            "A landmark observed in current NFrame image "
+                << camIdB << " should have been added to the feature tracks!");
+
+        Eigen::Vector2d uv, veluv;
+        float size;
+        framePtr->getKeypoint(camIdA, match.idxA, uv);
+        framePtr->getKeypointSize(camIdA, match.idxA, size);
+        veluv.setZero();
+        res->second.observations.emplace(
+            std::piecewise_construct,
+            std::forward_as_tuple(frameId, camIdA, match.idxA),
+            std::forward_as_tuple(uv, size, veluv));
+
+        frameALandmarks[match.idxA] = trackIdB;
+        ++numNewObservations;
+      }
+    } else { // trackIdA != 0
+      if (trackIdB == 0) {
+        auto res = output_->featureTracks.find(trackIdA);
+          OKVIS_ASSERT_TRUE(
+              Exception, res != output_->featureTracks.end(),
+              "A landmark observed in current NFrame image "
+                  << camIdA << " should have been added to the feature tracks!");
+          Eigen::Vector2d uv, veluv;
+          float size;
+          framePtr->getKeypoint(camIdB, match.idxB, uv);
+          framePtr->getKeypointSize(camIdB, match.idxB, size);
+          veluv.setZero();
+          res->second.observations.emplace(
+              std::piecewise_construct,
+              std::forward_as_tuple(frameId, camIdB, match.idxB),
+              std::forward_as_tuple(uv, size, veluv));
+
+          frameBLandmarks[match.idxB] = trackIdA;
+          ++numNewObservations;
+      } else { // trackIdB != 0
+        if (trackIdA != trackIdB) {
+          mergeTwoFeatureTracks(&(output_->featureTracks), &multiFrame2LandmarkIdMap_,
+                             std::max(trackIdA, trackIdB),
+                             std::min(trackIdA, trackIdB));
+        } else {
+          // the two observations should have been recorded earlier.
+        }
+      }
+    }
+  }
+  return numNewObservations;
+}
+
+void FeatureTrackingFrontend::memoryManagement(
+    ConstMultiFramePtr /*currentNFrame*/) {
+  if (multiFramePtrMap_.size() > 5) {
+    // remove ordinary frames except for the last one.
+    // remove keyframes exceeding frontendOptions_.numKeyframesToMatch
+    size_t numKeyframes = 0;
+    // https://stackoverflow.com/questions/8234779/how-to-remove-from-a-map-while-iterating-it
+    for (auto rit = ++multiFramePtrMap_.rbegin(), next_rit = rit;
+         rit != multiFramePtrMap_.rend(); rit = next_rit) {
+      bool toRemove = false;
+      if (rit->second->isKeyframe()) {
+        ++numKeyframes;
+        if (numKeyframes > frontendOptions_.numKeyframesToMatch) {
+          toRemove = true;
+        }
+      } else {
+        toRemove = true;
+      }
+      ++next_rit;
+      if (toRemove) {
+        multiFramePtrMap_.erase(rit->first);
+        multiFrame2LandmarkIdMap_.erase(rit->first);
+      }
+    }
+  }
+}
+
+bool FeatureTrackingFrontend::doWeNeedANewKeyframe(
+    ConstMultiFramePtr currentFrame) const {
+  // check the overlap between matched keypoints and all keypoints of the current NFrame
+  if (numNFrames_ < 2) {
+    // just starting, so yes, we need this as a new keyframe
+    return true;
   }
 
   double overlap = 0.0;
   double ratio = 0.0;
 
-  // go through all the frames and try to match the initialized keypoints
+  const BareMultiFrame &nframeLandmarkIds = multiFrame2LandmarkIdMap_.at(currentFrame->id());
   for (size_t im = 0; im < currentFrame->numFrames(); ++im) {
-
     // get the hull of all keypoints in current frame
     std::vector<cv::Point2f> frameBPoints, frameBHull;
     std::vector<cv::Point2f> frameBMatches, frameBMatchesHull;
     std::vector<Eigen::Vector4d, Eigen::aligned_allocator<Eigen::Vector4d> > frameBLandmarks;
-
+    const std::vector<uint64_t> &frameLandmarkIds = nframeLandmarkIds.landmarkIds(im);
     const size_t numB = currentFrame->numKeypoints(im);
     frameBPoints.reserve(numB);
     frameBLandmarks.reserve(numB);
     Eigen::Vector2d keypoint;
     for (size_t k = 0; k < numB; ++k) {
       currentFrame->getKeypoint(im, k, keypoint);
-      // insert it
       frameBPoints.push_back(cv::Point2f(keypoint[0], keypoint[1]));
-      // also remember matches
-      if (currentFrame->landmarkId(im, k) != 0) {
+      if (frameLandmarkIds.at(k) != 0) {
         frameBMatches.push_back(cv::Point2f(keypoint[0], keypoint[1]));
       }
     }
 
-    if (frameBPoints.size() < 3)
+    if (frameBPoints.size() < 3 || frameBMatches.size() < 3)
       continue;
     cv::convexHull(frameBPoints, frameBHull);
-    if (frameBMatches.size() < 3)
-      continue;
     cv::convexHull(frameBMatches, frameBMatchesHull);
 
-    // areas
     double frameBArea = cv::contourArea(frameBHull);
     double frameBMatchesArea = cv::contourArea(frameBMatchesHull);
 
-    // overlap area
     double overlapArea = frameBMatchesArea / frameBArea;
     // matching ratio inside overlap area: count
     int pointsInFrameBMatchesArea = 0;
@@ -213,12 +648,10 @@ bool FeatureTrackingFrontend::doWeNeedANewKeyframe(
     double matchingRatio = double(frameBMatches.size())
         / double(pointsInFrameBMatchesArea);
 
-    // calculate overlap score
     overlap = std::max(overlapArea, overlap);
     ratio = std::max(matchingRatio, ratio);
   }
 
-  // take a decision
   if (overlap > frontendOptions_.keyframeInsertionOverlapThreshold
       && ratio > frontendOptions_.keyframeInsertionMatchingRatioThreshold)
     return false;
@@ -226,452 +659,156 @@ bool FeatureTrackingFrontend::doWeNeedANewKeyframe(
     return true;
 }
 
-// Match a new multiframe to existing keyframes
-template<class MATCHING_ALGORITHM>
-int FeatureTrackingFrontend::matchToKeyframes(okvis::EstimatorBase& estimator,
-                               const okvis::VioParameters & params,
-                               const uint64_t currentFrameId,
-                               bool& rotationOnly,
-                               bool usePoseUncertainty,
-                               double* uncertainMatchFraction,
-                               bool removeOutliers) {
-  rotationOnly = true;
-  if (estimator.numFrames() < 2) {
-    return 0;
-  }
+int FeatureTrackingFrontend::runRansacPnP(ConstMultiFramePtr /*currentFrame*/) {
+  int numInliers = 0;
+//  bool removeOutliers = true;
+  // TODO(jhuai): develop an adapter that does not depend on an estimator.
+  // absolute pose adapter for Kneip toolchain
+//  opengv::absolute_pose::FrameNoncentralAbsoluteAdapter adapter(estimator,
+//                                                                nCameraSystem,
+//                                                                currentFrame);
 
-  int retCtr = 0;
-  int numUncertainMatches = 0;
+//  size_t numCorrespondences = adapter.getNumberCorrespondences();
+//  if (numCorrespondences < 5)
+//    return numCorrespondences;
 
-  size_t kfcounter = 0;
-  bool firstFrame = true;
-  for (size_t age = 1; age < estimator.numFrames(); ++age) {
-    uint64_t olderFrameId = estimator.frameIdByAge(age);
-    if (!estimator.isKeyframe(olderFrameId))
-      continue;
-    for (size_t im = 0; im < params.nCameraSystem.numCameras(); ++im) {
-      MATCHING_ALGORITHM matchingAlgorithm(estimator,
-                                           MATCHING_ALGORITHM::Match2D2D,
-                                           briskMatchingThreshold_,
-                                           usePoseUncertainty);
-      matchingAlgorithm.setFrames(olderFrameId, currentFrameId, im, im);
+//  // create a RelativePoseSac problem and RANSAC
+//  opengv::sac::Ransac<
+//      opengv::sac_problems::absolute_pose::FrameAbsolutePoseSacProblem> ransac;
+//  std::shared_ptr<
+//      opengv::sac_problems::absolute_pose::FrameAbsolutePoseSacProblem> absposeproblem_ptr(
+//      new opengv::sac_problems::absolute_pose::FrameAbsolutePoseSacProblem(
+//          adapter,
+//          opengv::sac_problems::absolute_pose::FrameAbsolutePoseSacProblem::Algorithm::GP3P));
+//  ransac.sac_model_ = absposeproblem_ptr;
+//  ransac.threshold_ = 9;
+//  ransac.max_iterations_ = 50;
+//  // initial guess not needed...
+//  // run the ransac
+//  ransac.computeModel(0);
 
-      // match 2D-2D for initialization of new (mono-)correspondences
-      matcher_->match<MATCHING_ALGORITHM>(matchingAlgorithm);
-      retCtr += matchingAlgorithm.numMatches();
-      numUncertainMatches += matchingAlgorithm.numUncertainMatches();
-    }
+//  // assign transformation
+//  numInliers = ransac.inliers_.size();
+//  if (numInliers >= 10) {
 
-    // remove outliers
-    // only do RANSAC 3D2D with most recent KF
-    if (kfcounter == 0 && isInitialized_)
-      runRansacFundamentalMat(estimator, params, currentFrameId, olderFrameId, removeOutliers);
+//    // kick out outliers:
+//    std::vector<bool> inliers(numCorrespondences, false);
+//    for (size_t k = 0; k < ransac.inliers_.size(); ++k) {
+//      inliers.at(ransac.inliers_.at(k)) = true;
+//    }
 
-    bool rotationOnly_tmp = false;
-    // do RANSAC 2D2D for initialization only
-    if (!isInitialized_) {
-      runRansac2d2d(estimator, params, currentFrameId, olderFrameId, true,
-                    removeOutliers, rotationOnly_tmp);
-    }
-    if (firstFrame) {
-      rotationOnly = rotationOnly_tmp;
-      firstFrame = false;
-    }
+//    for (size_t k = 0; k < numCorrespondences; ++k) {
+//      if (!inliers[k]) {
+//        // get the landmark id:
+//        size_t camIdx = adapter.camIndex(k);
+//        size_t keypointIdx = adapter.keypointIndex(k);
+//        uint64_t lmId = currentFrame->landmarkId(camIdx, keypointIdx);
 
-    kfcounter++;
-    if (kfcounter > 1)
-      break;
-  }
+//        // reset ID:
+//        currentFrame->setLandmarkId(camIdx, keypointIdx, 0);
 
-  // calculate fraction of safe matches
-  if (uncertainMatchFraction) {
-    *uncertainMatchFraction = double(numUncertainMatches) / double(retCtr);
-  }
-
-  return retCtr;
-}
-
-// Match a new multiframe to the last frame.
-template<class MATCHING_ALGORITHM>
-int FeatureTrackingFrontend::matchToLastFrame(okvis::EstimatorBase& estimator,
-                               const okvis::VioParameters& params,
-                               const uint64_t currentFrameId,
-                               bool usePoseUncertainty,
-                               bool removeOutliers) {
-
-  if (estimator.numFrames() < 2) {
-    // just starting, so yes, we need this as a new keyframe
-    return 0;
-  }
-
-  uint64_t lastFrameId = estimator.frameIdByAge(1);
-
-  if (estimator.isKeyframe(lastFrameId)) {
-    // already done
-    return 0;
-  }
-
-  int retCtr = 0;
-  for (size_t im = 0; im < params.nCameraSystem.numCameras(); ++im) {
-    MATCHING_ALGORITHM matchingAlgorithm(estimator,
-                                         MATCHING_ALGORITHM::Match2D2D,
-                                         briskMatchingThreshold_,
-                                         usePoseUncertainty);
-    matchingAlgorithm.setFrames(lastFrameId, currentFrameId, im, im);
-
-    // match 2D-2D for initialization of new (mono-)correspondences
-    matcher_->match<MATCHING_ALGORITHM>(matchingAlgorithm);
-    retCtr += matchingAlgorithm.numMatches();
-  }
-
-  // remove outliers
-  bool rotationOnly = false;
-  if (!isInitialized_)
-    runRansac2d2d(estimator, params, currentFrameId, lastFrameId, false,
-                  removeOutliers, rotationOnly);
-  else
-    runRansacFundamentalMat(estimator, params, currentFrameId, lastFrameId, removeOutliers);
-
-  return retCtr;
-}
-
-// Match the frames inside the multiframe to each other to initialise new landmarks.
-template <class MATCHING_ALGORITHM>
-void FeatureTrackingFrontend::matchStereoWithEpipolarCheck(
-    okvis::EstimatorBase& estimator,
-    std::shared_ptr<okvis::MultiFrame> multiFrame) {
-  const size_t camNumber = multiFrame->numFrames();
-  const uint64_t mfId = multiFrame->id();
-
-  for (size_t im0 = 0; im0 < camNumber; im0++) {
-    for (size_t im1 = im0 + 1; im1 < camNumber; im1++) {
-      // check overlap
-      if(!multiFrame->hasOverlap(im0, im1)){
-        continue;
-      }
-
-      MATCHING_ALGORITHM matchingAlgorithm(estimator,
-                                           MATCHING_ALGORITHM::Match2D2D,
-                                           briskMatchingThreshold_,
-                                           false);
-      matchingAlgorithm.setEpipolarDistanceThreshold(
-          static_cast<float>(frontendOptions_.epipolarDistanceThreshold));
-      matchingAlgorithm.setFrames(mfId, mfId, im0, im1);  // newest frame
-
-      // do 3D-2D, 2D-2D, 3D-3D matching in one step, so that
-      // epipolar line can be used for removing outliers and
-      // feature tracks corresponding to landmarks can be fused.
-      matcher_->match<MATCHING_ALGORITHM>(matchingAlgorithm);
-    }
-  }
-
-  for (size_t im = 0; im < camNumber; im++) {
-    const size_t ksize = multiFrame->numKeypoints(im);
-    for (size_t k = 0; k < ksize; ++k) {
-      if (multiFrame->landmarkId(im, k) != 0) {
-        continue;  // already identified correspondence
-      }
-      multiFrame->setLandmarkId(im, k, okvis::IdProvider::instance().newId());
-    }
-  }
-}
-
-// Perform 2D/2D RANSAC.
-int FeatureTrackingFrontend::runRansac2d2d(okvis::EstimatorBase& estimator,
-                            const okvis::VioParameters& params,
-                            uint64_t currentFrameId, uint64_t olderFrameId,
-                            bool initializePose,
-                            bool removeOutliers,
-                            bool& rotationOnly) {
-  // match 2d2d
-  rotationOnly = false;
-  const size_t numCameras = params.nCameraSystem.numCameras();
-
-  size_t totalInlierNumber = 0;
-  bool rotation_only_success = false;
-  bool rel_pose_success = false;
-
-  // run relative RANSAC
-  for (size_t im = 0; im < numCameras; ++im) {
-
-    // relative pose adapter for Kneip toolchain
-    opengv::relative_pose::FrameRelativeAdapter adapter(estimator,
-                                                        params.nCameraSystem,
-                                                        olderFrameId, im,
-                                                        currentFrameId, im);
-
-    size_t numCorrespondences = adapter.getNumberCorrespondences();
-
-    if (numCorrespondences < 10)
-      continue;  // won't generate meaningful results. let's hope the few correspondences we have are all inliers!!
-
-    // try both the rotation-only RANSAC and the relative one:
-
-    // create a RelativePoseSac problem and RANSAC
-    typedef opengv::sac_problems::relative_pose::FrameRotationOnlySacProblem FrameRotationOnlySacProblem;
-    opengv::sac::Ransac<FrameRotationOnlySacProblem> rotation_only_ransac;
-    std::shared_ptr<FrameRotationOnlySacProblem> rotation_only_problem_ptr(
-        new FrameRotationOnlySacProblem(adapter));
-    rotation_only_ransac.sac_model_ = rotation_only_problem_ptr;
-    rotation_only_ransac.threshold_ = 9;
-    rotation_only_ransac.max_iterations_ = 50;
-
-    // run the ransac
-    rotation_only_ransac.computeModel(0);
-
-    // get quality
-    int rotation_only_inliers = rotation_only_ransac.inliers_.size();
-    float rotation_only_ratio = float(rotation_only_inliers)
-        / float(numCorrespondences);
-
-    // now the rel_pose one:
-    typedef opengv::sac_problems::relative_pose::FrameRelativePoseSacProblem FrameRelativePoseSacProblem;
-    opengv::sac::Ransac<FrameRelativePoseSacProblem> rel_pose_ransac;
-    std::shared_ptr<FrameRelativePoseSacProblem> rel_pose_problem_ptr(
-        new FrameRelativePoseSacProblem(
-            adapter, FrameRelativePoseSacProblem::STEWENIUS));
-    rel_pose_ransac.sac_model_ = rel_pose_problem_ptr;
-    rel_pose_ransac.threshold_ = 9;     //(1.0 - cos(0.5/600));
-    rel_pose_ransac.max_iterations_ = 50;
-
-    // run the ransac
-    rel_pose_ransac.computeModel(0);
-
-    // assess success
-    int rel_pose_inliers = rel_pose_ransac.inliers_.size();
-    float rel_pose_ratio = float(rel_pose_inliers) / float(numCorrespondences);
-
-    // decide on success and fill inliers
-    std::vector<bool> inliers(numCorrespondences, false);
-    if (rotation_only_ratio > rel_pose_ratio || rotation_only_ratio > 0.8) {
-      if (rotation_only_inliers > 10) {
-        rotation_only_success = true;
-      }
-      rotationOnly = true;
-      totalInlierNumber += rotation_only_inliers;
-      for (size_t k = 0; k < rotation_only_ransac.inliers_.size(); ++k) {
-        inliers.at(rotation_only_ransac.inliers_.at(k)) = true;
-      }
-    } else {
-      if (rel_pose_inliers > 10) {
-        rel_pose_success = true;
-      }
-      totalInlierNumber += rel_pose_inliers;
-      for (size_t k = 0; k < rel_pose_ransac.inliers_.size(); ++k) {
-        inliers.at(rel_pose_ransac.inliers_.at(k)) = true;
-      }
-    }
-
-    // failure?
-    if (!rotation_only_success && !rel_pose_success) {
-      continue;
-    }
-
-    // otherwise: kick out outliers!
-    std::shared_ptr<okvis::MultiFrame> multiFrame = estimator.multiFrame(
-        currentFrameId);
-
-    for (size_t k = 0; k < numCorrespondences; ++k) {
-      size_t idxB = adapter.getMatchKeypointIdxB(k);
-      if (!inliers[k]) {
-
-        uint64_t lmId = multiFrame->landmarkId(im, idxB);
-        // reset ID:
-        multiFrame->setLandmarkId(im, idxB, 0);
-        // remove observation
-        if (removeOutliers) {
-          if (lmId != 0 && estimator.isLandmarkAdded(lmId)){
-            estimator.removeObservation(lmId, currentFrameId, im, idxB);
-          }
-        }
-      }
-    }
-
-    // initialize pose if necessary
-    if (initializePose && !isInitialized_) {
-      if (rel_pose_success)
-        LOG(INFO)
-            << "Initializing pose from 2D-2D RANSAC";
-      else
-        LOG(INFO)
-            << "Initializing pose from 2D-2D RANSAC: orientation only";
-
-      Eigen::Matrix4d T_C1C2_mat = Eigen::Matrix4d::Identity();
-
-      okvis::kinematics::Transformation T_SCA, T_WSA, T_SC0, T_WS0;
-      uint64_t idA = olderFrameId;
-      uint64_t id0 = currentFrameId;
-      estimator.getCameraSensorExtrinsics(idA, im, T_SCA);
-      estimator.get_T_WS(idA, T_WSA);
-      estimator.getCameraSensorExtrinsics(id0, im, T_SC0);
-      estimator.get_T_WS(id0, T_WS0);
-      if (rel_pose_success) {
-        // update pose
-        // if the IMU is used, this will be quickly optimized to the correct scale. Hopefully.
-        T_C1C2_mat.topLeftCorner<3, 4>() = rel_pose_ransac.model_coefficients_;
-
-        //initialize with projected length according to motion prior.
-
-        okvis::kinematics::Transformation T_C1C2 = T_SCA.inverse()
-            * T_WSA.inverse() * T_WS0 * T_SC0;
-        T_C1C2_mat.topRightCorner<3, 1>() = T_C1C2_mat.topRightCorner<3, 1>()
-            * std::max(
-                0.0,
-                double(
-                    T_C1C2_mat.topRightCorner<3, 1>().transpose()
-                        * T_C1C2.r()));
-      } else {
-        // rotation only assigned...
-        T_C1C2_mat.topLeftCorner<3, 3>() = rotation_only_ransac
-            .model_coefficients_;
-      }
-
-      // set.
-      estimator.set_T_WS(
-          id0,
-          T_WSA * T_SCA * okvis::kinematics::Transformation(T_C1C2_mat)
-              * T_SC0.inverse());
-    }
-  }
-
-  if (rel_pose_success || rotation_only_success)
-    return totalInlierNumber;
-  else {
-    rotationOnly = true;  // hack...
-    return -1;
-  }
-
-  return 0;
+//        // remove observation
+//        if (removeOutliers) {
+//          estimator.removeObservation(lmId, currentFrame->id(), camIdx,
+//                                      keypointIdx);
+//        }
+//      }
+//    }
+//  }
+  return numInliers;
 }
 
 int FeatureTrackingFrontend::runRansacFundamentalMat(
-    okvis::EstimatorBase &estimator, const okvis::VioParameters &params,
-    uint64_t currentFrameId, uint64_t olderFrameId,
-    bool removeOutliers) {
-  const size_t numCameras = params.nCameraSystem.numCameras();
-  size_t totalInlierNumber = 0;
-  bool rel_pose_success = false;
+    ConstMultiFramePtr currentFrame, ConstMultiFramePtr olderFrame,
+    size_t camIdx, const okvis::Matches &matches, FrameRansacResult *result) {
+  // relative pose adapter for Kneip toolchain
+  opengv::relative_pose::SimpleFrameRelativeAdapter adapter(
+      matches, *nCameraSystem_, olderFrame, camIdx, currentFrame, camIdx);
 
-  // run relative RANSAC
-  for (size_t im = 0; im < numCameras; ++im) {
-    // relative pose adapter for Kneip toolchain
-    opengv::relative_pose::FrameRelativeAdapter adapter(
-        estimator, params.nCameraSystem, olderFrameId, im, currentFrameId, im);
+  size_t numCorrespondences = adapter.getNumberCorrespondences();
+  result->relPoseInfo.cam1.frameId = olderFrame->id();
+  result->relPoseInfo.cam1.cameraIndex = camIdx;
+  result->relPoseInfo.cam2.frameId = currentFrame->id();
+  result->relPoseInfo.cam2.cameraIndex = camIdx;
 
-    size_t numCorrespondences = adapter.getNumberCorrespondences();
+  result->numCorrespondences = numCorrespondences;
 
-    if (numCorrespondences < 10)
-      continue; // won't generate meaningful results. let's hope the few
-                // correspondences we have are all inliers!!
-
-    // create a RelativePoseSac problem and RANSAC
-    typedef opengv::sac_problems::relative_pose::FrameRelativePoseSacProblem
-        FrameRelativePoseSacProblem;
-    opengv::sac::Ransac<FrameRelativePoseSacProblem> rel_pose_ransac;
-    std::shared_ptr<FrameRelativePoseSacProblem> rel_pose_problem_ptr(
-        new FrameRelativePoseSacProblem(
-            adapter, FrameRelativePoseSacProblem::STEWENIUS));
-    rel_pose_ransac.sac_model_ = rel_pose_problem_ptr;
-    rel_pose_ransac.threshold_ = 9; //(1.0 - cos(0.5/600));
-    rel_pose_ransac.max_iterations_ = 50;
-
-    // run the ransac
-    rel_pose_ransac.computeModel(0);
-
-    // assess success
-    int rel_pose_inliers = rel_pose_ransac.inliers_.size();
-//    float rel_pose_ratio = float(rel_pose_inliers) / float(numCorrespondences);
-
-    // decide on success and fill inliers
-    std::vector<bool> inliers(numCorrespondences, false);
-
-    if (rel_pose_inliers > 10) {
-      rel_pose_success = true;
-    }
-    totalInlierNumber += rel_pose_inliers;
-    for (size_t k = 0; k < rel_pose_ransac.inliers_.size(); ++k) {
-      inliers.at(rel_pose_ransac.inliers_.at(k)) = true;
-    }
-
-    if (!rel_pose_success) {
-      continue;
-    }
-
-    // otherwise: kick out outliers!
-    std::shared_ptr<okvis::MultiFrame> multiFrame =
-        estimator.multiFrame(currentFrameId);
-
-    for (size_t k = 0; k < numCorrespondences; ++k) {
-      size_t idxB = adapter.getMatchKeypointIdxB(k);
-      if (!inliers[k]) {
-
-        uint64_t lmId = multiFrame->landmarkId(im, idxB);
-        // reset ID:
-        multiFrame->setLandmarkId(im, idxB, 0);
-        // remove observation
-        if (removeOutliers) {
-          if (lmId != 0 && estimator.isLandmarkAdded(lmId)) {
-            estimator.removeObservation(lmId, currentFrameId, im, idxB);
-          }
-        }
-      }
-    }
+  if (numCorrespondences < 10) {
+    result->relPoseInfo.status = RansacStatus::FewMatches;
+    return 0; // won't generate meaningful results. let's hope the few
+              // correspondences we have are all inliers!!
   }
 
-  if (rel_pose_success)
-    return totalInlierNumber;
-  return 0;
+  typedef opengv::sac_problems::relative_pose::SimpleFrameRelativePoseSacProblem
+      FrameRelativePoseSacProblem;
+  opengv::sac::Ransac<FrameRelativePoseSacProblem> rel_pose_ransac;
+  std::shared_ptr<FrameRelativePoseSacProblem> rel_pose_problem_ptr(
+      new FrameRelativePoseSacProblem(adapter,
+                                      FrameRelativePoseSacProblem::STEWENIUS));
+  rel_pose_ransac.sac_model_ = rel_pose_problem_ptr;
+  rel_pose_ransac.threshold_ = 9; // Threshold is roughly \f$ |r - r_0|^2 * f^2 / 2(\sigma^2) \f$
+  rel_pose_ransac.max_iterations_ = 50;
+
+  rel_pose_ransac.computeModel(0);
+
+  result->inliers = rel_pose_ransac.inliers_;
+  Eigen::Matrix4d T_C1C2_mat = Eigen::Matrix4d::Identity();
+  T_C1C2_mat.topLeftCorner<3, 4>() =
+      rel_pose_ransac.model_coefficients_;
+  result->relPoseInfo.T_C1C2.set(T_C1C2_mat);
+  result->numCorrespondences = numCorrespondences;
+  result->inlierRatio =
+      float(rel_pose_ransac.inliers_.size()) / float(numCorrespondences);
+  result->relPoseInfo.status = RansacStatus::FundamentalMatOk;
+  return result->inliers.size();
 }
 
-// (re)instantiates feature detectors and descriptor extractors. Used after settings changed or at startup.
-void FeatureTrackingFrontend::initialiseBriskFeatureDetectors() {
-  for (auto it = featureDetectorMutexes_.begin();
-      it != featureDetectorMutexes_.end(); ++it) {
-    (*it)->lock();
+int FeatureTrackingFrontend::runRansacRotationOnly(
+    ConstMultiFramePtr currentFrame, ConstMultiFramePtr olderFrame,
+    size_t camIdx, const okvis::Matches &matches, FrameRansacResult *result) {
+  // jhuai: We do not compensate the rolling shutter effect in the opengv 5
+  // pt-algorithm, because for keypoints matched by descriptors with outliers,
+  // their optic flow and the relative pose form a chicken-egg problems.
+
+  // relative pose adapter for Kneip toolchain
+  opengv::relative_pose::SimpleFrameRelativeAdapter adapter(
+      matches, *nCameraSystem_, olderFrame, camIdx, currentFrame, camIdx);
+
+  result->relPoseInfo.cam1.frameId = olderFrame->id();
+  result->relPoseInfo.cam1.cameraIndex = camIdx;
+  result->relPoseInfo.cam2.frameId = currentFrame->id();
+  result->relPoseInfo.cam2.cameraIndex = camIdx;
+
+  size_t numCorrespondences = adapter.getNumberCorrespondences();
+  result->numCorrespondences = numCorrespondences;
+  if (numCorrespondences < 10) {
+    result->relPoseInfo.status = RansacStatus::FewMatches;
+    return 0; // won't generate meaningful results. let's hope the few
+              // correspondences we have are all inliers!!
   }
-  featureDetectors_.clear();
-  descriptorExtractors_.clear();
-  for (size_t i = 0; i < numCameras_; ++i) {
-    featureDetectors_.push_back(
-        std::shared_ptr<cv::FeatureDetector>(
-#ifdef __ARM_NEON__
-            new cv::GridAdaptedFeatureDetector( 
-            new cv::FastFeatureDetector(frontendOptions_.detectionThreshold),
-                frontendOptions_.maxNoKeypoints, 7, 4))); // from config file, except the 7x4...
-#else
-            new brisk::ScaleSpaceFeatureDetector<brisk::HarrisScoreCalculator>(
-                frontendOptions_.detectionThreshold, frontendOptions_.detectionOctaves,
-                frontendOptions_.brisk.detectionAbsoluteThreshold,
-                frontendOptions_.maxNoKeypoints)));
-#endif
-    // TODO(jhuai): use FREAK see maplab. What's the time cost of feature detection versus feature description?
-    descriptorExtractors_.push_back(
-        std::shared_ptr<cv::DescriptorExtractor>(
-            new brisk::BriskDescriptorExtractor(
-                frontendOptions_.brisk.descriptionRotationInvariance,
-                frontendOptions_.brisk.descriptionScaleInvariance)));
-  }
-  for (auto it = featureDetectorMutexes_.begin();
-      it != featureDetectorMutexes_.end(); ++it) {
-    (*it)->unlock();
-  }
+
+  typedef opengv::sac_problems::relative_pose::SimpleFrameRotationOnlySacProblem
+      FrameRotationOnlySacProblem;
+  opengv::sac::Ransac<FrameRotationOnlySacProblem> rotation_only_ransac;
+  std::shared_ptr<FrameRotationOnlySacProblem> rotation_only_problem_ptr(
+      new FrameRotationOnlySacProblem(adapter));
+  rotation_only_ransac.sac_model_ = rotation_only_problem_ptr;
+  rotation_only_ransac.threshold_ = 9;
+  rotation_only_ransac.max_iterations_ = 50;
+
+  rotation_only_ransac.computeModel(0);
+
+  result->inliers = rotation_only_ransac.inliers_;
+  Eigen::Matrix4d T_C1C2_mat = Eigen::Matrix4d::Identity();
+  T_C1C2_mat.topLeftCorner<3, 3>() =
+      rotation_only_ransac.model_coefficients_;
+  result->relPoseInfo.T_C1C2.set(T_C1C2_mat);
+
+  result->numCorrespondences = numCorrespondences;
+  result->inlierRatio =
+      float(rotation_only_ransac.inliers_.size()) / float(numCorrespondences);
+  result->relPoseInfo.status = RansacStatus::RotationOnlyOk;
+  return result->inliers.size();
 }
 
-void FeatureTrackingFrontend::matchStereoWithEpipolarCheckSwitch(
-    okvis::cameras::NCameraSystem::DistortionType distortionType,
-    okvis::EstimatorBase& estimator,
-    std::shared_ptr<okvis::MultiFrame> framesInOut) {
-  // do stereo match to get new landmarks
-  TimerSwitchable matchStereoTimer("2.4.3 matchStereo");
-
-#define DISTORTION_MODEL_CASE(camera_geometry_t)                               \
-  matchStereoWithEpipolarCheck<okvis::StereoMatchingAlgorithm<camera_geometry_t>>(    \
-      estimator, framesInOut);
-
-  switch (distortionType) { DISTORTION_MODEL_NO_NODISTORTION_SWITCH_CASES }
-
-#undef DISTORTION_MODEL_CASE
-
-  matchStereoTimer.stop();
-}
 }  // namespace swift_vio
