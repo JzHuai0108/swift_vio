@@ -1111,21 +1111,17 @@ FeatureJacobianStatus FilterJacobians::featureJacobian(
     std::vector<uint64_t> *orderedCulledFrameIds, size_t minTrackLength,
     size_t minCulledFrames) {
   // all observations for this feature point
-  Eigen::AlignedVector<Eigen::Vector2d> obsInPixel;
-  std::vector<double> imageNoiseStd; // std noise in pixels
+  Eigen::AlignedVector<Eigen::Vector2d> obsList;
+  Eigen::AlignedVector<Eigen::Vector2d> obsStdList; // std in pixels
   FeatureJacobianStatus jacobianStatus;
   pointDataPtr.reset(new swift_vio::PointSharedData());    
 
   jacobianStatus.triangulationStatus = EstimationHelper::triangulateMapPointRs(
-      mp, statesMap, mapPtr, frameTimeMap, cameraRig, imuParams, pointLandmark, obsInPixel, imageNoiseStd,
+      mp, statesMap, mapPtr, frameTimeMap, cameraRig, imuParams, pointLandmark, &obsList, &obsStdList,
       pointDataPtr.get(), orderedCulledFrameIds, minTrackLength, minCulledFrames, false);
 
   if (!jacobianStatus.triangulationStatus.triangulationOk) {
     return jacobianStatus;
-  }
-
-  if (orderedCulledFrameIds) {
-    pointDataPtr->removeExtraObservations(*orderedCulledFrameIds, &imageNoiseStd);
   }
 
   const size_t gravityDimInCov = 2u;
@@ -1142,7 +1138,6 @@ FeatureJacobianStatus FilterJacobians::featureJacobian(
     featureVariableDim += 9;
   }
   pointDataPtr->computePoseAndVelocityForJacobians();
-  pointDataPtr->computeSharedJacobians(0);
 
   size_t numObservations = pointDataPtr->numObservations();
   Eigen::AlignedVector<Eigen::Matrix<double, 2, 3>> vJ_pfi;
@@ -1156,7 +1151,8 @@ FeatureJacobianStatus FilterJacobians::featureJacobian(
 
   size_t numValidObs = 0u;
   auto observationIter = pointDataPtr->begin();
-  auto imageNoiseIter = imageNoiseStd.begin();
+  Eigen::AlignedVector<Eigen::Vector2d> obsStdKeep;
+  obsStdKeep.reserve(numObservations);
   // compute Jacobians for a measurement in image j of the current feature i
   for (size_t observationIndex = 0; observationIndex < numObservations; ++observationIndex) {
     Eigen::Matrix<double, 2, Eigen::Dynamic> J_x(2, featureVariableDim);
@@ -1164,22 +1160,20 @@ FeatureJacobianStatus FilterJacobians::featureJacobian(
     Eigen::Vector2d residual;
 
     bool validJacobian = measurementJacobian(
-        *pointLandmark, obsInPixel[observationIndex],
-        observationIndex, pointDataPtr, cameraRig, statesMap, estimatorOptions, imuParams, &J_x, &J_pfi, &residual);
+        *pointLandmark, obsList[observationIndex],
+        observationIndex, pointDataPtr, cameraRig, statesMap,
+        estimatorOptions, imuParams, &J_x, &J_pfi, &residual);
     if (!validJacobian) {
         ++observationIter;
-        imageNoiseIter = imageNoiseStd.erase(imageNoiseIter);
-        imageNoiseIter = imageNoiseStd.erase(imageNoiseIter);
         continue;
     }
 
     vri.push_back(residual);
     vJ_X.push_back(J_x);
     vJ_pfi.push_back(J_pfi);
-
+    obsStdKeep.emplace_back(obsStdList[observationIndex]);
     ++numValidObs;
     ++observationIter;
-    imageNoiseIter += 2;
   }
   if (numValidObs < minTrackLength) {
     jacobianStatus.triangulationStatus.lackObservations = true;
@@ -1198,8 +1192,7 @@ FeatureJacobianStatus FilterJacobians::featureJacobian(
     H_xi.block(saga2, 0, 2, featureVariableDim) = vJ_X[saga];
     H_fi.block<2, 3>(saga2, 0) = vJ_pfi[saga];
     ri.segment<2>(saga2) = vri[saga];
-    Ri(saga2, saga2) = imageNoiseStd[saga2] * imageNoiseStd[saga2];
-    Ri(saga2 + 1, saga2 + 1) = imageNoiseStd[saga2 + 1] * imageNoiseStd[saga2 + 1];
+    Ri.block<2, 2>(saga2, saga2) = obsStdKeep[saga].cwiseAbs2().asDiagonal();
   }
 
   if (pH_fi) { // this point is to be included in the state vector.
@@ -1339,8 +1332,6 @@ bool FilterJacobians::slamFeatureJacobian(const MapPoint &mp, const StateMap &st
                              kClonedStateMinimalDim * statesMap.size();
 
   pointDataPtr->computePoseAndVelocityForJacobians();
-  pointDataPtr->computeSharedJacobians(0);
-
   auto observationIter = pointDataPtr->begin();
   auto imageNoiseIter = imageNoiseStd.begin();
   size_t observationIndex = 0u;

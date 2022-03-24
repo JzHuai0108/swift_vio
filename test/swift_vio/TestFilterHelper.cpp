@@ -130,3 +130,27 @@ TEST(FilterHelper, nullspaceWithRankCheck) {
 
 //  std::cout << "Hf Givens\n" << HfGivens << "\nHx\n" << HxGivens << "\n";
 }
+
+TEST(FilterHelper, addCovForClonedNavState) {
+  Eigen::MatrixXd cov, oldcov;
+  cov = Eigen::MatrixXd::Random(9, 9);
+  oldcov = cov;
+  swift_vio::FilterHelper::addCovForClonedNavState(&cov, 9);
+  EXPECT_EQ(cov.rows(), 18);
+  EXPECT_TRUE((cov.topLeftCorner<9, 9>() - oldcov).isMuchSmallerThan(1, 1e-8));
+  EXPECT_TRUE((cov.topRightCorner<9, 9>() - oldcov).isMuchSmallerThan(1, 1e-8));
+  EXPECT_TRUE((cov.bottomLeftCorner<9, 9>() - oldcov).isMuchSmallerThan(1, 1e-8));
+  EXPECT_TRUE((cov.bottomRightCorner<9, 9>() - oldcov).isMuchSmallerThan(1, 1e-8));
+
+  cov = Eigen::MatrixXd::Random(12, 12);
+  oldcov = cov;
+  Eigen::Matrix<double, 21, 12> J;
+  J.setZero();
+  J.topLeftCorner<9, 9>().setIdentity();
+  J.block<9, 9>(9, 0).setIdentity();
+  J.block<3, 3>(18, 9).setIdentity();
+  Eigen::MatrixXd newcov = J * cov * J.transpose();
+  swift_vio::FilterHelper::addCovForClonedNavState(&cov, 9);
+  EXPECT_EQ(cov.rows(), 21);
+  EXPECT_TRUE((cov - newcov).isMuchSmallerThan(1, 1e-8));
+}

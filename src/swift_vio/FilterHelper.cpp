@@ -1,5 +1,8 @@
 #include "swift_vio/FilterHelper.hpp"
 
+#include "swift_vio/ceres/PoseParameterBlock.hpp"
+#include <swift_vio/ceres/EuclideanParamBlock.hpp>
+
 #include <Eigen/QR>
 
 #include <gflags/gflags.h>
@@ -205,4 +208,324 @@ bool FilterHelper::gatingTest(const Eigen::MatrixXd &H, const Eigen::VectorXd &r
     return true;
   }
 }
+
+void FilterHelper::addCovForClonedNavState(Eigen::MatrixXd *covariance, size_t insertionIndex) {
+  int oldCovDim = covariance->rows();
+  const size_t numPointStates = oldCovDim - insertionIndex;
+
+  size_t covDimAugmented = oldCovDim + 9;  //$\delta p,\delta \alpha,\delta v$
+  Eigen::MatrixXd covarianceAugmented(covDimAugmented, covDimAugmented);
+  covarianceAugmented.topLeftCorner(insertionIndex,
+                                    insertionIndex) =
+      covariance->topLeftCorner(insertionIndex,
+                                insertionIndex);
+
+  covarianceAugmented.block(0, insertionIndex,
+                            insertionIndex, 9) =
+      covariance->topLeftCorner(insertionIndex, 9);
+
+  if (numPointStates > 0) {
+    covarianceAugmented.topRightCorner(insertionIndex,
+                                       numPointStates) =
+        covariance->topRightCorner(insertionIndex, numPointStates);
+
+    covarianceAugmented.bottomLeftCorner(numPointStates,
+                                         insertionIndex) =
+        covariance->bottomLeftCorner(numPointStates, insertionIndex);
+
+    covarianceAugmented.block(insertionIndex + 9,
+                              insertionIndex, numPointStates, 9) =
+        covariance->bottomLeftCorner(numPointStates, 9);
+
+    covarianceAugmented.bottomRightCorner(numPointStates, numPointStates) =
+        covariance->bottomRightCorner(numPointStates, numPointStates);
+  }
+
+  covarianceAugmented.block(insertionIndex, 0, 9, covDimAugmented) =
+      covarianceAugmented.topLeftCorner(9, covDimAugmented);
+
+  *covariance = covarianceAugmented;
+}
+
+void FilterHelper::initializeClonedNavStateCov(StateMap *stateMap, Eigen::MatrixXd *covariance,
+                                               size_t clonedStateStartIdx, size_t gravityIdx) {
+  int oldCovSize = covariance->rows();
+  int deltaRows = stateMap->size() * 9;
+  int newCovSize = oldCovSize + deltaRows;
+  int clonedStateIdx = clonedStateStartIdx;
+  covariance->conservativeResize(newCovSize, newCovSize);
+  covariance->block(oldCovSize, 0, deltaRows, newCovSize).setZero();
+  covariance->block(0, oldCovSize, oldCovSize, deltaRows).setZero();
+
+  int counter = 0;
+  for (StateMap::iterator iter = stateMap->begin(); iter != stateMap->end(); ++iter) {
+    covariance->block<6, 6>(clonedStateStartIdx, clonedStateStartIdx) = covariance->topLeftCorner<6, 6>();
+    covariance->block<6, 6>(clonedStateStartIdx, clonedStateStartIdx) += (0.004 * counter * Eigen::Matrix<double, 6, 1>::Ones()).asDiagonal();
+    covariance->block<3, 3>(clonedStateStartIdx + 6, clonedStateStartIdx + 6) = covariance->block<3, 3>(6, 6);
+    covariance->block<3, 3>(clonedStateStartIdx + 6, clonedStateStartIdx + 6) += (0.004 * counter * Eigen::Matrix<double, 3, 1>::Ones()).asDiagonal();
+
+    iter->second.global.at(GlobalStates::T_WS).startIndexInCov = clonedStateStartIdx;
+    iter->second.global.at(GlobalStates::v_WS).startIndexInCov = clonedStateStartIdx + 6;
+    iter->second.global.at(GlobalStates::GravityDirection).startIndexInCov = gravityIdx;
+    clonedStateStartIdx += 9;
+    ++counter;
+  }
+
+  // initialize off diagonal blocks for the cloned nav states
+  for (size_t i = 0; i < stateMap->size(); ++i) {
+    for (size_t j = i + 1; j < stateMap->size(); ++j) {
+      size_t counter = j - i;
+      covariance->block(i * 9 + clonedStateIdx, j * 9 + clonedStateIdx, 6, 6) =
+          covariance->topLeftCorner<6, 6>();
+      covariance->block(i * 9 + clonedStateIdx, j * 9 + clonedStateIdx, 6, 6) +=
+          (0.002 * counter * Eigen::Matrix<double, 6, 1>::Ones()).asDiagonal();
+      covariance->block(i * 9 + clonedStateIdx + 6, j * 9 + clonedStateIdx + 6,
+                        3, 3) = covariance->block<3, 3>(6, 6);
+      covariance->block(i * 9 + clonedStateIdx + 6, j * 9 + clonedStateIdx + 6,
+                        3, 3) +=
+          (0.002 * counter * Eigen::Matrix<double, 3, 1>::Ones()).asDiagonal();
+
+      covariance->block(j * 9 + clonedStateIdx, i * 9 + clonedStateIdx, 9, 9) =
+          covariance->block(i * 9 + clonedStateIdx, j * 9 + clonedStateIdx, 9,
+                            9).transpose();
+    }
+  }
+
+  // initialize for the first nav state
+  for (size_t i = 0; i < stateMap->size(); ++i) {
+      covariance->block(0, i * 9 + clonedStateIdx, 9, 9) =
+          covariance->block<9, 9>((stateMap->size() - 1) * 9 + clonedStateIdx, i * 9 + clonedStateIdx);
+      covariance->block(i * 9 + clonedStateIdx, 0, 9, 9) =
+          covariance->block(0, i * 9 + clonedStateIdx, 9, 9).transpose();
+  }
+  covariance->block(0, 0, 9, 9) =
+      covariance->block<9, 9>((stateMap->size() - 1) * 9 + clonedStateIdx, (stateMap->size() - 1) * 9 + clonedStateIdx);
+}
+
+void FilterHelper::initializeNavStateCov(const InitialNavState &initialNavState,
+                                         const okvis::ImuParameters &imuParams, Eigen::MatrixXd *covariance, size_t gWStartIndex) {
+  covariance->topLeftCorner<3, 3>() = initialNavState.std_p_WS.cwiseAbs2().asDiagonal();
+  covariance->block<3, 3>(3, 3) = initialNavState.std_q_WS.cwiseAbs2().asDiagonal();
+  covariance->block<3, 3>(6, 6) = initialNavState.std_v_WS.cwiseAbs2().asDiagonal();
+  covariance->block<2, 2>(gWStartIndex, gWStartIndex) =
+      imuParams.sigmaGravityDirection *
+      imuParams.sigmaGravityDirection *
+      Eigen::Matrix2d::Identity();
+}
+
+void FilterHelper::initializeImuStateCov(
+    const std::vector<std::shared_ptr<okvis::ImuParameters>> &imuParametersVec,
+    const ImuRig &imuRig,
+    Eigen::MatrixXd *covariance, States *currentState, size_t imuParamStartIdx) {
+  for (size_t i = 0; i < imuParametersVec.size(); ++i) {
+    const double sigma_bg = imuParametersVec.at(i)->sigma_bg;
+    const double sigma_ba = imuParametersVec.at(i)->sigma_ba;
+    const double gyrBiasVariance = sigma_bg * sigma_bg,
+                 accBiasVariance = sigma_ba * sigma_ba;
+
+    covariance->block<3, 3>(imuParamStartIdx, imuParamStartIdx) = Eigen::Matrix3d::Identity() * gyrBiasVariance;
+    covariance->block<3, 3>(imuParamStartIdx + 3, imuParamStartIdx + 3) =
+        Eigen::Matrix3d::Identity() * accBiasVariance;
+    SpecificSensorStatesContainer &imuInfo =
+        currentState->sensors.at(SensorStates::Imu).at(i);
+    imuInfo.at(ImuSensorStates::Bias).startIndexInCov = imuParamStartIdx;
+    imuParamStartIdx = imuParamStartIdx + 6;
+
+    int imuModelId = imuRig.getModelId(i);
+    switch (imuModelId) {
+    case Imu_BG_BA_MG_TS_MA::kModelId: {
+      const double sigma_Mg_element = imuParametersVec.at(i)->sigma_Mg_element;
+      const double sigma_Ts_element = imuParametersVec.at(i)->sigma_Ts_element;
+      const double sigma_Ma_element = imuParametersVec.at(i)->sigma_Ma_element;
+      covariance->block<9, 9>(imuParamStartIdx, imuParamStartIdx) = (Eigen::Matrix<double, 9, 1>::Ones() *
+                                    std::pow(sigma_Mg_element, 2)).asDiagonal();
+      imuInfo.at(ImuSensorStates::MG).startIndexInCov = imuParamStartIdx;
+      imuParamStartIdx = imuParamStartIdx + 9;
+      covariance->block<9, 9>(imuParamStartIdx, imuParamStartIdx) = (Eigen::Matrix<double, 9, 1>::Ones() *
+                                    std::pow(sigma_Ts_element, 2)).asDiagonal();
+      imuInfo.at(ImuSensorStates::TS).startIndexInCov = imuParamStartIdx;
+      imuParamStartIdx = imuParamStartIdx + 9;
+      covariance->block<6, 6>(imuParamStartIdx, imuParamStartIdx) = (Eigen::Matrix<double, 6, 1>::Ones() *
+                                    std::pow(sigma_Ma_element, 2)).asDiagonal();
+
+      imuInfo.at(ImuSensorStates::MA).startIndexInCov = imuParamStartIdx;
+      imuParamStartIdx = imuParamStartIdx + 6;
+    } break;
+    case Imu_BG_BA::kModelId:
+      imuInfo.at(ImuSensorStates::MG).startIndexInCov = imuParamStartIdx;
+      imuInfo.at(ImuSensorStates::TS).startIndexInCov = imuParamStartIdx;
+      imuInfo.at(ImuSensorStates::MA).startIndexInCov = imuParamStartIdx;
+      break;
+    default:
+      LOG(WARNING) << "Not implemented IMU model " << imuModelId << ".";
+      break;
+    }
+  }
+}
+
+void FilterHelper::initializeCameraStateCov(
+    const okvis::CameraNoiseParametersVec &cameraNoiseParametersVec,
+    const CameraRig &cameraRig, Eigen::MatrixXd *covariance,
+    States *currentState, size_t camParamStartIdx) {
+  int camParamIndex = camParamStartIdx;
+  for (size_t camIdx = 0u; camIdx < cameraRig.numCameras(); ++camIdx) {
+    int minExtrinsicDim = cameraRig.getMinimalExtrinsicDim(camIdx);
+    int minProjectionDim = cameraRig.getMinimalProjectionDim(camIdx);
+    int distortionDim = cameraRig.getDistortionDim(camIdx);
+
+    Eigen::MatrixXd covExtrinsic;
+    Eigen::MatrixXd covIntrinsics;
+    Eigen::Matrix2d covTDTR;
+
+    SpecificSensorStatesContainer &cameraInfos =
+        currentState->sensors.at(SensorStates::Camera).at(camIdx);
+
+    cameraInfos.at(CameraSensorStates::T_XCi)
+        .startIndexInCov = camParamIndex;
+    if (!cameraRig.fixCameraExtrinsics(camIdx)) {
+      covExtrinsic = ExtrinsicModelInitCov(
+          cameraRig.getExtrinsicOptMode(camIdx),
+          cameraNoiseParametersVec.at(camIdx).sigma_absolute_translation,
+          cameraNoiseParametersVec.at(camIdx).sigma_absolute_orientation);
+      covariance->block(camParamIndex, camParamIndex, minExtrinsicDim,
+                        minExtrinsicDim) = covExtrinsic;
+      camParamIndex += minExtrinsicDim;
+    }
+    cameraInfos.at(CameraSensorStates::Intrinsics).startIndexInCov = camParamIndex;
+    if (!cameraRig.fixCameraIntrinsics(camIdx)) {
+      Eigen::MatrixXd covProjIntrinsics = ProjectionModelGetInitCov(
+          cameraRig.getProjectionOptMode(camIdx),
+          cameraNoiseParametersVec.at(camIdx).sigma_focal_length,
+          cameraNoiseParametersVec.at(camIdx).sigma_principal_point);
+
+      Eigen::MatrixXd covDistortion = Eigen::MatrixXd::Identity(distortionDim, distortionDim);
+      for (int jack = 0; jack < distortionDim; ++jack)
+        covDistortion(jack, jack) *= std::pow(
+            cameraNoiseParametersVec.at(camIdx).sigma_distortion[jack], 2);
+
+      covariance->block(camParamIndex, camParamIndex, minProjectionDim,
+                        minProjectionDim) = covProjIntrinsics;
+      camParamIndex += minProjectionDim;
+
+      covariance->block(camParamIndex, camParamIndex, distortionDim,
+                        distortionDim) = covDistortion;
+      camParamIndex += distortionDim;
+    }
+    cameraInfos.at(CameraSensorStates::TD)
+        .startIndexInCov = camParamIndex;
+    cameraInfos.at(CameraSensorStates::TR)
+        .startIndexInCov = camParamIndex + 1;
+    covTDTR = Eigen::Matrix2d::Identity();
+    covTDTR(0, 0) = std::pow(cameraNoiseParametersVec.at(camIdx).sigma_td, 2);
+    covTDTR(1, 1) = std::pow(cameraNoiseParametersVec.at(camIdx).sigma_tr, 2);
+    covariance->block<2, 2>(camParamIndex, camParamIndex) = covTDTR;
+    camParamIndex += 2;
+  }
+}
+
+void FilterHelper::updateImuStates(const States &currentState,
+                                   const Eigen::VectorXd &deltaX,
+                                   const ImuRig &imuRig,
+                                   std::shared_ptr<okvis::ceres::Map> mapPtr) {
+  for (size_t i = 0; i < currentState.sensors.at(SensorStates::Imu).size(); ++i) {
+    const SpecificSensorStatesContainer &imuInfo =
+        currentState.sensors.at(SensorStates::Imu).at(i);
+    uint64_t bid = imuInfo.at(ImuSensorStates::Bias).id;
+    std::shared_ptr<okvis::ceres::BiasParameterBlock> bParamBlockPtr =
+        std::static_pointer_cast<okvis::ceres::BiasParameterBlock>(
+            mapPtr->parameterBlockPtr(bid));
+    Eigen::Matrix<double, 6, 1> bias = bParamBlockPtr->estimate();
+    bParamBlockPtr->setEstimate(
+        bias +
+        deltaX.segment<6>(imuInfo.at(ImuSensorStates::Bias).startIndexInCov));
+
+    int imuModelId = imuRig.getModelId(i);
+    switch (imuModelId) {
+    case Imu_BG_BA::kModelId:
+      continue;
+    case Imu_BG_BA_MG_TS_MA::kModelId: {
+      uint64_t MgId = imuInfo.at(ImuSensorStates::MG).id;
+      std::shared_ptr<okvis::ceres::ShapeMatrixParamBlock> MgParamBlockPtr =
+          std::static_pointer_cast<okvis::ceres::ShapeMatrixParamBlock>(
+              mapPtr->parameterBlockPtr(MgId));
+      Eigen::Matrix<double, 9, 1> sm = MgParamBlockPtr->estimate();
+      MgParamBlockPtr->setEstimate(
+          sm +
+          deltaX.segment<9>(imuInfo.at(ImuSensorStates::MG).startIndexInCov));
+
+      uint64_t TsId = imuInfo.at(ImuSensorStates::TS).id;
+      std::shared_ptr<okvis::ceres::ShapeMatrixParamBlock> TsParamBlockPtr =
+          std::static_pointer_cast<okvis::ceres::ShapeMatrixParamBlock>(
+              mapPtr->parameterBlockPtr(TsId));
+      sm = TsParamBlockPtr->estimate();
+      TsParamBlockPtr->setEstimate(
+          sm +
+          deltaX.segment<9>(imuInfo.at(ImuSensorStates::TS).startIndexInCov));
+
+      uint64_t MaId = imuInfo.at(ImuSensorStates::MA).id;
+      std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<6>>
+          TaParamBlockPtr = std::static_pointer_cast<
+              okvis::ceres::EuclideanParamBlockSized<6>>(
+              mapPtr->parameterBlockPtr(MaId));
+      TaParamBlockPtr->setEstimate(
+          TaParamBlockPtr->estimate() +
+          deltaX.segment<6>(imuInfo.at(ImuSensorStates::MA).startIndexInCov));
+    } break;
+    default:
+      LOG(WARNING) << "UpdateState for IMU model " << imuModelId
+                   << " not implemented!";
+      break;
+    }
+  }
+}
+
+void FilterHelper::updateCameraSensorStates(const States& currentState,
+                                            const Eigen::VectorXd& deltaX,
+                                            const CameraRig &cameraRig,
+                                            std::shared_ptr<okvis::ceres::Map> mapPtr) {
+  const int numCameras = cameraRig.numCameras();
+  for (int camIdx = 0; camIdx < numCameras; ++camIdx) {
+    // It has been shown that estimating the extrinsic parameter T_ClCr performs
+    // better than estimating T_SCr. see eq(5) in A comparative analysis of
+    // tightly-coupled monocular, binocular, and stereo VINS.
+    // Therefore, we may save T_C0Ci in place of T_BCi.
+    const SpecificSensorStatesContainer &camInfo = currentState.sensors.at(SensorStates::Camera)
+        .at(camIdx);
+    if (!cameraRig.fixCameraExtrinsics(camIdx)) {
+      uint64_t extrinsicId = camInfo.at(CameraSensorStates::T_XCi).id;
+      std::shared_ptr<PoseParameterBlock> extrinsicParamBlockPtr =
+          std::static_pointer_cast<PoseParameterBlock>(
+              mapPtr->parameterBlockPtr(extrinsicId));
+
+      okvis::kinematics::Transformation T_XC = extrinsicParamBlockPtr->estimate();
+      int extrinsicOptModelId = cameraRig.getExtrinsicOptMode(camIdx);
+      ExtrinsicModelOplus(extrinsicOptModelId, deltaX.data() + camInfo.at(CameraSensorStates::T_XCi).startIndexInCov, &T_XC);
+      extrinsicParamBlockPtr->setEstimate(T_XC);
+    }
+
+    if (!cameraRig.fixCameraIntrinsics(camIdx)) {
+      const int intrinsicDim =
+          cameraRig.getIntrinsicDim(camIdx);
+      uint64_t intrinsicId = camInfo.at(CameraSensorStates::Intrinsics).id;
+      std::shared_ptr<okvis::ceres::EuclideanParamBlock> intrinsicParamBlockPtr =
+          std::static_pointer_cast<okvis::ceres::EuclideanParamBlock>(
+              mapPtr->parameterBlockPtr(intrinsicId));
+      Eigen::VectorXd cameraIntrinsics =
+          intrinsicParamBlockPtr->estimate() +
+          deltaX.segment(camInfo.at(CameraSensorStates::Intrinsics).startIndexInCov, intrinsicDim);
+      intrinsicParamBlockPtr->setEstimate(cameraIntrinsics);
+    }
+
+    uint64_t tdId = camInfo.at(CameraSensorStates::TD).id;
+    std::shared_ptr<okvis::ceres::ParameterBlock> tdParamBlockPtr =
+        mapPtr->parameterBlockPtr(tdId);
+    tdParamBlockPtr->parameters()[0] += deltaX(camInfo.at(CameraSensorStates::TD).startIndexInCov);
+
+    uint64_t trId = camInfo.at(CameraSensorStates::TR).id;
+    std::shared_ptr<okvis::ceres::ParameterBlock> trParamBlockPtr =
+        mapPtr->parameterBlockPtr(trId);
+    trParamBlockPtr->parameters()[0] += deltaX(camInfo.at(CameraSensorStates::TR).startIndexInCov);
+  }
+}
+
 }  // namespace swift_vio
