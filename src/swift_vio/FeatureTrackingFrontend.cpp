@@ -222,7 +222,7 @@ bool FeatureTrackingFrontend::dataAssociation(
 
   memoryManagement(currentNFrame);
 
-  output->currentNFrame.reset(new MultiFrame(*currentNFrame));
+  output_->currentNFrame.reset(new MultiFrame(*currentNFrame));
 
   ++numNFrames_;
   numKeyframes_ += (asKeyframe ? 1 : 0);
@@ -298,10 +298,13 @@ int FeatureTrackingFrontend::matchToKeyframes(
       FrameRansacResult resultH;
       FrameRansacResult *keepResult;
       if (kfcounter == 0 && rotationOnly_) {
-        runRansacFundamentalMat(currentNFrame, keyframes[kfcounter], im, existingMatches, &resultF);
-        runRansacRotationOnly(currentNFrame, keyframes[kfcounter], im, existingMatches, &resultH);
+        runRansacFundamentalMat(currentNFrame, keyframes[kfcounter], im,
+                                existingMatches, &resultF);
+        runRansacRotationOnly(currentNFrame, keyframes[kfcounter], im,
+                              existingMatches, &resultH);
         rotationOnly_ = decideOnRotationOnly(resultF, resultH);
-        keepResult = resultF.inliers.size() > resultH.inliers.size() ? &resultF : &resultH;
+        keepResult = resultF.inliers.size() > resultH.inliers.size() ? &resultF
+                                                                     : &resultH;
       } else {
         runRansacFundamentalMat(currentNFrame, keyframes[kfcounter], im, existingMatches, &resultF);
         keepResult = &resultF;
@@ -311,6 +314,7 @@ int FeatureTrackingFrontend::matchToKeyframes(
       retCtr += numNewObservations;
     }
   }
+  output_->closestKeyframe = keyframes.back();
   output_->rotationOnly = rotationOnly_;
   matchKeyframesTimer.stop();
   return retCtr;

@@ -3,10 +3,12 @@
 #include "swift_vio/FeatureTriangulation.hpp"
 #include "swift_vio/FilterHelper.hpp"
 #include "swift_vio/filterJacobians.h"
+#include "swift_vio/IoUtil.hpp"
 #include "swift_vio/TimingUtilities.h"
 #include <swift_vio/EkfUpdater.h>
 
 #include <swift_vio/ceres/NormalVectorParameterBlock.hpp>
+#include <swift_vio/ceres/EuclideanParamBlock.hpp>
 
 #include <okvis/IdProvider.hpp>
 
@@ -245,8 +247,36 @@ void SlidingWindowFilter::initializeLandmarksInFilter() {
   updateLandmarksTimer.stop();
 }
 
-void SlidingWindowFilter::assignFrom(std::shared_ptr<EstimatorBase> other) {
-  EstimatorBase::assignFrom(other);
+void SlidingWindowFilter::initializeFrom(const InitialNavState &initialState, ConstMultiFramePtr currentNFrame) {
+  initialNavState_ = initialState;
+  CHECK_GE(cameraRig_.numCameras(), 1) << "Add at least one camera before calling initializeFrom!";
+  CHECK_GE(imuParametersVec_.size(), 1) << "Add at least one IMU before calling initializeFrom!";
+
+  okvis::Time stateTime = TimingUtilities::computeStateTimestamp(cameraRig_, currentNFrame);
+
+  // initialize first state
+  statesMap_.emplace(
+      std::piecewise_construct,
+      std::forward_as_tuple(currentNFrame->id()),
+      std::forward_as_tuple(currentNFrame->id(), stateTime,
+                            currentNFrame->isKeyframe()));
+
+  // initialize covariance for global states and sensor parameters
+  int covDim = startIndexOfClonedStates();
+  covariance_ = Eigen::MatrixXd::Zero(covDim, covDim);
+  size_t gWStartIndex = startIndexOfGravity();
+  FilterHelper::initializeNavStateCov(initialNavState_, *(imuParametersVec_.at(0)), &covariance_, gWStartIndex);
+  FilterHelper::initializeImuStateCov(imuParametersVec_, imuRig_, &covariance_, &statesMap_.rbegin()->second, startIndexOfImuBias());
+  FilterHelper::initializeCameraStateCov(cameraNoiseParametersVec_, cameraRig_, &covariance_, &statesMap_.rbegin()->second, startIndexOfCameraParams());
+
+  // initialize cov for cloned nav state variables.
+  FilterHelper::initializeClonedNavStateCov(&statesMap_, &covariance_, covDim, gWStartIndex);
+
+  initStatus_ = swift_vio::InitializationStatus::RunningNonlinEst;
+}
+
+void SlidingWindowFilter::initializeFrom(std::shared_ptr<EstimatorBase> other) {
+  EstimatorBase::initializeFrom(other);
   // initialize covariance for global states and sensor parameters
   int covDim = startIndexOfClonedStates();
   covariance_ = Eigen::MatrixXd::Zero(covDim, covDim);
@@ -1048,5 +1078,355 @@ SlidingWindowFilter::measurementJacobianAutoDiff(
           statesMap_, estimatorOptions_, imuParametersVec_.at(0), J_X, J_pfi,
           residual);
   return status;
+}
+
+bool SlidingWindowFilter::printStatesAndStdevs(std::ostream& stream) const {
+  EstimationHelper::printNavState(stream, statesMap_, mapPtr_, statesMap_.rbegin()->first, " ");
+  Eigen::Matrix<double, 6, 1> biases;
+  getImuBiases(statesMap_.rbegin()->first, 0u, biases);
+  stream << " " << biases.transpose().format(kSpaceInitFmt);
+  Eigen::Matrix<double, Eigen::Dynamic, 1> extraParams;
+  getImuAugmentedStatesEstimate(0u, &extraParams);
+  if (extraParams.size() > 0) {
+    stream << " " << extraParams.transpose().format(kSpaceInitFmt);
+  }
+  if (imuParametersVec_.at(0)->estimateGravityDirection) {
+    uint64_t id = statesMap_.rbegin()
+                      ->second.global.at(GlobalStates::GravityDirection)
+                      .id;
+    Eigen::Vector3d gravity =
+        std::static_pointer_cast<okvis::ceres::NormalVectorParameterBlock>(
+            mapPtr_->parameterBlockPtr(id))
+            ->estimate();
+    gravity *= imuParametersVec_.at(0)->g;
+    stream << " " << gravity.transpose().format(kSpaceInitFmt);
+  }
+
+  size_t numCameras = cameraRig_.numCameras();
+  for (size_t camIdx = 0u; camIdx < numCameras; ++camIdx) {
+    Eigen::VectorXd extrinsicParams;
+    getVariableCameraExtrinsics(camIdx, &extrinsicParams);
+    stream << " " << extrinsicParams.transpose().format(kSpaceInitFmt);
+
+    Eigen::VectorXd cameraParams;
+    EstimationHelper::getVariableCameraIntrinsics(statesMap_.rbegin()->second, mapPtr_, camIdx,
+                                  cameraRig_.fixCameraIntrinsics(camIdx), &cameraParams);
+    stream << " " << cameraParams.transpose().format(kSpaceInitFmt);
+  }
+
+  const int stateDim = startIndexOfClonedStatesFast();
+  Eigen::Matrix<double, Eigen::Dynamic, 1> variances =
+      covariance_.topLeftCorner(stateDim, stateDim).diagonal();
+  stream << " " << variances.cwiseSqrt().transpose().format(kSpaceInitFmt);
+  return true;
+}
+
+std::vector<std::string> SlidingWindowFilter::variableLabels() const {
+  std::vector<std::string> variableList{
+      "p_WB_W_x(m)",   "p_WB_W_y(m)",   "p_WB_W_z(m)",  "q_WB_x",
+      "q_WB_y",        "q_WB_z",        "q_WB_w",       "v_WB_W_x(m/s)",
+      "v_WB_W_y(m/s)", "v_WB_W_z(m/s)", "b_g_x(rad/s)", "b_g_y(rad/s)",
+      "b_g_z(rad/s)",  "b_a_x(m/s^2)",  "b_a_y(m/s^2)", "b_a_z(m/s^2)"};
+
+  std::vector<std::string> imuParameterNames;
+  ImuModelToAugmentedDimensionLabels(
+      ImuModelNameToId(imuParametersVec_.at(0)->model_type), &imuParameterNames);
+  variableList.insert(variableList.end(), imuParameterNames.begin(),
+                      imuParameterNames.end());
+  if (imuParametersVec_.at(0)->estimateGravityDirection) {
+    variableList.push_back("Gravity_x");
+    variableList.push_back("Gravity_y");
+    variableList.push_back("Gravity_z");
+  }
+
+  std::vector<std::string> camParameterNames = getCameraParamLabels();
+  variableList.insert(variableList.end(), camParameterNames.begin(),
+                      camParameterNames.end());
+  return variableList;
+}
+
+std::vector<std::string> SlidingWindowFilter::perturbationLabels() const {
+  std::vector<std::string> minVarList{
+      "p_WB_W_x(m)",   "p_WB_W_y(m)",
+      "p_WB_W_z(m)",    "theta_WB_x",        "theta_WB_y",        "theta_WB_z",
+      "v_WB_W_x(m/s)", "v_WB_W_y(m/s)", "v_WB_W_z(m/s)",
+      "b_g_x(rad/s)",   "b_g_y(rad/s)",  "b_g_z(rad/s)",  "b_a_x(m/s^2)",
+      "b_a_y(m/s^2)",   "b_a_z(m/s^2)"};
+
+  std::vector<std::string> imuParameterNames;
+  ImuModelToAugmentedDimensionLabels(
+      ImuModelNameToId(imuParametersVec_.at(0)->model_type), &imuParameterNames);
+  minVarList.insert(minVarList.end(), imuParameterNames.begin(),
+                      imuParameterNames.end());
+  if (imuParametersVec_.at(0)->estimateGravityDirection) {
+    minVarList.push_back("delta_gx");
+    minVarList.push_back("delta_gy");
+  }
+
+  std::vector<std::string> camParameterNames = getCameraParamLabels(true);
+  minVarList.insert(minVarList.end(), camParameterNames.begin(),
+                    camParameterNames.end());
+  return minVarList;
+}
+
+void SlidingWindowFilter::printTrackLengthHistogram(std::ostream &stream) const {
+  stream << "Track length histogram in one test with bins 0, 1, 2...\n";
+  for (size_t bin = 0u; bin < trackLengthAccumulator.size(); ++bin) {
+    stream << bin << "\t";
+  }
+  stream << std::endl;
+  for (auto it = trackLengthAccumulator.begin();
+       it != trackLengthAccumulator.end(); ++it) {
+    stream << *it << "\t";
+  }
+  stream << std::endl;
+}
+
+void SlidingWindowFilter::getVariableCameraIntrinsics(
+    size_t camIdx,
+    Eigen::Matrix<double, Eigen::Dynamic, 1> *intrinsicParams) const {
+  EstimationHelper::getVariableCameraIntrinsics(
+      statesMap_.rbegin()->second, mapPtr_, camIdx,
+      cameraRig_.fixCameraIntrinsics(camIdx), intrinsicParams);
+}
+
+void SlidingWindowFilter::getImuAugmentedStatesEstimate(
+    size_t imuId, Eigen::Matrix<double, Eigen::Dynamic, 1> *extraParams) const {
+  std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
+      imuAugmentedParamPtrs = EstimationHelper::getImuAugmentedParameterPtrs(
+          statesMap_.rbegin()->second, mapPtr_, imuId);
+  swift_vio::getImuAugmentedStatesEstimate(imuAugmentedParamPtrs, extraParams,
+                                           imuRig_.getModelId(imuId));
+}
+
+bool SlidingWindowFilter::getStateStd(
+    Eigen::Matrix<double, Eigen::Dynamic, 1>* stateStd) const {
+  const int dim = startIndexOfClonedStatesFast();
+  *stateStd = covariance_.topLeftCorner(dim, dim).diagonal().cwiseSqrt();
+  return true;
+}
+
+Eigen::VectorXd SlidingWindowFilter::getDesiredImuAugmentedParamStdevs() const {
+  Eigen::VectorXd desiredImuIntrinsicStdevs;
+  ImuModelToAugmentedDesiredStdevs(
+      ImuModelNameToId(imuParametersVec_.at(0)->model_type),
+      &desiredImuIntrinsicStdevs);
+  return desiredImuIntrinsicStdevs;
+}
+
+Eigen::VectorXd SlidingWindowFilter::getDesiredCameraParamStdevs() const {
+  Eigen::VectorXd desiredCameraParamStdevs;
+  desiredCameraParamStdevs.resize(minimalDimOfAllCameraParams());
+  int index = 0;
+  size_t numCameras = cameraNoiseParametersVec_.size();
+  for (size_t j = 0u; j < numCameras; ++j) {
+    if (!cameraRig_.fixCameraExtrinsics(j)) {
+      Eigen::VectorXd camExtrinsicStdevs;
+      ExtrinsicModelToDesiredStdevs(cameraRig_.getExtrinsicOptMode(j),
+                                    &camExtrinsicStdevs);
+      desiredCameraParamStdevs.segment(index, camExtrinsicStdevs.size()) =
+          camExtrinsicStdevs;
+      index += camExtrinsicStdevs.size();
+    }
+
+    if (!cameraRig_.fixCameraIntrinsics(j)) {
+      Eigen::VectorXd camProjectionIntrinsicStdevs;
+      ProjectionOptToDesiredStdevs(cameraRig_.getProjectionOptMode(j),
+                                   &camProjectionIntrinsicStdevs);
+      Eigen::VectorXd camDistortionStdevs;
+      swift_vio::DistortionTypeToDesiredStdevs(
+          cameraRig_.distortionType(j), &camDistortionStdevs);
+
+      desiredCameraParamStdevs.segment(index,
+                                       camProjectionIntrinsicStdevs.size()) =
+          camProjectionIntrinsicStdevs;
+      index += camProjectionIntrinsicStdevs.size();
+      desiredCameraParamStdevs.segment(index, camDistortionStdevs.size()) =
+          camDistortionStdevs;
+      index += camDistortionStdevs.size();
+    }
+    desiredCameraParamStdevs[index] = 1e-3;
+    index++;
+    desiredCameraParamStdevs[index] = 1e-3;
+    index++;
+  }
+  return desiredCameraParamStdevs;
+}
+
+std::vector<std::string> SlidingWindowFilter::getCameraParamLabels(bool minimal) const {
+  std::vector<std::string> cameraParamLabels;
+  size_t numCameras = cameraNoiseParametersVec_.size();
+  for (size_t j = 0u; j < numCameras; ++j) {
+    if (!cameraRig_.fixCameraExtrinsics(j)) {
+      std::vector<std::string> camExtrinsicLabels;
+      if (minimal) {
+        ExtrinsicModelToMinDimensionLabels(cameraRig_.getExtrinsicOptMode(j),
+                                           &camExtrinsicLabels);
+      } else {
+        ExtrinsicModelToDimensionLabels(cameraRig_.getExtrinsicOptMode(j),
+                                        &camExtrinsicLabels);
+      }
+      cameraParamLabels.insert(cameraParamLabels.end(),
+                               camExtrinsicLabels.begin(),
+                               camExtrinsicLabels.end());
+    }
+
+    if (!cameraRig_.fixCameraIntrinsics(j)) {
+      std::vector<std::string> camProjectionIntrinsicLabels;
+      ProjectionOptToDimensionLabels(cameraRig_.getProjectionOptMode(j),
+                                     &camProjectionIntrinsicLabels);
+      std::vector<std::string> camDistortionLabels;
+      swift_vio::DistortionTypeToDimensionLabels(
+          cameraRig_.distortionType(j), &camDistortionLabels);
+      cameraParamLabels.insert(cameraParamLabels.end(),
+                               camProjectionIntrinsicLabels.begin(),
+                               camProjectionIntrinsicLabels.end());
+      cameraParamLabels.insert(cameraParamLabels.end(),
+                               camDistortionLabels.begin(),
+                               camDistortionLabels.end());
+    }
+    cameraParamLabels.push_back("td[s]");
+    cameraParamLabels.push_back("tr[s]");
+  }
+  return cameraParamLabels;
+}
+
+bool SlidingWindowFilter::getDesiredStdevs(Eigen::VectorXd *desiredStdevs) const {
+  EstimatorBase::getDesiredStdevs(desiredStdevs);
+
+  desiredStdevs->conservativeResize(startIndexOfClonedStates());
+  Eigen::VectorXd desiredImuIntrinsicStdevs =
+      getDesiredImuAugmentedParamStdevs();
+  Eigen::VectorXd desiredCameraParamStdevs = getDesiredCameraParamStdevs();
+  desiredStdevs->segment(15, desiredImuIntrinsicStdevs.size()) =
+      desiredImuIntrinsicStdevs;
+  if (imuParametersVec_.at(0)->estimateGravityDirection) {
+    desiredStdevs->segment<2>(startIndexOfGravity())
+        .setConstant(0.01);
+  }
+  desiredStdevs->segment(startIndexOfCameraParams(),
+                         desiredCameraParamStdevs.size()) =
+      desiredCameraParamStdevs;
+  return true;
+}
+
+bool SlidingWindowFilter::computeErrors(
+    const okvis::kinematics::Transformation &ref_T_WS,
+    const Eigen::Vector3d &ref_v_WS, const Eigen::Matrix<double, 6, 1> &biases,
+    const okvis::ImuParameters &refImuParams,
+    std::shared_ptr<const CameraRig> refCameraSystem,
+    Eigen::VectorXd *errors) const {
+  EstimatorBase::computeErrors(ref_T_WS, ref_v_WS, biases, refImuParams, refCameraSystem, errors);
+
+  Eigen::VectorXd imuIntrinsicsError = imuRig_.computeImuAugmentedParamsError(0);
+
+  const States& currentState = statesMap_.rbegin()->second;
+  Eigen::VectorXd cameraParamsError = computeCameraParamsError(currentState, refCameraSystem);
+
+  errors->conservativeResize(startIndexOfClonedStates(), 1);
+  OKVIS_ASSERT_EQ(Exception, (int)startIndexOfGravity() + cameraParamsError.size(),
+                  errors->size(), "Wrong error vector dimension!");
+  errors->segment(15, imuIntrinsicsError.size()) = imuIntrinsicsError;
+  if (imuParametersVec_.at(0)->estimateGravityDirection) {
+    uint64_t gWId = statesMap_.rbegin()
+                        ->second.global.at(GlobalStates::GravityDirection)
+                        .id;
+    std::shared_ptr<const okvis::ceres::NormalVectorParameterBlock>
+        paramBlockPtr = std::static_pointer_cast<
+            const okvis::ceres::NormalVectorParameterBlock>(
+            mapPtr_->parameterBlockPtr(gWId));
+    errors->segment<2>(startIndexOfGravity()) =
+        NormalVectorElement::boxMinus(refImuParams.gravityDirection(),
+                                      paramBlockPtr->estimate()) *
+        refImuParams.g;
+  }
+
+  errors->segment(startIndexOfCameraParams(),
+                  cameraParamsError.size()) = cameraParamsError;
+  return true;
+}
+
+Eigen::VectorXd SlidingWindowFilter::computeCameraParamsError(
+    const States &currentState,
+    std::shared_ptr<const CameraRig> refCameraSystem) const {
+  okvis::kinematics::Transformation ref_T_BC0 = *refCameraSystem->getCameraExtrinsicPtr(0);
+  int paramIndex = 0;
+  Eigen::Matrix<double, -1, 1> cameraErrors(minimalDimOfAllCameraParams());
+  for (size_t camIdx = 0u; camIdx < cameraRig_.numCameras(); ++camIdx) {
+    if (!cameraRig_.fixCameraExtrinsics(camIdx)) {
+      int extrinsicOptModelId = cameraRig_.getExtrinsicOptMode(camIdx);
+      okvis::kinematics::Transformation ref_T_BCi =
+          *refCameraSystem->getCameraExtrinsicPtr(camIdx);
+      okvis::kinematics::Transformation ref_T_XCi;
+      switch (extrinsicOptModelId) {
+      case Extrinsic_p_C0C_q_C0C::kModelId:
+        ref_T_XCi = ref_T_BC0.inverse() * ref_T_BCi;
+        break;
+      default:
+        ref_T_XCi = ref_T_BCi;
+        break;
+      }
+
+      uint64_t extrinsicId =
+          currentState.sensors.at(SensorStates::Camera)
+              .at(camIdx)
+              .at(CameraSensorStates::T_XCi)
+              .id;
+      std::shared_ptr<PoseParameterBlock> extrinsicParamBlockPtr =
+          std::static_pointer_cast<PoseParameterBlock>(
+              mapPtr_->parameterBlockPtr(extrinsicId));
+
+      okvis::kinematics::Transformation T_XCi =
+          extrinsicParamBlockPtr->estimate();
+
+      int minExtrinsicDim = cameraRig_.getMinimalExtrinsicDim(camIdx);
+      Eigen::VectorXd delta(minExtrinsicDim);
+      ExtrinsicModelOminus(extrinsicOptModelId, T_XCi.parameterPtr(),
+                           ref_T_XCi.parameterPtr(), delta.data());
+      cameraErrors.segment(paramIndex, minExtrinsicDim) = delta;
+      paramIndex += minExtrinsicDim;
+    }
+
+    if (!cameraRig_.fixCameraIntrinsics(camIdx)) {
+      uint64_t intrinsicId =
+          currentState.sensors.at(SensorStates::Camera)
+              .at(camIdx)
+              .at(CameraSensorStates::Intrinsics)
+              .id;
+      std::shared_ptr<const okvis::ceres::EuclideanParamBlock>
+          intrinsicParamBlockPtr =
+              std::static_pointer_cast<const okvis::ceres::EuclideanParamBlock>(
+                  mapPtr_->parameterBlockPtr(intrinsicId));
+      Eigen::VectorXd allIntrinsics = intrinsicParamBlockPtr->estimate();
+
+      Eigen::VectorXd refIntrinsics;
+      refCameraSystem->cameraGeometry(camIdx)->getIntrinsics(refIntrinsics);
+
+      cameraErrors.segment(paramIndex, allIntrinsics.size()) = refIntrinsics - allIntrinsics;
+      paramIndex += allIntrinsics.size();
+    }
+
+    uint64_t tdId = currentState.sensors.at(SensorStates::Camera)
+                        .at(camIdx)
+                        .at(CameraSensorStates::TD)
+                        .id;
+    std::shared_ptr<okvis::ceres::ParameterBlock> tdParamBlockPtr =
+        mapPtr_->parameterBlockPtr(tdId);
+    cameraErrors[paramIndex] =
+        refCameraSystem->cameraGeometry(camIdx)->imageDelay() -
+            tdParamBlockPtr->parameters()[0];
+    paramIndex += 1;
+
+    uint64_t trId = currentState.sensors.at(SensorStates::Camera)
+                        .at(camIdx)
+                        .at(CameraSensorStates::TR)
+                        .id;
+    std::shared_ptr<okvis::ceres::ParameterBlock> trParamBlockPtr =
+        mapPtr_->parameterBlockPtr(trId);
+    cameraErrors[paramIndex] = refCameraSystem->cameraGeometry(camIdx)->readoutTime() -
+            trParamBlockPtr->parameters()[0];
+    paramIndex += 1;
+  }
+  return cameraErrors;
 }
 }  // namespace swift_vio

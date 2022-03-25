@@ -30,72 +30,60 @@ SimulationFrontend::SimulationFrontend(
                       Eigen::aligned_allocator<Eigen::Vector4d>>
         &homogeneousPoints,
     const std::vector<uint64_t> &lmIds, size_t numCameras, const SimFrontendOptions& options)
-    : VioFrontendInterface(numCameras),
-      options_(options), homogeneousPoints_(homogeneousPoints),
-      lmIds_(lmIds) {
-  isInitialized_ = true;
+    : options_(options), homogeneousPoints_(homogeneousPoints),
+      lmIds_(lmIds), numNFrames_(0), numKeyframes_(0), numCameras_(numCameras) {
 }
 
-int SimulationFrontend::dataAssociationAndInitialization(
-    okvis::EstimatorBase& estimator, const std::vector<std::unordered_map<size_t, size_t>>& keypointIndices,
-    std::shared_ptr<okvis::MultiFrame> nframes, bool* asKeyframe) {
-  okvis::cameras::NCameraSystem::DistortionType distortionType =
-      nframes->cameraSystem().distortionType(0);
+int SimulationFrontend::dataAssociation(
+    std::shared_ptr<swift_vio::MultiFrame> nframes, const okvis::kinematics::Transformation & T_WB,
+    const std::vector<std::unordered_map<size_t, size_t>>& keypointIndices,
+    swift_vio::VisualMatcherOutput *output) {
   int requiredMatches = 5;
   int trackedFeatures = 0;
-  if (estimator.numFrames() > 1) {
+  auto res = multiFrame2LandmarkIdMap_.emplace(
+      std::piecewise_construct, std::forward_as_tuple(nframes->id()),
+      std::forward_as_tuple(nframes->timestamp(), nframes->id(),
+                            numCameras_));
+  for (size_t j = 0; j < numCameras_; ++j) {
+    res.first->second.setTimestamp(j,
+        nframes->timestamp(j));
+    // We initialize the feature tracks and landmarks from feature matches
+    // to mimic a real feature tracking frontend.
+    res.first->second.landmarkIdsMutable(j)
+        .resize(keypointIndices.at(j).size(), 0u);
+  }
+
+  if (nframeList_.size()) {
     // Find matches between a previous keyframe and current frame.
     std::vector<LandmarkKeypointMatch> landmarkKeyframeMatches;
     int numKeyframes = 0;
-    for (size_t age = 1; age < estimator.numFrames(); ++age) {
-      uint64_t olderFrameId = estimator.frameIdByAge(age);
-      if (!estimator.isKeyframe(olderFrameId))
+    for (int age = (int)nframeList_.size() - 1; age >= 0; --age) {
+      if (!nframeList_[age].isKeyframe_)
         continue;
 
-      auto rit = nframeList_.rbegin();
-      for (; rit != nframeList_.rend(); ++rit) {
-        if (rit->nframe_->id() == olderFrameId) {
-          OKVIS_ASSERT_TRUE(Exception, rit->isKeyframe_,
-                            "Inconsistent frontend and backend frame status!");
-          break;
-        }
-      }
-      matchToFrame2(rit->keypointIndices_, keypointIndices, rit->nframe_->id(),
-                   nframes->id(), &landmarkKeyframeMatches);
+      matchToFrame(nframeList_[age].keypointIndices_, keypointIndices,
+                    nframeList_[age].nframe_->id(), nframes->id(),
+                    &landmarkKeyframeMatches);
 
-#define DISTORTION_MODEL_CASE(camera_geometry_t)                               \
-  trackedFeatures += addMatchToEstimator<camera_geometry_t>(                   \
-      estimator, rit->nframe_, nframes, landmarkKeyframeMatches);
-
-      switch (distortionType) { DISTORTION_MODEL_NO_NODISTORTION_SWITCH_CASES }
-
-#undef DISTORTION_MODEL_CASE
+      trackedFeatures += updateFeatureTracks(
+          nframeList_[age].nframe_, nframes, landmarkKeyframeMatches,
+          &output->featureTracks);
 
       ++numKeyframes;
-
       if (numKeyframes >= options_.maxMatchKeyframes_) {
         break;
       }
     }
     // find matches between the previous frame and current frame.
-    uint64_t lastFrameId = estimator.frameIdByAge(1);
-    if (!estimator.isKeyframe(lastFrameId)) {
+    if (!nframeList_.back().isKeyframe_) {
       auto lastNFrame = nframeList_.rbegin();
-      OKVIS_ASSERT_EQ(Exception, lastNFrame->nframe_->id(), lastFrameId,
-                      "Inconsistent frontend and backend frame status!");
-
       std::vector<LandmarkKeypointMatch> landmarkFrameMatches;
-      matchToFrame2(lastNFrame->keypointIndices_, keypointIndices,
+      matchToFrame(lastNFrame->keypointIndices_, keypointIndices,
                    lastNFrame->nframe_->id(), nframes->id(),
                    &landmarkFrameMatches);
-
-#define DISTORTION_MODEL_CASE(camera_geometry_t)                               \
-  trackedFeatures += addMatchToEstimator<camera_geometry_t>(                   \
-      estimator, lastNFrame->nframe_, nframes, landmarkFrameMatches);
-
-      switch (distortionType) { DISTORTION_MODEL_NO_NODISTORTION_SWITCH_CASES }
-
-#undef DISTORTION_MODEL_CASE
+      trackedFeatures += updateFeatureTracks(
+          lastNFrame->nframe_, nframes, landmarkFrameMatches,
+          &output->featureTracks);
     }
     if (trackedFeatures <= requiredMatches) {
       LOG(WARNING) << "Tracking landmarks failure. Number of 3d2d-matches: "
@@ -103,33 +91,52 @@ int SimulationFrontend::dataAssociationAndInitialization(
     }
   }
 
-  okvis::kinematics::Transformation current_T_WS;
-  estimator.get_T_WS(nframes->id(), current_T_WS);
-  *asKeyframe = *asKeyframe || doWeNeedANewKeyframe(estimator, nframes);
+  for (auto iter = nframeList_.rbegin(); iter != nframeList_.rend(); ++iter) {
+    if (iter->isKeyframe_) {
+      output->closestKeyframe = iter->nframe_;
+      break;
+    }
+  }
+  output->rotationOnly = false;
+
+  bool asKeyframe = nframes->isKeyframe() || doWeNeedANewKeyframe(T_WB);
+  nframes->setKeyframe(asKeyframe);
   ++numNFrames_;
-  if (*asKeyframe) {
-    previousKeyframePose_ = current_T_WS;
+  if (asKeyframe) {
+    previousKeyframePose_ = T_WB;
     ++numKeyframes_;
   }
-  nframeList_.emplace_back(nframes, current_T_WS, keypointIndices, *asKeyframe);
-  uint64_t oldestFrameId = estimator.oldestFrameId();
-  while (nframeList_.front().nframe_->id() < oldestFrameId) {
+  nframeList_.emplace_back(nframes, T_WB, keypointIndices, asKeyframe);
+
+  size_t numKeyframes = 0;
+  uint64_t oldestKeyframeId = 0;
+  for (auto iter = nframeList_.rbegin(); iter != nframeList_.rend(); ++iter) {
+    numKeyframes += iter->isKeyframe_ ?  1 : 0;
+    if (numKeyframes > 10) {
+      oldestKeyframeId = iter->nframe_->id();
+      break;
+    }
+  }
+  while (nframeList_.front().nframe_->id() < oldestKeyframeId) {
     nframeList_.pop_front();
   }
-
+  for (auto iter = multiFrame2LandmarkIdMap_.begin(); iter != multiFrame2LandmarkIdMap_.end();) {
+    if (iter->first < oldestKeyframeId) {
+      iter = multiFrame2LandmarkIdMap_.erase(iter);
+    } else {
+      ++iter;
+    }
+  }
   return trackedFeatures;
 }
 
 bool SimulationFrontend::doWeNeedANewKeyframe(
-    const okvis::EstimatorBase& estimator,
-    std::shared_ptr<okvis::MultiFrame> currentFrame) const {
-  if (estimator.numFrames() < 2) {
+    const okvis::kinematics::Transformation &current_T_WB) const {
+  if (nframeList_.size() < 2) {
     return true;
   }
 
-  okvis::kinematics::Transformation current_T_WS;
-  estimator.get_T_WS(currentFrame->id(), current_T_WS);
-  okvis::kinematics::Transformation T_SpSc = previousKeyframePose_.inverse() * current_T_WS;
+  okvis::kinematics::Transformation T_SpSc = previousKeyframePose_.inverse() * current_T_WB;
   double distance = T_SpSc.r().norm();
   double rotAngle = std::acos(T_SpSc.q().w()) * 2;
   if (distance > options_.minKeyframeDistance_ || rotAngle > options_.minKeyframeAngle_) {
@@ -139,140 +146,143 @@ bool SimulationFrontend::doWeNeedANewKeyframe(
   }
 }
 
-
-template <class CAMERA_GEOMETRY_T>
-int SimulationFrontend::addMatchToEstimator(
-    okvis::EstimatorBase& estimator, std::shared_ptr<okvis::MultiFrame> prevFrames,
-    std::shared_ptr<okvis::MultiFrame> currFrames,
-    const std::vector<LandmarkKeypointMatch>& landmarkMatches) const {
+int SimulationFrontend::updateFeatureTracks(
+    std::shared_ptr<swift_vio::MultiFrame> prevFrames,
+    std::shared_ptr<swift_vio::MultiFrame> currFrames,
+    const std::vector<LandmarkKeypointMatch> &landmarkMatches,
+    swift_vio::FeatureTrackMap *featureTracks) {
   int trackedFeatures = 0;
   for (auto landmarkMatch : landmarkMatches) {
-    uint64_t lmIdPrevious = prevFrames->landmarkId(
-        landmarkMatch.previousKeypoint.cameraIndex,
-        landmarkMatch.previousKeypoint.keypointIndex);
+    swift_vio::BareMultiFrame &prevNFrameLmks =
+        multiFrame2LandmarkIdMap_.at(prevFrames->id());
+    swift_vio::BareMultiFrame &currNFrameLmks =
+        multiFrame2LandmarkIdMap_.at(currFrames->id());
+    uint64_t lmIdPrevious =
+        prevNFrameLmks.landmarkId(landmarkMatch.previousKeypoint.cameraIndex,
+                                  landmarkMatch.previousKeypoint.keypointIndex);
     uint64_t lmIdCurrent =
-        currFrames->landmarkId(landmarkMatch.currentKeypoint.cameraIndex,
-                               landmarkMatch.currentKeypoint.keypointIndex);
-    if (lmIdPrevious != 0 && estimator.isLandmarkAdded(lmIdPrevious)) {
-      if (lmIdCurrent != 0) { // avoid duplicates.
+        currNFrameLmks.landmarkId(landmarkMatch.currentKeypoint.cameraIndex,
+                                  landmarkMatch.currentKeypoint.keypointIndex);
+    if (lmIdPrevious != 0) {
+      if (lmIdCurrent != 0) {
         if (lmIdPrevious != lmIdCurrent) {
           LOG(WARNING) << "Different landmarks " << lmIdPrevious << " and "
-                    << lmIdCurrent << " are involved in a feature match!";
+                       << lmIdCurrent << " are involved in a feature match!";
         }
         continue;
       }
       CHECK_EQ(lmIdPrevious, landmarkMatch.landmarkId);
-      currFrames->setLandmarkId(landmarkMatch.currentKeypoint.cameraIndex,
-                                landmarkMatch.currentKeypoint.keypointIndex,
-                                lmIdPrevious);
-      estimator.addObservation<CAMERA_GEOMETRY_T>(
-          lmIdPrevious, currFrames->id(),
-          landmarkMatch.currentKeypoint.cameraIndex,
-          landmarkMatch.currentKeypoint.keypointIndex);
+      // The observation in the previous frame has been added before, so we only
+      // add the observation in the current frame.
+      swift_vio::FeatureTrackMap::iterator iter =
+          featureTracks->find(lmIdPrevious);
+      if (iter == featureTracks->end()) {
+        auto res = featureTracks->emplace(
+            landmarkMatch.landmarkId,
+            swift_vio::FeatureTrack(landmarkMatch.landmarkId));
+        iter = res.first;
+      }
+      Eigen::Vector2d uv;
+      currFrames->getKeypoint(landmarkMatch.currentKeypoint.cameraIndex,
+                              landmarkMatch.currentKeypoint.keypointIndex, uv);
+      double size;
+      currFrames->getKeypointSize(landmarkMatch.currentKeypoint.cameraIndex,
+                                  landmarkMatch.currentKeypoint.keypointIndex,
+                                  size);
+      Eigen::Vector2f veluv;
+      iter->second.observations.emplace(
+          std::piecewise_construct,
+          std::forward_as_tuple(currFrames->id(),
+                                landmarkMatch.currentKeypoint.cameraIndex,
+                                landmarkMatch.currentKeypoint.keypointIndex),
+          std::forward_as_tuple(uv.cast<float>(), size, veluv));
+
+      currNFrameLmks.setLandmarkId(landmarkMatch.currentKeypoint.cameraIndex,
+                                   landmarkMatch.currentKeypoint.keypointIndex,
+                                   lmIdPrevious);
       ++trackedFeatures;
     } else {
-      // This happens when either both observations are not associated to any landmark yet, or
-      // a landmark added earlier has been marginalized from the estimator but
-      // its observations in the multiframe is not nullified yet.
-      okvis::KeypointIdentifier IdA = landmarkMatch.previousKeypoint;
-      okvis::KeypointIdentifier IdB = landmarkMatch.currentKeypoint;
+      if (lmIdCurrent != 0) {
+       // The observation in the current frame has been added before,
+       // but the observation in the previous frame is not added yet.
+        swift_vio::FeatureTrackMap::iterator iter =
+            featureTracks->find(lmIdCurrent);
+        CHECK(iter != featureTracks->end());
+        Eigen::Vector2d uv;
+        prevFrames->getKeypoint(landmarkMatch.previousKeypoint.cameraIndex,
+                                landmarkMatch.previousKeypoint.keypointIndex,
+                                uv);
+        double size;
+        prevFrames->getKeypointSize(
+            landmarkMatch.previousKeypoint.cameraIndex,
+            landmarkMatch.previousKeypoint.keypointIndex, size);
+        Eigen::Vector2f veluv;
+        iter->second.observations.emplace(
+            std::piecewise_construct,
+            std::forward_as_tuple(prevFrames->id(),
+                                  landmarkMatch.previousKeypoint.cameraIndex,
+                                  landmarkMatch.previousKeypoint.keypointIndex),
+            std::forward_as_tuple(uv.cast<float>(), size, veluv));
+        prevNFrameLmks.setLandmarkId(
+            landmarkMatch.previousKeypoint.cameraIndex,
+            landmarkMatch.previousKeypoint.keypointIndex, lmIdCurrent);
+        ++trackedFeatures;
+      } else {
+        // The observations in the current frame adn the previous frame
+        // have not been added yet.
+        swift_vio::FeatureTrackMap::iterator iter =
+            featureTracks->find(landmarkMatch.landmarkId);
+        CHECK(iter == featureTracks->end());
+        auto res = featureTracks->emplace(
+            landmarkMatch.landmarkId,
+            swift_vio::FeatureTrack(landmarkMatch.landmarkId));
+        iter = res.first;
+        Eigen::Vector2d uv;
+        prevFrames->getKeypoint(landmarkMatch.previousKeypoint.cameraIndex,
+                                landmarkMatch.previousKeypoint.keypointIndex,
+                                uv);
+        double size;
+        prevFrames->getKeypointSize(
+            landmarkMatch.previousKeypoint.cameraIndex,
+            landmarkMatch.previousKeypoint.keypointIndex, size);
+        Eigen::Vector2f veluv;
+        iter->second.observations.emplace(
+            std::piecewise_construct,
+            std::forward_as_tuple(prevFrames->id(),
+                                  landmarkMatch.previousKeypoint.cameraIndex,
+                                  landmarkMatch.previousKeypoint.keypointIndex),
+            std::forward_as_tuple(uv.cast<float>(), size, veluv));
+        prevNFrameLmks.setLandmarkId(
+            landmarkMatch.previousKeypoint.cameraIndex,
+            landmarkMatch.previousKeypoint.keypointIndex,
+            landmarkMatch.landmarkId);
+        ++trackedFeatures;
 
-      okvis::kinematics::Transformation T_WSa;
-      okvis::kinematics::Transformation T_WSb;
-      // Use estimated values rather than reference ones to triangulate the landmark.
-      estimator.get_T_WS(IdA.frameId, T_WSa);
-      estimator.get_T_WS(IdB.frameId, T_WSb);
+        currFrames->getKeypoint(landmarkMatch.currentKeypoint.cameraIndex,
+                                landmarkMatch.currentKeypoint.keypointIndex,
+                                uv);
+        currFrames->getKeypointSize(landmarkMatch.currentKeypoint.cameraIndex,
+                                    landmarkMatch.currentKeypoint.keypointIndex,
+                                    size);
+        iter->second.observations.emplace(
+            std::piecewise_construct,
+            std::forward_as_tuple(currFrames->id(),
+                                  landmarkMatch.currentKeypoint.cameraIndex,
+                                  landmarkMatch.currentKeypoint.keypointIndex),
+            std::forward_as_tuple(uv.cast<float>(), size, veluv));
 
-      okvis::kinematics::Transformation T_SaCa;
-      estimator.getCameraSensorExtrinsics(IdA.frameId, IdA.cameraIndex, T_SaCa);
-
-      okvis::kinematics::Transformation T_SbCb;
-      estimator.getCameraSensorExtrinsics(IdB.frameId, IdB.cameraIndex, T_SbCb);
-      okvis::kinematics::Transformation T_WCa = T_WSa * T_SaCa;
-      okvis::kinematics::Transformation T_CaCb =
-          T_WCa.inverse() * (T_WSb * T_SbCb);
-
-      okvis::MultiFramePtr frameA = prevFrames;
-      okvis::MultiFramePtr frameB = currFrames;
-      okvis::triangulation::ProbabilisticStereoTriangulator<CAMERA_GEOMETRY_T>
-          probabilisticStereoTriangulator(frameA, frameB, IdA.cameraIndex,
-                                          IdB.cameraIndex, T_CaCb);
-
-      Eigen::Vector4d hP_Ca;
-      bool canBeInitialized;  // It is essentially if two rays are NOT parallel.
-
-      double fA = frameA->geometryAs<CAMERA_GEOMETRY_T>(IdA.cameraIndex)
-                      ->focalLengthU();
-      double keypointAStdDev;
-      frameA->getKeypointSize(IdA.cameraIndex, IdA.keypointIndex,
-                              keypointAStdDev);
-      keypointAStdDev = 0.8 * keypointAStdDev / 12.0;
-      double raySigma = fourthRoot2_ * keypointAStdDev / fA;
-
-      // valid tells if all involved Chi2's are small enough.
-      bool valid = probabilisticStereoTriangulator.stereoTriangulate(
-          IdA.keypointIndex, IdB.keypointIndex, hP_Ca, canBeInitialized,
-          raySigma, true);
-
-      if (valid) {
-        prevFrames->setLandmarkId(landmarkMatch.previousKeypoint.cameraIndex,
-                                  landmarkMatch.previousKeypoint.keypointIndex,
-                                  landmarkMatch.landmarkId);
-        currFrames->setLandmarkId(landmarkMatch.currentKeypoint.cameraIndex,
-                                  landmarkMatch.currentKeypoint.keypointIndex,
-                                  landmarkMatch.landmarkId);
-
-        Eigen::Vector4d hP_W = homogeneousPoints_[landmarkMatch.landmarkIdInVector];
-        if (!options_.useTrueLandmarkPosition_) {
-          // Use estimated landmark position as in real scenarios.
-          hP_W = T_WCa * hP_Ca;
-        }
-        estimator.addLandmark(landmarkMatch.landmarkId, hP_W);
-        estimator.setLandmarkInitialized(landmarkMatch.landmarkId,
-                                         canBeInitialized);
-        estimator.addObservation<CAMERA_GEOMETRY_T>(
-            landmarkMatch.landmarkId, IdA.frameId, IdA.cameraIndex,
-            IdA.keypointIndex);
-        estimator.addObservation<CAMERA_GEOMETRY_T>(
-            landmarkMatch.landmarkId, IdB.frameId, IdB.cameraIndex,
-            IdB.keypointIndex);
-        trackedFeatures += 2;
-      } // else pass
+        currNFrameLmks.setLandmarkId(
+            landmarkMatch.currentKeypoint.cameraIndex,
+            landmarkMatch.currentKeypoint.keypointIndex,
+            landmarkMatch.landmarkId);
+        ++trackedFeatures;
+      }
     }
   }
   return trackedFeatures;
 }
 
 int SimulationFrontend::matchToFrame(
-    const std::vector<std::vector<int>>& previousKeypointIndices,
-    const std::vector<std::vector<int>>& currentKeypointIndices,
-    const uint64_t prevFrameId, const uint64_t currFrameId,
-    std::vector<LandmarkKeypointMatch>* landmarkMatches) const {
-  landmarkMatches->clear();
-  int numMatches = 0;
-  for (size_t im = 0; im < previousKeypointIndices.size(); ++im) {
-    const std::vector<int>& previousLm2Kp = previousKeypointIndices[im];
-    const std::vector<int>& currentLm2Kp = currentKeypointIndices[im];
-    CHECK_EQ(previousLm2Kp.size(), currentLm2Kp.size())
-        << "Number of scene landmarks should be constant";
-    for (size_t lm = 0; lm < previousLm2Kp.size(); ++lm) {
-      if (previousLm2Kp[lm] != -1 && currentLm2Kp[lm] != -1) {
-        LandmarkKeypointMatch lmKpMatch;
-        lmKpMatch.previousKeypoint =
-            okvis::KeypointIdentifier(prevFrameId, im, previousLm2Kp[lm]);
-        lmKpMatch.currentKeypoint =
-            okvis::KeypointIdentifier(currFrameId, im, currentLm2Kp[lm]);
-        lmKpMatch.landmarkId = lmIds_[lm];
-        lmKpMatch.landmarkIdInVector = lm;
-        landmarkMatches->push_back(lmKpMatch);
-        ++numMatches;
-      }
-    }
-  }
-  return numMatches;
-}
-
-int SimulationFrontend::matchToFrame2(
     const std::vector<std::unordered_map<size_t, size_t>>& previousKeypointIndices,
     const std::vector<std::unordered_map<size_t, size_t>>& currentKeypointIndices,
     const uint64_t prevFrameId, const uint64_t currFrameId,

@@ -325,6 +325,9 @@ add_executable(swift_vio_node_synchronous src/apps/swift_vio_node_synchronous.cp
     src/apps/VioSystemWrap.cpp)
 target_link_libraries(swift_vio_node_synchronous ${PROJECT_NAME})
 
+add_executable(swift_vio_simulation src/simul/swift_vio_simulation.cpp)
+target_link_libraries(swift_vio_simulation ${PROJECT_NAME} gtest gflags)
+
 add_executable(time_rotation_calibrator src/apps/time_rotation_calibrator.cpp
     src/swift_vio/TimeAndRotationCalibrator.cpp)
 target_link_libraries(time_rotation_calibrator okvis_util okvis_time okvis_timing

@@ -18,11 +18,12 @@
 #include <swift_vio/ceres/RelativePoseError.hpp>
 #include <swift_vio/FeatureTriangulation.hpp>
 #include <swift_vio/imu/ImuOdometry.h>
+#include <swift_vio/IoUtil.hpp>
 #include <swift_vio/PointSharedData.hpp>
 
 #include <okvis/CameraModelSwitch.hpp>
-#include <okvis/IdProvider.hpp>
 #include <okvis/ceres/ImuError.hpp>
+#include <okvis/IdProvider.hpp>
 
 namespace swift_vio {
 EstimationHelper::EstimationHelper() {}
@@ -1163,6 +1164,64 @@ void EstimationHelper::get_T_WB_lin(
       std::static_pointer_cast<const swift_vio::PoseParameterBlock>(
           parameterBlockPtr);
   T_WB = stateParameterBlockPtr->linPoint();
+}
+
+void EstimationHelper::getVariableCameraIntrinsics(
+    const States &currentState,
+    std::shared_ptr<const okvis::ceres::Map> mapPtr,
+    size_t camIdx, bool fixCameraIntrinsics,
+    Eigen::Matrix<double, Eigen::Dynamic, 1> *cameraParams) {
+  Eigen::VectorXd intrinsics;
+  const SpecificSensorStatesContainer &camInfo = currentState.sensors.at(SensorStates::Camera).at(camIdx);
+  if (!fixCameraIntrinsics) {
+      uint64_t inid = camInfo.at(CameraSensorStates::Intrinsics).id;
+      std::shared_ptr<const okvis::ceres::EuclideanParamBlock> intrinsicPtr =
+          std::dynamic_pointer_cast<const okvis::ceres::EuclideanParamBlock>(
+              mapPtr->parameterBlockPtr(inid));
+      intrinsics = intrinsicPtr->estimate();
+  }
+  cameraParams->resize(intrinsics.size() + 2, 1);
+  cameraParams->head(intrinsics.size()) = intrinsics;
+
+  double tdEstimate(0), trEstimate(0);
+  uint64_t tdid = camInfo.at(CameraSensorStates::TD).id;
+  std::shared_ptr<const okvis::ceres::CameraTimeParamBlock> tdPtr =
+      std::dynamic_pointer_cast<const okvis::ceres::CameraTimeParamBlock>(
+          mapPtr->parameterBlockPtr(tdid));
+  tdEstimate = tdPtr->estimate();
+
+  uint64_t trid = camInfo.at(CameraSensorStates::TR).id;
+  std::shared_ptr<const okvis::ceres::CameraTimeParamBlock> trPtr =
+      std::dynamic_pointer_cast<const okvis::ceres::CameraTimeParamBlock>(
+          mapPtr->parameterBlockPtr(trid));
+  trEstimate = trPtr->estimate();
+  cameraParams->tail<2>() = Eigen::Vector2d(tdEstimate, trEstimate);
+}
+
+void EstimationHelper::printNavState(
+    std::ostream &stream, const StateMap &statesMap,
+    std::shared_ptr<const okvis::ceres::Map> mapPtr, uint64_t poseId,
+    const std::string delim) {
+  std::shared_ptr<const PoseParameterBlock> poseParamBlockPtr =
+      std::static_pointer_cast<const PoseParameterBlock>(
+          mapPtr->parameterBlockPtr(poseId));
+  okvis::kinematics::Transformation T_WS = poseParamBlockPtr->estimate();
+
+  const States &stateInQuestion = statesMap.at(poseId);
+  okvis::Time currentTime = stateInQuestion.timestamp;
+
+  Eigen::Quaterniond q_WS = T_WS.q();
+  if (q_WS.w() < 0) {
+    q_WS.coeffs() *= -1;
+  }
+  stream << currentTime << delim << poseId << delim
+         << T_WS.parameters().transpose().format(swift_vio::kSpaceInitFmt);
+  uint64_t vid = stateInQuestion.global.at(GlobalStates::v_WS).id;
+  std::shared_ptr<const okvis::ceres::SpeedParameterBlock> speedParamBlockPtr =
+      std::static_pointer_cast<const okvis::ceres::SpeedParameterBlock>(
+          mapPtr->parameterBlockPtr(vid));
+  Eigen::Vector3d v = speedParamBlockPtr->estimate();
+  stream << delim << v.transpose().format(swift_vio::kSpaceInitFmt);
 }
 
 } // namespace swift_vio

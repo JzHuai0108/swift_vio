@@ -693,7 +693,7 @@ bool VioSystem::estimate(EstimationTimerRefs &timerRefs) {
 
     if (initializer_->wellInitialized()) {
       timerRefs.convertEstimatorTimer.start();
-      estimator_->assignFrom(initializer_);
+      estimator_->initializeFrom(initializer_);
 //      initializer_.reset(); // TODO(jhuai): enable this.
       timerRefs.convertEstimatorTimer.stop();
 

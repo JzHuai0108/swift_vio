@@ -249,10 +249,23 @@ public:
     return retVal;
   }
 
-  static void get_T_WB(std::shared_ptr<const okvis::ceres::Map> mapPtr, uint64_t poseId, okvis::kinematics::Transformation &T_WB);
+  static void get_T_WB(std::shared_ptr<const okvis::ceres::Map> mapPtr,
+                       uint64_t poseId,
+                       okvis::kinematics::Transformation &T_WB);
 
-  static void get_T_WB_lin(std::shared_ptr<const okvis::ceres::Map> mapPtr, uint64_t poseId, okvis::kinematics::Transformation &T_WB);
+  static void get_T_WB_lin(std::shared_ptr<const okvis::ceres::Map> mapPtr,
+                           uint64_t poseId,
+                           okvis::kinematics::Transformation &T_WB);
 
+  static void getVariableCameraIntrinsics(
+      const States &currentState,
+      std::shared_ptr<const okvis::ceres::Map> mapPtr,
+      size_t camIdx, bool fixCameraIntrinsics,
+      Eigen::Matrix<double, Eigen::Dynamic, 1> *cameraParams);
+
+  static void printNavState(std::ostream &stream, const StateMap &statesMap,
+                            std::shared_ptr<const okvis::ceres::Map> mapPtr,
+                            uint64_t poseId, const std::string delim = " ");
 };
 }  // namespace swift_vio
 #endif // ESTIMATIONHELPER_H

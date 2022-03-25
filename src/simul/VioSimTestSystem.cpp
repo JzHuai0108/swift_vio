@@ -318,8 +318,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
         bool asKeyframe = false;
         if (!hasStarted) {
           hasStarted = true;
-          estimator_->setInitialNavState(initialNavState_);
-          estimator_->setInitializationStatus(swift_vio::InitializationStatus::RunningNonlinEst);
+          estimator_->initializeFrom(initialNavState_, mf);
           asKeyframe = true;
         } else {
           asKeyframe = false;
@@ -331,16 +330,15 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
 
         // add landmark observations
         trackedFeatures = 0;
-        Eigen::AlignedUnorderedMap<uint64_t, swift_vio::FeatureTrack> featureTracks;
+        mf->setKeyframe(asKeyframe);
+        std::shared_ptr<swift_vio::VisualMatcherOutput> featureMatches(new swift_vio::VisualMatcherOutput(mf, imuSegment));
         if (testSetting.visionParams.useImageObservs) {
           std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
           simData_->addFeaturesToNFrame(refCameraSystem_, mf, &keypointIndices);
-//        featureTracks = frontend_->dataAssociation(keypointIndices, mf);
-          trackedFeatures = featureTracks.size();
+          frontend_->dataAssociation(mf, T_WS_ref, keypointIndices, featureMatches.get());
+          trackedFeatures = featureMatches->featureTracks.size();
         }
-        mf->setKeyframe(asKeyframe);
-        std::shared_ptr<swift_vio::VisualMatcherOutput> featureMatches(new swift_vio::VisualMatcherOutput(mf, imuSegment));
-        featureMatches->featureTracks = featureTracks;
+
         frameFeatureTally(trackedFeatures);
         estimator_->estimate(featureMatches);
 
@@ -712,7 +710,8 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
             std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
             simData_->addFeaturesToNFrame(refCameraSystem_, mf,
                                           &keypointIndices);
-            frontend_->dataAssociation(mf, nullptr, featureMatches.get());
+            frontend_->dataAssociation(mf, T_WS_ref, keypointIndices,
+                                       featureMatches.get());
             estimator_->estimate(featureMatches);
             if (frameCount > 3) {
               if (testSetting.checkTriangulation) {

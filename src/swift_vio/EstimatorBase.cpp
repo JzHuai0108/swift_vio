@@ -9,7 +9,10 @@ EstimatorBase::EstimatorBase()
 
 }
 
-void EstimatorBase::assignFrom(std::shared_ptr<EstimatorBase> other) {
+void EstimatorBase::initializeFrom(const InitialNavState &/*initialState*/,
+                                   ConstMultiFramePtr /*currentNFrame*/) {}
+
+void EstimatorBase::initializeFrom(std::shared_ptr<EstimatorBase> other) {
   statesMap_ = other->statesMap_;
   mapPtr_ = other->mapPtr_;
   nframeToLandmarkIds_ = other->nframeToLandmarkIds_;

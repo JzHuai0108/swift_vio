@@ -307,6 +307,10 @@ struct BareMultiFrame {
   void setLandmarkId(size_t camId, size_t keypointIdx, uint64_t id) {
     frames_.at(camId).landmarkIds_.at(keypointIdx) = id;
   }
+
+  uint64_t landmarkId(size_t camId, size_t keypointIdx) const {
+    return frames_.at(camId).landmarkIds_.at(keypointIdx);
+  }
 private:
   std::vector<BareFrame> frames_;
 

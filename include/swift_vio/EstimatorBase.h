@@ -36,7 +36,9 @@ public:
 
   EstimatorBase();
 
-  virtual void assignFrom(std::shared_ptr<EstimatorBase> other);
+  virtual void initializeFrom(const InitialNavState &initialState, ConstMultiFramePtr currentNFrame);
+
+  virtual void initializeFrom(std::shared_ptr<EstimatorBase> other);
 
   virtual ~EstimatorBase();
 
@@ -367,11 +369,11 @@ public:
 
   virtual void printTrackLengthHistogram(std::ostream& /*stream*/) const {}
 
-  std::vector<std::string> variableLabels() const {
+  virtual std::vector<std::string> variableLabels() const {
     return std::vector<std::string>();
   }
 
-  std::vector<std::string> perturbationLabels() const {
+  virtual std::vector<std::string> perturbationLabels() const {
     return std::vector<std::string>();
   }
 

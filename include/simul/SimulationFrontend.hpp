@@ -23,13 +23,13 @@ namespace simul {
 
 struct AssociatedFrame {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-  std::shared_ptr<okvis::MultiFrame> nframe_;
+  std::shared_ptr<swift_vio::MultiFrame> nframe_;
   okvis::kinematics::Transformation pose_; // pose of the body frame at the nframe epoch.
   // mapping from the landmark index in the landmark grid to the keypoint index in a frame of the nframe.
   std::vector<std::unordered_map<size_t, size_t>> keypointIndices_;
   bool isKeyframe_;
 
-  AssociatedFrame(std::shared_ptr<okvis::MultiFrame> nframe, const okvis::kinematics::Transformation& pose,
+  AssociatedFrame(std::shared_ptr<swift_vio::MultiFrame> nframe, const okvis::kinematics::Transformation& pose,
                   const std::vector<std::unordered_map<size_t, size_t>>& keypointIndices, bool isKeyframe) :
     nframe_(nframe), pose_(pose), keypointIndices_(keypointIndices), isKeyframe_(isKeyframe) {
 
@@ -56,7 +56,7 @@ struct SimFrontendOptions {
 /**
  * @brief A frontend for simulation with predefined landmarks.
  */
-class SimulationFrontend : public swift_vio::CameraFrontendBase {
+class SimulationFrontend {
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
@@ -77,16 +77,18 @@ class SimulationFrontend : public swift_vio::CameraFrontendBase {
   virtual ~SimulationFrontend() {}
 
   ///@{
-  bool detectAndDescribe(
-      size_t /*cameraIndex*/, std::shared_ptr<swift_vio::MultiFrame> /*frameOut*/) final {
-    return true;
+  int dataAssociation(
+      std::shared_ptr<swift_vio::MultiFrame> nframes, const okvis::kinematics::Transformation & T_WB,
+      const std::vector<std::unordered_map<size_t, size_t>>& keypointIndices,
+      swift_vio::VisualMatcherOutput *output);
+
+  int numNFrames() const {
+    return numNFrames_;
   }
 
-  bool dataAssociation(
-      std::shared_ptr<swift_vio::MultiFrame> currentNFrame,
-      std::shared_ptr<const swift_vio::VisualSubmap> submap,
-      swift_vio::VisualMatcherOutput *output) final;
-
+  int numKeyframes() const {
+    return numKeyframes_;
+  }
   ///@}
 
   static const double fourthRoot2_; // sqrt(sqrt(2))
@@ -95,6 +97,7 @@ class SimulationFrontend : public swift_vio::CameraFrontendBase {
 
   SimFrontendOptions options_;
   Eigen::AlignedDeque<AssociatedFrame> nframeList_;
+  std::unordered_map<uint64_t, swift_vio::BareMultiFrame> multiFrame2LandmarkIdMap_;
 
   okvis::kinematics::Transformation previousKeyframePose_;
 
@@ -103,6 +106,10 @@ class SimulationFrontend : public swift_vio::CameraFrontendBase {
       homogeneousPoints_;
   std::vector<uint64_t> lmIds_;
 
+  std::atomic_int numNFrames_;    ///< Number processed NFrames.
+  std::atomic_int numKeyframes_;  ///< Number processed keyframes
+
+  const size_t numCameras_;   ///< Number of cameras in the configuration.
 
   struct LandmarkKeypointMatch {
     okvis::KeypointIdentifier currentKeypoint;
@@ -110,29 +117,14 @@ class SimulationFrontend : public swift_vio::CameraFrontendBase {
     uint64_t landmarkId; // unique identifier
     size_t landmarkIdInVector; // index in the scene grid
   };
+
   /**
    * @brief Decision whether a new frame should be keyframe or not.
-   * @param estimator     const reference to the estimator.
-   * @param currentFrame  Keyframe candidate.
+   * @param current_T_WB
    * @return True if it should be a new keyframe.
    */
   bool doWeNeedANewKeyframe(
-      const okvis::EstimatorBase& estimator,
-      std::shared_ptr<okvis::MultiFrame> currentFrame) const;
-
-  /**
-   * @brief matchToFrame find the keypoint matches between two multiframes
-   * @param previousKeypointIndices keypoint indices for landmarks in every previous frame, -1 if not exist.
-   * @param currentKeypointIndices keypoint indices for landmarks in every current frame, -1 if not exist.
-   * @param prevFrameId
-   * @param currFrameId
-   * @param landmarkMatches the list of keypoint match between the two frames of one landmark
-   * @return
-   */
-  int matchToFrame(const std::vector<std::vector<int>>& previousKeypointIndices,
-                   const std::vector<std::vector<int>>& currentKeypointIndices,
-                   const uint64_t prevFrameId, const uint64_t currFrameId,
-                   std::vector<LandmarkKeypointMatch>* landmarkMatches) const;
+      const okvis::kinematics::Transformation &current_T_WB) const;
 
   /**
    * @brief find keypoint matches between two multiframes.
@@ -143,25 +135,25 @@ class SimulationFrontend : public swift_vio::CameraFrontendBase {
    * @param landmarkMatches
    * @return
    */
-  int matchToFrame2(
+  int matchToFrame(
       const std::vector<std::unordered_map<size_t, size_t>>& previousKeypointIndices,
       const std::vector<std::unordered_map<size_t, size_t>>& currentKeypointIndices,
       const uint64_t prevFrameId, const uint64_t currFrameId,
       std::vector<LandmarkKeypointMatch>* landmarkMatches) const;
 
   /**
-   * @brief given landmark matches between two frames, add proper constraints to the estimator
-   * @param estimator
+   * @brief given landmark matches between two frames, update feature tracks and
+   * landmark Ids stored in multiFrame2LandmarkIdMap_
    * @param prevFrames
    * @param currFrames
    * @param landmarkMatches the list of keypoint match between the two frames of one landmark
+   * @param[out] featureTracks
    */
-  template <class CAMERA_GEOMETRY_T>
-  int addMatchToEstimator(
-      okvis::EstimatorBase& estimator,
-      std::shared_ptr<okvis::MultiFrame> prevFrames,
-      std::shared_ptr<okvis::MultiFrame> currFrames,
-      const std::vector<LandmarkKeypointMatch>& landmarkMatches) const;
+  int updateFeatureTracks(
+      std::shared_ptr<swift_vio::MultiFrame> prevFrames,
+      std::shared_ptr<swift_vio::MultiFrame> currFrames,
+      const std::vector<LandmarkKeypointMatch>& landmarkMatches,
+      swift_vio::FeatureTrackMap *featureTracks);
 };
 
 }  // namespace simul

@@ -24,7 +24,9 @@ public:
 
   void addCameraSystem(const okvis::cameras::NCameraSystem &cameras);
 
-  void assignFrom(std::shared_ptr<EstimatorBase> other) override;
+  void initializeFrom(std::shared_ptr<EstimatorBase> other) override;
+
+  void initializeFrom(const InitialNavState &initialState, ConstMultiFramePtr currentNFrame) override;
 
   void estimate(std::shared_ptr<const VisualMatcherOutput> featureMatches) override;
 
@@ -116,6 +118,45 @@ public:
                              .startIndexInCov;
     return totalCamDim - totalImuDim;
   }
+
+
+  /// print out the most recent state vector and the stds of its elements.
+  /// It can be called in the optimizationLoop, but a better way to save
+  /// results is to save in the publisher loop
+  bool printStatesAndStdevs(std::ostream &stream) const final;
+
+  std::vector<std::string> variableLabels() const final;
+
+  std::vector<std::string> perturbationLabels() const final;
+
+  void printTrackLengthHistogram(std::ostream &stream) const final;
+
+  void getVariableCameraIntrinsics(size_t camIdx,
+      Eigen::Matrix<double, Eigen::Dynamic, 1>* intrinsicParams) const final;
+
+  void getImuAugmentedStatesEstimate(size_t imuId,
+      Eigen::Matrix<double, Eigen::Dynamic, 1>* extraParams) const final;
+
+  bool getStateStd(Eigen::Matrix<double, Eigen::Dynamic, 1>* stateStd) const final;
+
+  Eigen::VectorXd getDesiredImuAugmentedParamStdevs() const;
+
+  Eigen::VectorXd getDesiredCameraParamStdevs() const;
+
+  std::vector<std::string> getCameraParamLabels(bool minimal = false) const;
+
+  bool getDesiredStdevs(Eigen::VectorXd *desiredStdevs) const override;
+
+  bool computeErrors(
+      const okvis::kinematics::Transformation &ref_T_WS,
+      const Eigen::Vector3d &ref_v_WS, const Eigen::Matrix<double, 6, 1> &biases,
+      const okvis::ImuParameters &refImuParams,
+      std::shared_ptr<const CameraRig> refCameraSystem,
+      Eigen::VectorXd *errors) const override;
+
+  Eigen::VectorXd computeCameraParamsError(
+      const States &currentState,
+      std::shared_ptr<const CameraRig> refCameraSystem) const;
 
   mutable okvis::TimerSwitchable triangulateTimer;
   mutable okvis::TimerSwitchable computeHTimer;

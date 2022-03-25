@@ -86,7 +86,7 @@ struct VisualMatcherOutput {
   bool rotationOnly;
   /// @}
 
-  VisualMatcherOutput() {}
+//  VisualMatcherOutput() {}
 
   VisualMatcherOutput(std::shared_ptr<const MultiFrame> nframe,
                       const okvis::ImuMeasurementDeque &imuMeas)
