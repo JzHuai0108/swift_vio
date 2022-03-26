@@ -28,6 +28,7 @@ class SimulatorBase {
 
   bool addImageNoise_;                ///< Add noise to image observations
   static const double imageNoiseMag_; // pixel unit
+  static const okvis::Duration halfImuBuffer_;
 
   bool addImuNoise_;
 

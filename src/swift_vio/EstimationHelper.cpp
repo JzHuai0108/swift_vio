@@ -539,14 +539,20 @@ void EstimationHelper::updateFeatureTracks(const FeatureTrackMap &newObservation
       auto res = trackMap->emplace(std::piecewise_construct,
                                    std::forward_as_tuple(track.first),
                                    std::forward_as_tuple(track.first));
-      res.first->second.addObservations(track.second.observations);
-    } else {
-      iter->second.addObservations(track.second.observations);
+      iter = res.first;
     }
+
     for (const auto &obs : track.second.observations) {
       auto nframe = nframe2LandmarkIds->find(obs.first.frameId);
       if (nframe != nframe2LandmarkIds->end()) {
         nframe->second.setLandmarkId(obs.first.cameraIndex, obs.first.keypointIndex, track.first);
+        iter->second.observations.emplace(
+                std::piecewise_construct, std::forward_as_tuple(obs.first),
+                std::forward_as_tuple(obs.second));
+      } else {
+        LOG(WARNING) << "Discard a keypoint from an old frame " << obs.first.frameId
+                     << ". You may want to reduce the number of keyframes for "
+                        "matching in the frontend!";
       }
     }
   }

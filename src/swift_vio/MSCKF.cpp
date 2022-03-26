@@ -39,7 +39,7 @@ MSCKF::~MSCKF() {}
 
 FeatureJacobianStatus MSCKF::featureJacobianGeneric(
     const okvis::MapPoint &mp, swift_vio::PointLandmark *pointLandmark,
-    std::shared_ptr<swift_vio::PointSharedData> pointDataPtr,
+    swift_vio::PointSharedData *pointDataPtr,
     Eigen::MatrixXd &H_oi,
     Eigen::Matrix<double, Eigen::Dynamic, 1> &r_oi, Eigen::MatrixXd &R_oi,
     Eigen::Matrix<double, Eigen::Dynamic, 3> * /*pH_fi*/,
@@ -59,11 +59,10 @@ FeatureJacobianStatus MSCKF::featureJacobianGeneric(
   std::vector<double> vRi;         // std noise in pixels, 2Nx1
   computeHTimer.start();
 
-  pointDataPtr.reset(new swift_vio::PointSharedData());
   pointLandmark->setModelId(pointLandmarkOptions_.landmarkModelId);
   jacStatus.triangulationStatus = triangulateMapPoint(
       mp, obsInPixel, *pointLandmark, vRi,
-      pointDataPtr.get(), orderedCulledFrameIds, estimatorOptions_.useEpipolarConstraint);
+      pointDataPtr, orderedCulledFrameIds, estimatorOptions_.useEpipolarConstraint);
   if (!jacStatus.triangulationStatus.triangulationOk) {
     computeHTimer.stop();
     return jacStatus;
@@ -102,7 +101,7 @@ FeatureJacobianStatus MSCKF::featureJacobianGeneric(
     obsCov(1, 1) = imgNoiseStd * imgNoiseStd;
     swift_vio::MeasurementJacobianStatus status = measurementJacobianAutoDiff(
         *pointLandmark, obsInPixel[observationIndex],
-        observationIndex, pointDataPtr, &J_x, &J_pfi, &residual);
+        observationIndex, *pointDataPtr, &J_x, &J_pfi, &residual);
     if (status != swift_vio::MeasurementJacobianStatus::Successful) {
       if (status == swift_vio::MeasurementJacobianStatus::
                         AssociateAnchorProjectionFailed ||
@@ -170,7 +169,7 @@ FeatureJacobianStatus MSCKF::featureJacobianGeneric(
 
 FeatureJacobianStatus MSCKF::featureJacobian(
     const okvis::MapPoint &mp, swift_vio::PointLandmark *pointLandmark,
-    std::shared_ptr<swift_vio::PointSharedData> pointSharedData,
+    swift_vio::PointSharedData *pointSharedData,
     Eigen::MatrixXd &H_oi, Eigen::Matrix<double, Eigen::Dynamic, 1> &r_oi,
     Eigen::MatrixXd &R_oi, Eigen::Matrix<double, Eigen::Dynamic, 3> *pH_fi,
     std::vector<uint64_t> *orderedCulledFrameIds) const {
@@ -233,8 +232,8 @@ int MSCKF::computeStackedJacobianAndResidual(
     H_oi.resize(0, featureVariableDim);
     Eigen::Matrix<double, Eigen::Dynamic, 1> r_oi;  //(nObsDim, 1)
     Eigen::MatrixXd R_oi;                           //(nObsDim, nObsDim)
-    std::shared_ptr<swift_vio::PointSharedData> pointSharedData;
-    FeatureJacobianStatus jacStatus = featureJacobian(mapPoint, &pointLandmark, pointSharedData,
+    std::shared_ptr<swift_vio::PointSharedData> pointSharedData(new swift_vio::PointSharedData());
+    FeatureJacobianStatus jacStatus = featureJacobian(mapPoint, &pointLandmark, pointSharedData.get(),
                                                       H_oi, r_oi, R_oi);
     if (!jacStatus.successful) {
       if (estimatorOptions_.useEpipolarConstraint) {

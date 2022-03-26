@@ -59,8 +59,8 @@ void HybridFilter::EpipolarMeasurement::prepareTwoViewConstraint(
 }
 
 bool HybridFilter::EpipolarMeasurement::measurementJacobian(
-    std::shared_ptr<const swift_vio::PointSharedData> pointDataPtr,
-    const std::vector<int> observationIndexPair,
+    const swift_vio::PointSharedData &pointData,
+    const std::vector<int> &observationIndexPair,
     Eigen::Matrix<double, 1, Eigen::Dynamic>* H_xjk,
     std::vector<Eigen::Matrix<double, 1, 3>,
                 Eigen::aligned_allocator<Eigen::Matrix<double, 1, 3>>>* H_fjk,
@@ -76,12 +76,12 @@ bool HybridFilter::EpipolarMeasurement::measurementJacobian(
   double dtij_dtr[2];
   double featureDelay[2];
   for (int j = 0; j < 2; ++j) {
-    dtij_dtr[j] = pointDataPtr->normalizedRow(observationIndexPair[j]);
-    featureDelay[j] = pointDataPtr->normalizedFeatureTime(observationIndexPair[j]);
-    T_WBtij.emplace_back(pointDataPtr->T_WBtij(observationIndexPair[j]));
-    omega_WBtij.emplace_back(pointDataPtr->omega_Btij(observationIndexPair[j]));
-    T_WBtij_lin.emplace_back(pointDataPtr->T_WBtij_ForJacobian(observationIndexPair[j]));
-    v_WBtij_lin.emplace_back(pointDataPtr->v_WBtij_ForJacobian(observationIndexPair[j]));
+    dtij_dtr[j] = pointData.normalizedRow(observationIndexPair[j]);
+    featureDelay[j] = pointData.normalizedFeatureTime(observationIndexPair[j]);
+    T_WBtij.emplace_back(pointData.T_WBtij(observationIndexPair[j]));
+    omega_WBtij.emplace_back(pointData.omega_Btij(observationIndexPair[j]));
+    T_WBtij_lin.emplace_back(pointData.T_WBtij_ForJacobian(observationIndexPair[j]));
+    v_WBtij_lin.emplace_back(pointData.v_WBtij_ForJacobian(observationIndexPair[j]));
   }
 
   // compute residual
@@ -201,7 +201,7 @@ bool HybridFilter::EpipolarMeasurement::measurementJacobian(
   size_t cameraParamStartIndex =
       filter_.startIndexOfCameraParamsFast(filter_.kMainCameraIndex);
   for (int j = 0; j < 2; ++j) {
-    uint64_t poseId = pointDataPtr->frameId(observationIndexPair[j]);
+    uint64_t poseId = pointData.frameId(observationIndexPair[j]);
     auto poseid_iter =
         filter_.statesMap_.find(poseId);
     int startIndex =
@@ -346,7 +346,7 @@ FeatureJacobianStatus HybridFilter::featureJacobianEpipolar(
         H_fjk;
     double rjk;
     epiMeas.prepareTwoViewConstraint(obsDirections, obsInPixels, dfj_dXcam, index_vec);
-    epiMeas.measurementJacobian(pointDataPtr, index_vec, &H_xjk, &H_fjk, &rjk);
+    epiMeas.measurementJacobian(*pointDataPtr, index_vec, &H_xjk, &H_fjk, &rjk);
     Hi->row(count) = H_xjk;
     (*ri)(count) = rjk;
     for (int j = 0; j < 2; ++j) {

@@ -288,7 +288,7 @@ class HybridFilter : public okvis::Estimator, public FilterBase {
   bool measurementJacobian(
       const PointLandmark& homogeneousPoint,
       const Eigen::Vector2d& obs, size_t observationIndex,
-      std::shared_ptr<const swift_vio::PointSharedData> pointDataPtr,
+      const swift_vio::PointSharedData &pointData,
       Eigen::Matrix<double, 2, Eigen::Dynamic>* J_x,
       Eigen::Matrix<double, 2, 3>* J_pfi, Eigen::Vector2d* residual) const;
 
@@ -306,7 +306,7 @@ class HybridFilter : public okvis::Estimator, public FilterBase {
   swift_vio::MeasurementJacobianStatus measurementJacobianAutoDiff(
       const PointLandmark& pointLandmark, const Eigen::Vector2d &obs,
       size_t observationIndex,
-      std::shared_ptr<const swift_vio::PointSharedData> pointDataPtr,
+      const swift_vio::PointSharedData &pointSharedData,
       Eigen::Matrix<double, -1, Eigen::Dynamic> *J_x,
       Eigen::Matrix<double, -1, 3> *J_pfi, Eigen::VectorXd *residual) const;
 
@@ -352,7 +352,7 @@ class HybridFilter : public okvis::Estimator, public FilterBase {
   virtual FeatureJacobianStatus
   featureJacobian(const okvis::MapPoint &mp,
                   swift_vio::PointLandmark *pointLandmark,
-                  std::shared_ptr<swift_vio::PointSharedData> pointSharedData,
+                  swift_vio::PointSharedData *pointSharedData,
                   Eigen::MatrixXd &H_oi,
                   Eigen::Matrix<double, Eigen::Dynamic, 1> &r_oi,
                   Eigen::MatrixXd &R_oi,
@@ -710,8 +710,8 @@ class HybridFilter : public okvis::Estimator, public FilterBase {
      * @return
      */
     bool measurementJacobian(
-        std::shared_ptr<const swift_vio::PointSharedData> pointDataPtr,
-        const std::vector<int> observationIndexPairs,
+        const swift_vio::PointSharedData &pointData,
+        const std::vector<int> &observationIndexPairs,
         Eigen::Matrix<double, 1, Eigen::Dynamic> *H_xjk,
         std::vector<Eigen::Matrix<double, 1, 3>,
                     Eigen::aligned_allocator<Eigen::Matrix<double, 1, 3>>>

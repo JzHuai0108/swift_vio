@@ -21,6 +21,26 @@ public:
 
   bool applyMarginalizationStrategy(MapPointVector &removedPoints) final;
 
+  /**
+   * @brief computeCovariance compute covariance by okvis marginalization module
+   * which handles rank deficiency caused by low-disparity landmarks.
+   * @param cov covariance of p_WS, q_WS, v_WS, b_g, b_a.
+   * @return true if covariance is computed successfully, false otherwise.
+   */
+  bool computeCovariance(Eigen::MatrixXd* cov) const override;
+
+  /**
+   * @brief computeCovarianceCeres compute covariance by ceres::Covariance which
+   * can handle rank deficiency if DENSE_SVD is used.
+   * @param[out] cov covariance of p_WS, q_WS, v_WS, b_g, b_a.
+   * @param[in] covAlgorithm SPARSE_QR or DENSE_SVD. DENSE_SVD is slow but
+   * handles rank deficiency.
+   * @return true if covariance is computed successfully, false otherwise.
+   */
+  bool
+  computeCovarianceCeres(Eigen::MatrixXd *cov,
+                         ::ceres::CovarianceAlgorithmType covAlgorithm) const;
+
 private:
   void correctPoseByCameraMotion(
       const RelativePoseMapType &relPoseToPriorFrames,
@@ -31,6 +51,7 @@ private:
   std::shared_ptr<okvis::ceres::LocalParamizationAdditionalInterfaces> landmarkParamizationPtr_;
   std::shared_ptr< ::ceres::LossFunction> cauchyLossFunctionPtr_; ///< Cauchy loss.
   std::shared_ptr< ::ceres::LossFunction> huberLossFunctionPtr_; ///< Huber loss.
+  ::ceres::ResidualBlockId marginalizationResidualId_; ///< Remembers the marginalisation object's Id
 
   size_t numNFrames_;
 };

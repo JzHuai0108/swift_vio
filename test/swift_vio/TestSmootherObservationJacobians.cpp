@@ -104,7 +104,7 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
                       swift_vio::DistortedPinholeCameraGeometry,
                       swift_vio::ProjectionOptFXY_CXY, swift_vio::Extrinsic_p_CB>(
                       cameraGeometry, pointObservationList[i][observationIndex],
-                      swift_vio::kCovariance, observationIndex, pointDataPtr, R_WCnmf));
+                      swift_vio::kCovariance, observationIndex, pointDataPtr.get(), R_WCnmf));
           costFunctionPtr = std::static_pointer_cast<::ceres::CostFunction>(localCostFunctionPtr);
           errorInterface = std::static_pointer_cast<okvis::ceres::ErrorInterface>(localCostFunctionPtr);
           break;
@@ -118,7 +118,7 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
                       swift_vio::DistortedPinholeCameraGeometry,
                       swift_vio::ProjectionOptFXY_CXY, swift_vio::Extrinsic_p_CB>(
                       cameraGeometry, pointObservationList[i][observationIndex],
-                      swift_vio::kCovariance, observationIndex, pointDataPtr));
+                      swift_vio::kCovariance, observationIndex, pointDataPtr.get()));
           costFunctionPtr = std::static_pointer_cast<::ceres::CostFunction>(localCostFunctionPtr);
           errorInterface = std::static_pointer_cast<okvis::ceres::ErrorInterface>(localCostFunctionPtr);
           break;

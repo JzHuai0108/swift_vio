@@ -21,6 +21,8 @@ DEFINE_int32(sim_start_index, 0, "start index in real data");
 namespace simul {
 const double SimulatorBase::imageNoiseMag_ = 1.0;
 
+const okvis::Duration SimulatorBase::halfImuBuffer_(0.3);
+
 okvis::ImuSensorReadings interpolate(const okvis::ImuSensorReadings &left,
                                      const okvis::ImuSensorReadings &right,
                                      double ratio) {
@@ -292,8 +294,8 @@ bool SimFromRealData::nextNFrame() {
     return false;
   }
 
-  okvis::Time imuDataEndTime = currentTime() + okvis::Duration(1);
-  okvis::Time imuDataBeginTime = lastRefNFrameTime_ - okvis::Duration(1);
+  okvis::Time imuDataEndTime = currentTime() + halfImuBuffer_;
+  okvis::Time imuDataBeginTime = lastRefNFrameTime_ - halfImuBuffer_;
   latestImuMeasurements_ = swift_vio::getImuMeasurements(
       imuDataBeginTime, imuDataEndTime, imuMeasurements_, nullptr);
   lastRefNFrameTime_ = currentTime();
@@ -386,8 +388,8 @@ bool SimFromRealData::rewind() {
     ++refBiasIter_;
   }
 
-  okvis::Time imuDataEndTime = currentTime() + okvis::Duration(1);
-  okvis::Time imuDataBeginTime = lastRefNFrameTime_ - okvis::Duration(1);
+  okvis::Time imuDataEndTime = currentTime() + halfImuBuffer_;
+  okvis::Time imuDataBeginTime = lastRefNFrameTime_ - halfImuBuffer_;
   latestImuMeasurements_ = swift_vio::getImuMeasurements(
       imuDataBeginTime, imuDataEndTime, imuMeasurements_, nullptr);
   return true;
@@ -586,8 +588,8 @@ bool SimFromSplineData::rewind() {
     ++refBiasIter_;
   }
 
-  okvis::Time imuDataEndTime = currentTime() + okvis::Duration(1);
-  okvis::Time imuDataBeginTime = lastRefNFrameTime_ - okvis::Duration(1);
+  okvis::Time imuDataEndTime = currentTime() + halfImuBuffer_;
+  okvis::Time imuDataBeginTime = lastRefNFrameTime_ - halfImuBuffer_;
   latestImuMeasurements_ = swift_vio::getImuMeasurements(
       imuDataBeginTime, imuDataEndTime, imuMeasurements_, nullptr);
   return true;
@@ -607,8 +609,8 @@ bool SimFromSplineData::nextNFrame() {
     return false;
   }
 
-  okvis::Time imuDataEndTime = currentTime() + okvis::Duration(1);
-  okvis::Time imuDataBeginTime = lastRefNFrameTime_ - okvis::Duration(1);
+  okvis::Time imuDataEndTime = currentTime() + halfImuBuffer_;
+  okvis::Time imuDataBeginTime = lastRefNFrameTime_ - halfImuBuffer_;
   latestImuMeasurements_ = swift_vio::getImuMeasurements(
       imuDataBeginTime, imuDataEndTime, imuMeasurements_, nullptr);
   lastRefNFrameTime_ = currentTime();
@@ -713,8 +715,8 @@ bool CurveData::rewind() {
   latestImuMeasurements_.clear();
   lastRefNFrameTime_ = currentTime();
 
-  okvis::Time imuDataEndTime = currentTime() + okvis::Duration(1);
-  okvis::Time imuDataBeginTime = lastRefNFrameTime_ - okvis::Duration(1);
+  okvis::Time imuDataEndTime = currentTime() + halfImuBuffer_;
+  okvis::Time imuDataBeginTime = lastRefNFrameTime_ - halfImuBuffer_;
   latestImuMeasurements_ = swift_vio::getImuMeasurements(
       imuDataBeginTime, imuDataEndTime, imuMeasurements_, nullptr);
   return true;
@@ -729,8 +731,8 @@ bool CurveData::nextNFrame() {
   refIndex_ += kCameraIntervalRatio;
   refBiasIter_ += kCameraIntervalRatio;
 
-  okvis::Time imuDataEndTime = currentTime() + okvis::Duration(1);
-  okvis::Time imuDataBeginTime = lastRefNFrameTime_ - okvis::Duration(1);
+  okvis::Time imuDataEndTime = currentTime() + halfImuBuffer_;
+  okvis::Time imuDataBeginTime = lastRefNFrameTime_ - halfImuBuffer_;
   latestImuMeasurements_ = swift_vio::getImuMeasurements(
       imuDataBeginTime, imuDataEndTime, imuMeasurements_, nullptr);
 

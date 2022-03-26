@@ -228,15 +228,19 @@ int SimulationFrontend::updateFeatureTracks(
             landmarkMatch.previousKeypoint.keypointIndex, lmIdCurrent);
         ++trackedFeatures;
       } else {
-        // The observations in the current frame adn the previous frame
+        // The observations in the current frame and the previous frame
         // have not been added yet.
         swift_vio::FeatureTrackMap::iterator iter =
             featureTracks->find(landmarkMatch.landmarkId);
-        CHECK(iter == featureTracks->end());
-        auto res = featureTracks->emplace(
-            landmarkMatch.landmarkId,
-            swift_vio::FeatureTrack(landmarkMatch.landmarkId));
-        iter = res.first;
+        if (iter == featureTracks->end()) {
+          auto res = featureTracks->emplace(
+              landmarkMatch.landmarkId,
+              swift_vio::FeatureTrack(landmarkMatch.landmarkId));
+          iter = res.first;
+        } else {
+          // This happens when the landmark has been added for camera 0,
+          // and now we are working on camera 1.
+        }
         Eigen::Vector2d uv;
         prevFrames->getKeypoint(landmarkMatch.previousKeypoint.cameraIndex,
                                 landmarkMatch.previousKeypoint.keypointIndex,

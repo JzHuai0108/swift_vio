@@ -16,7 +16,7 @@
 namespace swift_vio {
 VioInitializer::VioInitializer(const okvis::EstimatorOptions &options) :
   EstimatorBase(), estimatorOptions_(options), cauchyLossFunctionPtr_(new ::ceres::CauchyLoss(1)),
-  huberLossFunctionPtr_(new ::ceres::HuberLoss(1)), numNFrames_(0u) {
+  huberLossFunctionPtr_(new ::ceres::HuberLoss(1)), marginalizationResidualId_(0), numNFrames_(0u) {
   initStatus_ = InitializationStatus::Ongoing;
 }
 
@@ -630,4 +630,57 @@ bool VioInitializer::applyMarginalizationStrategy(MapPointVector &/*removedPoint
   }
   return true;
 }
+
+bool VioInitializer::computeCovariance(Eigen::MatrixXd* cov) const {
+  if (!estimatorOptions_.computeOkvisNees) {
+    *cov = Eigen::Matrix<double, 15, 15>::Identity();
+    return false;
+  }
+  uint64_t poseId = statesMap_.rbegin()->second.id;
+  uint64_t speedId = statesMap_.rbegin()->second.global.at(GlobalStates::v_WS).id;
+  uint64_t biasId = statesMap_.rbegin()
+                                ->second.sensors.at(SensorStates::Imu)
+                                .at(0)
+                                .at(ImuSensorStates::Bias)
+                                .id;
+  return mapPtr_->computeNavStateCovariance(poseId, {speedId, biasId},
+                                            marginalizationResidualId_, cov);
+}
+
+bool VioInitializer::computeCovarianceCeres(
+    Eigen::MatrixXd *cov, ::ceres::CovarianceAlgorithmType covAlgorithm) const {
+  uint64_t poseId = statesMap_.rbegin()->second.id;
+  uint64_t speedId = statesMap_.rbegin()->second.global.at(GlobalStates::v_WS).id;
+  uint64_t biasId = statesMap_.rbegin()
+                                ->second.sensors.at(SensorStates::Imu)
+                                .at(0)
+                                .at(ImuSensorStates::Bias)
+                                .id;
+  std::vector<
+      Eigen::Matrix<double, -1, -1, Eigen::RowMajor>,
+      Eigen::aligned_allocator<Eigen::Matrix<double, -1, -1, Eigen::RowMajor>>>
+      covarianceBlockList;
+  bool status = mapPtr_->getParameterBlockMinimalCovariance(
+      {poseId, speedId, biasId}, mapPtr_->problemUnsafe(), &covarianceBlockList,
+      covAlgorithm);
+  if (status) {
+    cov->resize(6 + 9, 6 + 9);
+    cov->topLeftCorner<6, 6>() = covarianceBlockList[0];
+    cov->block<6, 3>(0, 6) = covarianceBlockList[1];
+    cov->block<6, 6>(0, 9) = covarianceBlockList[2];
+    cov->block<3, 3>(6, 6) = covarianceBlockList[3];
+    cov->block<3, 6>(6, 9) = covarianceBlockList[4];
+    cov->block<6, 6>(9, 9) = covarianceBlockList[5];
+    // the lower triangular part
+    cov->block<3, 6>(6, 0) = covarianceBlockList[1].transpose();
+    cov->block<6, 6>(9, 0) = covarianceBlockList[2].transpose();
+    cov->block<6, 3>(9, 6) = covarianceBlockList[4].transpose();
+  } else {
+    LOG(INFO)
+        << "The ceres::Covariance with SPARSE_QR often raises rank deficient "
+           "Jacobian exception because there are low-disparity landmarks.";
+  }
+  return status;
+}
+
 }  // namespace swift_vio

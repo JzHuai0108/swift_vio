@@ -317,13 +317,8 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
 
         bool asKeyframe = false;
         if (!hasStarted) {
-          hasStarted = true;
-          estimator_->initializeFrom(initialNavState_, mf);
           asKeyframe = true;
-        } else {
-          asKeyframe = false;
         }
-        ++frameCount;
         if (FLAGS_all_keyframe) {
           asKeyframe = true;
         }
@@ -331,16 +326,28 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
         // add landmark observations
         trackedFeatures = 0;
         mf->setKeyframe(asKeyframe);
-        std::shared_ptr<swift_vio::VisualMatcherOutput> featureMatches(new swift_vio::VisualMatcherOutput(mf, imuSegment));
+        std::shared_ptr<swift_vio::VisualMatcherOutput> featureMatches(
+            new swift_vio::VisualMatcherOutput(mf, imuSegment));
         if (testSetting.visionParams.useImageObservs) {
           std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
           simData_->addFeaturesToNFrame(refCameraSystem_, mf, &keypointIndices);
-          frontend_->dataAssociation(mf, T_WS_ref, keypointIndices, featureMatches.get());
+          frontend_->dataAssociation(mf, T_WS_ref, keypointIndices,
+                                     featureMatches.get());
           trackedFeatures = featureMatches->featureTracks.size();
         }
 
-        frameFeatureTally(trackedFeatures);
-        estimator_->estimate(featureMatches);
+        if (!hasStarted) {
+          hasStarted = true;
+          estimator_->initializeFrom(initialNavState_, mf);
+        } else {
+          frameFeatureTally(trackedFeatures);
+          estimator_->estimate(featureMatches);
+
+          swift_vio::MapPointVector removedLandmarks;
+          estimator_->applyMarginalizationStrategy(removedLandmarks);
+        }
+
+        ++frameCount;
 
         estimator_->printStatesAndStdevs(debugStream);
         debugStream << std::endl;
@@ -552,14 +559,14 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
     size_t observationIndex = std::rand() % 2;
     bool result = filter->measurementJacobian(
           pointLandmark, obsList[observationIndex], observationIndex,
-          pointDataPtr, &J_x, &J_pfi, &residual);
+          *pointDataPtr, &J_x, &J_pfi, &residual);
 
     Eigen::Matrix<double, -1, Eigen::Dynamic> J_x_auto(2, featureVariableDim);
     Eigen::Matrix<double, -1, 3> J_pfi_auto(2, 3);
     Eigen::VectorXd residualAuto(2, 1);
     swift_vio::MeasurementJacobianStatus jacStatus = filter->measurementJacobianAutoDiff(
           pointLandmark, obsList[observationIndex], observationIndex,
-          pointDataPtr, &J_x_auto, &J_pfi_auto, &residualAuto);
+          *pointDataPtr, &J_x_auto, &J_pfi_auto, &residualAuto);
     bool resultRef = jacStatus == swift_vio::MeasurementJacobianStatus::Successful;
     if (result != resultRef) {
       LOG(WARNING) << "Different measurement Jacobian results.";

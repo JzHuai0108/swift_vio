@@ -78,7 +78,7 @@ void SlidingWindowFilter::initializeLandmarksInFilter() {
 
   size_t totalObsDim = 0u;  // Total dimensions of all features' observations.
   const uint64_t currFrameId = currentFrameId();
-  size_t navAndImuParamsDim = startIndexOfCameraParamsFast(0);
+  size_t navAndImuParamsDim = startIndexOfGravity();
   size_t numCamPosePointStates = cameraParamPoseAndLandmarkMinimalDim();
   const size_t numCamPoseStates = numCamPosePointStates - 3 * orderedLandmarks_.size();
   Eigen::MatrixXd variableCov = covariance_.block(
@@ -99,12 +99,12 @@ void SlidingWindowFilter::initializeLandmarksInFilter() {
       swift_vio::PointLandmark pointLandmark(
           pit->first, pointLandmarkOptions_.landmarkModelId,
           landmarkParamizationPtr_.get());
-      std::shared_ptr<swift_vio::PointSharedData> pointSharedData;
+      std::shared_ptr<swift_vio::PointSharedData> pointSharedData(new swift_vio::PointSharedData());
       computeHTimer.start();
       FeatureJacobianStatus jacStatus = FilterJacobians::featureJacobian(
           pit->second, statesMap_, mapPtr_, nframeToLandmarkIds_, cameraRig_,
           imuParametersVec_.at(0), estimatorOptions_, &pointLandmark,
-          pointSharedData, H_i, r_i, R_i, &H_fi, nullptr,
+          pointSharedData.get(), H_i, r_i, R_i, &H_fi, nullptr,
           pointLandmarkOptions_.minTrackLengthForMsckf, minCulledFrames_);
       computeHTimer.stop();
       if (!jacStatus.successful || jacStatus.triangulationStatus.raysParallel) {
@@ -126,7 +126,7 @@ void SlidingWindowFilter::initializeLandmarksInFilter() {
         continue;
       }
 
-      if (pointLandmarkOptions_.landmarkModelId ==
+      if (pointLandmark.modelId() ==
           swift_vio::InverseDepthParameterization::kModelId) {
         // use the earliest camera frame as the anchor image.
         int anchorCameraId = -1;
@@ -254,12 +254,31 @@ void SlidingWindowFilter::initializeFrom(const InitialNavState &initialState, Co
 
   okvis::Time stateTime = TimingUtilities::computeStateTimestamp(cameraRig_, currentNFrame);
 
+  auto res = nframeToLandmarkIds_.emplace(
+        std::piecewise_construct, std::forward_as_tuple(currentNFrame->id()),
+        std::forward_as_tuple(currentNFrame->timestamp(), currentNFrame->id(),
+                              currentNFrame->numFrames()));
+  for (size_t i = 0; i < currentNFrame->numFrames(); ++i) {
+    res.first->second.setTimestamp(i, currentNFrame->timestamp(i));
+    res.first->second.landmarkIdsMutable(i).resize(currentNFrame->numKeypoints(i), 0u);
+  }
+
   // initialize first state
   statesMap_.emplace(
       std::piecewise_construct,
       std::forward_as_tuple(currentNFrame->id()),
       std::forward_as_tuple(currentNFrame->id(), stateTime,
                             currentNFrame->isKeyframe()));
+  // add global nav state, gravity
+  EstimationHelper::addNavStateVariables(
+      initialNavState_.pose(), initialNavState_.v_WS,
+      &statesMap_.rbegin()->second, mapPtr_, true);
+  EstimationHelper::addGravityVariable(
+        imuParametersVec_.at(0)->gravityDirection(),
+        &statesMap_.rbegin()->second, mapPtr_,
+        imuParametersVec_.at(0)->estimateGravityDirection);
+  EstimationHelper::addImuParameters(imuRig_, &statesMap_.rbegin()->second, mapPtr_);
+  EstimationHelper::addCameraParameters(cameraRig_, &statesMap_.rbegin()->second, mapPtr_);
 
   // initialize covariance for global states and sensor parameters
   int covDim = startIndexOfClonedStates();
@@ -456,11 +475,11 @@ void SlidingWindowFilter::updateWithCameraObservations() {
     Eigen::MatrixXd H_oi;                          //(2n-3, dimH_o[1])
     Eigen::Matrix<double, Eigen::Dynamic, 1> r_oi; //(2n-3, 1)
     Eigen::MatrixXd R_oi;                          //(2n-3, 2n-3)
-    std::shared_ptr<swift_vio::PointSharedData> pointSharedData;
+    std::shared_ptr<swift_vio::PointSharedData> pointSharedData(new swift_vio::PointSharedData());
     computeHTimer.start();
     FeatureJacobianStatus jacStatus = FilterJacobians::featureJacobian(
         mapPoint, statesMap_, mapPtr_, nframeToLandmarkIds_, cameraRig_,
-        imuParametersVec_.at(0), estimatorOptions_, &landmark, pointSharedData,
+        imuParametersVec_.at(0), estimatorOptions_, &landmark, pointSharedData.get(),
         H_oi, r_oi, R_oi, nullptr, nullptr,
         pointLandmarkOptions_.minTrackLengthForMsckf, minCulledFrames_);
     computeHTimer.stop();
@@ -907,12 +926,12 @@ int SlidingWindowFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t 
     Eigen::MatrixXd H_oi;                           //(nObsDim, dimH_o[1])
     Eigen::Matrix<double, Eigen::Dynamic, 1> r_oi;  //(nObsDim, 1)
     Eigen::MatrixXd R_oi;                           //(nObsDim, nObsDim)
-    std::shared_ptr<swift_vio::PointSharedData> pointSharedData;
+    std::shared_ptr<swift_vio::PointSharedData> pointSharedData(new swift_vio::PointSharedData());
     computeHTimer.start();
     FeatureJacobianStatus status =
         FilterJacobians::featureJacobian(it->second, statesMap_, mapPtr_, nframeToLandmarkIds_,
                                          cameraRig_, imuParametersVec_.at(0), estimatorOptions_,
-                                         &landmark, pointSharedData, H_oi, r_oi, R_oi, nullptr, &involved_cam_state_ids,
+                                         &landmark, pointSharedData.get(), H_oi, r_oi, R_oi, nullptr, &involved_cam_state_ids,
                                          pointLandmarkOptions_.minTrackLengthForMsckf, minCulledFrames_);
     computeHTimer.stop();
     if (!status.successful) {
@@ -1055,11 +1074,11 @@ bool SlidingWindowFilter::measurementJacobian(
     const PointLandmark& homogeneousPoint,
     const Eigen::Vector2d& obs,
     size_t observationIndex,
-    std::shared_ptr<const swift_vio::PointSharedData> pointDataPtr,
+    const swift_vio::PointSharedData &pointData,
     Eigen::Matrix<double, 2, Eigen::Dynamic>* J_x,
     Eigen::Matrix<double, 2, 3>* J_pfi, Eigen::Vector2d* residual) const {
   bool status = FilterJacobians::measurementJacobian(
-      homogeneousPoint, obs, observationIndex, pointDataPtr, cameraRig_,
+      homogeneousPoint, obs, observationIndex, pointData, cameraRig_,
       statesMap_, estimatorOptions_, imuParametersVec_.at(0), J_x, J_pfi,
       residual);
   return status;
@@ -1069,12 +1088,12 @@ swift_vio::MeasurementJacobianStatus
 SlidingWindowFilter::measurementJacobianAutoDiff(
     const PointLandmark &pointLandmark, const Eigen::Vector2d &obs,
     size_t observationIndex,
-    std::shared_ptr<const swift_vio::PointSharedData> pointDataPtr,
+    const swift_vio::PointSharedData &pointData,
     Eigen::MatrixXd *J_X, Eigen::Matrix<double, -1, 3> *J_pfi,
     Eigen::VectorXd *residual) const {
   swift_vio::MeasurementJacobianStatus status =
       FilterJacobians::measurementJacobianAutoDiff(
-          pointLandmark, obs, observationIndex, pointDataPtr, cameraRig_,
+          pointLandmark, obs, observationIndex, pointData, cameraRig_,
           statesMap_, estimatorOptions_, imuParametersVec_.at(0), J_X, J_pfi,
           residual);
   return status;
@@ -1090,17 +1109,16 @@ bool SlidingWindowFilter::printStatesAndStdevs(std::ostream& stream) const {
   if (extraParams.size() > 0) {
     stream << " " << extraParams.transpose().format(kSpaceInitFmt);
   }
-  if (imuParametersVec_.at(0)->estimateGravityDirection) {
-    uint64_t id = statesMap_.rbegin()
-                      ->second.global.at(GlobalStates::GravityDirection)
-                      .id;
-    Eigen::Vector3d gravity =
-        std::static_pointer_cast<okvis::ceres::NormalVectorParameterBlock>(
-            mapPtr_->parameterBlockPtr(id))
-            ->estimate();
-    gravity *= imuParametersVec_.at(0)->g;
-    stream << " " << gravity.transpose().format(kSpaceInitFmt);
-  }
+
+  uint64_t id = statesMap_.rbegin()
+                    ->second.global.at(GlobalStates::GravityDirection)
+                    .id;
+  Eigen::Vector3d gravity =
+      std::static_pointer_cast<okvis::ceres::NormalVectorParameterBlock>(
+          mapPtr_->parameterBlockPtr(id))
+          ->estimate();
+  gravity *= imuParametersVec_.at(0)->g;
+  stream << " " << gravity.transpose().format(kSpaceInitFmt);
 
   size_t numCameras = cameraRig_.numCameras();
   for (size_t camIdx = 0u; camIdx < numCameras; ++camIdx) {
@@ -1133,11 +1151,9 @@ std::vector<std::string> SlidingWindowFilter::variableLabels() const {
       ImuModelNameToId(imuParametersVec_.at(0)->model_type), &imuParameterNames);
   variableList.insert(variableList.end(), imuParameterNames.begin(),
                       imuParameterNames.end());
-  if (imuParametersVec_.at(0)->estimateGravityDirection) {
-    variableList.push_back("Gravity_x");
-    variableList.push_back("Gravity_y");
-    variableList.push_back("Gravity_z");
-  }
+  variableList.push_back("Gravity_x");
+  variableList.push_back("Gravity_y");
+  variableList.push_back("Gravity_z");
 
   std::vector<std::string> camParameterNames = getCameraParamLabels();
   variableList.insert(variableList.end(), camParameterNames.begin(),
@@ -1158,10 +1174,8 @@ std::vector<std::string> SlidingWindowFilter::perturbationLabels() const {
       ImuModelNameToId(imuParametersVec_.at(0)->model_type), &imuParameterNames);
   minVarList.insert(minVarList.end(), imuParameterNames.begin(),
                       imuParameterNames.end());
-  if (imuParametersVec_.at(0)->estimateGravityDirection) {
-    minVarList.push_back("delta_gx");
-    minVarList.push_back("delta_gy");
-  }
+  minVarList.push_back("delta_gx");
+  minVarList.push_back("delta_gy");
 
   std::vector<std::string> camParameterNames = getCameraParamLabels(true);
   minVarList.insert(minVarList.end(), camParameterNames.begin(),
@@ -1310,6 +1324,11 @@ bool SlidingWindowFilter::getDesiredStdevs(Eigen::VectorXd *desiredStdevs) const
   return true;
 }
 
+bool SlidingWindowFilter::computeCovariance(Eigen::MatrixXd* cov) const {
+  *cov = covariance_;
+  return true;
+}
+
 bool SlidingWindowFilter::computeErrors(
     const okvis::kinematics::Transformation &ref_T_WS,
     const Eigen::Vector3d &ref_v_WS, const Eigen::Matrix<double, 6, 1> &biases,
@@ -1324,7 +1343,7 @@ bool SlidingWindowFilter::computeErrors(
   Eigen::VectorXd cameraParamsError = computeCameraParamsError(currentState, refCameraSystem);
 
   errors->conservativeResize(startIndexOfClonedStates(), 1);
-  OKVIS_ASSERT_EQ(Exception, (int)startIndexOfGravity() + cameraParamsError.size(),
+  OKVIS_ASSERT_EQ(Exception, (int)startIndexOfGravity() + 2 + cameraParamsError.size(),
                   errors->size(), "Wrong error vector dimension!");
   errors->segment(15, imuIntrinsicsError.size()) = imuIntrinsicsError;
   if (imuParametersVec_.at(0)->estimateGravityDirection) {

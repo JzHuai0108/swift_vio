@@ -77,7 +77,7 @@ public:
   bool measurementJacobian(
       const PointLandmark& homogeneousPoint,
       const Eigen::Vector2d& obs, size_t observationIndex,
-      std::shared_ptr<const swift_vio::PointSharedData> pointDataPtr,
+      const swift_vio::PointSharedData &pointData,
       Eigen::Matrix<double, 2, Eigen::Dynamic>* J_x,
       Eigen::Matrix<double, 2, 3>* J_pfi, Eigen::Vector2d* residual) const;
 
@@ -95,7 +95,7 @@ public:
   swift_vio::MeasurementJacobianStatus measurementJacobianAutoDiff(
       const PointLandmark& pointLandmark, const Eigen::Vector2d &obs,
       size_t observationIndex,
-      std::shared_ptr<const swift_vio::PointSharedData> pointDataPtr,
+      const swift_vio::PointSharedData &pointData,
       Eigen::Matrix<double, -1, Eigen::Dynamic> *J_x,
       Eigen::Matrix<double, -1, 3> *J_pfi, Eigen::VectorXd *residual) const;
 
@@ -146,6 +146,8 @@ public:
   std::vector<std::string> getCameraParamLabels(bool minimal = false) const;
 
   bool getDesiredStdevs(Eigen::VectorXd *desiredStdevs) const override;
+
+  bool computeCovariance(Eigen::MatrixXd* cov) const final;
 
   bool computeErrors(
       const okvis::kinematics::Transformation &ref_T_WS,

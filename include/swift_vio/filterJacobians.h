@@ -86,7 +86,7 @@ public:
       const PointLandmark& homogeneousPoint,
       const Eigen::Vector2d& obs,
       size_t observationIndex,
-      std::shared_ptr<const swift_vio::PointSharedData> pointDataPtr,
+      const swift_vio::PointSharedData &pointData,
       const CameraRig &cameraRig,
       const StateMap &statesMap,
       const okvis::EstimatorOptions &estimatorOptions,
@@ -108,7 +108,7 @@ public:
   static swift_vio::MeasurementJacobianStatus measurementJacobianAutoDiff(
       const PointLandmark &pointLandmark, const Eigen::Vector2d &obs,
       size_t observationIndex,
-      std::shared_ptr<const swift_vio::PointSharedData> pointDataPtr,
+      const swift_vio::PointSharedData &pointData,
       const CameraRig &cameraRig,
       const StateMap &statesMap,
       const okvis::EstimatorOptions &estimatorOptions,
@@ -169,13 +169,11 @@ public:
       std::shared_ptr<const okvis::ImuParameters> imuParams,
       const okvis::EstimatorOptions &estimatorOptions,
       swift_vio::PointLandmark *pointLandmark,
-      std::shared_ptr<swift_vio::PointSharedData> pointDataPtr,
+      swift_vio::PointSharedData *pointDataPtr,
       Eigen::MatrixXd &H_oi, Eigen::Matrix<double, Eigen::Dynamic, 1> &r_oi,
       Eigen::MatrixXd &R_oi, Eigen::Matrix<double, Eigen::Dynamic, 3> *pH_fi,
       std::vector<uint64_t> *framesToUse, size_t minTrackLength,
       size_t minCulledFrames);
-
-
 
   static void changeAnchors(
       const std::vector<uint64_t> &sortedRemovedStateIds,

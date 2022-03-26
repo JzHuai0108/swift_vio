@@ -740,9 +740,9 @@ int HybridFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t numImuF
     Eigen::MatrixXd H_oi;                           //(nObsDim, dimH_o[1])
     Eigen::Matrix<double, Eigen::Dynamic, 1> r_oi;  //(nObsDim, 1)
     Eigen::MatrixXd R_oi;                           //(nObsDim, nObsDim)
-    std::shared_ptr<swift_vio::PointSharedData> pointSharedData;
+    std::shared_ptr<swift_vio::PointSharedData> pointSharedData(new swift_vio::PointSharedData());
     FeatureJacobianStatus status =
-        featureJacobian(it->second, &landmark, pointSharedData, H_oi, r_oi, R_oi, nullptr, &involved_cam_state_ids);
+        featureJacobian(it->second, &landmark, pointSharedData.get(), H_oi, r_oi, R_oi, nullptr, &involved_cam_state_ids);
     if (!status.successful) {
       // Do we use epipolar constraints for the marginalized feature
       // observations when they do not exhibit enough disparity? It is probably
@@ -2468,9 +2468,9 @@ void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
     Eigen::MatrixXd H_oi;                          //(2n-3, dimH_o[1])
     Eigen::Matrix<double, Eigen::Dynamic, 1> r_oi; //(2n-3, 1)
     Eigen::MatrixXd R_oi;                          //(2n-3, 2n-3)
-    std::shared_ptr<swift_vio::PointSharedData> pointSharedData;
+    std::shared_ptr<swift_vio::PointSharedData> pointSharedData(new swift_vio::PointSharedData());
     FeatureJacobianStatus jacStatus =
-        featureJacobian(mapPoint, &landmark, pointSharedData, H_oi, r_oi, R_oi);
+        featureJacobian(mapPoint, &landmark, pointSharedData.get(), H_oi, r_oi, R_oi);
     if (!jacStatus.successful) {
       mapPoint.setMeasurementFate(
           FeatureTrackStatus::kComputingJacobiansFailed);
@@ -2708,9 +2708,9 @@ void HybridFilter::initializeLandmarksInFilter() {
       swift_vio::PointLandmark pointLandmark(
           pit->first, pointLandmarkOptions_.landmarkModelId,
           landmarkParamizationPtr_.get());
-      std::shared_ptr<swift_vio::PointSharedData> pointSharedData;
+      std::shared_ptr<swift_vio::PointSharedData> pointSharedData(new swift_vio::PointSharedData());
       FeatureJacobianStatus jacStatus =
-          featureJacobian(pit->second, &pointLandmark, pointSharedData, H_i, r_i, R_i, &H_fi);
+          featureJacobian(pit->second, &pointLandmark, pointSharedData.get(), H_i, r_i, R_i, &H_fi);
       if (!jacStatus.successful || jacStatus.triangulationStatus.raysParallel) {
         // We do not initialize points at infinity to the state vector which causes numerical problems.
         pit->second.setMeasurementFate(

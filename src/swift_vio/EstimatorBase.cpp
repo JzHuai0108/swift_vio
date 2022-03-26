@@ -4,10 +4,7 @@
 #include "swift_vio/ceres/PoseParameterBlock.hpp"
 
 namespace swift_vio {
-EstimatorBase::EstimatorBase()
-{
-
-}
+EstimatorBase::EstimatorBase() : mapPtr_(new okvis::ceres::Map()) {}
 
 void EstimatorBase::initializeFrom(const InitialNavState &/*initialState*/,
                                    ConstMultiFramePtr /*currentNFrame*/) {}
