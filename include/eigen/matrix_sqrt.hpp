@@ -4,7 +4,6 @@
 #include <okvis/assert_macros.hpp>
 #include <Eigen/Cholesky>
 
-namespace sm {
     namespace eigen {
         
         /** 
@@ -40,6 +39,6 @@ namespace sm {
         }
 
     } // namespace eigen
-} // namespace sm
+
 
 #endif /* SM_EIGEN_MATRIX_SQRT_HPP */

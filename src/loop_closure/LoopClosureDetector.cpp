@@ -581,7 +581,7 @@ bool LoopClosureDetector::geometricVerificationCheck(
                   rayInfos[obsIndex];
             }
             Eigen::Matrix<double, 6, 6> choleskyFactor;
-            sm::eigen::computeMatrixSqrt(lambda_B, choleskyFactor);
+            eigen::computeMatrixSqrt(lambda_B, choleskyFactor);
             Eigen::Matrix<double, 6, 6> sqrtInfo = choleskyFactor.transpose() *
                 lcd_params_->relative_pose_info_damper_;
 //            LOG(INFO) << "lc relative pose cholesky factor \n"

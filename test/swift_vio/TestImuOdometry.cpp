@@ -20,7 +20,7 @@
 #include "sophus/se3.hpp"
 
 #include "CovPropConfig.hpp"
-
+#include "eigen/gtest.hpp"
 
 // compare RungeKutta and Euler forward and backward integration
 class ImuOdometryBackwardTest : public ::testing::Test {
@@ -504,6 +504,24 @@ TEST(ImuOdometry, CovariancePropagationMGTSMA) {
               std::fabs(q_WS_Trapezoid.z() - q_WS_RK4.z()) < 1e-5);
   EXPECT_LT((p_WS_W_RK4 - p_WS_Trapezoid).norm(), 50);
   EXPECT_LT((speedRK4 - speedTrapezoid).norm(), 2);
+
+  if (verbose) {
+    eigen::printTwoMatrices(jacobianRK4, jacobianTrapezoid,
+                            {"jacobian RK4", "Jacobian Trapezoid"}, 0, 0, 9, 9);
+    eigen::printTwoMatrices(jacobianRK4, jacobianTrapezoid,
+                            {"jacobian RK4", "Jacobian Trapezoid"}, 0, 9, 9, 6);
+    eigen::printTwoMatrices(jacobianRK4, jacobianTrapezoid,
+                            {"jacobian RK4", "Jacobian Trapezoid"}, 0, 15, 9,
+                            9);
+    eigen::printTwoMatrices(jacobianRK4, jacobianTrapezoid,
+                            {"jacobian RK4", "Jacobian Trapezoid"}, 0, 24, 9,
+                            9);
+    eigen::printTwoMatrices(jacobianRK4, jacobianTrapezoid,
+                            {"jacobian RK4", "Jacobian Trapezoid"}, 0, 33, 9,
+                            6);
+    eigen::printTwoMatrices(covRK4, covTrapezoid, {"cov RK4", "cov Trapezoid"},
+                            0, 0, 9, 9);
+  }
 
   // RK4 vs Trapezoid covariance
   EXPECT_LT((sqrtCovDiagonalTrapezoid.head<3>() - sqrtCovDiagonalRK4.head<3>()).norm(), 300);

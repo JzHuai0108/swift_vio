@@ -94,9 +94,12 @@ int main(int argc, char **argv) {
   swift_vio::setInputParameters(&parameters.input);
 #endif
 
-  // monocular
   std::string imuModelType = "BG_BA_MG_TS_MA";
   std::vector<std::string> extrinsicModelTypes{"P_BC_Q_BC"};
+
+  // monocular
+  imuModelType = "BG_BA_MG_TS_MA";
+  extrinsicModelTypes = std::vector<std::string>{"P_BC_Q_BC"};
   testSlidingWindowFilter(extrinsicModelTypes, imuModelType);
 
   // stereo
