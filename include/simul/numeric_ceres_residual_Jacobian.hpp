@@ -58,10 +58,11 @@ namespace simul {
     }                                                                          \
   } while (0)
 
-#define ARE_MATRICES_CLOSE_IN_VALUE(ref, computed, tol)                        \
+#define ARE_MATRICES_CLOSE_IN_VALUE(ref, computed, tol, res)                   \
   do {                                                                         \
     double diffAbs = (ref - computed).cwiseAbs().maxCoeff();                   \
     if (diffAbs > tol) {                                                       \
+      res = false;                                                             \
       std::cout << "Two matrices " << #ref << " and " << #computed             \
                 << " largest elementwise absolute difference is " +            \
                        std::to_string(diffAbs)                                 \
@@ -82,7 +83,7 @@ namespace simul {
         std::cout << (ref - computed).cwiseAbs().transpose() << std::endl;     \
       else                                                                     \
         std::cout << (ref - computed).cwiseAbs() << std::endl;                 \
-    }                                                                          \
+    } else { res = true; }                                                     \
   } while (0)
 
 #define ARE_MATRICES_CLOSE_IN_RATIO(ref, computed, tol)                        \

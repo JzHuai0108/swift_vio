@@ -364,8 +364,10 @@ void SlidingWindowFilter::estimate(std::shared_ptr<const VisualMatcherOutput> sy
 
   okvis::kinematics::Transformation T_WS;
   Eigen::Vector3d v_WS;
-  EstimationHelper::predictNavState(syncedData->imuMeasurements, statesMap_.rbegin()->second,
-                                        mapPtr_, *imuParametersVec_.at(0), stateTime, &T_WS, &v_WS);
+
+  EstimationHelper::propagateNavStateAndCov(
+      syncedData->imuMeasurements, statesMap_.rbegin()->second, mapPtr_,
+      *imuParametersVec_.at(0), stateTime, &T_WS, &v_WS, &covariance_);
 
   EstimationHelper::setImuWindow(inertialMeasForStates_, &statesMap_.rbegin()->second, half_window_);
 
@@ -950,7 +952,7 @@ int SlidingWindowFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t 
   }
 
   if (numMsckfLandmarks > 0u) {
-    LOG(INFO) << "Used " << numMsckfLandmarks << " MSCKF landmarks for update in marginalization!";
+    VLOG(1) << "Used " << numMsckfLandmarks << " MSCKF landmarks for update in marginalization!";
     Eigen::MatrixXd H_o =
         Eigen::MatrixXd::Zero(dimH_o[0], featureVariableDim);
     Eigen::Matrix<double, -1, 1> r_o(dimH_o[0], 1);
@@ -1124,12 +1126,14 @@ bool SlidingWindowFilter::printStatesAndStdevs(std::ostream& stream) const {
   for (size_t camIdx = 0u; camIdx < numCameras; ++camIdx) {
     Eigen::VectorXd extrinsicParams;
     getVariableCameraExtrinsics(camIdx, &extrinsicParams);
-    stream << " " << extrinsicParams.transpose().format(kSpaceInitFmt);
+    if (extrinsicParams.size())
+      stream << " " << extrinsicParams.transpose().format(kSpaceInitFmt);
 
     Eigen::VectorXd cameraParams;
     EstimationHelper::getVariableCameraIntrinsics(statesMap_.rbegin()->second, mapPtr_, camIdx,
                                   cameraRig_.fixCameraIntrinsics(camIdx), &cameraParams);
-    stream << " " << cameraParams.transpose().format(kSpaceInitFmt);
+    if (cameraParams.size())
+      stream << " " << cameraParams.transpose().format(kSpaceInitFmt);
   }
 
   const int stateDim = startIndexOfClonedStatesFast();

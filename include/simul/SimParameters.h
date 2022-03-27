@@ -70,7 +70,7 @@ struct SimImuParameters {
 
   std::string toString() const {
     std::stringstream ss;
-    ss << "Trajectory label " << trajLabel << " addImuNoise " << addImuNoise
+    ss << "Trajectory " << trajLabel << " addImuNoise " << addImuNoise
        << "\nnoisyInitialSpeed " << noisyInitialSpeed
        << " noisyInitialSensorParams " << noisyInitialSensorParams
        << "\nfixImuIntrinsicParams " << fixImuIntrinsicParams

@@ -39,9 +39,9 @@ void EstimationHelper::addNavStateVariables(
   latestState->global.at(GlobalStates::T_WS).id = latestState->id;
 
   uint64_t vid = okvis::IdProvider::instance().newId();
-  std::shared_ptr<okvis::ceres::EuclideanParamBlockSizedLin<3>>
+  std::shared_ptr<okvis::ceres::SpeedParameterBlock>
       velParameterBlock(
-          new okvis::ceres::EuclideanParamBlockSizedLin<3>(v_WS, vid));
+          new okvis::ceres::SpeedParameterBlock(v_WS, vid));
   latestState->global.at(GlobalStates::v_WS).exists = true;
   latestState->global.at(GlobalStates::v_WS).id = vid;
   if (fixLinPoint) {
@@ -120,8 +120,8 @@ void EstimationHelper::addImuParameters(
 
       Eigen::Matrix<double, 6, 1> MA = imuAugmentedParams.tail<6>();
       id = okvis::IdProvider::instance().newId();
-      std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<6>> MaBlockPtr(
-          new okvis::ceres::EuclideanParamBlockSized<6>(MA, id));
+      std::shared_ptr<okvis::ceres::BiasParameterBlock> MaBlockPtr(
+          new okvis::ceres::BiasParameterBlock(MA, id));
       mapPtr->addParameterBlock(MaBlockPtr, okvis::ceres::Map::Trivial);
       imuInfo.at(ImuSensorStates::MA).id = id;
       imuInfo.at(ImuSensorStates::MG).exists = true;
@@ -370,12 +370,12 @@ int EstimationHelper::predictNavState(
               ->estimate();
 
   *v_WS =
-      std::static_pointer_cast<const okvis::ceres::EuclideanParamBlockSized<3>>(
+      std::static_pointer_cast<const okvis::ceres::SpeedParameterBlock>(
           mapPtr->parameterBlockPtr(speedId))
           ->estimate();
 
   Eigen::Matrix<double, 6, 1> bgba =
-      std::static_pointer_cast<const okvis::ceres::EuclideanParamBlockSized<6>>(
+      std::static_pointer_cast<const okvis::ceres::BiasParameterBlock>(
           mapPtr->parameterBlockPtr(biasId))
           ->estimate();
 
@@ -391,6 +391,90 @@ int EstimationHelper::predictNavState(
   if (numUsedImuMeasurements < 1) {
     LOG(INFO) << "predictNavState used IMU measurements " << numUsedImuMeasurements << ".";
   }
+  return numUsedImuMeasurements;
+}
+
+int EstimationHelper::propagateNavStateAndCov(
+    const okvis::ImuMeasurementDeque &imuMeasurements,
+    const States &previousState,
+    std::shared_ptr<const okvis::ceres::Map> mapPtr,
+    okvis::ImuParameters imuParameters, okvis::Time currentStateTime,
+    okvis::kinematics::Transformation *T_WS, Eigen::Vector3d *v_WS,
+    Eigen::MatrixXd *covariance) {
+  okvis::Time startTime = previousState.timestamp;
+  size_t navAndImuParamsDim = previousState.sensors.at(SensorStates::Camera).at(0).at(CameraSensorStates::T_XCi).startIndexInCov;
+  Eigen::MatrixXd Pkm1 =
+      covariance->topLeftCorner(navAndImuParamsDim, navAndImuParamsDim);
+  Eigen::MatrixXd F_tot = Eigen::MatrixXd::Identity(navAndImuParamsDim, navAndImuParamsDim);
+  okvis::Time latestImuEpoch = imuMeasurements.back().timeStamp;
+  okvis::Time propagationTargetTime = currentStateTime;
+  if (latestImuEpoch < currentStateTime) {
+    propagationTargetTime = latestImuEpoch;
+    LOG(WARNING) << "Latest IMU readings does not extend to corrected state "
+                    "time. Is temporal_imu_data_overlap too small?";
+  }
+
+  std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
+      imuAugmentedParamPtrs = getImuAugmentedParameterPtrs(
+          previousState, mapPtr, imuParameters.imuIdx);
+  int imuModelId = ImuModelNameToId(imuParameters.model_type);
+  Eigen::VectorXd imuAugmentedParams;
+  swift_vio::getImuAugmentedStatesEstimate(imuAugmentedParamPtrs, &imuAugmentedParams,
+                                           imuModelId);
+  uint64_t bid = previousState.sensors.at(SensorStates::Imu).at(imuParameters.imuIdx).at(ImuSensorStates::Bias).id;
+
+  uint64_t T_WS_id = previousState.id;
+  uint64_t speedId = previousState.global.at(GlobalStates::v_WS).id;
+  std::shared_ptr<const PoseParameterBlock> posePtr = std::static_pointer_cast<const PoseParameterBlock>(
+        mapPtr->parameterBlockPtr(T_WS_id));
+  *T_WS = posePtr->estimate();
+  std::shared_ptr<const okvis::ceres::SpeedParameterBlock> speedPtr =
+      std::static_pointer_cast<const okvis::ceres::SpeedParameterBlock>(
+          mapPtr->parameterBlockPtr(speedId));
+  *v_WS = speedPtr->estimate();
+  Eigen::Matrix<double, 6, 1> posVelLinPoint;
+  posVelLinPoint.head<3>() = posePtr->positionLinPoint();
+  posVelLinPoint.tail<3>() = speedPtr->linPoint();
+
+  imuParameters.estimateGravityDirection = true; // Let the propagation function also consider gravity.
+
+  int numUsedImuMeasurements = -1;
+  if (imuModelId == Imu_BG_BA_MG_TS_MA::kModelId) {
+    Imu_BG_BA_MG_TS_MA iem;
+    iem.updateParameters(mapPtr->parameterBlockPtr(bid)->parameters(),
+                         imuAugmentedParams.data());
+    numUsedImuMeasurements = ImuOdometry::propagation(
+        imuMeasurements, imuParameters, *T_WS, *v_WS, iem, startTime,
+        propagationTargetTime, &Pkm1, &F_tot,
+        &posVelLinPoint);
+  } else {
+    Imu_BG_BA_TG_TS_TA iem;
+    iem.updateParameters(mapPtr->parameterBlockPtr(bid)->parameters());
+    numUsedImuMeasurements = ImuOdometry::propagation(
+        imuMeasurements, imuParameters, *T_WS, *v_WS, iem, startTime,
+        propagationTargetTime, &Pkm1, &F_tot,
+        &posVelLinPoint);
+  }
+
+  if (numUsedImuMeasurements < 2) {
+    LOG(WARNING) << "numUsedImuMeasurements " << numUsedImuMeasurements
+                 << " is too small. currentStateTime " << currentStateTime
+                 << " lastFrameTimestamp " << startTime << std::endl;
+  }
+
+  int covDim = covariance->rows();
+  covariance->topLeftCorner(navAndImuParamsDim, navAndImuParamsDim) = Pkm1;
+  covariance->block(0, navAndImuParamsDim, navAndImuParamsDim,
+                    covDim - navAndImuParamsDim) =
+      F_tot * covariance->block(0, navAndImuParamsDim, navAndImuParamsDim,
+                                covDim - navAndImuParamsDim);
+  covariance->
+      block(navAndImuParamsDim, 0, covDim - navAndImuParamsDim,
+             navAndImuParamsDim)
+      .noalias() = covariance->
+                       block(0, navAndImuParamsDim, navAndImuParamsDim,
+                              covDim - navAndImuParamsDim)
+                       .transpose();
   return numUsedImuMeasurements;
 }
 

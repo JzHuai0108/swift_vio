@@ -58,15 +58,15 @@ uint64_t CameraObservationJacobianTest::addNavStatesAndExtrinsic(
                                 speedAndBiasBlock->dimension());
     speedAndBiasBlocks_.push_back(speedAndBiasBlock);
 
-    std::shared_ptr<okvis::ceres::EuclideanParamBlockSizedLin<3>> speedBlock(
-        new okvis::ceres::EuclideanParamBlockSizedLin<3>(
+    std::shared_ptr<okvis::ceres::SpeedParameterBlock> speedBlock(
+        new okvis::ceres::SpeedParameterBlock(
             speedAndBias.head<3>(), nextBlockIndex_++));
     problem_->AddParameterBlock(speedBlock->parameters(),
                                 speedBlock->dimension());
     speedBlocks_.push_back(speedBlock);
 
-    std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<6>> biasBlock(
-        new okvis::ceres::EuclideanParamBlockSized<6>(
+    std::shared_ptr<okvis::ceres::BiasParameterBlock> biasBlock(
+        new okvis::ceres::BiasParameterBlock(
             speedAndBias.tail<6>(), nextBlockIndex_++));
     problem_->AddParameterBlock(biasBlock->parameters(),
                                 biasBlock->dimension());

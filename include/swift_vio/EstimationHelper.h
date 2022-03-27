@@ -64,12 +64,22 @@ public:
 
   static void setImuWindow(const swift_vio::BoundedImuDeque &inertialMeasForStates, States *oneState, okvis::Duration halfBuffer);
 
-  static int predictNavState(
-      const okvis::ImuMeasurementDeque &imuMeasurements,
-      const States &previousState, std::shared_ptr<const okvis::ceres::Map> mapPtr,
-      const okvis::ImuParameters &imuParameters,
-      okvis::Time currentStateTime, okvis::kinematics::Transformation *T_WS,
-      Eigen::Vector3d *v_WS);
+  static int predictNavState(const okvis::ImuMeasurementDeque &imuMeasurements,
+                             const States &previousState,
+                             std::shared_ptr<const okvis::ceres::Map> mapPtr,
+                             const okvis::ImuParameters &imuParameters,
+                             okvis::Time currentStateTime,
+                             okvis::kinematics::Transformation *T_WS,
+                             Eigen::Vector3d *v_WS);
+
+  static int
+  propagateNavStateAndCov(const okvis::ImuMeasurementDeque &imuMeasurements,
+                          const States &previousState,
+                          std::shared_ptr<const okvis::ceres::Map> mapPtr,
+                          okvis::ImuParameters imuParameters,
+                          okvis::Time currentStateTime,
+                          okvis::kinematics::Transformation *T_WS,
+                          Eigen::Vector3d *v_WS, Eigen::MatrixXd *covariance);
 
   static void
   addImuObservations(const okvis::ImuMeasurementDeque &imuMeasurements, size_t imuId,

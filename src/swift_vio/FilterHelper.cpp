@@ -464,11 +464,11 @@ void FilterHelper::updateImuStates(const States &currentState,
 
       uint64_t MaId = imuInfo.at(ImuSensorStates::MA).id;
       std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<6>>
-          TaParamBlockPtr = std::static_pointer_cast<
+          MaParamBlockPtr = std::static_pointer_cast<
               okvis::ceres::EuclideanParamBlockSized<6>>(
               mapPtr->parameterBlockPtr(MaId));
-      TaParamBlockPtr->setEstimate(
-          TaParamBlockPtr->estimate() +
+      MaParamBlockPtr->setEstimate(
+          MaParamBlockPtr->estimate() +
           deltaX.segment<6>(imuInfo.at(ImuSensorStates::MA).startIndexInCov));
     } break;
     default:

@@ -1646,7 +1646,7 @@ void FilterJacobians::changeAnchors(
     }
     *covariance =
         (featureJacMat * *covariance).eval() * featureJacMat.transpose();
-//    LOG(INFO) << "Reanchored " << reparamJacobianList.size() << " landmarks!";
+    VLOG(2) << "Reanchored " << reparamJacobianList.size() << " landmarks!";
   }
 }
 }  // namespace swift_vio

@@ -1076,7 +1076,7 @@ void HybridFilter::changeAnchors(
     }
     covariance_ =
         (featureJacMat * covariance_).eval() * featureJacMat.transpose();
-//    LOG(INFO) << "Reanchored " << reparamJacobianList.size() << " landmarks!";
+    VLOG(2) << "Reanchored " << reparamJacobianList.size() << " landmarks!";
   }
 }
 

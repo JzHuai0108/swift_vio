@@ -229,9 +229,9 @@ private:
   std::vector<std::shared_ptr<swift_vio::PoseParameterBlock>> poseBlocks_;
   std::vector<std::shared_ptr<okvis::ceres::SpeedAndBiasParameterBlock>>
       speedAndBiasBlocks_;
-  std::vector<std::shared_ptr<okvis::ceres::EuclideanParamBlockSizedLin<3>>>
+  std::vector<std::shared_ptr<okvis::ceres::SpeedParameterBlock>>
       speedBlocks_;
-  std::vector<std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<6>>>
+  std::vector<std::shared_ptr<okvis::ceres::BiasParameterBlock>>
       biasBlocks_;
   std::vector<std::shared_ptr<Eigen::Matrix<double, 6, 1>>>
       positionAndVelocityLin_; // linearization points

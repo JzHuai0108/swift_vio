@@ -21,9 +21,8 @@ class VioSimTestSystem {
 public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
-  VioSimTestSystem(const CheckMseCallback& checkMseCallback, const CheckNeesCallback& checkNeesCallback) :
-     checkMseCallback_(checkMseCallback), checkNeesCallback_(checkNeesCallback) {
-  }
+  VioSimTestSystem(const CheckMseCallback &checkMseCallback,
+                   const CheckNeesCallback &checkNeesCallback);
 
   virtual ~VioSimTestSystem() {}
 
@@ -49,6 +48,10 @@ public:
     checkMseCallback_ = checkMseCallback;
   }
 
+  void printTriangulationSummary() const;
+
+  void printJacobianSummary() const;
+
 private:
   std::shared_ptr<SimulatorBase> simData_;
 
@@ -69,6 +72,16 @@ private:
   std::shared_ptr<::ceres::EvaluationCallback> evaluationCallback_;
   CheckMseCallback checkMseCallback_;
   CheckNeesCallback checkNeesCallback_;
+
+  size_t checkedLmks_;
+  size_t failedTriangulationLmks_;
+  size_t poorTriangulationLmks_;
+  size_t goodTriangulationLmks_;
+
+  size_t checkedJacobianLmks_;
+  size_t diffJacStatusLmks_;
+  size_t poorJacobianLmks_;
+  size_t goodJacobianLmks_;
 };
 
 } // namespace simul

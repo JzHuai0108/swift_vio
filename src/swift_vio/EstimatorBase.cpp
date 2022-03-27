@@ -2,6 +2,7 @@
 
 #include "swift_vio/IoUtil.hpp"
 #include "swift_vio/ceres/PoseParameterBlock.hpp"
+#include "swift_vio/ceres/EuclideanParamBlockSizedLin.hpp"
 
 namespace swift_vio {
 EstimatorBase::EstimatorBase() : mapPtr_(new okvis::ceres::Map()) {}
@@ -74,8 +75,8 @@ void EstimatorBase::printNavState(std::ostream& stream, uint64_t poseId) const {
          << " " << T_WS.parameters().transpose().format(swift_vio::kSpaceInitFmt);
 
   uint64_t speedId = stateInQuestion.global.at(GlobalStates::v_WS).id;
-  std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<3>> sParamBlockPtr =
-      std::static_pointer_cast<okvis::ceres::EuclideanParamBlockSized<3>>(
+  std::shared_ptr<okvis::ceres::SpeedParameterBlock> sParamBlockPtr =
+      std::static_pointer_cast<okvis::ceres::SpeedParameterBlock>(
           mapPtr_->parameterBlockPtr(speedId));
   Eigen::Vector3d speed = sParamBlockPtr->estimate();
   stream << " " << speed.transpose().format(swift_vio::kSpaceInitFmt);
@@ -126,7 +127,7 @@ bool EstimatorBase::setSpeed(uint64_t poseId, const Eigen::Vector3d &speed)
   }
   std::shared_ptr<okvis::ceres::ParameterBlock> parameterBlockPtr = mapPtr_
       ->parameterBlockPtr(id);
-  std::static_pointer_cast<okvis::ceres::EuclideanParamBlockSized<3>>(parameterBlockPtr)->setEstimate(
+  std::static_pointer_cast<okvis::ceres::SpeedParameterBlock>(parameterBlockPtr)->setEstimate(
       speed);
   return true;
 }
@@ -138,8 +139,8 @@ bool EstimatorBase::setImuBiases(uint64_t poseId, size_t imuIdx, const Eigen::Ma
                       .at(imuIdx)
                       .at(ImuSensorStates::Bias)
                       .id;
-  std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<6>> bParamBlockPtr =
-      std::static_pointer_cast<okvis::ceres::EuclideanParamBlockSized<6>>(
+  std::shared_ptr<okvis::ceres::BiasParameterBlock> bParamBlockPtr =
+      std::static_pointer_cast<okvis::ceres::BiasParameterBlock>(
           mapPtr_->parameterBlockPtr(biasId));
   bParamBlockPtr->setEstimate(bgba);
   return true;
@@ -206,8 +207,8 @@ bool EstimatorBase::getSpeed(uint64_t poseId, Eigen::Vector3d &v_WS) const {
   }
   std::shared_ptr<okvis::ceres::ParameterBlock> parameterBlockPtr =
       mapPtr_->parameterBlockPtr(id);
-  std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<3>> stateParameterBlockPtr =
-      std::static_pointer_cast<okvis::ceres::EuclideanParamBlockSized<3>>(
+  std::shared_ptr<okvis::ceres::SpeedParameterBlock> stateParameterBlockPtr =
+      std::static_pointer_cast<okvis::ceres::SpeedParameterBlock>(
           parameterBlockPtr);
   v_WS = stateParameterBlockPtr->estimate();
   return true;
@@ -227,8 +228,8 @@ void EstimatorBase::getImuBiases(uint64_t poseId, size_t imuIdx, Eigen::Matrix<d
                       .at(imuIdx)
                       .at(ImuSensorStates::Bias)
                       .id;
-  std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<6>> bParamBlockPtr =
-      std::static_pointer_cast<okvis::ceres::EuclideanParamBlockSized<6>>(
+  std::shared_ptr<okvis::ceres::BiasParameterBlock> bParamBlockPtr =
+      std::static_pointer_cast<okvis::ceres::BiasParameterBlock>(
           mapPtr_->parameterBlockPtr(biasId));
   biases = bParamBlockPtr->estimate();
 }

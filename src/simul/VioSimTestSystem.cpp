@@ -66,6 +66,14 @@ computeNormalizedErrors(const Eigen::VectorXd &errors,
   return normalizedSquaredError;
 }
 
+VioSimTestSystem::VioSimTestSystem(const CheckMseCallback &checkMseCallback,
+                 const CheckNeesCallback &checkNeesCallback)
+    : checkMseCallback_(checkMseCallback),
+      checkNeesCallback_(checkNeesCallback), checkedLmks_(0),
+      failedTriangulationLmks_(0), poorTriangulationLmks_(0),
+      goodTriangulationLmks_(0), checkedJacobianLmks_(0),
+      diffJacStatusLmks_(0), poorJacobianLmks_(0), goodJacobianLmks_(0) {}
+
 void VioSimTestSystem::createSensorSystem(const TestSetting &testSetting) {
   initCameraNoiseParams(testSetting.visionParams.sigma_abs_position,
                         testSetting.visionParams.sigma_abs_orientation,
@@ -124,6 +132,16 @@ void VioSimTestSystem::createEstimator(const TestSetting &testSetting) {
     }
     initialCameraNoiseParameters_.sigma_td = 0;
     initialCameraNoiseParameters_.sigma_tr = 0;
+    for (size_t i = 0 ; i < initialCameraSystem_->numCameras(); ++i) {
+      initialCameraSystem_->setCameraIntrinsicsFixed(i, true);
+    }
+  }
+
+  if (testSetting.visionParams.sigma_abs_position == 0 &&
+      testSetting.visionParams.sigma_abs_orientation == 0) {
+    for (size_t i = 0; i < initialCameraSystem_->numCameras(); ++i) {
+      initialCameraSystem_->setCameraExtrinsicsFixed(i, true);
+    }
   }
 
   // IMU parameters to initialize the estimator.
@@ -474,8 +492,10 @@ void VioSimTestSystem::checkTriangulation(int landmarkModelId) {
         mp, &obsList, &pointLandmark, &obsStdList,
         pointDataPtr.get(), &selectedObservations, false);
     Eigen::Vector4d hpW = simData_->landmarkInWorld(mp.id);
+    ++checkedLmks_;
     if (!status.triangulationOk) {
       LOG(WARNING) << "Failed triangulation for ref " << hpW.transpose();
+      ++failedTriangulationLmks_;
       continue;
     }
     // compare with the reference position
@@ -497,8 +517,24 @@ void VioSimTestSystem::checkTriangulation(int landmarkModelId) {
     if ((hpWEst - hpW).lpNorm<Eigen::Infinity>() > 5e-4) {
       LOG(WARNING) << "Poor triangulation: ref " << hpW.transpose()
                    << " est " << hpWEst.transpose() << " diff " << (hpW - hpWEst).transpose();
+      ++poorTriangulationLmks_;
+    } else {
+      ++goodTriangulationLmks_;
     }
   }
+}
+
+void VioSimTestSystem::printTriangulationSummary() const {
+  LOG(INFO) << "Triangulation checked landmarks " << checkedLmks_ << ", failed "
+            << failedTriangulationLmks_ << ", poor " << poorTriangulationLmks_
+            << ", good " << goodTriangulationLmks_ << ".";
+}
+
+void VioSimTestSystem::printJacobianSummary() const {
+  LOG(INFO) << "Measurement Jacobian checked landmarks " << checkedJacobianLmks_
+            << ", landmarks of different Jacobian status " << diffJacStatusLmks_
+            << ", landmarks of poor Jacobians " << poorJacobianLmks_
+            << ", good Jacobian landmarks " << goodJacobianLmks_ << ".";
 }
 
 void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
@@ -517,7 +553,6 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
   std::random_device rd;  //Will be used to obtain a seed for the random number engine
   std::mt19937 gen(rd()); //Standard mersenne_twister_engine seeded with rd()
   std::uniform_real_distribution<> dis(0.0, 1.0);
-  int checkedLmks = 0;
   for (auto iter = landmarkMap.begin(); iter != landmarkMap.end(); ++iter) {
     if (dis(gen) < 0.9) {
       continue;
@@ -567,26 +602,33 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
     swift_vio::MeasurementJacobianStatus jacStatus = filter->measurementJacobianAutoDiff(
           pointLandmark, obsList[observationIndex], observationIndex,
           *pointDataPtr, &J_x_auto, &J_pfi_auto, &residualAuto);
+    ++checkedJacobianLmks_;
     bool resultRef = jacStatus == swift_vio::MeasurementJacobianStatus::Successful;
     if (result != resultRef) {
       LOG(WARNING) << "Different measurement Jacobian results.";
-    }
+
+      ++diffJacStatusLmks_;
+    } else {
 //    const auto& anchorIds = pointDataPtr->anchorIds();
 //    if (anchorIds.size()) {
 //      LOG(INFO) << "Camera index: target " << pointDataPtr->cameraIndex(observationIndex)
 //                << " host " << anchorIds[0].cameraIndex_;
 //    }
+      std::shared_ptr<bool> res1(new bool(false));
+      ARE_MATRICES_CLOSE_IN_VALUE(residualAuto, residual, 1e-6, *res1);
 
-    ARE_MATRICES_CLOSE_IN_VALUE(residualAuto, residual, 1e-6);
+      std::shared_ptr<bool> res2(new bool(false));
+      ARE_MATRICES_CLOSE_IN_VALUE(J_pfi_auto, J_pfi, 1e-6, *res2);
 
-    ARE_MATRICES_CLOSE_IN_VALUE(J_pfi_auto, J_pfi, 1e-6);
-
-    ARE_MATRICES_CLOSE_IN_VALUE(J_x_auto, J_x, 1e-6);
-    ++checkedLmks;
+      std::shared_ptr<bool> res3(new bool(false));
+      ARE_MATRICES_CLOSE_IN_VALUE(J_x_auto, J_x, 1e-6, *res3);
+      if (!(*res1) || !(*res2) || !(*res3)) {
+        ++poorJacobianLmks_;
+      } else {
+        ++goodJacobianLmks_;
+      }
+    }
   }
-
-  if (checkedLmks == 0)
-    LOG(WARNING) << "No landmarks are checked for computing Jacobians!";
 }
 
 void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
@@ -689,22 +731,8 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
 
           bool asKeyframe = false;
           if (!hasStarted) {
-            hasStarted = true;
-            estimator_->setInitialNavState(initialNavState_);
-            estimator_->setInitializationStatus(swift_vio::InitializationStatus::RunningNonlinEst);
             asKeyframe = true;
-          } else {
-            asKeyframe = false;
           }
-
-          {  // set pose and velocity and biases to true values.
-            uint64_t latestPoseId = estimator_->currentFrameId();
-            estimator_->set_T_WS(latestPoseId, T_WS_ref);
-            estimator_->setSpeed(latestPoseId, v_WS_ref);
-            estimator_->setImuBiases(latestPoseId, 0u, biasRef);
-          }
-
-          ++frameCount;
           if (FLAGS_all_keyframe) {
             asKeyframe = true;
           }
@@ -712,24 +740,34 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
           // add landmark observations
           trackedFeatures = 0;
           mf->setKeyframe(asKeyframe);
-          std::shared_ptr<swift_vio::VisualMatcherOutput> featureMatches(new swift_vio::VisualMatcherOutput(mf, imuSegment));
+          std::shared_ptr<swift_vio::VisualMatcherOutput> featureMatches(
+                new swift_vio::VisualMatcherOutput(mf, imuSegment));
           if (testSetting.visionParams.useImageObservs) {
             std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
             simData_->addFeaturesToNFrame(refCameraSystem_, mf,
                                           &keypointIndices);
             frontend_->dataAssociation(mf, T_WS_ref, keypointIndices,
                                        featureMatches.get());
+          }
+
+          if (!hasStarted) {
+            hasStarted = true;
+            estimator_->initializeFrom(initialNavState_, mf);
+          } else {
             estimator_->estimate(featureMatches);
-            if (frameCount > 3) {
-              if (testSetting.checkTriangulation) {
-                checkTriangulation(testSetting.landmarkOptions.landmarkModelId);
-              }
-              if (testSetting.checkMeasurementJacobian) {
-                checkMeasurementJacobian(testSetting.landmarkOptions.landmarkModelId);
-              }
+            swift_vio::MapPointVector removedLandmarks;
+            estimator_->applyMarginalizationStrategy(removedLandmarks);
+          }
+          if (frameCount > 3) {
+            if (testSetting.checkTriangulation) {
+              checkTriangulation(testSetting.landmarkOptions.landmarkModelId);
+            }
+            if (testSetting.checkMeasurementJacobian) {
+              checkMeasurementJacobian(testSetting.landmarkOptions.landmarkModelId);
             }
           }
 
+          ++frameCount;
           estimator_->printStatesAndStdevs(debugStream);
           debugStream << std::endl;
 
@@ -750,6 +788,13 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
              break;
           }
         } while (simData_->nextNFrame());
+
+        if (testSetting.checkTriangulation) {
+          printTriangulationSummary();
+        }
+        if (testSetting.checkMeasurementJacobian) {
+          printJacobianSummary();
+        }
 
         Eigen::VectorXd desiredStdevs;
         estimator_->getDesiredStdevs(&desiredStdevs);
