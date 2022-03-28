@@ -8,6 +8,7 @@
 #include <simul/SimParameters.h>
 
 #include <swift_vio/EstimatorBase.h>
+#include <swift_vio/VioInitializer.h>
 
 namespace simul {
 typedef std::function<void(const Eigen::VectorXd &mse,
@@ -67,6 +68,7 @@ private:
 
   okvis::ImuParameters refImuParameters_;                                // IMU parameters for simulation                     
 
+  std::shared_ptr<swift_vio::VioInitializer> initializer_;
   std::shared_ptr<swift_vio::EstimatorBase> estimator_;
   swift_vio::InitialNavState refNavState_;                               // reference nav state at the start.
   swift_vio::InitialNavState initialNavState_;                           // nav state at the start to initialize the estimator.

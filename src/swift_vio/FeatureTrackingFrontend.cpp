@@ -264,9 +264,10 @@ int FeatureTrackingFrontend::matchToKeyframes(
     const std::vector<ConstMultiFramePtr> &keyframes,
     ConstMultiFramePtr currentNFrame) {
   okvis::TimerSwitchable matchKeyframesTimer("2.4.2 matchToKeyframes");
-  if (numNFrames_ < 2) {
+  if (numNFrames_ == 0) { // This is the first frame.
     return 0;
   }
+  CHECK_GE(keyframes.size(), 1u);
   int retCtr = 0;
   for (size_t kfcounter = 0; kfcounter < keyframes.size(); ++kfcounter) {
     // How about RANSAC with NoncentralRelativePoseSacProblem for all frames of a NFrame? see
@@ -324,8 +325,8 @@ int FeatureTrackingFrontend::matchToKeyframes(
 }
 
 int FeatureTrackingFrontend::matchToLastFrame(ConstMultiFramePtr currentNFrame) {
-  if (numNFrames_ < 2) {
-      return 0;
+  if (numNFrames_ == 0) {  // This is the first frame.
+    return 0;
   }
 
   okvis::TimerSwitchable matchToLastFrameTimer("2.4.3 matchToLastFrame");
@@ -621,12 +622,12 @@ uint64_t FeatureTrackingFrontend::oldestNFrameId() const {
 
 bool FeatureTrackingFrontend::doWeNeedANewKeyframe(
     ConstMultiFramePtr currentFrame) const {
-  // check the overlap between matched keypoints and all keypoints of the current NFrame
-  if (numNFrames_ < 2) {
-    // just starting, so yes, we need this as a new keyframe
+  if (numNFrames_ == 0) {
+    // The first frame should be a new keyframe.
     return true;
   }
 
+  // check the overlap between matched keypoints and all keypoints of the current NFrame.
   double overlap = 0.0;
   double ratio = 0.0;
 

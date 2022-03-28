@@ -53,7 +53,7 @@ int SimulationFrontend::dataAssociation(
         .resize(keypointIndices.at(j).size(), 0u);
   }
 
-  if (nframeList_.size()) {
+  if (numNFrames_) {
     // Find matches between a previous keyframe and current frame.
     std::vector<LandmarkKeypointMatch> landmarkKeyframeMatches;
     int numKeyframes = 0;
@@ -132,7 +132,7 @@ int SimulationFrontend::dataAssociation(
 
 bool SimulationFrontend::doWeNeedANewKeyframe(
     const okvis::kinematics::Transformation &current_T_WB) const {
-  if (nframeList_.size() < 2) {
+  if (numNFrames_ == 0) {
     return true;
   }
 

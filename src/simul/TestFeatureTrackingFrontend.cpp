@@ -66,8 +66,12 @@ int main(int argc, char **argv) {
     LOG(ERROR) << "Usage:" << argv[0]
                << " <config yml> "
                   "</ijrr_euroc_mav_dataset/machine_hall/MH_05_difficult/"
-                  "MH_05_difficult/mav0/> [extra gflags]";
+                  "MH_05_difficult/mav0/> [max-frames]";
     return 1;
+  }
+  int maxFrames = std::numeric_limits<int>::max();
+  if (argc >= 4) {
+    maxFrames = std::atoi(argv[3]);
   }
 
   okvis::VioParametersReader vio_parameters_reader(configFilename);
@@ -101,16 +105,19 @@ int main(int argc, char **argv) {
   }
   int counter = 0;
   okvis::Time t;
-  while (true) {
+  bool finished = false;
+  while (counter < maxFrames) {
     // check if at the end
     for (size_t i = 0; i < numCameras; ++i) {
       if (cam_iterators[i] == image_names[i].end()) {
         std::cout << std::endl
-                  << "Finished images. Press any key to exit." << std::endl
-                  << std::flush;
-        cv::waitKey();
-        return 0;
+                  << "Finished images. " << std::endl;
+        finished = true;
+        break;
       }
+    }
+    if (finished) {
+      break;
     }
     for (size_t i = 0; i < numCameras; ++i) {
       cv::Mat filtered = cv::imread(path + "/cam" + std::to_string(i) +
@@ -171,4 +178,5 @@ int main(int argc, char **argv) {
   }
   // print timing statistics
   LOG(INFO) << okvis::timing::Timing::print();
+  return 0;
 }
