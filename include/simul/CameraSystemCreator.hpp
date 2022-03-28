@@ -49,7 +49,7 @@ okvis::kinematics::Transformation create_T_BC(CameraOrientation orientationId,
 std::shared_ptr<swift_vio::CameraRig> createNoisyCameraSystem(
     std::shared_ptr<const swift_vio::CameraRig> cameraSystem,
     const okvis::CameraNoiseParameters &cameraNoiseParams,
-    const std::vector<std::string>& extrinsicModels);
+    const std::vector<std::string>& extrinsicRepNames);
 
 /**
  * @brief loadCameraSystemYaml
@@ -126,13 +126,13 @@ class CameraSystemCreator {
    * @brief createNominalCameraSystem
    * @param cameraSystem
    * @param distortionType
-   * @param extrinsicModels size should be no greater than 4.
+   * @param extrinsicRepNames size should be no greater than 4.
    * @return
    */
   void createNominalCameraSystem(
       std::shared_ptr<swift_vio::CameraRig> *cameraSystem,
       okvis::cameras::NCameraSystem::DistortionType distortionType,
-      const std::vector<std::string>& extrinsicModels);
+      const std::vector<std::string>& extrinsicRepNames);
 
  private:
    std::shared_ptr<okvis::cameras::CameraBase> createCameraGeometry(

@@ -24,14 +24,14 @@ namespace swift_vio {
 HybridFilter::EpipolarMeasurement::EpipolarMeasurement(
     const HybridFilter& filter,
     const uint32_t imageHeight,
-    int camIdx, int extrinsicModelId, int minExtrinsicDim, int minProjDim,
+    int camIdx, int extrinsicRepId, int minExtrinsicDim, int minProjIntrinsicDim,
     int minDistortDim)
     : filter_(filter),
       camIdx_(camIdx),
       imageHeight_(imageHeight),
-      extrinsicModelId_(extrinsicModelId),
+      extrinsicRepId_(extrinsicRepId),
       minExtrinsicDim_(minExtrinsicDim),
-      minProjDim_(minProjDim),
+      minProjIntrinsicDim_(minProjIntrinsicDim),
       minDistortDim_(minDistortDim),
       obsDirection2(2),
       obsInPixel2(2),
@@ -110,7 +110,7 @@ bool HybridFilter::EpipolarMeasurement::measurementJacobian(
   Eigen::Matrix<double, 3, 3> dp_dt_CB;
 
   Eigen::Matrix<double, 1, Eigen::Dynamic> de_dExtrinsic;
-  switch (extrinsicModelId_) {
+  switch (extrinsicRepId_) {
     case Extrinsic_p_CB::kModelId:
       rmj_lin.dp_dt_CB(&dp_dt_CB);
       de_dExtrinsic = de_dt_Ctij_Ctik * dp_dt_CB;
@@ -190,10 +190,10 @@ bool HybridFilter::EpipolarMeasurement::measurementJacobian(
   if (minExtrinsicDim_ > 0) {
     H_xjk->topLeftCorner(1, minExtrinsicDim_) = de_dExtrinsic;
   }
-  if (minProjDim_ +  minDistortDim_ > 0) {
-    H_xjk->block(0, minExtrinsicDim_, 1, minProjDim_ + minDistortDim_) = de_dxcam;
+  if (minProjIntrinsicDim_ +  minDistortDim_ > 0) {
+    H_xjk->block(0, minExtrinsicDim_, 1, minProjIntrinsicDim_ + minDistortDim_) = de_dxcam;
   }
-  int startIndex = minExtrinsicDim_ + minProjDim_ + minDistortDim_;
+  int startIndex = minExtrinsicDim_ + minProjIntrinsicDim_ + minDistortDim_;
   (*H_xjk)(startIndex) = de_dtd;
   startIndex += 1;
   (*H_xjk)(startIndex) = de_dtr;
@@ -274,7 +274,7 @@ FeatureJacobianStatus HybridFilter::featureJacobianEpipolar(
   std::vector<Eigen::Matrix3d, Eigen::aligned_allocator<Eigen::Matrix3d>>
       cov_fij(numFeatures);
   std::vector<bool> projectStatus(numFeatures);
-  int projOptModelId = cameraRig_.getProjectionOptMode(camIdx);
+  int projIntrinsicRepId = cameraRig_.getProjectionIntrinsicRepId(camIdx);
   for (size_t j = 0; j < numFeatures; ++j) {
       Eigen::Matrix2d imageObservationCov = Eigen::Matrix2d::Identity();
       double pixelNoiseStd = imagePointNoiseStds[2 * j];
@@ -282,7 +282,7 @@ FeatureJacobianStatus HybridFilter::featureJacobianEpipolar(
       pixelNoiseStd = imagePointNoiseStds[2 * j + 1];
       imageObservationCov(1, 1) *= (pixelNoiseStd * pixelNoiseStd);
       bool projectOk = obsDirectionJacobian(
-          obsDirections[j], tempCameraGeometry, projOptModelId, imageObservationCov,
+          obsDirections[j], tempCameraGeometry, projIntrinsicRepId, imageObservationCov,
           &dfj_dXcam[j], &cov_fij[j]);
       projectStatus[j]= projectOk;
   }
@@ -323,20 +323,20 @@ FeatureJacobianStatus HybridFilter::featureJacobianEpipolar(
                                                                3 * numValidDirectionJac);
   cov_fi.setZero();
 
-  int extrinsicModelId = cameraRig_.getExtrinsicOptMode(camIdx);
+  int extrinsicRepId = cameraRig_.getExtrinsicRepId(camIdx);
   int minExtrinsicDim = cameraRig_.getMinimalExtrinsicDim(camIdx);
-  int minProjDim = cameraRig_.getMinimalProjectionDim(camIdx);
+  int minProjIntrinsicDim = cameraRig_.getMinimalProjectionIntrinsicDim(camIdx);
   int minDistortDim = cameraRig_.getDistortionDim(camIdx);
   if (fixCameraIntrinsicParams_[camIdx]) {
-    minProjDim = 0;
+    minProjIntrinsicDim = 0;
     minDistortDim = 0;
   }
   if (fixCameraExtrinsicParams_[camIdx]) {
     minExtrinsicDim = 0;
   }
   EpipolarMeasurement epiMeas(*this, tempCameraGeometry->imageHeight(),
-                              camIdx, extrinsicModelId,
-                              minExtrinsicDim, minProjDim, minDistortDim);
+                              camIdx, extrinsicRepId,
+                              minExtrinsicDim, minProjIntrinsicDim, minDistortDim);
   for (int count = 0; count < numConstraints; ++count) {
     const std::pair<int, int>& feature_pair = featurePairs[count];
     std::vector<int> index_vec{feature_pair.first, feature_pair.second};

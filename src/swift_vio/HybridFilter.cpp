@@ -22,7 +22,7 @@
 #include <swift_vio/ceres/NormalVectorParameterBlock.hpp>
 #include <swift_vio/ceres/PoseParameterBlock.hpp>
 #include <swift_vio/EkfUpdater.h>
-#include <swift_vio/ExtrinsicModels.hpp>
+#include <swift_vio/ExtrinsicReps.hpp>
 #include <swift_vio/FilterHelper.hpp>
 #include <swift_vio/filterJacobians.h>
 #include <swift_vio/FrameTypedefs.hpp>
@@ -200,7 +200,7 @@ void HybridFilter::initializeCameraParamBlocks(
       cameraRig_.getCameraExtrinsic(kMainCameraIndex);
   uint64_t id = okvis::IdProvider::instance().newId();
   std::shared_ptr<PoseParameterBlock> extrinsicsParameterBlockPtr;
-  switch (cameraRig_.getExtrinsicOptMode(cameraIndex)) {
+  switch (cameraRig_.getExtrinsicRepId(cameraIndex)) {
     case Extrinsic_p_CB::kModelId:
     case Extrinsic_p_BC_q_BC::kModelId:
       extrinsicsParameterBlockPtr.reset(
@@ -220,16 +220,16 @@ void HybridFilter::initializeCameraParamBlocks(
   Eigen::VectorXd allIntrinsics;
   cameraRig_.cameraGeometry(cameraIndex)->getIntrinsics(allIntrinsics);
   id = okvis::IdProvider::instance().newId();
-  int projOptModelId = cameraRig_.getProjectionOptMode(cameraIndex);
-  const int minProjectionDim =
-      cameraRig_.getMinimalProjectionDim(cameraIndex);
+  int projIntrinsicRepId = cameraRig_.getProjectionIntrinsicRepId(cameraIndex);
+  const int minProjectionIntrinsicDim =
+      cameraRig_.getMinimalProjectionIntrinsicDim(cameraIndex);
   if (!fixCameraIntrinsicParams_[cameraIndex]) {
     Eigen::VectorXd optProjIntrinsics;
-    ProjectionOptGlobalToLocal(projOptModelId, allIntrinsics,
+    ProjIntrinsicRepGlobalToLocal(projIntrinsicRepId, allIntrinsics,
                                &optProjIntrinsics);
     std::shared_ptr<okvis::ceres::EuclideanParamBlock>
         projIntrinsicParamBlockPtr(new okvis::ceres::EuclideanParamBlock(
-            optProjIntrinsics, id, stateEpoch, minProjectionDim));
+            optProjIntrinsics, id, stateEpoch, minProjectionIntrinsicDim));
     mapPtr_->addParameterBlock(projIntrinsicParamBlockPtr,
                                okvis::ceres::Map::Parameterization::Trivial);
     cameraInfos->at(okvis::EstimatorBase::CameraSensorStates::Intrinsics).id = id;
@@ -591,7 +591,7 @@ void HybridFilter::initCameraParamCovariance(int camIdx) {
   // camera sensor states
   int camParamIndex = startIndexOfCameraParams(camIdx);
   int minExtrinsicDim = cameraRig_.getMinimalExtrinsicDim(camIdx);
-  int minProjectionDim = cameraRig_.getMinimalProjectionDim(camIdx);
+  int minProjectionIntrinsicDim = cameraRig_.getMinimalProjectionIntrinsicDim(camIdx);
   int distortionDim = cameraRig_.getDistortionDim(camIdx);
 
   Eigen::MatrixXd covExtrinsic;
@@ -605,7 +605,7 @@ void HybridFilter::initCameraParamCovariance(int camIdx) {
   cameraInfos.at(okvis::EstimatorBase::CameraSensorStates::T_XCi).startIndexInCov = camParamIndex;
   if (!fixCameraExtrinsicParams_[camIdx]) {
     covExtrinsic =
-        ExtrinsicModelInitCov(cameraRig_.getExtrinsicOptMode(camIdx),
+        ExtrinsicRepInitCov(cameraRig_.getExtrinsicRepId(camIdx),
                               cameraNoiseParametersVec_.at(camIdx)
                                   .sigma_absolute_translation,
                               cameraNoiseParametersVec_.at(camIdx)
@@ -616,8 +616,8 @@ void HybridFilter::initCameraParamCovariance(int camIdx) {
   }
   cameraInfos.at(okvis::EstimatorBase::CameraSensorStates::Intrinsics).startIndexInCov = camParamIndex;
   if (!fixCameraIntrinsicParams_[camIdx]) {
-    covProjIntrinsics = ProjectionModelGetInitCov(
-        cameraRig_.getProjectionOptMode(camIdx),
+    covProjIntrinsics = ProjectionIntrinsicRepGetInitCov(
+        cameraRig_.getProjectionIntrinsicRepId(camIdx),
         cameraNoiseParametersVec_.at(camIdx).sigma_focal_length,
         cameraNoiseParametersVec_.at(camIdx).sigma_principal_point);
 
@@ -627,9 +627,9 @@ void HybridFilter::initCameraParamCovariance(int camIdx) {
           cameraNoiseParametersVec_.at(camIdx).sigma_distortion[jack],
           2);
 
-    covariance_.block(camParamIndex, camParamIndex, minProjectionDim,
-                      minProjectionDim) = covProjIntrinsics;
-    camParamIndex += minProjectionDim;
+    covariance_.block(camParamIndex, camParamIndex, minProjectionIntrinsicDim,
+                      minProjectionIntrinsicDim) = covProjIntrinsics;
+    camParamIndex += minProjectionIntrinsicDim;
     cameraInfos.at(okvis::EstimatorBase::CameraSensorStates::Distortion).startIndexInCov = camParamIndex;
     covariance_.block(camParamIndex, camParamIndex, distortionDim,
                       distortionDim) = covDistortion;
@@ -901,8 +901,8 @@ void HybridFilter::changeAnchors(
                                 // reparameterized, 0 for the first landmark.
   vCovPtId.reserve(10);
 
-  int mainExtrinsicModelId =
-      cameraRig_.getExtrinsicOptMode(kMainCameraIndex);
+  int mainExtrinsicRepId =
+      cameraRig_.getExtrinsicRepId(kMainCameraIndex);
   okvis::kinematics::Transformation T_BC0 =
       cameraRig_.getCameraExtrinsic(kMainCameraIndex);
 
@@ -1013,10 +1013,10 @@ void HybridFilter::changeAnchors(
               mtpj.dp_dT(mtpjExtrinsicIndices[ja]);
           std::vector<size_t> involvedCameraIndices;
           Eigen::AlignedVector<Eigen::MatrixXd> dT_BC_dExtrinsics;
-          int extrinsicModelId =
-              cameraRig_.getExtrinsicOptMode(camIndices[ja]);
-          FilterJacobians::computeExtrinsicJacobians(T_BC_list[ja], T_BC0, extrinsicModelId,
-                                    mainExtrinsicModelId, 
+          int extrinsicRepId =
+              cameraRig_.getExtrinsicRepId(camIndices[ja]);
+          FilterJacobians::computeExtrinsicJacobians(T_BC_list[ja], T_BC0, extrinsicRepId,
+                                    mainExtrinsicRepId, 
                                     camIndices[ja], kMainCameraIndex,
                                     &dT_BC_dExtrinsics,
                                     &involvedCameraIndices);
@@ -1218,9 +1218,9 @@ void HybridFilter::updateSensorRigs() {
   getCameraSensorStates(currFrameId, kMainCameraIndex, T_BC0);
 
   for (size_t camIdx = 0u; camIdx < numCameras; ++camIdx) {
-    int extrinsicModelId = cameraRig_.getExtrinsicOptMode(camIdx);
+    int extrinsicRepId = cameraRig_.getExtrinsicRepId(camIdx);
     okvis::kinematics::Transformation T_XCi;
-    switch (extrinsicModelId) {
+    switch (extrinsicRepId) {
       case Extrinsic_p_CB::kModelId:
       case Extrinsic_p_BC_q_BC::kModelId:
         getCameraSensorStates(currFrameId, camIdx, T_XCi);
@@ -1367,23 +1367,23 @@ void HybridFilter::updateCameraSensorStates(const States& currentState,
               mapPtr_->parameterBlockPtr(extrinsicId));
 
       okvis::kinematics::Transformation T_XC = extrinsicParamBlockPtr->estimate();
-      int extrinsicOptModelId = cameraRig_.getExtrinsicOptMode(camIdx);
+      int extrinsicRepId = cameraRig_.getExtrinsicRepId(camIdx);
       int minExtrinsicDim = cameraRig_.getMinimalExtrinsicDim(camIdx);
 //      Eigen::Vector3d t_XC;
 //      Eigen::Quaterniond q_XC;
-//      ExtrinsicModelUpdateState(extrinsicOptModelId, T_XC.r(), T_XC.q(),
+//      ExtrinsicRepUpdateState(extrinsicRepId, T_XC.r(), T_XC.q(),
 //                                deltaX.segment(camParamIndex, minExtrinsicDim),
 //                                &t_XC, &q_XC);
 
-      ExtrinsicModelOplus(extrinsicOptModelId, deltaX.data() + camParamIndex, &T_XC);
+      ExtrinsicRepOplus(extrinsicRepId, deltaX.data() + camParamIndex, &T_XC);
 
       extrinsicParamBlockPtr->setEstimate(T_XC);
       camParamIndex += minExtrinsicDim;
     }
 
     if (!fixCameraIntrinsicParams_[camIdx]) {
-      const int minProjectionDim =
-          cameraRig_.getMinimalProjectionDim(camIdx);
+      const int minProjectionIntrinsicDim =
+          cameraRig_.getMinimalProjectionIntrinsicDim(camIdx);
       uint64_t intrinsicId = currentState.sensors.at(SensorStates::Camera)
                                  .at(camIdx)
                                  .at(okvis::EstimatorBase::CameraSensorStates::Intrinsics)
@@ -1393,9 +1393,9 @@ void HybridFilter::updateCameraSensorStates(const States& currentState,
               mapPtr_->parameterBlockPtr(intrinsicId));
       Eigen::VectorXd cameraIntrinsics =
           intrinsicParamBlockPtr->estimate() +
-          deltaX.segment(camParamIndex, minProjectionDim);
+          deltaX.segment(camParamIndex, minProjectionIntrinsicDim);
       intrinsicParamBlockPtr->setEstimate(cameraIntrinsics);
-      camParamIndex += minProjectionDim;
+      camParamIndex += minProjectionIntrinsicDim;
 
       const int nDistortionCoeffDim = cameraRig_.getDistortionDim(camIdx);
       uint64_t distortionId = currentState.sensors.at(SensorStates::Camera)
@@ -1604,11 +1604,11 @@ void HybridFilter::boxminusFromInput(
   // camera related parameters
   for (size_t camIdx = 0u; camIdx < cameraRig_.numCameras(); ++camIdx) {
     if (!fixCameraExtrinsicParams_[camIdx]) {
-      int extrinsicOptModelId = cameraRig_.getExtrinsicOptMode(camIdx);
+      int extrinsicRepId = cameraRig_.getExtrinsicRepId(camIdx);
       int minExtrinsicDim = cameraRig_.getMinimalExtrinsicDim(camIdx);
       Eigen::VectorXd delta(minExtrinsicDim);
-      ExtrinsicModelOminus(
-          extrinsicOptModelId,
+      ExtrinsicRepOminus(
+          extrinsicRepId,
           refStates.at(stateBlockIndex).parameterBlockPtr->parameters(),
           refStates.at(stateBlockIndex).parameterEstimate.data(), delta.data());
       deltaX->segment(covStateIndex, minExtrinsicDim) = delta;
@@ -1617,14 +1617,14 @@ void HybridFilter::boxminusFromInput(
     }
 
     if (!fixCameraIntrinsicParams_[camIdx]) {
-      const int minProjectionDim =
-          cameraRig_.getMinimalProjectionDim(camIdx);
+      const int minProjectionIntrinsicDim =
+          cameraRig_.getMinimalProjectionIntrinsicDim(camIdx);
       Eigen::Map<const Eigen::VectorXd> cameraIntrinsics(
           refStates.at(stateBlockIndex).parameterBlockPtr->parameters(),
-          minProjectionDim);
-      deltaX->segment(covStateIndex, minProjectionDim) =
+          minProjectionIntrinsicDim);
+      deltaX->segment(covStateIndex, minProjectionIntrinsicDim) =
           refStates.at(stateBlockIndex).parameterEstimate - cameraIntrinsics;
-      covStateIndex += minProjectionDim;
+      covStateIndex += minProjectionIntrinsicDim;
       ++stateBlockIndex;
 
       const int distortionCoeffDim = cameraRig_.getDistortionDim(camIdx);
@@ -2153,7 +2153,7 @@ void HybridFilter::adaptCameraExtrinsicParamBlock(bool adaptToOptimizer) {
                 .at(okvis::EstimatorBase::CameraSensorStates::T_XCi)
                 .id;
         mapPtr_->setParameterBlockConstant(extrinsicId);
-        switch (cameraRig_.getExtrinsicOptMode(camIdx)) {
+        switch (cameraRig_.getExtrinsicRepId(camIdx)) {
         case Extrinsic_p_C0C_q_C0C::kModelId: {
 
           std::shared_ptr<PoseParameterBlock>
@@ -2172,7 +2172,7 @@ void HybridFilter::adaptCameraExtrinsicParamBlock(bool adaptToOptimizer) {
     } else { // adapt to filter.
       for (size_t camIdx = 0u; camIdx < cameraRig_.numCameras(); ++camIdx) {
         const auto &state = statesMap_.rbegin()->second;
-        switch (cameraRig_.getExtrinsicOptMode(camIdx)) {
+        switch (cameraRig_.getExtrinsicRepId(camIdx)) {
         case Extrinsic_p_C0C_q_C0C::kModelId: {
           uint64_t extrinsicId =
               state.sensors.at(SensorStates::Camera)
@@ -3313,7 +3313,7 @@ Eigen::VectorXd HybridFilter::getDesiredCameraParamStdevs() const {
   for (size_t j = 0u; j < numCameras; ++j) {
     if (!fixCameraExtrinsicParams_[j]) {
       Eigen::VectorXd camExtrinsicStdevs;
-      ExtrinsicModelToDesiredStdevs(cameraRig_.getExtrinsicOptMode(j),
+      ExtrinsicRepToDesiredStdevs(cameraRig_.getExtrinsicRepId(j),
                                     &camExtrinsicStdevs);
       desiredCameraParamStdevs.segment(index, camExtrinsicStdevs.size()) =
           camExtrinsicStdevs;
@@ -3322,7 +3322,7 @@ Eigen::VectorXd HybridFilter::getDesiredCameraParamStdevs() const {
 
     if (!fixCameraIntrinsicParams_[j]) {
       Eigen::VectorXd camProjectionIntrinsicStdevs;
-      ProjectionOptToDesiredStdevs(cameraRig_.getProjectionOptMode(j),
+      ProjIntrinsicRepToDesiredStdevs(cameraRig_.getProjectionIntrinsicRepId(j),
                                    &camProjectionIntrinsicStdevs);
       Eigen::VectorXd camDistortionStdevs;
       swift_vio::DistortionTypeToDesiredStdevs(
@@ -3351,10 +3351,10 @@ std::vector<std::string> HybridFilter::getCameraParamLabels(bool minimal) const 
     if (!fixCameraExtrinsicParams_[j]) {
       std::vector<std::string> camExtrinsicLabels;
       if (minimal) {
-        ExtrinsicModelToMinDimensionLabels(cameraRig_.getExtrinsicOptMode(j),
+        ExtrinsicRepToMinDimensionLabels(cameraRig_.getExtrinsicRepId(j),
                                            &camExtrinsicLabels);
       } else {
-        ExtrinsicModelToDimensionLabels(cameraRig_.getExtrinsicOptMode(j),
+        ExtrinsicRepToDimensionLabels(cameraRig_.getExtrinsicRepId(j),
                                         &camExtrinsicLabels);
       }
       cameraParamLabels.insert(cameraParamLabels.end(),
@@ -3364,7 +3364,7 @@ std::vector<std::string> HybridFilter::getCameraParamLabels(bool minimal) const 
 
     if (!fixCameraIntrinsicParams_[j]) {
       std::vector<std::string> camProjectionIntrinsicLabels;
-      ProjectionOptToDimensionLabels(cameraRig_.getProjectionOptMode(j),
+      ProjIntrinsicRepToDimensionLabels(cameraRig_.getProjectionIntrinsicRepId(j),
                                      &camProjectionIntrinsicLabels);
       std::vector<std::string> camDistortionLabels;
       swift_vio::DistortionTypeToDimensionLabels(
@@ -3452,11 +3452,11 @@ Eigen::VectorXd HybridFilter::computeCameraParamsError(
   Eigen::Matrix<double, -1, 1> cameraErrors(minimalDimOfAllCameraParams());
   for (size_t camIdx = 0u; camIdx < cameraRig_.numCameras(); ++camIdx) {
     if (!fixCameraExtrinsicParams_[camIdx]) {
-      int extrinsicOptModelId = cameraRig_.getExtrinsicOptMode(camIdx);
+      int extrinsicRepId = cameraRig_.getExtrinsicRepId(camIdx);
       okvis::kinematics::Transformation ref_T_BCi =
           *refCameraSystem->T_SC(camIdx);
       okvis::kinematics::Transformation ref_T_XCi;
-      switch (extrinsicOptModelId) {
+      switch (extrinsicRepId) {
       case Extrinsic_p_C0C_q_C0C::kModelId:
         ref_T_XCi = ref_T_BC0.inverse() * ref_T_BCi;
         break;
@@ -3479,14 +3479,14 @@ Eigen::VectorXd HybridFilter::computeCameraParamsError(
 
       int minExtrinsicDim = cameraRig_.getMinimalExtrinsicDim(camIdx);
       Eigen::VectorXd delta(minExtrinsicDim);
-      ExtrinsicModelOminus(extrinsicOptModelId, T_XCi.parameterPtr(),
+      ExtrinsicRepOminus(extrinsicRepId, T_XCi.parameterPtr(),
                            ref_T_XCi.parameterPtr(), delta.data());
       cameraErrors.segment(paramIndex, minExtrinsicDim) = delta;
       paramIndex += minExtrinsicDim;
     }
 
     if (!fixCameraIntrinsicParams_[camIdx]) {
-      const int minProjectionDim = cameraRig_.getMinimalProjectionDim(camIdx);
+      const int minProjectionIntrinsicDim = cameraRig_.getMinimalProjectionIntrinsicDim(camIdx);
       uint64_t intrinsicId =
           currentState.sensors.at(SensorStates::Camera)
               .at(camIdx)
@@ -3500,13 +3500,13 @@ Eigen::VectorXd HybridFilter::computeCameraParamsError(
 
       Eigen::VectorXd allIntrinsics;
       refCameraSystem->cameraGeometry(camIdx)->getIntrinsics(allIntrinsics);
-      int projOptModelId = cameraRig_.getProjectionOptMode(camIdx);
+      int projIntrinsicRepId = cameraRig_.getProjectionIntrinsicRepId(camIdx);
 
       Eigen::VectorXd refProjectionIntrinsics;
-      ProjectionOptGlobalToLocal(projOptModelId, allIntrinsics,
+      ProjIntrinsicRepGlobalToLocal(projIntrinsicRepId, allIntrinsics,
                                  &refProjectionIntrinsics);
-      cameraErrors.segment(paramIndex, minProjectionDim) = refProjectionIntrinsics - projectionIntrinsics;
-      paramIndex += minProjectionDim;
+      cameraErrors.segment(paramIndex, minProjectionIntrinsicDim) = refProjectionIntrinsics - projectionIntrinsics;
+      paramIndex += minProjectionIntrinsicDim;
 
       const int distortionDim = cameraRig_.getDistortionDim(camIdx);
       uint64_t distortionId =

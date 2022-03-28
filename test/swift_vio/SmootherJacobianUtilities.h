@@ -6,12 +6,12 @@
 #include <swift_vio/memory.h>
 #include <swift_vio/CameraRig.hpp>
 #include <swift_vio/CameraObservationModel.h>
-#include <swift_vio/ExtrinsicModels.hpp>
+#include <swift_vio/ExtrinsicReps.hpp>
 #include <swift_vio/FrameTypedefs.hpp>
 #include <swift_vio/ParallaxAnglePoint.hpp>
 #include <swift_vio/PointLandmark.hpp>
 #include <swift_vio/PointLandmarkModels.hpp>
-#include <swift_vio/ProjParamOptModels.hpp>
+#include <swift_vio/ProjectionIntrinsicReps.h>
 #include <swift_vio/ceres/CameraTimeParamBlock.hpp>
 #include <swift_vio/ceres/ChordalDistance.hpp>
 #include <swift_vio/ceres/EuclideanParamBlock.hpp>
@@ -46,7 +46,7 @@ public:
       : perturbPose(_perturbPose),
         rollingShutter(_rollingShutter),
         noisyKeypoint(_noisyKeypoint),
-        projOptModelName("FXY_CXY"), extrinsicOptModelName("P_BC_Q_BC") {
+        projIntrinsicRepName("FXY_CXY"), extrinsicRepName("P_BC_Q_BC") {
     setObservationModelId(_observationModelId);
   }
 
@@ -62,8 +62,8 @@ public:
 
   int landmarkModelId;
 
-  std::string projOptModelName;
-  std::string extrinsicOptModelName;
+  std::string projIntrinsicRepName;
+  std::string extrinsicRepName;
 };
 
 typedef okvis::cameras::PinholeCamera<okvis::cameras::EquidistantDistortion>
@@ -71,7 +71,7 @@ typedef okvis::cameras::PinholeCamera<okvis::cameras::EquidistantDistortion>
 static const int kDistortionDim =
     DistortedPinholeCameraGeometry::distortion_t::NumDistortionIntrinsics;
 static const int kProjIntrinsicDim =
-    swift_vio::ProjectionOptFXY_CXY::kNumParams;
+    swift_vio::ProjIntrinsic_FXY_CXY::kNumParams;
 static const int kIntrinsicDim = kProjIntrinsicDim + kDistortionDim;
 static const int kExtrinsicMinimalDim = 3;
 
@@ -92,9 +92,9 @@ public:
     problemOptions.cost_function_ownership =
         ::ceres::Ownership::DO_NOT_TAKE_OWNERSHIP;
     problem_.reset(new ::ceres::Problem(problemOptions));
-    int extrinsicModelId =
-        swift_vio::ExtrinsicModelNameToId(coo_.extrinsicOptModelName);
-    if (extrinsicModelId == 1) {
+    int extrinsicRepId =
+        swift_vio::ExtrinsicRepNameToId(coo_.extrinsicRepName);
+    if (extrinsicRepId == 1) {
       extrinsicLocalParameterization_.reset(new swift_vio::Extrinsic_p_CB());
     } else {
       extrinsicLocalParameterization_.reset(

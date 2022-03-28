@@ -6,7 +6,7 @@
 #include <swift_vio/ceres/EpipolarFactor.hpp>
 #include <swift_vio/ceres/EuclideanParamBlock.hpp>
 #include <swift_vio/ceres/PoseParameterBlock.hpp>
-#include <swift_vio/ExtrinsicModels.hpp>
+#include <swift_vio/ExtrinsicReps.hpp>
 
 #include <okvis/cameras/EquidistantDistortion.hpp>
 #include <okvis/cameras/PinholeCamera.hpp>
@@ -61,19 +61,19 @@ TEST(EpipolarFactor, Jacobians) {
       cst->computeGlobalLinearVelocity(twoTimes[1])};
 
   // create camera geometry
-  std::string projOptModelName = "FXY_CXY";
-  std::string extrinsicModelName = "P_CB";
+  std::string projIntrinsicRepName = "FXY_CXY";
+  std::string extrinsicRepName = "P_CB";
   simul::SimCameraModelType cameraModelId = simul::SimCameraModelType::EUROC;
   simul::CameraOrientation cameraOrientationId = simul::CameraOrientation::Forward;
   simul::CameraSystemCreator csc(cameraModelId, cameraOrientationId,
-                                 projOptModelName, vio::gauss_rand(0, sigma_td), 0.0);
+                                 projIntrinsicRepName, vio::gauss_rand(0, sigma_td), 0.0);
 
   // reference camera system
   std::shared_ptr<swift_vio::CameraRig> cameraSystem0;
   csc.createNominalCameraSystem(
       &cameraSystem0,
       okvis::cameras::NCameraSystem::DistortionType::RadialTangential,
-      {extrinsicModelName});
+      {extrinsicRepName});
   std::shared_ptr<okvis::cameras::CameraBase> cameraGeometry0 =
       cameraSystem0->cameraGeometryMutable(0);
 
@@ -126,7 +126,7 @@ TEST(EpipolarFactor, Jacobians) {
   for (int j = 0; j < std::min(numValidPoint, 3); ++j) {
     const int distortionDim =
         DistortedPinholeCameraGeometry::distortion_t::NumDistortionIntrinsics;
-    const int projIntrinsicDim = swift_vio::ProjectionOptFXY_CXY::kNumParams;
+    const int projIntrinsicDim = swift_vio::ProjIntrinsic_FXY_CXY::kNumParams;
     const Eigen::Matrix2d covariance = Eigen::Matrix2d::Identity() / 0.36;
 
     std::vector<Eigen::Vector2d, Eigen::aligned_allocator<Eigen::Vector2d>>
@@ -156,7 +156,7 @@ TEST(EpipolarFactor, Jacobians) {
     ::ceres::CostFunction* epiFactor =
         new okvis::ceres::EpipolarFactor<DistortedPinholeCameraGeometry,
                                          swift_vio::Extrinsic_p_BC_q_BC,
-                                         swift_vio::ProjectionOptFXY_CXY>(
+                                         swift_vio::ProjIntrinsic_FXY_CXY>(
             cameraGeometryArg, j + 100, measurement12, covariance12,
             imuMeasCanopy, twoTimes, twoTimes, sb2, imuParameters.g);
 
@@ -178,9 +178,9 @@ TEST(EpipolarFactor, Jacobians) {
       tr = 0.033;
     }
 
-    int projOptModelId = swift_vio::ProjectionOptNameToId(projOptModelName);
+    int projIntrinsicRepId = swift_vio::ProjIntrinsicRepNameToId(projIntrinsicRepName);
     Eigen::VectorXd projIntrinsics;
-    swift_vio::ProjectionOptGlobalToLocal(projOptModelId, intrinsicParams,
+    swift_vio::ProjIntrinsicRepGlobalToLocal(projIntrinsicRepId, intrinsicParams,
                                       &projIntrinsics);
 
     Eigen::VectorXd distortion = intrinsicParams.tail(distortionDim);
@@ -226,10 +226,10 @@ TEST(EpipolarFactor, Jacobians) {
 
     okvis::ceres::EpipolarFactor<DistortedPinholeCameraGeometry,
                                  swift_vio::Extrinsic_p_BC_q_BC,
-                                 swift_vio::ProjectionOptFXY_CXY>* costFuncPtr =
+                                 swift_vio::ProjIntrinsic_FXY_CXY>* costFuncPtr =
         static_cast<okvis::ceres::EpipolarFactor<DistortedPinholeCameraGeometry,
                                                  swift_vio::Extrinsic_p_BC_q_BC,
-                                                 swift_vio::ProjectionOptFXY_CXY>*>(
+                                                 swift_vio::ProjIntrinsic_FXY_CXY>*>(
             epiFactor);
     costFuncPtr->EvaluateWithMinimalJacobians(parameters, &residual, jacobians,
                                               jacobiansMinimal);

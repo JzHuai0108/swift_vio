@@ -55,9 +55,9 @@ def tumvi_calibrated_swiftvio_options():
                  "sigma_Ts_element": 0.0,
                  "sigma_Ma_element": 0.0,
                  "model_type": "BG_BA",
-                 "extrinsic_opt_mode_main_camera": "p_BC_q_BC",
-                 "extrinsic_opt_mode_other_camera": "p_BC_q_BC",
-                 'projection_opt_mode': 'FX_CXY',
+                 "extrinsic_rep_main_camera": "p_BC_q_BC",
+                 "extrinsic_rep_other_camera": "p_BC_q_BC",
+                 'projection_intrinsic_rep': 'FX_CXY',
                  },
     }
 
@@ -96,8 +96,8 @@ def tumvi_calibrated_swiftvio_options():
             "numImuFrames": 3,
             "timeLimit": -1,
             "landmarkModelId": 0,
-            "extrinsic_opt_mode_main_camera": "p_BC_q_BC",
-            "extrinsic_opt_mode_other_camera": "p_BC_q_BC",
+            "extrinsic_rep_main_camera": "p_BC_q_BC",
+            "extrinsic_rep_other_camera": "p_BC_q_BC",
         },
     }
     return algo_option_templates, config_name_to_diffs
@@ -118,8 +118,8 @@ def tumvi_raw_swiftvio_options():
                  "maxMarginalizedLandmarks": 50,
                  "maxHibernationFrames": 5,
                  "featureTrackingMethod": 0,
-                 "extrinsic_opt_mode_main_camera": "p_CB",
-                 "extrinsic_opt_mode_other_camera": "p_C0C_q_C0C",
+                 "extrinsic_rep_main_camera": "p_BC_q_BC",
+                 "extrinsic_rep_other_camera": "p_C0C_q_C0C",
                  "loop_closure_method": 0},
     }
 
@@ -152,8 +152,8 @@ def tumvi_raw_swiftvio_options():
             "numImuFrames": 3,
             "timeLimit": -1,
             "landmarkModelId": 0,
-            "extrinsic_opt_mode_main_camera": "p_BC_q_BC",
-            "extrinsic_opt_mode_other_camera": "p_BC_q_BC",
+            "extrinsic_rep_main_camera": "p_BC_q_BC",
+            "extrinsic_rep_other_camera": "p_BC_q_BC",
             **OKVIS_TUMVI_RAW_IMU_PARAMETERS},
         # A potential candidate for OKVIS.
         ('OKVIS_1_05', 'KSWF'): {
@@ -161,8 +161,8 @@ def tumvi_raw_swiftvio_options():
             "numImuFrames": 3,
             "timeLimit": -1,
             "landmarkModelId": 0,
-            "extrinsic_opt_mode_main_camera": "p_BC_q_BC",
-            "extrinsic_opt_mode_other_camera": "p_BC_q_BC",
+            "extrinsic_rep_main_camera": "p_BC_q_BC",
+            "extrinsic_rep_other_camera": "p_BC_q_BC",
             "sigma_g_c": 0.004 * 5,
             "sigma_a_c": 0.07 * 5,
             "sigma_gw_c": 4.4e-5 * 2 * 0.5,
@@ -174,8 +174,8 @@ def tumvi_raw_swiftvio_options():
             "numImuFrames": 3,
             "timeLimit": -1,
             "landmarkModelId": 0,
-            "extrinsic_opt_mode_main_camera": "p_BC_q_BC",
-            "extrinsic_opt_mode_other_camera": "p_BC_q_BC",
+            "extrinsic_rep_main_camera": "p_BC_q_BC",
+            "extrinsic_rep_other_camera": "p_BC_q_BC",
             "sigma_g_c": 0.004 * 5 * 0.5,
             "sigma_a_c": 0.07 * 5 * 0.5,
             "sigma_gw_c": 4.4e-5 * 2,
@@ -212,8 +212,8 @@ def tumvi_raw_swiftvio_options():
             "sigma_focal_length": 0.0,
             "sigma_principal_point": 0.0,
             "sigma_distortion": [0.0, 0.0, 0.0, 0.0, 0.0],
-            "extrinsic_opt_mode_main_camera": "p_BC_q_BC",
-            "extrinsic_opt_mode_other_camera": "p_BC_q_BC",
+            "extrinsic_rep_main_camera": "p_BC_q_BC",
+            "extrinsic_rep_other_camera": "p_BC_q_BC",
             "sigma_Mg_element": 0.0,
             "sigma_Ts_element": 0.0,
             "sigma_Ma_element": 0.0,

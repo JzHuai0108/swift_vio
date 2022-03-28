@@ -24,7 +24,7 @@
 #include <swift_vio/MultiFrame.hpp>
 #include <swift_vio/ParallaxAnglePoint.hpp>
 #include <swift_vio/PointLandmarkModels.hpp>
-#include <swift_vio/ProjParamOptModels.hpp>
+#include <swift_vio/ProjectionIntrinsicReps.h>
 #include <swift_vio/ceres/CameraTimeParamBlock.hpp>
 #include <swift_vio/ceres/EuclideanParamBlock.hpp>
 #include <swift_vio/ceres/EuclideanParamBlockSized.hpp>

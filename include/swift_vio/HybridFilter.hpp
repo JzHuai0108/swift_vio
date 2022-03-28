@@ -53,7 +53,7 @@ enum RetrieveObsSeqType {
  C: Camera
  S: Sensor (IMU)
  B: Body, defined by the IMU model, e.g., Imu_BG_BA, usually defined close to S.
- Its relation to the camera frame is modeled by the extrinsic model, e.g., Extrinsic_p_CB.
+ Its relation to the camera frame is modeled by the extrinsic model, e.g., Extrinsic_p_BC_q_BC..
  */
 class HybridFilter : public okvis::Estimator, public FilterBase {
  public:
@@ -677,7 +677,7 @@ class HybridFilter : public okvis::Estimator, public FilterBase {
     EpipolarMeasurement(
         const HybridFilter& filter,
         const uint32_t imageHeight,
-        int camIdx, int extrinsicModelId, int minExtrinsicDim, int minProjDim,
+        int camIdx, int extrinsicRepId, int minExtrinsicDim, int minProjIntrinsicDim,
         int minDistortDim);
 
     void prepareTwoViewConstraint(
@@ -722,9 +722,9 @@ class HybridFilter : public okvis::Estimator, public FilterBase {
     const HybridFilter& filter_;
     const int camIdx_;
     const uint32_t imageHeight_;
-    const int extrinsicModelId_;
+    const int extrinsicRepId_;
     const int minExtrinsicDim_;
-    const int minProjDim_;
+    const int minProjIntrinsicDim_;
     const int minDistortDim_;
 
     std::vector<uint64_t> frameId2;

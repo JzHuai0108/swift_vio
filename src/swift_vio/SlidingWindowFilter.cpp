@@ -1240,7 +1240,7 @@ Eigen::VectorXd SlidingWindowFilter::getDesiredCameraParamStdevs() const {
   for (size_t j = 0u; j < numCameras; ++j) {
     if (!cameraRig_.fixCameraExtrinsics(j)) {
       Eigen::VectorXd camExtrinsicStdevs;
-      ExtrinsicModelToDesiredStdevs(cameraRig_.getExtrinsicOptMode(j),
+      ExtrinsicRepToDesiredStdevs(cameraRig_.getExtrinsicRepId(j),
                                     &camExtrinsicStdevs);
       desiredCameraParamStdevs.segment(index, camExtrinsicStdevs.size()) =
           camExtrinsicStdevs;
@@ -1249,7 +1249,7 @@ Eigen::VectorXd SlidingWindowFilter::getDesiredCameraParamStdevs() const {
 
     if (!cameraRig_.fixCameraIntrinsics(j)) {
       Eigen::VectorXd camProjectionIntrinsicStdevs;
-      ProjectionOptToDesiredStdevs(cameraRig_.getProjectionOptMode(j),
+      ProjIntrinsicRepToDesiredStdevs(cameraRig_.getProjectionIntrinsicRepId(j),
                                    &camProjectionIntrinsicStdevs);
       Eigen::VectorXd camDistortionStdevs;
       swift_vio::DistortionTypeToDesiredStdevs(
@@ -1278,10 +1278,10 @@ std::vector<std::string> SlidingWindowFilter::getCameraParamLabels(bool minimal)
     if (!cameraRig_.fixCameraExtrinsics(j)) {
       std::vector<std::string> camExtrinsicLabels;
       if (minimal) {
-        ExtrinsicModelToMinDimensionLabels(cameraRig_.getExtrinsicOptMode(j),
+        ExtrinsicRepToMinDimensionLabels(cameraRig_.getExtrinsicRepId(j),
                                            &camExtrinsicLabels);
       } else {
-        ExtrinsicModelToDimensionLabels(cameraRig_.getExtrinsicOptMode(j),
+        ExtrinsicRepToDimensionLabels(cameraRig_.getExtrinsicRepId(j),
                                         &camExtrinsicLabels);
       }
       cameraParamLabels.insert(cameraParamLabels.end(),
@@ -1291,7 +1291,7 @@ std::vector<std::string> SlidingWindowFilter::getCameraParamLabels(bool minimal)
 
     if (!cameraRig_.fixCameraIntrinsics(j)) {
       std::vector<std::string> camProjectionIntrinsicLabels;
-      ProjectionOptToDimensionLabels(cameraRig_.getProjectionOptMode(j),
+      ProjIntrinsicRepToDimensionLabels(cameraRig_.getProjectionIntrinsicRepId(j),
                                      &camProjectionIntrinsicLabels);
       std::vector<std::string> camDistortionLabels;
       swift_vio::DistortionTypeToDimensionLabels(
@@ -1377,11 +1377,11 @@ Eigen::VectorXd SlidingWindowFilter::computeCameraParamsError(
   Eigen::Matrix<double, -1, 1> cameraErrors(minimalDimOfAllCameraParams());
   for (size_t camIdx = 0u; camIdx < cameraRig_.numCameras(); ++camIdx) {
     if (!cameraRig_.fixCameraExtrinsics(camIdx)) {
-      int extrinsicOptModelId = cameraRig_.getExtrinsicOptMode(camIdx);
+      int extrinsicRepId = cameraRig_.getExtrinsicRepId(camIdx);
       okvis::kinematics::Transformation ref_T_BCi =
           *refCameraSystem->getCameraExtrinsicPtr(camIdx);
       okvis::kinematics::Transformation ref_T_XCi;
-      switch (extrinsicOptModelId) {
+      switch (extrinsicRepId) {
       case Extrinsic_p_C0C_q_C0C::kModelId:
         ref_T_XCi = ref_T_BC0.inverse() * ref_T_BCi;
         break;
@@ -1404,7 +1404,7 @@ Eigen::VectorXd SlidingWindowFilter::computeCameraParamsError(
 
       int minExtrinsicDim = cameraRig_.getMinimalExtrinsicDim(camIdx);
       Eigen::VectorXd delta(minExtrinsicDim);
-      ExtrinsicModelOminus(extrinsicOptModelId, T_XCi.parameterPtr(),
+      ExtrinsicRepOminus(extrinsicRepId, T_XCi.parameterPtr(),
                            ref_T_XCi.parameterPtr(), delta.data());
       cameraErrors.segment(paramIndex, minExtrinsicDim) = delta;
       paramIndex += minExtrinsicDim;

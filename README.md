@@ -317,14 +317,14 @@ Remark: set sigma_{param} to zero to disable estimating "param" in filtering met
 
 | Configuration parameters | Description | Default |
 |---|---|---|
-| extrinsic_opt_mode | For filters. "P_CB", estimate camera extrinsic translation, used with IMU TgTsTa 27 dim model; "P_BC_R_BC", estimate camera extrinsics, used with IMU BgBa model; "", fixed camera extrinsics | "" |
-| projection_opt_mode | For filters. "FXY_CXY", estimate fx fy cx cy; "FX_CXY", estimate fx, cx, cy with fx = fy; "FX", estimate fx with fx = fy; "", camera projection intrinsic parameters are fixed | "" |
+| extrinsic_rep | "P_BC_Q_BC", estimate camera extrinsics; "", fixed camera extrinsics | "" |
+| projection_intrinsic_rep | For filters. "FXY_CXY", estimate fx fy cx cy; "FX_CXY", estimate fx, cx, cy with fx = fy; "FX", estimate fx with fx = fy; "", camera projection intrinsic parameters are fixed | "" |
 | down_scale | divide the configured image width, image height, fx, fy, cx, cy by this divisor | 1 |
 | distortion_type | "radialtangential", "equidistant", "radialtangential8", "fov" | REQUIRED |
 | camera_rate | For processing data loaded from a video and an IMU csv, it determines the play speed. In debug mode, half of the normal camera rate is recommended, e.g., 15 Hz | 30 for Release, 15 for Debug |
 | image_readout_time | time to read out an entire frame, i.e., the rolling shutter skew. 0 for global shutter, about 0.030 for rolling shutter | 0 |
 | sigma_absolute_translation | The standard deviation [m] of the camera extrinsics translation. With OKVIS, e.g. 1.0e-10 for online-calib; With filters, 5e-2 for online extrinsic translation calib, 0 to fix the translation. |  0 |
-| sigma_absolute_orientation | The standard deviation [rad] of the camera extrinsics orientation. With OKVIS, e.g. 1.0e-3 for online-calib; With filters with extrinsic_opt_mode == "P_BC_R_BC", 5e-2 for online extrinsic orientation calib, 0 to fix the extrinsic orientation | 0 |
+| sigma_absolute_orientation | The standard deviation [rad] of the camera extrinsics orientation. With OKVIS, e.g. 1.0e-3 for online-calib; With filters with extrinsic_rep == "P_BC_Q_BC", 5e-2 for online extrinsic orientation calib, 0 to fix the extrinsic orientation | 0 |
 | sigma_c_relative_translation | For OKVIS only, the std. dev. [m] of the cam. extr. transl. change between frames, e.g. 1.0e-6 for adaptive online calib (not less for numerics) | 0 |
 | sigma_c_relative_orientation | For OKVIS only, the std. dev. [rad] of the cam. extr. orient. change between frames, e.g. 1.0e-6 for adaptive online calib (not less for numerics) | 0 |
 | timestamp_tolerance | stereo frame out-of-sync tolerance [s] | 0.2/camera_rate, e.g., 0.005 |

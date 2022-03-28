@@ -12,8 +12,8 @@ cameras:
         distortion_type: equidistant,
         focal_length: [190.0, 190.0],
         principal_point: [256.0, 256.0],
-        projection_opt_mode: FX_CXY,
-        extrinsic_opt_mode: P_CB,
+        projection_intrinsic_rep: FX_CXY,
+        extrinsic_rep: P_BC_Q_BC,
         image_delay: 0.0,
         image_readout_time: 0.02}
 
@@ -27,8 +27,8 @@ cameras:
         distortion_type: equidistant,
         focal_length: [190.0, 190.0],
         principal_point: [256.0, 256.0],
-        projection_opt_mode: FX_CXY,
-        extrinsic_opt_mode: P_BC_Q_BC,
+        projection_intrinsic_rep: FX_CXY,
+        extrinsic_rep: P_BC_Q_BC,
         image_delay: 0.0,
         image_readout_time: 0.02}
 

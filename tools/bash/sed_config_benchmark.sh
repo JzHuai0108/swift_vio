@@ -4,8 +4,8 @@
 
 sed -i "/numImuFrames:/c\numImuFrames: $NUM_IMU_FRAMES" $SWIFT_VIO_TEMPLATE
 sed -i "/down_scale:/c\        down_scale: 1," $SWIFT_VIO_TEMPLATE
-sed -i "/projection_opt_mode:/c\        projection_opt_mode: FIXED," $SWIFT_VIO_TEMPLATE
-sed -i "/extrinsic_opt_mode:/c\        extrinsic_opt_mode: FIXED," $SWIFT_VIO_TEMPLATE
+sed -i "/projection_intrinsic_rep:/c\        projection_intrinsic_rep: FIXED," $SWIFT_VIO_TEMPLATE
+sed -i "/extrinsic_rep:/c\        extrinsic_rep: FIXED," $SWIFT_VIO_TEMPLATE
 
 sed -i "/algorithm/c\    algorithm: $ESTIMATOR_ALGORITHM" $SWIFT_VIO_TEMPLATE
 sed -i "/useEpipolarConstraint/c\    useEpipolarConstraint: $useEpipolarConstraint" $SWIFT_VIO_TEMPLATE

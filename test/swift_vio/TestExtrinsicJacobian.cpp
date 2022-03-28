@@ -1,7 +1,7 @@
 #include <iostream>
 #include "gtest/gtest.h"
 
-#include <swift_vio/ExtrinsicModels.hpp>
+#include <swift_vio/ExtrinsicReps.hpp>
 #include <swift_vio/filterJacobians.h>
 #include <swift_vio/MSCKF.hpp>
 
@@ -18,14 +18,14 @@ class ExtrinsicJacobianTest : public ::testing::Test {
   }
 
   void numericJacobianMainCamera(
-      size_t camExtrinsicModelId,
+      size_t camExtrinsicRepId,
       Eigen::Matrix<double, 6, 6>* dT_BC_dExtrinsic) {
     for (size_t j = 0u; j < 6u; ++j) {
       Eigen::Matrix<double, 6, 1> deltaExtrinsic;
       deltaExtrinsic.setZero();
       deltaExtrinsic[j] = h_;
       okvis::kinematics::Transformation T_XC = T_BC_list_[0];
-      swift_vio::ExtrinsicModelOplus(camExtrinsicModelId, deltaExtrinsic.data(),
+      swift_vio::ExtrinsicRepOplus(camExtrinsicRepId, deltaExtrinsic.data(),
                                  &T_XC);
       Eigen::Matrix<double, 6, 1> delta;
       delta.setZero();
@@ -36,11 +36,11 @@ class ExtrinsicJacobianTest : public ::testing::Test {
   }
 
   void numericJacobianSecondCamera(
-      size_t camExtrinsicModelId, size_t mainCamExtrinsicModelId,
+      size_t camExtrinsicRepId, size_t mainCamExtrinsicRepId,
       Eigen::Matrix<double, 6, 6>* dT_BC_dSecondExt,
       Eigen::Matrix<double, 6, 6>* dT_BC_dMainExt) {
     okvis::kinematics::Transformation T_XC;
-    if (camExtrinsicModelId == swift_vio::Extrinsic_p_C0C_q_C0C::kModelId) {
+    if (camExtrinsicRepId == swift_vio::Extrinsic_p_C0C_q_C0C::kModelId) {
       T_XC = T_BC_list_[0].inverse() * T_BC_list_[1];
     } else {
       T_XC = T_BC_list_[1];
@@ -51,10 +51,10 @@ class ExtrinsicJacobianTest : public ::testing::Test {
       deltaExtrinsic.setZero();
       deltaExtrinsic[j] = h_;
       okvis::kinematics::Transformation T_XC_plus = T_XC;
-      swift_vio::ExtrinsicModelOplus(camExtrinsicModelId, deltaExtrinsic.data(),
+      swift_vio::ExtrinsicRepOplus(camExtrinsicRepId, deltaExtrinsic.data(),
                                  &T_XC_plus);
       okvis::kinematics::Transformation T_BC_plus;
-      if (camExtrinsicModelId == swift_vio::Extrinsic_p_C0C_q_C0C::kModelId) {
+      if (camExtrinsicRepId == swift_vio::Extrinsic_p_C0C_q_C0C::kModelId) {
         T_BC_plus = T_BC_list_[0] * T_XC_plus;
       } else {
         T_BC_plus = T_XC_plus;
@@ -70,10 +70,10 @@ class ExtrinsicJacobianTest : public ::testing::Test {
       deltaExtrinsic.setZero();
       deltaExtrinsic[j] = h_;
       okvis::kinematics::Transformation T_XC_plus = T_BC_list_[0];
-      swift_vio::ExtrinsicModelOplus(mainCamExtrinsicModelId, deltaExtrinsic.data(),
+      swift_vio::ExtrinsicRepOplus(mainCamExtrinsicRepId, deltaExtrinsic.data(),
                                  &T_XC_plus);
       okvis::kinematics::Transformation T_BC_plus;
-      if (camExtrinsicModelId == swift_vio::Extrinsic_p_C0C_q_C0C::kModelId) {
+      if (camExtrinsicRepId == swift_vio::Extrinsic_p_C0C_q_C0C::kModelId) {
         T_BC_plus = T_XC_plus * T_XC;
       } else {
         T_BC_plus = T_BC_list_[1];

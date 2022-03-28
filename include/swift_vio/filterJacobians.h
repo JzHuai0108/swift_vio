@@ -188,8 +188,8 @@ public:
  * Perturbation in extrinsic parameters are defined by extrinsic models.
  * @param T_BCi Transform from i camera frame to body frame.
  * @param T_BC0 Transform from main camera frame to body frame.
- * @param camiExtrinsicModelId
- * @param cam0ExtrinsicModelId
+ * @param camiExtrinsicRepId
+ * @param cam0ExtrinsicRepId
  * @param camiIndex
  * @param cam0Index
  * @param dT_BCi_dExtrinsics list of Jacobians for T_BCi.
@@ -199,7 +199,7 @@ public:
 static void computeExtrinsicJacobians(
     const okvis::kinematics::Transformation& T_BCi,
     const okvis::kinematics::Transformation& T_BC0,
-    int camiExtrinsicModelId, int cam0ExtrinsicModelId,
+    int camiExtrinsicRepId, int cam0ExtrinsicRepId,
     size_t camiIndex, size_t cam0Index,
     Eigen::AlignedVector<Eigen::MatrixXd>* dT_BCi_dExtrinsics,
     std::vector<size_t>* camIndices);

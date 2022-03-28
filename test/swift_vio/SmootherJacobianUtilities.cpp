@@ -167,10 +167,10 @@ uint64_t CameraObservationJacobianTest::addCameraParameterBlocks(
 
     return nextBlockIndex_;
   } else {
-    int projOptModelId =
-        swift_vio::ProjectionOptNameToId(coo_.projOptModelName);
+    int projIntrinsicRepId =
+        swift_vio::ProjIntrinsicRepNameToId(coo_.projIntrinsicRepName);
     Eigen::VectorXd projIntrinsics;
-    swift_vio::ProjectionOptGlobalToLocal(projOptModelId, intrinsicParams,
+    swift_vio::ProjIntrinsicRepGlobalToLocal(projIntrinsicRepId, intrinsicParams,
                                           &projIntrinsics);
 
     Eigen::VectorXd distortion = intrinsicParams.tail(kDistortionDim);

@@ -24,8 +24,8 @@ def honorv10_1280_options():
             "numImuFrames": 3,
             "sigma_c_relative_translation": 1.0e-6,
             "sigma_c_relative_orientation": 1.0e-6,
-            "extrinsic_opt_mode_main_camera": "p_BC_q_BC",
-            "extrinsic_opt_mode_other_camera": "p_BC_q_BC",
+            "extrinsic_rep_main_camera": "p_BC_q_BC",
+            "extrinsic_rep_other_camera": "p_BC_q_BC",
             "timeLimit": -1,
         }
     }

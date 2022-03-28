@@ -1,8 +1,8 @@
 #include "io_wrap/StreamHelper.hpp"
 #include "swift_vio/CameraRig.hpp"
-#include "swift_vio/ExtrinsicModels.hpp"
+#include "swift_vio/ExtrinsicReps.hpp"
 #include "swift_vio/imu/ImuModels.hpp"
-#include "swift_vio/ProjParamOptModels.hpp"
+#include "swift_vio/ProjectionIntrinsicReps.h"
 
 DEFINE_string(datafile_separator, ",",
               "the separator used for a ASCII output file");

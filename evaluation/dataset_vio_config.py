@@ -66,8 +66,8 @@ ADVIO_PARAMETERS = {
          "distortion_type": "radial-tangential",
          "focal_length": [],
          "principal_point": [],
-         "projection_opt_mode": "FX_CXY",
-         "extrinsic_opt_mode": "P_CB",
+         "projection_intrinsic_rep": "FX_CXY",
+         "extrinsic_rep": "P_BC_Q_BC",
          "image_delay": 0.0,
          "image_readout_time": 0.015},
     "imu_params": {
@@ -204,8 +204,8 @@ def printCameraBlock(camConfig):
     principal_point = camConfig['principal_point']
     STRING_OUT += "       focal_length: [{0}, {1}],\n".format(focal_length[0], focal_length[1])
     STRING_OUT += "       principal_point: [{0}, {1}],\n".format(principal_point[0], principal_point[1])
-    STRING_OUT += "       projection_opt_mode: FXY_CXY,\n"
-    STRING_OUT += "       extrinsic_opt_mode: P_CB,\n"
+    STRING_OUT += "       projection_intrinsic_rep: FXY_CXY,\n"
+    STRING_OUT += "       extrinsic_rep: P_BC_Q_BC,\n"
     STRING_OUT += "       image_delay: {},\n".format(camConfig["image_delay"])
     STRING_OUT += "       image_readout_time: {}".format(camConfig["image_readout_time"]) + "}\n"
     STRING_OUT += "\n"
@@ -319,10 +319,10 @@ def create_config_yaml(config_template, calib_format,
             intrinsics[2:4]
         template_data['cameras'][cameraid]['distortion_type'] = 'radialtangential'
 
-        template_data['cameras'][cameraid]['projection_opt_mode'] = \
-            swapped_parameters["cameras"]["projection_opt_mode"]
-        template_data['cameras'][cameraid]['extrinsic_opt_mode'] = \
-            swapped_parameters["cameras"]["extrinsic_opt_mode"]
+        template_data['cameras'][cameraid]['projection_intrinsic_rep'] = \
+            swapped_parameters["cameras"]["projection_intrinsic_rep"]
+        template_data['cameras'][cameraid]['extrinsic_rep'] = \
+            swapped_parameters["cameras"]["extrinsic_rep"]
         template_data['cameras'][cameraid]['image_delay'] = \
             swapped_parameters["cameras"]["image_delay"]
         template_data['cameras'][cameraid]['image_readout_time'] = \

@@ -82,20 +82,20 @@ void VioSimTestSystem::createSensorSystem(const TestSetting &testSetting) {
   if (testSetting.simDataPath.empty()) {
     simul::CameraSystemCreator csc(testSetting.visionParams.cameraModelId,
                                    testSetting.visionParams.cameraOrientationId,
-                                   testSetting.visionParams.projOptModelName,
+                                   testSetting.visionParams.projIntrinsicRepName,
                                    testSetting.visionParams.timeOffset,
                                    testSetting.visionParams.readoutTime);
     csc.createNominalCameraSystem(
           &refCameraSystem_, swift_vio::DistortionNameToTypeId(testSetting.visionParams.distortionType),
-          testSetting.visionParams.extrinsicModelNames);
+          testSetting.visionParams.extrinsicRepNames);
   } else {
     std::string cameraImuYaml = FLAGS_sim_cam_imu_yaml;
     refCameraSystem_ = loadCameraSystemYaml(cameraImuYaml);
     for (size_t camId = 0; camId < refCameraSystem_->numCameras(); ++camId) {
-      refCameraSystem_->setProjectionOptMode(
-          camId, testSetting.visionParams.projOptModelName);
-      refCameraSystem_->setExtrinsicOptMode(
-          camId, testSetting.visionParams.extrinsicModelNames[camId]);
+      refCameraSystem_->setProjectionIntrinsicRepId(
+          camId, testSetting.visionParams.projIntrinsicRepName);
+      refCameraSystem_->setExtrinsicRepId(
+          camId, testSetting.visionParams.extrinsicRepNames[camId]);
       refCameraSystem_->setImageDelay(camId, testSetting.visionParams.timeOffset);
       refCameraSystem_->setReadoutTime(camId, testSetting.visionParams.readoutTime);
     }
@@ -118,7 +118,7 @@ void VioSimTestSystem::createEstimator(const TestSetting &testSetting) {
   if (testSetting.visionParams.noisyInitialSensorParams) {
     initialCameraSystem_ = createNoisyCameraSystem(
         refCameraSystem_, refCameraNoiseParameters_,
-          testSetting.visionParams.extrinsicModelNames);
+          testSetting.visionParams.extrinsicRepNames);
   } else {
     initialCameraSystem_ = refCameraSystem_->deepCopyPtr();
   }
@@ -203,7 +203,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
                         boost::accumulators::tag::density::cache_size = 40);
   std::string featureHistFile = outputPath + "/FeatureHist.txt";
 
-  okvis::timing::Timer filterTimer("estimator timer", true);
+  okvis::timing::Timer runTimer("Estimation run", true);
 
   std::string testIdentifier = testSetting.estimatorLabel + "_" + testSetting.imuParams.trajLabel;
   LOG(INFO) << "Estimator algorithm: " << testSetting.estimatorLabel << " trajectory "
@@ -267,7 +267,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
 
   for (int run = 0; run < testSetting.numRuns; ++run) {
 //    bool verbose = neesAccumulator.succeededRuns() == 0;
-    filterTimer.start();
+    runTimer.start();
 
     srand((unsigned int)time(0)); // comment out to make tests deterministic.
 
@@ -325,11 +325,11 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
         // assemble a multi-frame
         uint64_t id = okvis::IdProvider::instance().newId();
         okvis::Time frameStamp = refNFrameTime - okvis::Duration(testSetting.visionParams.timeOffset);
-        std::shared_ptr<swift_vio::MultiFrame> mf(new swift_vio::MultiFrame(estimatedCameraSystem_->numCameras(), frameStamp, id));
+        std::shared_ptr<swift_vio::MultiFrame> mf(new swift_vio::MultiFrame(refCameraSystem_->numCameras(), frameStamp, id));
 
         estimator_->getEstimatedCameraSystem(estimatedCameraSystem_.get());
 
-        for (size_t j = 0u; j < estimatedCameraSystem_->numCameras(); ++j) {
+        for (size_t j = 0u; j < refCameraSystem_->numCameras(); ++j) {
           mf->setTimestamp(j, frameStamp);
         }
 
@@ -426,7 +426,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
       }
     }
 #endif
-    double elapsedTime = filterTimer.stop();
+    double elapsedTime = runTimer.stop();
     std::stringstream sstream;
     sstream << "Run " << run << " used " << elapsedTime << " seconds.";
     LOG(INFO) << sstream.str();
@@ -635,7 +635,7 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
 
 void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
                                     const std::string &outputPath) {
-    okvis::timing::Timer filterTimer("estimator timer", true);
+    okvis::timing::Timer runTimer("Estimation run", true);
 
     std::string testIdentifier = testSetting.estimatorLabel + "_" + testSetting.imuParams.trajLabel;
     LOG(INFO) << "Estimator algorithm: " << testSetting.estimatorLabel << " trajectory "
@@ -671,7 +671,7 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
     saveCameraParameters(refCameraSystem_, cameraFile);
 
     for (int run = 0; run < testSetting.numRuns; ++run) {
-      filterTimer.start();
+      runTimer.start();
 
       srand((unsigned int)time(0)); // comment out to make tests deterministic.
 
@@ -723,9 +723,9 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
           // assemble a multi-frame
           uint64_t id = okvis::IdProvider::instance().newId();
           okvis::Time frameStamp = refNFrameTime - okvis::Duration(testSetting.visionParams.timeOffset);
-          std::shared_ptr<swift_vio::MultiFrame> mf(new swift_vio::MultiFrame(estimatedCameraSystem_->numCameras(), frameStamp, id));
+          std::shared_ptr<swift_vio::MultiFrame> mf(new swift_vio::MultiFrame(refCameraSystem_->numCameras(), frameStamp, id));
           estimator_->getEstimatedCameraSystem(estimatedCameraSystem_.get());
-          for (size_t j = 0u; j < estimatedCameraSystem_->numCameras(); ++j) {
+          for (size_t j = 0u; j < refCameraSystem_->numCameras(); ++j) {
             mf->setTimestamp(j, frameStamp);
           }
 
@@ -826,7 +826,7 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
         }
       }
   #endif
-      double elapsedTime = filterTimer.stop();
+      double elapsedTime = runTimer.stop();
       std::stringstream sstream;
       sstream << "Run " << run << " used " << elapsedTime << " seconds.";
       LOG(INFO) << sstream.str();

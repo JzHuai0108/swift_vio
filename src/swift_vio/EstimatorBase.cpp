@@ -246,8 +246,8 @@ void EstimatorBase::getVariableCameraExtrinsics(
         std::static_pointer_cast<PoseParameterBlock>(
             mapPtr_->parameterBlockPtr(extrinsicId));
     okvis::kinematics::Transformation T_XC = extrinsicParamBlockPtr->estimate();
-    swift_vio::ExtrinsicModelToParamValues(
-        cameraRig_.getExtrinsicOptMode(camIdx), T_XC, extrinsicParams);
+    swift_vio::ExtrinsicRepToParamValues(
+        cameraRig_.getExtrinsicRepId(camIdx), T_XC, extrinsicParams);
   } else {
     extrinsicParams->resize(0);
   }

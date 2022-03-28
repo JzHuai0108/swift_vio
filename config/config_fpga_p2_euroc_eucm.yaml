@@ -10,8 +10,8 @@ cameras:
         distortion_type: eucm,
         focal_length: [461.4679650431518, 460.1631831803912],
         principal_point: [366.20300895602554, 249.36618069027705],
-        projection_opt_mode: FIXED,
-        extrinsic_opt_mode: FIXED,
+        projection_intrinsic_rep: FIXED,
+        extrinsic_rep: FIXED,
         image_delay: 0.0,
         image_readout_time: 0.00}
 
@@ -25,8 +25,8 @@ cameras:
         distortion_type: eucm,
         focal_length: [460.30422967511566, 458.93531185008385],
         principal_point: [379.86593222169387, 256.15405269441317],
-        projection_opt_mode: FIXED,
-        extrinsic_opt_mode: FIXED,
+        projection_intrinsic_rep: FIXED,
+        extrinsic_rep: FIXED,
         image_delay: 0.0,
         image_readout_time: 0.00}
 

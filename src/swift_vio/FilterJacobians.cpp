@@ -62,8 +62,8 @@ bool HybridFilter::measurementJacobian(
   std::vector<size_t> mtpjPoseIndices{1u};  // indices of poses in the transformation chain.
   // extrinsics in the transformation chain from left to right.
   Eigen::AlignedVector<okvis::kinematics::Transformation> T_BC_list{T_BCj};
-  int extrinsicModelId = cameraRig_.getExtrinsicOptMode(camIdx);
-  std::vector<int> extrinsicModelIdList{extrinsicModelId};
+  int extrinsicRepId = cameraRig_.getExtrinsicRepId(camIdx);
+  std::vector<int> extrinsicRepIdList{extrinsicRepId};
   std::vector<size_t> observationIndices{observationIndex};
 
   uint64_t poseId = pointData.frameId(observationIndex);
@@ -104,8 +104,8 @@ bool HybridFilter::measurementJacobian(
     mtpjPoseIndices.push_back(2u);
     T_BC_list.push_back(T_BCa);
 
-    int anchorExtrinsicModelId = cameraRig_.getExtrinsicOptMode(anchorCamIdx);
-    extrinsicModelIdList.push_back(anchorExtrinsicModelId);
+    int anchorExtrinsicRepId = cameraRig_.getExtrinsicRepId(anchorCamIdx);
+    extrinsicRepIdList.push_back(anchorExtrinsicRepId);
     observationIndices.push_back(anchorObservationIndex);
     frameIndices.push_back(pointData.anchorIds()[0].frameId_);
     T_WBt_list.push_back(T_WBta_lin);
@@ -161,14 +161,14 @@ bool HybridFilter::measurementJacobian(
   mtpj.computeJacobians();
   for (size_t ja = 0; ja < camIndices.size(); ++ja) { // observing camera and/or anchor camera.
     // Extrinsic Jacobians.
-    int mainExtrinsicModelId =
-        cameraRig_.getExtrinsicOptMode(kMainCameraIndex);
+    int mainExtrinsicRepId =
+        cameraRig_.getExtrinsicRepId(kMainCameraIndex);
     if (!fixCameraExtrinsicParams_[camIndices[ja]]) {
       Eigen::Matrix<double, 4, 6> dpoint_dT_BC = mtpj.dp_dT(mtpjExtrinsicIndices[ja]);
       std::vector<size_t> involvedCameraIndices;
       Eigen::AlignedVector<Eigen::MatrixXd> dT_BC_dExtrinsics;
-      FilterJacobians::computeExtrinsicJacobians(T_BC_list[ja], T_BC0, extrinsicModelIdList[ja],
-                                mainExtrinsicModelId, camIndices[ja], kMainCameraIndex,
+      FilterJacobians::computeExtrinsicJacobians(T_BC_list[ja], T_BC0, extrinsicRepIdList[ja],
+                                mainExtrinsicRepId, camIndices[ja], kMainCameraIndex,
                                 &dT_BC_dExtrinsics, &involvedCameraIndices);
       size_t camParamIdx = 0u;
       for (auto idx : involvedCameraIndices) {
@@ -239,8 +239,8 @@ bool HybridFilter::measurementJacobian(
   }
   // Jacobian relative to camera parameters.
   if (!fixCameraIntrinsicParams_[camIdx]) {
-    int projOptModelId = cameraRig_.getProjectionOptMode(camIdx);
-    ProjectionOptMinimalIntrinsicJacobian(projOptModelId, &intrinsicsJacobian);
+    int projIntrinsicRepId = cameraRig_.getProjectionIntrinsicRepId(camIdx);
+    ProjIntrinsicRepMinimalIntrinsicJacobian(projIntrinsicRepId, &intrinsicsJacobian);
     size_t startIndex =
         startIndexOfCameraParamsFast(
             camIdx, okvis::EstimatorBase::CameraSensorStates::Intrinsics) -
@@ -267,10 +267,10 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
   size_t camIdx = pointData.cameraIndex(observationIndex);
   okvis::cameras::NCameraSystem::DistortionType distortionType =
       cameraRig_.distortionType(camIdx);
-  int projOptModelId = cameraRig_.getProjectionOptMode(camIdx);
-  int extrinsicModelId = cameraRig_.getExtrinsicOptMode(camIdx);
-  int mainCameraExtrinsicModelId =
-      cameraRig_.getExtrinsicOptMode(kMainCameraIndex);
+  int projIntrinsicRepId = cameraRig_.getProjectionIntrinsicRepId(camIdx);
+  int extrinsicRepId = cameraRig_.getExtrinsicRepId(camIdx);
+  int mainCameraExtrinsicRepId =
+      cameraRig_.getExtrinsicRepId(kMainCameraIndex);
 
   swift_vio::MeasurementJacobianStatus status =
       swift_vio::MeasurementJacobianStatus::GeneralProjectionFailed;
@@ -397,12 +397,12 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
     Eigen::AlignedVector<Eigen::MatrixXd> dT_BCi_dExtrinsics;
     std::vector<size_t> involvedCameraIndices;
     FilterJacobians::computeExtrinsicJacobians(
-        T_BCt, T_BC0, extrinsicModelId, mainCameraExtrinsicModelId, camIdx,
+        T_BCt, T_BC0, extrinsicRepId, mainCameraExtrinsicRepId, camIdx,
         kMainCameraIndex, &dT_BCi_dExtrinsics, &involvedCameraIndices);
 
     Eigen::Matrix<double, 2, -1> duv_dProjIntrinsic_minimal =
         duv_dIntrinsic.topLeftCorner<2, 4>();
-    ProjectionOptMinimalIntrinsicJacobian(projOptModelId,
+    ProjIntrinsicRepMinimalIntrinsicJacobian(projIntrinsicRepId,
                                           &duv_dProjIntrinsic_minimal);
     duv_ddistortion = duv_dIntrinsic.topRightCorner(2, distortionDim);
 
@@ -629,17 +629,17 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
                               // extrinsics.
     std::vector<size_t> involvedCameraIndices[2];
     FilterJacobians::computeExtrinsicJacobians(
-        T_BCt, T_BC0, extrinsicModelId, mainCameraExtrinsicModelId, camIdx,
+        T_BCt, T_BC0, extrinsicRepId, mainCameraExtrinsicRepId, camIdx,
         kMainCameraIndex, &dT_BC_dExtrinsics[0], &involvedCameraIndices[0]);
-    int hostExtrinsicModelId = cameraRig_.getExtrinsicOptMode(anchorCameraId);
-    FilterJacobians::computeExtrinsicJacobians(T_BCh, T_BC0, hostExtrinsicModelId,
-                              mainCameraExtrinsicModelId, anchorCameraId,
+    int hostExtrinsicRepId = cameraRig_.getExtrinsicRepId(anchorCameraId);
+    FilterJacobians::computeExtrinsicJacobians(T_BCh, T_BC0, hostExtrinsicRepId,
+                              mainCameraExtrinsicRepId, anchorCameraId,
                               kMainCameraIndex, &dT_BC_dExtrinsics[1],
                               &involvedCameraIndices[1]);
 
     Eigen::Matrix<double, 2, -1> duv_dIntrinsic_reduced =
         duv_dIntrinsic_minimal;
-    ProjectionOptMinimalIntrinsicJacobian(projOptModelId,
+    ProjIntrinsicRepMinimalIntrinsicJacobian(projIntrinsicRepId,
                                           &duv_dIntrinsic_reduced);
 
     // find indices in the covariance matrix for these Jacobian blocks.
@@ -752,7 +752,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
         std::static_pointer_cast<const CameraGeometry>(baseCameraGeometry);    \
     observationError.reset(                                                    \
         new okvis::ceres::ChordalDistance<                                     \
-            CameraGeometry, ProjectionOptFXY_CXY, Extrinsic_p_BC_q_BC>(        \
+            CameraGeometry, ProjIntrinsic_FXY_CXY, Extrinsic_p_BC_q_BC>(        \
             targetCamera, obs, obsCov, observationIndex, &pointData,         \
             R_WCnmf));                                                         \
     distortionDim = CameraGeometry::distortion_t::NumDistortionIntrinsics;     \
@@ -822,10 +822,10 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
     Eigen::Matrix<double, krd, Extrinsic_p_BC_q_BC::kNumParams, Eigen::RowMajor>
         de_dExtrinsic_minimal;
 
-    Eigen::Matrix<double, krd, ProjectionOptFXY_CXY::kNumParams,
+    Eigen::Matrix<double, krd, ProjIntrinsic_FXY_CXY::kNumParams,
                   Eigen::RowMajor>
         de_dproj_intrinsic;
-    Eigen::Matrix<double, krd, ProjectionOptFXY_CXY::kNumParams,
+    Eigen::Matrix<double, krd, ProjIntrinsic_FXY_CXY::kNumParams,
                   Eigen::RowMajor>
         de_dproj_intrinsic_minimal;
     Eigen::Matrix<double, krd, -1, Eigen::RowMajor> de_ddistortion(
@@ -926,7 +926,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
         std::static_pointer_cast<const CameraGeometry>(baseCameraGeometry);    \
     observationError.reset(                                                    \
         new okvis::ceres::RsReprojectionErrorPap<                            \
-            CameraGeometry, ProjectionOptFXY_CXY, Extrinsic_p_BC_q_BC>(        \
+            CameraGeometry, ProjIntrinsic_FXY_CXY, Extrinsic_p_BC_q_BC>(        \
             targetCamera, obs, obsCov, observationIndex, &pointData));       \
     distortionDim = CameraGeometry::distortion_t::NumDistortionIntrinsics;     \
   }
@@ -995,10 +995,10 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
     Eigen::Matrix<double, krd, Extrinsic_p_BC_q_BC::kNumParams, Eigen::RowMajor>
         de_dExtrinsic_minimal;
 
-    Eigen::Matrix<double, krd, ProjectionOptFXY_CXY::kNumParams,
+    Eigen::Matrix<double, krd, ProjIntrinsic_FXY_CXY::kNumParams,
                   Eigen::RowMajor>
         de_dproj_intrinsic;
-    Eigen::Matrix<double, krd, ProjectionOptFXY_CXY::kNumParams,
+    Eigen::Matrix<double, krd, ProjIntrinsic_FXY_CXY::kNumParams,
                   Eigen::RowMajor>
         de_dproj_intrinsic_minimal;
     Eigen::Matrix<double, krd, -1, Eigen::RowMajor> de_ddistortion(

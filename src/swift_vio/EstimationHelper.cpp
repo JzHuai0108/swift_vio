@@ -155,7 +155,7 @@ void EstimationHelper::addCameraParameters(
     uint64_t id = okvis::IdProvider::instance().newId();
     okvis::Time stateEpoch = latestState->timestamp;
     std::shared_ptr<PoseParameterBlock> extrinsicsParameterBlockPtr;
-    switch (cameraRig.getExtrinsicOptMode(i)) {
+    switch (cameraRig.getExtrinsicRepId(i)) {
     case Extrinsic_p_CB::kModelId:
     case Extrinsic_p_BC_q_BC::kModelId:
       extrinsicsParameterBlockPtr.reset(
@@ -1199,13 +1199,13 @@ void EstimationHelper::updateCameraRig(
     const SpecificSensorStatesContainer &camInfo = lastState.sensors.at(SensorStates::Camera)
           .at(camIdx);
     if (!cameraRig->fixCameraExtrinsics(camIdx)) {
-      int extrinsicModelId = cameraRig->getExtrinsicOptMode(camIdx);
+      int extrinsicRepId = cameraRig->getExtrinsicRepId(camIdx);
       okvis::kinematics::Transformation T_XCi;
       uint64_t eid = camInfo.at(CameraSensorStates::T_XCi).id;
       std::shared_ptr<const PoseParameterBlock> parameterBlockPtr =
           std::dynamic_pointer_cast<const PoseParameterBlock>(
               mapPtr->parameterBlockPtr(eid));
-      switch (extrinsicModelId) {
+      switch (extrinsicRepId) {
       case Extrinsic_p_CB::kModelId:
       case Extrinsic_p_BC_q_BC::kModelId: {
         cameraRig->setCameraExtrinsic(camIdx, parameterBlockPtr->estimate());

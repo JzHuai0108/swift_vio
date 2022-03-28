@@ -21,7 +21,6 @@
 
 #include <glog/logging.h>
 
-#include "VioSystemWrap.hpp"
 #include <io_wrap/CommonGflags.hpp>
 #include <io_wrap/Player.hpp>
 #include <io_wrap/RosParametersReader.hpp>

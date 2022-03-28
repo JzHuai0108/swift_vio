@@ -60,8 +60,8 @@ TUMVI_PARAMETERS = {
          "distortion_type": "equidistant",
          "focal_length": [191.10360934193845, 191.08897924484246],
          "principal_point": [254.96090765301757, 256.8868959188778],
-         "projection_opt_mode": "FXY_CXY",
-         "extrinsic_opt_mode": "P_CB",
+         "projection_intrinsic_rep": "FXY_CXY",
+         "extrinsic_rep": "P_BC_Q_BC",
          "image_delay": 0.0,
          "image_readout_time": 0.00},
         {"T_SC":
@@ -75,8 +75,8 @@ TUMVI_PARAMETERS = {
          "distortion_type": "equidistant",
          "focal_length": [190.4520077890315, 190.4187691410897],
          "principal_point": [252.56390242046556, 255.0272611597151],
-         "projection_opt_mode": "FXY_CXY",
-         "extrinsic_opt_mode": "P_BC_Q_BC",
+         "projection_intrinsic_rep": "FXY_CXY",
+         "extrinsic_rep": "P_BC_Q_BC",
          "image_delay": 0.0,
          "image_readout_time": 0.00}],
     "imu_params": {
@@ -109,8 +109,8 @@ TUMVI_NOMINAL_PARAMETERS = {
          "distortion_type": "equidistant",
          "focal_length": [190.0, 190.0],
          "principal_point": [256.0, 256.0],
-         "projection_opt_mode": "FX_CXY",
-         "extrinsic_opt_mode": "P_CB",
+         "projection_intrinsic_rep": "FX_CXY",
+         "extrinsic_rep": "P_BC_Q_BC",
          "image_delay": 0.0,
          "image_readout_time": 0.00},
         {"T_SC":
@@ -123,8 +123,8 @@ TUMVI_NOMINAL_PARAMETERS = {
          "distortion_type": "equidistant",
          "focal_length": [190.0, 190.0],
          "principal_point": [256.0, 256.0],
-         "projection_opt_mode": "FX_CXY",
-         "extrinsic_opt_mode": "P_BC_Q_BC",
+         "projection_intrinsic_rep": "FX_CXY",
+         "extrinsic_rep": "P_BC_Q_BC",
          "image_delay": 0.0,
          "image_readout_time": 0.00
          }],

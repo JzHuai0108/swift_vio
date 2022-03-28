@@ -25,8 +25,8 @@ def tumrs_calibrated_swiftvio_options():
             "algo_code": "OKVIS",
             "numImuFrames": 3,
             "timeLimit": -1,
-            "extrinsic_opt_mode_main_camera": "p_BC_q_BC",
-            "extrinsic_opt_mode_other_camera": "p_BC_q_BC",
+            "extrinsic_rep_main_camera": "p_BC_q_BC",
+            "extrinsic_rep_other_camera": "p_BC_q_BC",
         },
     }
     return algo_option_templates, config_name_to_diffs
@@ -108,8 +108,8 @@ def tumrs_raw_swiftvio_options():
             "numImuFrames": 3,
             "timeLimit": -1,
             "landmarkModelId": 0,
-            "extrinsic_opt_mode_main_camera": "p_BC_q_BC",
-            "extrinsic_opt_mode_other_camera": "p_BC_q_BC",
+            "extrinsic_rep_main_camera": "p_BC_q_BC",
+            "extrinsic_rep_other_camera": "p_BC_q_BC",
         }
     }
     return algo_option_templates, config_name_to_diffs

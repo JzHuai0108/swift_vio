@@ -14,7 +14,7 @@
 #include <simul/SimParameters.h>
 
 #include <swift_vio/InitialNavState.hpp>
-#include <swift_vio/ProjParamOptModels.hpp>
+#include <swift_vio/ProjectionIntrinsicReps.h>
 
 namespace swift_vio {
 typedef boost::iterator_range<std::vector<std::pair<double, double>>::iterator> HistogramType;
@@ -279,7 +279,7 @@ typedef okvis::cameras::PinholeCamera<okvis::cameras::EquidistantDistortion>
 static const int kDistortionDim =
     DistortedPinholeCameraGeometry::distortion_t::NumDistortionIntrinsics;
 static const int kProjIntrinsicDim =
-    swift_vio::ProjectionOptFXY_CXY::kNumParams;
+    swift_vio::ProjIntrinsic_FXY_CXY::kNumParams;
 
 void outputHistogram(const std::string &featureHistFile,
                      const std::vector<HistogramType> &hist);

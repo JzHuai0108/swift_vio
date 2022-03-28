@@ -72,8 +72,8 @@ void registerCallbacks(
   std::vector<std::string> distortionParamRepList(numCameras);
   for (size_t camIdx = 0; camIdx < numCameras; ++camIdx) {
     extrinsicParamRepList[camIdx] =
-        parameters.nCameraSystem.extrinsicOptRep(camIdx);
-    projectionParamRepList[camIdx] = parameters.nCameraSystem.projOptRep(camIdx);
+        parameters.nCameraSystem.extrinsicRep(camIdx);
+    projectionParamRepList[camIdx] = parameters.nCameraSystem.projectionIntrinsicRep(camIdx);
     distortionParamRepList[camIdx] =
         parameters.nCameraSystem.cameraGeometry(camIdx)->distortionType();
   }

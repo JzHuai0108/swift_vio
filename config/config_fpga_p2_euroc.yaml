@@ -10,8 +10,8 @@ cameras:
         distortion_type: radialtangential,
         focal_length: [458.654880721, 457.296696463],
         principal_point: [367.215803962, 248.37534061],
-        projection_opt_mode: FIXED,
-        extrinsic_opt_mode: FIXED,
+        projection_intrinsic_rep: FIXED,
+        extrinsic_rep: FIXED,
         image_delay: 0.0,
         image_readout_time: 0.00}
 
@@ -25,8 +25,8 @@ cameras:
         distortion_type: radialtangential,
         focal_length: [457.587426604, 456.13442556],
         principal_point: [379.99944652, 255.238185386],
-        projection_opt_mode: FIXED,
-        extrinsic_opt_mode: FIXED,
+        projection_intrinsic_rep: FIXED,
+        extrinsic_rep: FIXED,
         image_delay: 0.0,
         image_readout_time: 0.00}
 

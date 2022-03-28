@@ -33,7 +33,7 @@ void checkNEES(const Eigen::Matrix<double, 6, 1> &nees) {
 namespace bfs = boost::filesystem;
 
 void testSlidingWindowFilter(
-    const std::vector<std::string> &extrinsicModelTypes,
+    const std::vector<std::string> &extrinsicRepNames,
     const std::string &imuModelType, const std::string &methodcodename) {
   bfs::path dir(FLAGS_log_dir);
   bfs::path basename(methodcodename);
@@ -53,7 +53,7 @@ void testSlidingWindowFilter(
       FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, imuModelType);
   simul::SimVisionParameters visionParams(
       true, true, simul::SimCameraModelType::EUROC,
-      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", extrinsicModelTypes,
+      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", extrinsicRepNames,
       FLAGS_fix_camera_internal_params, 2e-2, 1e-2, FLAGS_sim_camera_time_offset_sec,
       FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
       simul::LandmarkGridType::FourWalls, landmarkRadius);
@@ -103,26 +103,26 @@ int main(int argc, char **argv) {
 #endif
 
   std::string imuModelType = "BG_BA_MG_TS_MA";
-  std::vector<std::string> extrinsicModelTypes{"P_BC_Q_BC"};
+  std::vector<std::string> extrinsicRepNames{"P_BC_Q_BC"};
   bfs::path dir(FLAGS_log_dir);
 
   // monocular
   imuModelType = "BG_BA_MG_TS_MA";
-  extrinsicModelTypes = std::vector<std::string>{"P_BC_Q_BC"};
-  testSlidingWindowFilter(extrinsicModelTypes, imuModelType, "mono_MG_TS_MA");
+  extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC"};
+  testSlidingWindowFilter(extrinsicRepNames, imuModelType, "mono_MG_TS_MA");
 
   // stereo
   imuModelType = "BG_BA_MG_TS_MA";
-  extrinsicModelTypes = std::vector<std::string>{"P_BC_Q_BC", "P_BC_Q_BC"};
-  testSlidingWindowFilter(extrinsicModelTypes, imuModelType, "stereo_MG_TS_MA");
+  extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC", "P_BC_Q_BC"};
+  testSlidingWindowFilter(extrinsicRepNames, imuModelType, "stereo_MG_TS_MA");
 
   // monocular
   imuModelType = "BG_BA";
-  extrinsicModelTypes = std::vector<std::string>{"P_BC_Q_BC"};
-  testSlidingWindowFilter(extrinsicModelTypes, imuModelType, "mono_BG_BA");
+  extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC"};
+  testSlidingWindowFilter(extrinsicRepNames, imuModelType, "mono_BG_BA");
 
   // stereo
   imuModelType = "BG_BA";
-  extrinsicModelTypes = std::vector<std::string>{"P_BC_Q_BC", "P_BC_Q_BC"};
-  testSlidingWindowFilter(extrinsicModelTypes, imuModelType, "stereo_BG_BA");
+  extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC", "P_BC_Q_BC"};
+  testSlidingWindowFilter(extrinsicRepNames, imuModelType, "stereo_BG_BA");
 }

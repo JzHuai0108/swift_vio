@@ -97,12 +97,12 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
       switch (cameraObservationModelId) {
         case okvis::ceres::ChordalDistanceBase::kModelId: {
           std::shared_ptr<okvis::ceres::ChordalDistance<swift_vio::DistortedPinholeCameraGeometry,
-                                        swift_vio::ProjectionOptFXY_CXY,
+                                        swift_vio::ProjIntrinsic_FXY_CXY,
                                         swift_vio::Extrinsic_p_CB>>
               localCostFunctionPtr(
                   new okvis::ceres::ChordalDistance<
                       swift_vio::DistortedPinholeCameraGeometry,
-                      swift_vio::ProjectionOptFXY_CXY, swift_vio::Extrinsic_p_CB>(
+                      swift_vio::ProjIntrinsic_FXY_CXY, swift_vio::Extrinsic_p_CB>(
                       cameraGeometry, pointObservationList[i][observationIndex],
                       swift_vio::kCovariance, observationIndex, pointDataPtr.get(), R_WCnmf));
           costFunctionPtr = std::static_pointer_cast<::ceres::CostFunction>(localCostFunctionPtr);
@@ -111,12 +111,12 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
         }
         case okvis::ceres::RsReprojectionErrorPapBase::kModelId: {
           std::shared_ptr<okvis::ceres::RsReprojectionErrorPap<swift_vio::DistortedPinholeCameraGeometry,
-                                                 swift_vio::ProjectionOptFXY_CXY,
+                                                 swift_vio::ProjIntrinsic_FXY_CXY,
                                                  swift_vio::Extrinsic_p_CB>>
               localCostFunctionPtr(
                   new okvis::ceres::RsReprojectionErrorPap<
                       swift_vio::DistortedPinholeCameraGeometry,
-                      swift_vio::ProjectionOptFXY_CXY, swift_vio::Extrinsic_p_CB>(
+                      swift_vio::ProjIntrinsic_FXY_CXY, swift_vio::Extrinsic_p_CB>(
                       cameraGeometry, pointObservationList[i][observationIndex],
                       swift_vio::kCovariance, observationIndex, pointDataPtr.get()));
           costFunctionPtr = std::static_pointer_cast<::ceres::CostFunction>(localCostFunctionPtr);

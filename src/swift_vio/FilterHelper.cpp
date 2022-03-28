@@ -370,7 +370,7 @@ void FilterHelper::initializeCameraStateCov(
   int camParamIndex = camParamStartIdx;
   for (size_t camIdx = 0u; camIdx < cameraRig.numCameras(); ++camIdx) {
     int minExtrinsicDim = cameraRig.getMinimalExtrinsicDim(camIdx);
-    int minProjectionDim = cameraRig.getMinimalProjectionDim(camIdx);
+    int minProjectionIntrinsicDim = cameraRig.getMinimalProjectionIntrinsicDim(camIdx);
     int distortionDim = cameraRig.getDistortionDim(camIdx);
 
     Eigen::MatrixXd covExtrinsic;
@@ -383,8 +383,8 @@ void FilterHelper::initializeCameraStateCov(
     cameraInfos.at(CameraSensorStates::T_XCi)
         .startIndexInCov = camParamIndex;
     if (!cameraRig.fixCameraExtrinsics(camIdx)) {
-      covExtrinsic = ExtrinsicModelInitCov(
-          cameraRig.getExtrinsicOptMode(camIdx),
+      covExtrinsic = ExtrinsicRepInitCov(
+          cameraRig.getExtrinsicRepId(camIdx),
           cameraNoiseParametersVec.at(camIdx).sigma_absolute_translation,
           cameraNoiseParametersVec.at(camIdx).sigma_absolute_orientation);
       covariance->block(camParamIndex, camParamIndex, minExtrinsicDim,
@@ -393,8 +393,8 @@ void FilterHelper::initializeCameraStateCov(
     }
     cameraInfos.at(CameraSensorStates::Intrinsics).startIndexInCov = camParamIndex;
     if (!cameraRig.fixCameraIntrinsics(camIdx)) {
-      Eigen::MatrixXd covProjIntrinsics = ProjectionModelGetInitCov(
-          cameraRig.getProjectionOptMode(camIdx),
+      Eigen::MatrixXd covProjIntrinsics = ProjectionIntrinsicRepGetInitCov(
+          cameraRig.getProjectionIntrinsicRepId(camIdx),
           cameraNoiseParametersVec.at(camIdx).sigma_focal_length,
           cameraNoiseParametersVec.at(camIdx).sigma_principal_point);
 
@@ -403,9 +403,9 @@ void FilterHelper::initializeCameraStateCov(
         covDistortion(jack, jack) *= std::pow(
             cameraNoiseParametersVec.at(camIdx).sigma_distortion[jack], 2);
 
-      covariance->block(camParamIndex, camParamIndex, minProjectionDim,
-                        minProjectionDim) = covProjIntrinsics;
-      camParamIndex += minProjectionDim;
+      covariance->block(camParamIndex, camParamIndex, minProjectionIntrinsicDim,
+                        minProjectionIntrinsicDim) = covProjIntrinsics;
+      camParamIndex += minProjectionIntrinsicDim;
 
       covariance->block(camParamIndex, camParamIndex, distortionDim,
                         distortionDim) = covDistortion;
@@ -498,8 +498,8 @@ void FilterHelper::updateCameraSensorStates(const States& currentState,
               mapPtr->parameterBlockPtr(extrinsicId));
 
       okvis::kinematics::Transformation T_XC = extrinsicParamBlockPtr->estimate();
-      int extrinsicOptModelId = cameraRig.getExtrinsicOptMode(camIdx);
-      ExtrinsicModelOplus(extrinsicOptModelId, deltaX.data() + camInfo.at(CameraSensorStates::T_XCi).startIndexInCov, &T_XC);
+      int extrinsicRepId = cameraRig.getExtrinsicRepId(camIdx);
+      ExtrinsicRepOplus(extrinsicRepId, deltaX.data() + camInfo.at(CameraSensorStates::T_XCi).startIndexInCov, &T_XC);
       extrinsicParamBlockPtr->setEstimate(T_XC);
     }
 

@@ -69,13 +69,13 @@ def apply_config_to_swiftvio_yaml(config_dict, vio_yaml, debug_output_dir):
     sed_cmd += sed_line_with_parameter(config_dict, "cameraObservationModelId", padding, vio_yaml)
     sed_cmd += sed_line_with_parameter(config_dict, "epipolarDistanceThreshold", padding, vio_yaml)
 
-    if "extrinsic_opt_mode_main_camera" in config_dict.keys():
-        find_and_replace(vio_yaml, "extrinsic_opt_mode:", " " * 8 + "extrinsic_opt_mode: {},".format(
-            config_dict["extrinsic_opt_mode_main_camera"]), 0)
+    if "extrinsic_rep_main_camera" in config_dict.keys():
+        find_and_replace(vio_yaml, "extrinsic_rep:", " " * 8 + "extrinsic_rep: {},".format(
+            config_dict["extrinsic_rep_main_camera"]), 0)
 
-    if "extrinsic_opt_mode_other_camera" in config_dict.keys():
-        find_and_replace(vio_yaml, "extrinsic_opt_mode:", " " * 8 + "extrinsic_opt_mode: {},".format(
-            config_dict["extrinsic_opt_mode_other_camera"]), 1)
+    if "extrinsic_rep_other_camera" in config_dict.keys():
+        find_and_replace(vio_yaml, "extrinsic_rep:", " " * 8 + "extrinsic_rep: {},".format(
+            config_dict["extrinsic_rep_other_camera"]), 1)
     sed_cmd += sed_line_with_parameter(config_dict, "featureTrackingMethod", padding, vio_yaml)
 
     if "g" in config_dict.keys():
@@ -97,11 +97,11 @@ def apply_config_to_swiftvio_yaml(config_dict, vio_yaml, debug_output_dir):
     sed_cmd += sed_line_with_parameter(config_dict, "maxProjectionErrorTol", padding, vio_yaml)
     sed_cmd += sed_line_with_parameter(config_dict, "model_type", padding, vio_yaml)
 
-    if "projection_opt_mode" in config_dict.keys():
-        find_and_replace(vio_yaml, "projection_opt_mode:", " " * 8 + "projection_opt_mode: {},".format(
-            config_dict["projection_opt_mode"]), 0)
-        find_and_replace(vio_yaml, "projection_opt_mode:", " " * 8 + "projection_opt_mode: {},".format(
-            config_dict["projection_opt_mode"]), 1)
+    if "projection_intrinsic_rep" in config_dict.keys():
+        find_and_replace(vio_yaml, "projection_intrinsic_rep:", " " * 8 + "projection_intrinsic_rep: {},".format(
+            config_dict["projection_intrinsic_rep"]), 0)
+        find_and_replace(vio_yaml, "projection_intrinsic_rep:", " " * 8 + "projection_intrinsic_rep: {},".format(
+            config_dict["projection_intrinsic_rep"]), 1)
 
     sed_cmd += sed_line_with_parameter(config_dict, "sigma_absolute_translation", padding, vio_yaml)
     sed_cmd += sed_line_with_parameter(config_dict, "sigma_absolute_orientation", padding, vio_yaml)

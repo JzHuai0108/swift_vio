@@ -3,8 +3,8 @@
 
 #include <ceres/ceres.h>
 
-#include <swift_vio/ExtrinsicModels.hpp>
-#include <swift_vio/ProjParamOptModels.hpp>
+#include <swift_vio/ExtrinsicReps.hpp>
+#include <swift_vio/ProjectionIntrinsicReps.h>
 #include <swift_vio/ceres/CameraTimeParamBlock.hpp>
 #include <swift_vio/ceres/EuclideanParamBlock.hpp>
 #include <swift_vio/ceres/EuclideanParamBlockSized.hpp>

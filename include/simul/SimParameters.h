@@ -88,8 +88,8 @@ struct SimVisionParameters {
   simul::SimCameraModelType cameraModelId;  // use the same camera model for all cameras.
   simul::CameraOrientation cameraOrientationId;  // use the same orientation for all cameras.
   std::string distortionType;  // use the same distortion model for all cameras.
-  std::string projOptModelName;  // use the same projection model for all cameras.
-  std::vector<std::string> extrinsicModelNames;  // use different extrinsic model for cameras.
+  std::string projIntrinsicRepName;  // use the same projection model for all cameras.
+  std::vector<std::string> extrinsicRepNames;  // use different extrinsic model for cameras.
 
   bool fixCameraInternalParams;
 
@@ -112,8 +112,8 @@ struct SimVisionParameters {
       simul::CameraOrientation _cameraOrientationId =
           simul::CameraOrientation::Forward,
       std::string _distortionType = "RadialTangentialDistortion",
-      std::string _projOptModelName = "FIXED",
-      const std::vector<std::string>& _extrinsicModelNames = {"FIXED"},
+      std::string _projIntrinsicRepName = "FIXED",
+      const std::vector<std::string>& _extrinsicRepNames = {"FIXED"},
       bool _fixCameraInternalParams = true, double _sigma_abs_position = 2e-2,
       double _sigma_abs_orientation = 1e-2, double _timeOffset = 0.0,
       double _readoutTime = 0.0, bool _noisyInitialSensorParams = false,
@@ -122,8 +122,8 @@ struct SimVisionParameters {
       : addImageNoise(_addImageNoise), useImageObservs(_useImageObservs),
         cameraModelId(_cameraModelId),
         cameraOrientationId(_cameraOrientationId),
-        distortionType(_distortionType), projOptModelName(_projOptModelName),
-        extrinsicModelNames(_extrinsicModelNames),
+        distortionType(_distortionType), projIntrinsicRepName(_projIntrinsicRepName),
+        extrinsicRepNames(_extrinsicRepNames),
         fixCameraInternalParams(_fixCameraInternalParams),
         sigma_abs_position(_sigma_abs_position),
         sigma_abs_orientation(_sigma_abs_orientation), timeOffset(_timeOffset),
@@ -131,9 +131,9 @@ struct SimVisionParameters {
         noisyInitialSensorParams(_noisyInitialSensorParams),
         gridType(_gridType), landmarkRadius(_landmarkRadius),
         useTrueLandmarkPosition(_useTrueLandmarkPosition) {
-    for (auto &extrinsicModel : extrinsicModelNames) {
-      std::transform(extrinsicModel.begin(), extrinsicModel.end(),
-                     extrinsicModel.begin(),
+    for (auto &extrinsicRepName : extrinsicRepNames) {
+      std::transform(extrinsicRepName.begin(), extrinsicRepName.end(),
+                     extrinsicRepName.begin(),
                      [](unsigned char c) { return std::toupper(c); });
     }
   }
@@ -141,13 +141,13 @@ struct SimVisionParameters {
   std::string toString() const {
     std::stringstream ss;
     ss << "addImageNoise " << addImageNoise << ", useImageObservs "
-       << useImageObservs << ", numCameras " << extrinsicModelNames.size()
+       << useImageObservs << ", numCameras " << extrinsicRepNames.size()
        << ", camera geometry type "  << static_cast<int>(cameraModelId)
        << ", camera orientation type "  << static_cast<int>(cameraOrientationId)
-       << "\ndistortion type " << distortionType << ", projOptModelName " << projOptModelName
-       << ", extrinsicModelNames ";
-    for (const auto& extrinsicModel : extrinsicModelNames) {
-      ss << extrinsicModel << " ";
+       << "\ndistortion type " << distortionType << ", projIntrinsicRepName " << projIntrinsicRepName
+       << ", extrinsicRepNames ";
+    for (const auto& extrinsicRepName : extrinsicRepNames) {
+      ss << extrinsicRepName << " ";
     }
     ss << "\nfixCameraInternalParams " << fixCameraInternalParams
        << ", timeOffset " << timeOffset << ", readoutTime " << readoutTime

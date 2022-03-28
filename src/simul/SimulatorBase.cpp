@@ -8,7 +8,7 @@
 #include <swift_vio/IoUtil.hpp>
 #include <swift_vio/imu/BoundedImuDeque.hpp>
 #include <swift_vio/MultiFrame.hpp>
-#include <swift_vio/ProjParamOptModels.hpp>
+#include <swift_vio/ProjectionIntrinsicReps.h>
 
 #include <simul/PointLandmarkSimulationRS.hpp>
 #ifdef HAVE_BSPLINES

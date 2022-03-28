@@ -54,11 +54,11 @@
 
 #include <okvis/FrameTypedefs.hpp>
 #include <swift_vio/CameraRig.hpp>
-#include <swift_vio/ExtrinsicModels.hpp>
+#include <swift_vio/ExtrinsicReps.hpp>
 #include <swift_vio/imu/ImuRig.hpp>
 #include <swift_vio/MapPoint.h>
 #include <swift_vio/memory.h>
-#include <swift_vio/ProjParamOptModels.hpp>
+#include <swift_vio/ProjectionIntrinsicReps.h>
 
 DECLARE_string(datafile_separator);
 

@@ -14,8 +14,8 @@ cameras:
         focal_length: [743.4286936207343, 743.5545205462922],
         principal_point: [618.7186883884866, 506.7275058699658],
         down_scale: 2,
-        projection_opt_mode: FIXED,
-        extrinsic_opt_mode: FIXED,
+        projection_intrinsic_rep: FIXED,
+        extrinsic_rep: FIXED,
         image_delay: 0.0,
         image_readout_time: 0.03018}
      - {T_SC:
@@ -29,8 +29,8 @@ cameras:
         focal_length: [739.1654756101043, 739.1438452683457],
         principal_point: [625.826167006398, 517.3370973594253],
         down_scale: 2,
-        projection_opt_mode: FIXED,
-        extrinsic_opt_mode: FIXED,
+        projection_intrinsic_rep: FIXED,
+        extrinsic_rep: FIXED,
         image_delay: 0.0,
         image_readout_time: 0.03018}
 
