@@ -86,7 +86,7 @@ int main(int argc, char **argv) {
   std::shared_ptr<swift_vio::VioSystemBase> vioSystem(new swift_vio::VioSystem(
       parameters, estimator, frontend, loopClosureMethod));
 
-  swift_vio::VioSystemWrap::registerCallbacks(
+  swift_vio::registerCallbacks(
       FLAGS_output_dir, parameters, vioSystem, &publisher, &pgoPublisher);
 
   // player to grab messages directly from files on a hard drive.

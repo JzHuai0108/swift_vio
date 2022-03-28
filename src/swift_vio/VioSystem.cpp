@@ -77,7 +77,7 @@ void VioSystem::init() {
   }
   numCameraPairs_ = 1;
 
-  configureCameraFrontend(parameters_.nCameraSystem);
+  configureCameraFrontend(parameters_.nCameraSystem, frontend_);
 
   lastOptimizedCameraSystem_ = CameraRig::deepCopyPtr(parameters_.nCameraSystem);
   lastOptimizedImuRig_.reset(new ImuRig());
@@ -107,24 +107,6 @@ void VioSystem::init() {
   }
 }
 
-void VioSystem::configureCameraFrontend(const okvis::cameras::NCameraSystem &cameraSystem) {
-  frontend_->setCameraSystem(cameraSystem);
-}
-
-void VioSystem::configureEstimator(okvis::VioParameters& parameters, std::shared_ptr<EstimatorBase> estimator) {
-  estimator->setInitialNavState(parameters.initialState);
-  estimator->setEstimatorOptions(parameters.optimization);
-  estimator->setPointLandmarkOptions(parameters.pointLandmarkOptions);
-  estimator->setPoseGraphOptions(parameters.poseGraphOptions);
-
-  estimator->addImu(parameters_.imu);
-  estimator->addCameraSystem(parameters_.nCameraSystem);
-  for (size_t i = 0; i < numCameras_; ++i) {
-    // parameters_.camera_extrinsics is never set (default 0's)...
-    // do they ever change?
-    estimator->addCameraParameterStds(parameters_.camera_extrinsics);
-  }
-}
 
 // Start all threads.
 void VioSystem::startThreads() {
@@ -1007,6 +989,26 @@ bool VioSystem::serialProcessCameraNFrame() {
 
   display();
   return true;
+}
+
+void configureCameraFrontend(const okvis::cameras::NCameraSystem &cameraSystem,
+                             std::shared_ptr<CameraFrontendBase> frontend) {
+  frontend->setCameraSystem(cameraSystem);
+}
+
+void configureEstimator(okvis::VioParameters& parameters, std::shared_ptr<EstimatorBase> estimator) {
+  estimator->setInitialNavState(parameters.initialState);
+  estimator->setEstimatorOptions(parameters.optimization);
+  estimator->setPointLandmarkOptions(parameters.pointLandmarkOptions);
+  estimator->setPoseGraphOptions(parameters.poseGraphOptions);
+
+  estimator->addImu(parameters.imu);
+  estimator->addCameraSystem(parameters.nCameraSystem);
+  for (size_t i = 0; i < parameters.nCameraSystem.numCameras(); ++i) {
+    // parameters_.camera_noise is never set (default 0's)...
+    // do they ever change?
+    estimator->addCameraParameterStds(parameters.camera_noise);
+  }
 }
 
 }  // namespace swift_vio

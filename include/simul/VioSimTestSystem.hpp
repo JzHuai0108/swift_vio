@@ -36,6 +36,9 @@ public:
   void runNoiseFree(const simul::TestSetting &testSetting,
                     const std::string &outputPath);
 
+  void runFromInitializer(const simul::TestSetting &testSetting,
+                          const std::string &outputPath);
+
   void checkMeasurementJacobian(int landmarkModelId);
 
   void checkTriangulation(int landmarkModelId);

@@ -246,12 +246,6 @@ class VioSystem : public VioSystemBase {
   /// \brief Initialises settings and calls startThreads().
   void init();
 
-  void configureEstimator(okvis::VioParameters& parameters, std::shared_ptr<EstimatorBase> estimator);
-
-  void configureCameraFrontend(const okvis::cameras::NCameraSystem &cameraSystem);
-
- private:
-
   TimerRefStruct9(FrameDescriptionTimerRefs, beforeDetectTimer, waitForFrameSynchronizerMutexTimer,
                  addNewFrameToSynchronizerTimer, waitForStateVariablesMutexTimer, propagationTimer,
                  detectTimer, afterDetectTimer, waitForFrameSynchronizerMutexTimer2, waitForMatchingThreadTimer)
@@ -483,6 +477,11 @@ class VioSystem : public VioSystemBase {
   
   const size_t maxLoopFrameQueueSize_ = 4;
 };
+
+void configureCameraFrontend(const okvis::cameras::NCameraSystem &cameraSystem,
+                             std::shared_ptr<CameraFrontendBase> frontend);
+
+void configureEstimator(okvis::VioParameters& parameters, std::shared_ptr<EstimatorBase> estimator);
 
 }  // namespace swift_vio
 

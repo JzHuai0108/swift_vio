@@ -314,15 +314,13 @@ include_directories(
 )
 
 # now the actual applications
-add_executable(swift_vio_node src/apps/swift_vio_node.cpp src/apps/VioSystemWrap.cpp)
+add_executable(swift_vio_node src/apps/swift_vio_node.cpp)
 target_link_libraries(swift_vio_node ${PROJECT_NAME})
 
-add_executable(swift_vio_node_serial src/apps/swift_vio_node_serial.cpp
-    src/apps/VioSystemWrap.cpp)
+add_executable(swift_vio_node_serial src/apps/swift_vio_node_serial.cpp)
 target_link_libraries(swift_vio_node_serial ${PROJECT_NAME})
 
-add_executable(swift_vio_node_synchronous src/apps/swift_vio_node_synchronous.cpp
-    src/apps/VioSystemWrap.cpp)
+add_executable(swift_vio_node_synchronous src/apps/swift_vio_node_synchronous.cpp)
 target_link_libraries(swift_vio_node_synchronous ${PROJECT_NAME})
 
 add_executable(swift_vio_simulation src/simul/swift_vio_simulation.cpp)

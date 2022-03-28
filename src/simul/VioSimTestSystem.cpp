@@ -10,6 +10,7 @@
 #include <swift_vio/StatAccumulator.h>
 #include <swift_vio/VioEvaluationCallback.hpp>
 #include <swift_vio/VioFactoryMethods.hpp>
+#include <swift_vio/VioSystem.hpp>
 
 #include <simul/CameraSystemCreator.hpp>
 #include <simul/gflags.hpp>
@@ -171,20 +172,21 @@ void VioSimTestSystem::createEstimator(const TestSetting &testSetting) {
   }
 
   evaluationCallback_.reset(new swift_vio::VioEvaluationCallback());
-  std::shared_ptr<okvis::ceres::Map> mapPtr(
-      new okvis::ceres::Map(evaluationCallback_.get()));
-  // std::shared_ptr<okvis::ceres::Map> mapPtr(new okvis::ceres::Map());
 
   estimator_ = swift_vio::createBackend(testSetting.backendParams);
 
-  estimator_->setEstimatorOptions(testSetting.backendParams);
-  estimator_->setPointLandmarkOptions(testSetting.landmarkOptions);
+  okvis::VioParameters vioParameters;
+  vioParameters.optimization = testSetting.backendParams;
+  vioParameters.pointLandmarkOptions = testSetting.landmarkOptions;
+  vioParameters.imu = initialImuParameters;
+  initialCameraSystem_->initializeTo(&vioParameters.nCameraSystem);
+  vioParameters.camera_noise = initialCameraNoiseParameters_;
 
-  estimator_->addImu(initialImuParameters);
-  estimator_->addCameraSystem(*initialCameraSystem_);
-  for (size_t j = 0u; j < initialCameraSystem_->numCameras(); ++j) {
-    estimator_->addCameraParameterStds(initialCameraNoiseParameters_);
-  }
+  swift_vio::configureEstimator(vioParameters, estimator_);
+
+  initializer_.reset(new swift_vio::VioInitializer(vioParameters.optimization));
+  swift_vio::configureEstimator(vioParameters, initializer_);
+
   estimatedCameraSystem_ = initialCameraSystem_->deepCopyPtr();
 }
 

@@ -207,7 +207,7 @@ int main(int argc, char **argv) {
       swift_vio::createLoopClosureMethod(lcParams);
   std::shared_ptr<swift_vio::VioSystemBase> vioSystem(new swift_vio::VioSystem(
       parameters, estimator, frontend, loopClosureMethod));
-  swift_vio::VioSystemWrap::registerCallbacks(
+  swift_vio::registerCallbacks(
       FLAGS_output_dir, parameters, vioSystem, publisher.get(), &pgoPublisher);
 
   vioSystem->setBlocking(true);
