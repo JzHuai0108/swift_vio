@@ -642,6 +642,43 @@ void EstimationHelper::updateFeatureTracks(const FeatureTrackMap &newObservation
   }
 }
 
+size_t EstimationHelper::removeOldFrames(
+    uint64_t oldestNFrameId,
+    std::unordered_map<uint64_t, BareMultiFrame> *nframeToLandmarkIds) {
+  size_t removedFrames = 0;
+  for (auto it = nframeToLandmarkIds->begin(); it != nframeToLandmarkIds->end();) {
+    if (it->first < oldestNFrameId) {
+      it = nframeToLandmarkIds->erase(it);
+      ++removedFrames;
+    } else {
+      ++it;
+    }
+  }
+  return removedFrames;
+}
+
+size_t EstimationHelper::removeOldObservations(uint64_t oldestNFrameId,
+                                               PointMap *landmarksMap) {
+  size_t removedObservations = 0;
+  for (auto it = landmarksMap->begin(); it != landmarksMap->end();) {
+    for (auto oit = it->second.observations.begin();
+         oit != it->second.observations.end();) {
+      if (oit->first.frameId < oldestNFrameId) {
+        oit = it->second.observations.erase(oit);
+        ++removedObservations;
+      } else {
+        ++oit;
+      }
+    }
+    if (it->second.observations.size() == 0) {
+      it = landmarksMap->erase(it);
+    } else {
+      ++it;
+    }
+  }
+  return removedObservations;
+}
+
 size_t EstimationHelper::gatherMapPointObservationsRs(
     const MapPoint &mp,
     std::shared_ptr<const okvis::ceres::Map> mapPtr,

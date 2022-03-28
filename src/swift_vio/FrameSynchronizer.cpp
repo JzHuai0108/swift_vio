@@ -15,14 +15,20 @@ static const int max_frame_sync_buffer_size = 3;
 
 // Constructor. Calls init().
 FrameSynchronizer::FrameSynchronizer(okvis::VioParameters& parameters)
-: parameters_(parameters),
-  numCameras_(0),
+: numCameras_(parameters.nCameraSystem.numCameras()),
   timeTol_(parameters.sensors_information.frameTimestampTolerance),
   lastCompletedFrameId_(0)
 {
-  if(parameters.nCameraSystem.numCameras() > 0) {
-    init(parameters);
-  }
+  frameBuffer_.resize(max_frame_sync_buffer_size,
+                      std::pair<std::shared_ptr<MultiFrame>,size_t>(nullptr,0));
+  bufferPosition_ = 0;
+}
+
+FrameSynchronizer::FrameSynchronizer(size_t numCameras, double timeTol)
+: numCameras_(numCameras),
+  timeTol_(timeTol),
+  lastCompletedFrameId_(0)
+{
   frameBuffer_.resize(max_frame_sync_buffer_size,
                       std::pair<std::shared_ptr<MultiFrame>,size_t>(nullptr,0));
   bufferPosition_ = 0;
@@ -30,14 +36,6 @@ FrameSynchronizer::FrameSynchronizer(okvis::VioParameters& parameters)
 
 // Trivial destructor.
 FrameSynchronizer::~FrameSynchronizer() {
-}
-
-// Initialise the synchronizer with new parameters. Is called in the constructor.
-void FrameSynchronizer::init(okvis::VioParameters& parameters) {
-  parameters_ = parameters;
-  numCameras_ = parameters.nCameraSystem.numCameras();
-  timeTol_ = parameters.sensors_information.frameTimestampTolerance;
-  // TODO(gohlp): this fails if camera id's are not consecutive
 }
 
 // Adds a new frame to the internal buffer and returns the Multiframe containing the frame.
@@ -59,7 +57,7 @@ std::shared_ptr<MultiFrame> FrameSynchronizer::addNewFrame(std::shared_ptr<okvis
     multiFrame->setTimestamp(frame->sensorId, frame->timeStamp);
   }
   else {
-    multiFrame = std::shared_ptr<MultiFrame>(new MultiFrame(parameters_.nCameraSystem.numCameras(), frame_stamp,
+    multiFrame = std::shared_ptr<MultiFrame>(new MultiFrame(numCameras_, frame_stamp,
                                                             okvis::IdProvider::instance().newId()));
     multiFrame->setImage(frame->sensorId,frame->measurement.image);
     multiFrame->setTimestamp(frame->sensorId, frame->timeStamp);

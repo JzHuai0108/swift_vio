@@ -185,7 +185,7 @@ void FeatureTrackingFrontend::selectKeyframesForMatching(
       keyframes->push_back(rit->second);
     }
     if (keyframes->size() >= num) {
-        break;
+      break;
     }
   }
 }
@@ -314,7 +314,10 @@ int FeatureTrackingFrontend::matchToKeyframes(
       retCtr += numNewObservations;
     }
   }
-  output_->closestKeyframe = keyframes.back();
+  // set closestKeyframe to keyframes.back() to see the feature matches to the
+  // oldest keyframe. You will see some outlier matches.
+  output_->closestKeyframe = keyframes.front();
+
   output_->rotationOnly = rotationOnly_;
   matchKeyframesTimer.stop();
   return retCtr;
@@ -457,19 +460,28 @@ int FeatureTrackingFrontend::updateFeatureTracks(
       }
     } else { // trackIdA != 0
       if (trackIdB == 0) {
-        auto res = output_->featureTracks.emplace(trackIdA, FeatureTrack(trackIdA));
-        OKVIS_ASSERT_TRUE(Exception, res.second,
-                          "The feature track has been added before, implying that "
-                          "two keypoints in current frame is matched to the same landmark!");
+        auto res =
+            output_->featureTracks.emplace(trackIdA, FeatureTrack(trackIdA));
+        Eigen::AlignedMap<okvis::KeypointIdentifier, FluidObservation>
+            &obsList = res.first->second.observations;
+        if (res.second == false) {
+          auto iter = std::find_if(obsList.begin(), obsList.end(),
+                                   IsObservedInFrame(frameB, camIdB));
+          if (iter != obsList.end()) {
+            VLOG(2) << "Two keypoints in current frame is matched to the "
+                            "same landmark!";
+            continue;
+          }
+        }
+
         Eigen::Vector2d uv, veluv;
         float size;
         frameBPtr->getKeypoint(camIdB, match.idxB, uv);
         frameBPtr->getKeypointSize(camIdB, match.idxB, size);
         veluv.setZero();
-        res.first->second.observations.emplace(
-            std::piecewise_construct,
-            std::forward_as_tuple(frameB, camIdB, match.idxB),
-            std::forward_as_tuple(uv, size, veluv));
+        obsList.emplace(std::piecewise_construct,
+                        std::forward_as_tuple(frameB, camIdB, match.idxB),
+                        std::forward_as_tuple(uv, size, veluv));
 
         frameBLandmarks[match.idxB] = trackIdA;
         ++numNewObservations;
@@ -579,9 +591,10 @@ void FeatureTrackingFrontend::memoryManagement(
     // remove ordinary frames except for the last one.
     // remove keyframes exceeding frontendOptions_.numKeyframesToMatch
     size_t numKeyframes = 0;
-    // https://stackoverflow.com/questions/8234779/how-to-remove-from-a-map-while-iterating-it
-    for (auto rit = ++multiFramePtrMap_.rbegin(), next_rit = rit;
-         rit != multiFramePtrMap_.rend(); rit = next_rit) {
+    std::vector<uint64_t> toRemoveNFrameIds;
+    toRemoveNFrameIds.reserve(2);
+    auto secondToLastIt = ++multiFramePtrMap_.rbegin();
+    for (auto rit = secondToLastIt; rit != multiFramePtrMap_.rend(); ++rit) {
       bool toRemove = false;
       if (rit->second->isKeyframe()) {
         ++numKeyframes;
@@ -591,13 +604,19 @@ void FeatureTrackingFrontend::memoryManagement(
       } else {
         toRemove = true;
       }
-      ++next_rit;
       if (toRemove) {
-        multiFramePtrMap_.erase(rit->first);
-        multiFrame2LandmarkIdMap_.erase(rit->first);
+         toRemoveNFrameIds.push_back(rit->first);
       }
     }
+    for (const auto &id : toRemoveNFrameIds) {
+      multiFramePtrMap_.erase(id);
+      multiFrame2LandmarkIdMap_.erase(id);
+    }
   }
+}
+
+uint64_t FeatureTrackingFrontend::oldestNFrameId() const {
+  return multiFramePtrMap_.begin()->first;
 }
 
 bool FeatureTrackingFrontend::doWeNeedANewKeyframe(

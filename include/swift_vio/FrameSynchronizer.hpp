@@ -29,6 +29,8 @@ class FrameSynchronizer {
    */
   FrameSynchronizer(okvis::VioParameters& parameters);
 
+  FrameSynchronizer(size_t numCameras, double timeTol);
+
   /// @brief Trivial destructor.
   virtual ~FrameSynchronizer();
 
@@ -91,8 +93,6 @@ class FrameSynchronizer {
    */
   bool findFrameById(uint64_t mfId, int& position) const;
 
-  /// Copy of the parameters and settings.
-  okvis::VioParameters parameters_;
   /// Number of cameras for easy access.
   size_t numCameras_;
   /// Timestamp tolerance to classify multiple frames as being part of the same multiframe.

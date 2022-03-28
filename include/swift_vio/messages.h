@@ -97,6 +97,11 @@ struct VisualMatcherOutput {
   }
 };
 
+void showMatchImages(const PointMap &pointMap,
+    std::shared_ptr<const MultiFrame> frame,
+    std::shared_ptr<const MultiFrame> keyframe);
+
+
 /// @brief This struct contains the results of the optimization for ease of publication.
 ///        It is also used for publishing poses that have been propagated with the IMU
 ///        measurements.

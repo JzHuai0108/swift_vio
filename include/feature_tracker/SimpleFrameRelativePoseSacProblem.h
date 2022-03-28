@@ -13,7 +13,7 @@
 #include <opengv/triangulation/methods.hpp>
 #include <opengv/relative_pose/methods.hpp>
 #include <opengv/sac_problems/relative_pose/CentralRelativePoseSacProblem.hpp>
-#include <opengv/relative_pose/FrameRelativeAdapter.hpp>
+#include <feature_tracker/SimpleFrameRelativeAdapter.h>
 
 /**
  * \brief Namespace for classes extending the OpenGV library.
@@ -57,11 +57,11 @@ class SimpleFrameRelativePoseSacProblem : public CentralRelativePoseSacProblem {
   SimpleFrameRelativePoseSacProblem(adapter_t & adapter, algorithm_t algorithm)
       : base_t(adapter, algorithm),
         adapterDerived_(
-            *static_cast<opengv::relative_pose::FrameRelativeAdapter*>(&_adapter)) {
+            *static_cast<opengv::relative_pose::SimpleFrameRelativeAdapter*>(&_adapter)) {
     OKVIS_ASSERT_TRUE(
         Exception,
-        dynamic_cast<opengv::relative_pose::FrameRelativeAdapter*>(&_adapter),
-        "only opengv::absolute_pose::FrameRelativeAdapter supported");
+        dynamic_cast<opengv::relative_pose::SimpleFrameRelativeAdapter*>(&_adapter),
+        "only opengv::absolute_pose::SimpleFrameRelativeAdapter supported");
   }
 
   /**
@@ -76,11 +76,11 @@ class SimpleFrameRelativePoseSacProblem : public CentralRelativePoseSacProblem {
                               const std::vector<int> & indices)
       : base_t(adapter, algorithm, indices),
         adapterDerived_(
-            *static_cast<opengv::relative_pose::FrameRelativeAdapter*>(&_adapter)) {
+            *static_cast<opengv::relative_pose::SimpleFrameRelativeAdapter*>(&_adapter)) {
     OKVIS_ASSERT_TRUE(
         Exception,
-        dynamic_cast<opengv::relative_pose::FrameRelativeAdapter*>(&_adapter),
-        "only opengv::absolute_pose::FrameRelativeAdapter supported");
+        dynamic_cast<opengv::relative_pose::SimpleFrameRelativeAdapter*>(&_adapter),
+        "only opengv::absolute_pose::SimpleFrameRelativeAdapter supported");
   }
   virtual ~SimpleFrameRelativePoseSacProblem() {
   }
@@ -132,7 +132,7 @@ class SimpleFrameRelativePoseSacProblem : public CentralRelativePoseSacProblem {
 
  protected:
   /// The adapter holding the bearing, correspondences etc.
-  opengv::relative_pose::FrameRelativeAdapter & adapterDerived_;
+  opengv::relative_pose::SimpleFrameRelativeAdapter & adapterDerived_;
 
 };
 

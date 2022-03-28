@@ -49,6 +49,14 @@ class CameraFrontendBase {
   }
 
   /**
+   * @brief oldestNFrameId
+   * @warning This function assumes sequential processing of NFrames.
+   * It will break when NFrames from database are involved.
+   * @return
+   */
+  virtual uint64_t oldestNFrameId() const { return 0; }
+
+  /**
    * @brief Matching
    * @param estimator       EstimatorBase.
    * @param params          Configuration parameters.

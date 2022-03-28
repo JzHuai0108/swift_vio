@@ -98,6 +98,13 @@ public:
       std::shared_ptr<const MultiFrame> currentNFrame, PointMap *trackMap,
       std::unordered_map<uint64_t, BareMultiFrame> *nframe2LandmarkIds);
 
+  static size_t removeOldFrames(
+      uint64_t oldestNFrameId,
+      std::unordered_map<uint64_t, BareMultiFrame> *nframeToLandmarkIds);
+
+  static size_t removeOldObservations(uint64_t oldestNFrameId,
+                                    PointMap *landmarksMap);
+
   static size_t gatherMapPointObservationsRs(
       const MapPoint &mp, std::shared_ptr<const okvis::ceres::Map> mapPtr,
       const BareMultiFrameMap &frameTimeMap, const CameraRig &cameraRig,

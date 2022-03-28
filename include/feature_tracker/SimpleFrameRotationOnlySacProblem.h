@@ -11,7 +11,7 @@
 #include <opengv/types.hpp>
 #include <opengv/relative_pose/methods.hpp>
 #include <opengv/sac_problems/relative_pose/RotationOnlySacProblem.hpp>
-#include <opengv/relative_pose/FrameRelativeAdapter.hpp>
+#include <feature_tracker/SimpleFrameRelativeAdapter.h>
 
 /**
  * \brief Namespace for classes extending the OpenGV library.
@@ -52,11 +52,11 @@ class SimpleFrameRotationOnlySacProblem : public RotationOnlySacProblem {
   SimpleFrameRotationOnlySacProblem(adapter_t & adapter)
       : base_t(adapter),
         adapterDerived_(
-            *static_cast<opengv::relative_pose::FrameRelativeAdapter*>(&_adapter)) {
+            *static_cast<opengv::relative_pose::SimpleFrameRelativeAdapter*>(&_adapter)) {
     OKVIS_ASSERT_TRUE(
         Exception,
-        dynamic_cast<opengv::relative_pose::FrameRelativeAdapter*>(&_adapter),
-        "only opengv::absolute_pose::FrameRelativeAdapter supported");
+        dynamic_cast<opengv::relative_pose::SimpleFrameRelativeAdapter*>(&_adapter),
+        "only opengv::absolute_pose::SimpleFrameRelativeAdapter supported");
   }
 
   /**
@@ -70,11 +70,11 @@ class SimpleFrameRotationOnlySacProblem : public RotationOnlySacProblem {
                               const std::vector<int> & indices)
       : base_t(adapter, indices),
         adapterDerived_(
-            *static_cast<opengv::relative_pose::FrameRelativeAdapter*>(&_adapter)) {
+            *static_cast<opengv::relative_pose::SimpleFrameRelativeAdapter*>(&_adapter)) {
     OKVIS_ASSERT_TRUE(
         Exception,
-        dynamic_cast<opengv::relative_pose::FrameRelativeAdapter*>(&_adapter),
-        "only opengv::absolute_pose::FrameRelativeAdapter supported");
+        dynamic_cast<opengv::relative_pose::SimpleFrameRelativeAdapter*>(&_adapter),
+        "only opengv::absolute_pose::SimpleFrameRelativeAdapter supported");
   }
 
   virtual ~SimpleFrameRotationOnlySacProblem() {
@@ -114,7 +114,7 @@ class SimpleFrameRotationOnlySacProblem : public RotationOnlySacProblem {
 
  protected:
   /// The adapter holding the bearing, correspondences etc.
-  opengv::relative_pose::FrameRelativeAdapter & adapterDerived_;
+  opengv::relative_pose::SimpleFrameRelativeAdapter & adapterDerived_;
 
 };
 

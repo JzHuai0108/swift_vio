@@ -221,6 +221,7 @@ list(APPEND SOURCEFILES
     src/swift_vio/InitializationFreeFrontend.cpp
     src/swift_vio/KltFrontend.cpp
     src/swift_vio/MapPoint.cpp
+    src/swift_vio/messages.cpp
     src/swift_vio/MotionAndStructureStats.cpp
     src/swift_vio/MSCKF.cpp
     src/swift_vio/PointLandmark.cpp
@@ -320,13 +321,18 @@ add_executable(swift_vio_node_serial src/apps/swift_vio_node_serial.cpp
     src/apps/VioSystemWrap.cpp)
 target_link_libraries(swift_vio_node_serial ${PROJECT_NAME})
 
-
 add_executable(swift_vio_node_synchronous src/apps/swift_vio_node_synchronous.cpp
     src/apps/VioSystemWrap.cpp)
 target_link_libraries(swift_vio_node_synchronous ${PROJECT_NAME})
 
 add_executable(swift_vio_simulation src/simul/swift_vio_simulation.cpp)
 target_link_libraries(swift_vio_simulation ${PROJECT_NAME} gtest gflags)
+
+add_executable(test_vio_initializer src/simul/TestVioInitializer.cpp)
+target_link_libraries(test_vio_initializer ${PROJECT_NAME} gtest gflags)
+
+add_executable(test_feature_tracking_frontend src/simul/TestFeatureTrackingFrontend.cpp)
+target_link_libraries(test_feature_tracking_frontend ${PROJECT_NAME} gtest gflags)
 
 add_executable(time_rotation_calibrator src/apps/time_rotation_calibrator.cpp
     src/swift_vio/TimeAndRotationCalibrator.cpp)

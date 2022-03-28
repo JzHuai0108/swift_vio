@@ -77,6 +77,8 @@ class FeatureTrackingFrontend : public CameraFrontendBase {
       std::shared_ptr<MultiFrame> currentNFrame,
       std::shared_ptr<const VisualSubmap> submap,
       VisualMatcherOutput *output) override;
+
+  uint64_t oldestNFrameId() const override;
   /// @}
 
  protected:
