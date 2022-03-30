@@ -7,11 +7,11 @@
 #include "swift_vio/EstimationHelper.h"
 
 #include <swift_vio/ceres/CameraTimeParamBlock.hpp>
-#include <swift_vio/ceres/DynamicImuError.hpp>
+
 #include <swift_vio/ceres/EuclideanParamBlock.hpp>
 #include <swift_vio/ceres/EuclideanParamBlockSizedLin.hpp>
 #include <swift_vio/ceres/EuclideanParamError.hpp>
-
+#include <swift_vio/ceres/ImuErrorConstBias.hpp>
 #include <swift_vio/ceres/NormalVectorParameterBlock.hpp>
 #include <swift_vio/ceres/PoseError.hpp>
 #include <swift_vio/ceres/PoseParameterBlock.hpp>
@@ -485,7 +485,7 @@ void EstimationHelper::addImuObservations(
     std::shared_ptr<okvis::ceres::Map> mapPtr) {
   switch (imuModelId) {
   case Imu_BG_BA_MG_TS_MA::kModelId: {
-    typedef okvis::ceres::DynamicImuError<Imu_BG_BA_MG_TS_MA> DynamicImuErrorT;
+    typedef okvis::ceres::ImuErrorConstBias<Imu_BG_BA_MG_TS_MA> DynamicImuErrorT;
     std::shared_ptr<DynamicImuErrorT> imuError(
         new DynamicImuErrorT(imuMeasurements, imuParameters,
                              lastState.timestamp, currentState.timestamp));
@@ -495,7 +495,6 @@ void EstimationHelper::addImuObservations(
     imuError->AddParameterBlock(6);
     imuError->AddParameterBlock(7);
     imuError->AddParameterBlock(3);
-    imuError->AddParameterBlock(6);
     imuError->AddParameterBlock(3);
     imuError->AddParameterBlock(9);
     imuError->AddParameterBlock(9);
@@ -512,10 +511,6 @@ void EstimationHelper::addImuObservations(
         mapPtr->parameterBlockPtr(currentState.id),
         mapPtr->parameterBlockPtr(
             currentState.global.at(GlobalStates::v_WS).id),
-        mapPtr->parameterBlockPtr(currentState.sensors.at(SensorStates::Imu)
-                                      .at(imuId)
-                                      .at(ImuSensorStates::Bias)
-                                      .id),
         mapPtr->parameterBlockPtr(
             lastState.global.at(GlobalStates::GravityDirection).id),
         mapPtr->parameterBlockPtr(currentState.sensors.at(SensorStates::Imu)
@@ -535,7 +530,7 @@ void EstimationHelper::addImuObservations(
 
   case Imu_BG_BA::kModelId:
   default: {
-    typedef okvis::ceres::DynamicImuError<Imu_BG_BA> DynamicImuErrorT;
+    typedef okvis::ceres::ImuErrorConstBias<Imu_BG_BA> DynamicImuErrorT;
     std::shared_ptr<DynamicImuErrorT> imuError(
         new DynamicImuErrorT(imuMeasurements, imuParameters,
                              lastState.timestamp, currentState.timestamp));
@@ -544,7 +539,6 @@ void EstimationHelper::addImuObservations(
     imuError->AddParameterBlock(6);
     imuError->AddParameterBlock(7);
     imuError->AddParameterBlock(3);
-    imuError->AddParameterBlock(6);
     imuError->AddParameterBlock(3);
     imuError->SetNumResiduals(15);
 
@@ -558,10 +552,6 @@ void EstimationHelper::addImuObservations(
         mapPtr->parameterBlockPtr(currentState.id),
         mapPtr->parameterBlockPtr(
             currentState.global.at(GlobalStates::v_WS).id),
-        mapPtr->parameterBlockPtr(currentState.sensors.at(SensorStates::Imu)
-                                      .at(imuId)
-                                      .at(ImuSensorStates::Bias)
-                                      .id),
         mapPtr->parameterBlockPtr(
             lastState.global.at(GlobalStates::GravityDirection).id));
     break;

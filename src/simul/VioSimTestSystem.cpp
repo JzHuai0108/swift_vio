@@ -454,6 +454,283 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
   metaStream.close();
 }
 
+void VioSimTestSystem::runFromInitializer(const simul::TestSetting &testSetting,
+                                          const std::string &outputPath) {
+  swift_vio::StatAccumulator neesAccumulator;
+  swift_vio::StatAccumulator rmseAccumulator;
+
+  // number of features tracked in a frame.
+  boost::accumulators::accumulator_set<
+      double, boost::accumulators::features<boost::accumulators::tag::count,
+                                            boost::accumulators::tag::density>>
+      frameFeatureTally(boost::accumulators::tag::density::num_bins = 20,
+                        boost::accumulators::tag::density::cache_size = 40);
+  std::string featureHistFile = outputPath + "/FeatureHist.txt";
+
+  okvis::timing::Timer runTimer("Estimation run", true);
+  okvis::timing::Timer optimizationTimer("opt in initialization", true);
+  okvis::timing::Timer convertEstimatorTimer("initializer to estimator", true);
+
+  std::string testIdentifier = testSetting.estimatorLabel + "_" + testSetting.imuParams.trajLabel;
+  LOG(INFO) << "Estimator algorithm: " << testSetting.estimatorLabel << " trajectory "
+            << testSetting.imuParams.trajLabel;
+  std::string pathEstimatorTrajectory = outputPath + "/" + testIdentifier;
+  std::string neesFile = pathEstimatorTrajectory + "_NEES.txt";
+  std::string rmseFile = pathEstimatorTrajectory + "_RMSE.txt";
+  std::string metadataFile = pathEstimatorTrajectory + "_metadata.txt";
+  std::string headerLine;
+  std::string rmseHeaderLine;
+  std::ofstream metaStream;
+  metaStream.open(metadataFile, std::ofstream::out);
+
+  createSensorSystem(testSetting);
+
+  if (testSetting.simDataPath.empty()) {
+    simData_ = std::shared_ptr<SimulatorBase>(
+        new CurveData(testSetting.imuParams.trajectoryId, refImuParameters_,
+                      testSetting.visionParams.addImageNoise, testSetting.imuParams.addImuNoise));
+  } else if (vio::endswith(testSetting.simDataPath, ".txt") || vio::endswith(testSetting.simDataPath, ".csv")) {
+    std::string imuYaml = FLAGS_sim_imu_yaml;
+    std::string landmarkCsv = FLAGS_sim_landmark_csv;
+#ifdef HAVE_BSPLINES
+    simData_ = std::shared_ptr<SimulatorBase>(
+        new SimFromSplineData(testSetting.simDataPath, landmarkCsv, imuYaml, refImuParameters_,
+                            testSetting.visionParams.addImageNoise,
+                            testSetting.imuParams.addImuNoise));
+    // refImuParameters has been updated by loading data from imuYaml.
+    refImuParameters_ = simData_->imuParameters();
+#endif
+  } else {
+    std::string imuYaml = FLAGS_sim_imu_yaml;
+    simData_ = std::shared_ptr<SimulatorBase>(
+        new SimFromRealData(testSetting.simDataPath, imuYaml, refImuParameters_,
+                            testSetting.visionParams.addImageNoise,
+                            testSetting.imuParams.addImuNoise));
+    // refImuParameters has been updated by loading data from imuYaml.
+    refImuParameters_ = simData_->imuParameters();
+  }
+
+  LOG(INFO) << "IMU rate " << refImuParameters_.rate << " sigma_g_c " << refImuParameters_.sigma_g_c
+            << " sigma_gw_c " << refImuParameters_.sigma_gw_c << " sigma_a_c "
+            << refImuParameters_.sigma_a_c << " sigma_aw_c " << refImuParameters_.sigma_aw_c <<
+               "\ngravity in world frame " << refImuParameters_.g * refImuParameters_.gravityDirection().transpose();
+
+  simData_->initializeLandmarkGrid(testSetting.visionParams.gridType,
+                                   testSetting.visionParams.landmarkRadius, 1.5,
+                                   refCameraSystem_.get());
+
+  std::string pointFile = outputPath + "/" + testSetting.imuParams.trajLabel + "_Points.txt";
+  simData_->saveLandmarkGrid(pointFile);
+
+  std::string imuSampleFile = outputPath + "/" + testSetting.imuParams.trajLabel + "_IMU.txt";
+  simData_->resetImuBiases(refImuParameters_, testSetting.imuParams, imuSampleFile);
+
+  std::string truthFile = outputPath + "/" + testSetting.imuParams.trajLabel + ".txt";
+  simData_->saveRefMotion(truthFile);
+
+  std::string cameraFile = outputPath + "/cameraSystem.txt";
+  saveCameraParameters(refCameraSystem_, cameraFile);
+
+  for (int run = 0; run < testSetting.numRuns; ++run) {
+//    bool verbose = neesAccumulator.succeededRuns() == 0;
+    runTimer.start();
+
+    srand((unsigned int)time(0)); // comment out to make tests deterministic.
+
+    LOG(INFO) << "Run " << run << " " << testIdentifier << " "
+              << testSetting.toString();
+
+    std::stringstream ss;
+    ss << run;
+    std::string outputFile = pathEstimatorTrajectory + "_" + ss.str() + ".txt";
+
+    SimFrontendOptions frontendOptions(60, FLAGS_max_match_keyframes);
+    frontendOptions.useTrueLandmarkPosition_ =
+        testSetting.visionParams.useTrueLandmarkPosition;
+    frontend_.reset(new SimulationFrontend(
+        simData_->homogeneousPoints(), simData_->landmarkIds(),
+        refCameraSystem_->numCameras(), frontendOptions));
+
+    createEstimator(testSetting);
+
+    std::ofstream debugStream;
+    debugStream.open(outputFile, std::ofstream::out);
+    headerLine = estimator_->headerLine();
+    rmseHeaderLine = estimator_->rmseHeaderLine();
+
+    std::vector<std::string> perturbationLabels = estimator_->perturbationLabels();
+
+    debugStream << headerLine << std::endl;
+
+    int frameCount = 0;     // number of frames used in estimator
+    int trackedFeatures = 0; // feature tracks observed in a frame
+    bool runSuccessful = true;
+
+    simData_->resetImuBiases(refImuParameters_, testSetting.imuParams, "");
+    simData_->rewind();
+
+    int expectedNumFrames = simData_->expectedNumNFrames();
+    neesAccumulator.refreshBuffer(expectedNumFrames);
+    rmseAccumulator.refreshBuffer(expectedNumFrames);
+#ifndef DEBUG_EXCEPTION
+    try {
+#endif
+      do {
+        okvis::Time refNFrameTime = simData_->currentTime();
+        okvis::kinematics::Transformation T_WS_ref = simData_->currentPose();
+        Eigen::Vector3d v_WS_ref = simData_->currentVelocity();
+        const okvis::ImuSensorReadings imuBias = simData_->currentBiases();
+        Eigen::Matrix<double, 6, 1> biasRef;
+        biasRef << imuBias.gyroscopes, imuBias.accelerometers;
+        const okvis::ImuParameters &refImuParams = simData_->imuParameters();
+
+        okvis::ImuMeasurementDeque imuSegment =
+            simData_->imuMeasurementsSinceLastNFrame();
+
+        // assemble a multi-frame
+        uint64_t id = okvis::IdProvider::instance().newId();
+        okvis::Time frameStamp =
+            refNFrameTime -
+            okvis::Duration(testSetting.visionParams.timeOffset);
+        std::shared_ptr<swift_vio::MultiFrame> mf(new swift_vio::MultiFrame(
+            refCameraSystem_->numCameras(), frameStamp, id));
+
+        estimator_->getEstimatedCameraSystem(estimatedCameraSystem_.get());
+
+        for (size_t j = 0u; j < refCameraSystem_->numCameras(); ++j) {
+          mf->setTimestamp(j, frameStamp);
+        }
+
+        VLOG(1) << "Processing frame " << id << " of index " << frameCount;
+
+        bool asKeyframe = false;
+        if (FLAGS_all_keyframe) {
+          asKeyframe = true;
+        }
+
+        // add landmark observations
+        trackedFeatures = 0;
+        mf->setKeyframe(asKeyframe);
+        std::shared_ptr<swift_vio::VisualMatcherOutput> featureMatches(
+            new swift_vio::VisualMatcherOutput(mf, imuSegment));
+        if (testSetting.visionParams.useImageObservs) {
+          std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
+          simData_->addFeaturesToNFrame(refCameraSystem_, mf, &keypointIndices);
+          frontend_->dataAssociation(mf, T_WS_ref, keypointIndices,
+                                     featureMatches.get());
+          trackedFeatures = featureMatches->featureTracks.size();
+        }
+
+        std::shared_ptr<const swift_vio::EstimatorBase> estimatorToPublish;
+        if (!initializer_->wellInitialized()) {
+          optimizationTimer.start();
+          initializer_->estimate(featureMatches);
+          optimizationTimer.stop();
+
+          if (initializer_->wellInitialized()) {
+            convertEstimatorTimer.start();
+            estimator_->initializeFrom(initializer_);
+            //      initializer_.reset();
+            convertEstimatorTimer.stop();
+            estimatorToPublish = estimator_;
+          } else {
+            estimatorToPublish = initializer_;
+          }
+        } else {
+          frameFeatureTally(trackedFeatures);
+          estimator_->estimate(featureMatches);
+
+          swift_vio::MapPointVector removedLandmarks;
+          estimator_->applyMarginalizationStrategy(removedLandmarks);
+          estimatorToPublish = estimator_;
+        }
+
+        ++frameCount;
+
+        estimatorToPublish->printStatesAndStdevs(debugStream);
+        debugStream << std::endl;
+
+        Eigen::MatrixXd covariance;
+        estimatorToPublish->computeCovariance(&covariance);
+        Eigen::VectorXd errors;
+        estimatorToPublish->computeErrors(T_WS_ref, v_WS_ref, biasRef, refImuParams, refCameraSystem_,
+                                  &errors);
+        Eigen::VectorXd squaredError = errors.cwiseAbs2();
+        Eigen::VectorXd normalizedSquaredError =
+            computeNormalizedErrors(errors, covariance);
+
+        if (errors.head<3>().lpNorm<Eigen::Infinity>() > FLAGS_max_position_Rmse) {
+          runSuccessful = false;
+        }
+
+        neesAccumulator.push_back(refNFrameTime, normalizedSquaredError);
+        rmseAccumulator.push_back(refNFrameTime, squaredError);
+      } while (simData_->nextNFrame());
+
+      Eigen::VectorXd desiredStdevs;
+      estimator_->getDesiredStdevs(&desiredStdevs);
+      checkMseCallback_(rmseAccumulator.lastValue(), desiredStdevs, perturbationLabels);
+      checkNeesCallback_(neesAccumulator.lastValue());
+
+      if (runSuccessful) {
+        neesAccumulator.accumulate();
+        rmseAccumulator.accumulate();
+      }
+
+      std::stringstream messageStream;
+      messageStream << "Run " << run << " finishes with #processed frames " << frameCount
+                    << " #tracked features in last frame " << trackedFeatures
+                    << " #keyframes " << frontend_->numKeyframes() << ". Successful? " << runSuccessful;
+      LOG(INFO) << messageStream.str();
+      metaStream << messageStream.str() << std::endl;
+
+      // output track length distribution
+      std::string trackStatFile =
+          pathEstimatorTrajectory + "_trackstat_" + ss.str() + ".txt";
+      std::ofstream trackStatStream(trackStatFile, std::ios_base::out);
+      estimator_->printTrackLengthHistogram(trackStatStream);
+      trackStatStream.close();
+#ifndef DEBUG_EXCEPTION
+    } catch (std::exception &e) {
+      std::stringstream messageStream;
+      messageStream << "Run " << run << " aborts with #processed frames "
+                    << frameCount << " #tracked features in last frame "
+                    << trackedFeatures << " #keyframes "
+                    << frontend_->numKeyframes() << " and error: " << e.what();
+      LOG(INFO) << messageStream.str();
+      metaStream << messageStream.str() << std::endl;
+      if (debugStream.is_open()) {
+        debugStream.close();
+      }
+    }
+#endif
+    double elapsedTime = runTimer.stop();
+    std::stringstream sstream;
+    sstream << "Run " << run << " used " << elapsedTime << " seconds.";
+    LOG(INFO) << sstream.str();
+    metaStream << sstream.str() << std::endl;
+  }  // next run
+
+  HistogramType hist = boost::accumulators::density(frameFeatureTally);
+  outputFeatureHistogram(featureHistFile, hist);
+
+  int numSucceededRuns = neesAccumulator.succeededRuns();
+  std::stringstream message;
+  message << "#successful runs " << numSucceededRuns << " out of "
+          << testSetting.numRuns << " runs.";
+
+  std::string neesHeaderLine =
+      "%state timestamp, NEES of p_WS, \\alpha_WS, T_WS, v_WS, b_g, b_a";
+  neesAccumulator.computeMean();
+  neesAccumulator.dump(neesFile, neesHeaderLine);
+
+  rmseAccumulator.computeRootMean();
+  rmseAccumulator.dump(rmseFile, rmseHeaderLine);
+
+  LOG(INFO) << message.str();
+  metaStream << message.str() << std::endl;
+  metaStream.close();
+}
 
 void VioSimTestSystem::checkTriangulation(int landmarkModelId) {
   std::shared_ptr<

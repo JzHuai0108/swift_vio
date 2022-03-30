@@ -31,7 +31,7 @@
 #include "swift_vio/ceres/tiny_solver.h"
 #include "swift_vio/VectorOperations.hpp"
 
-#include <eigen/matrix_sqrt.hpp>
+#include <okvis/kinematics/MatrixPseudoInverse.hpp>
 #include <opengv/sac/Ransac.hpp>
 #include <opengv/absolute_pose/FrameNoncentralAbsoluteAdapter.hpp>
 #include <opengv/sac_problems/absolute_pose/FrameAbsolutePoseSacProblem.hpp>
@@ -581,7 +581,7 @@ bool LoopClosureDetector::geometricVerificationCheck(
                   rayInfos[obsIndex];
             }
             Eigen::Matrix<double, 6, 6> choleskyFactor;
-            eigen::computeMatrixSqrt(lambda_B, choleskyFactor);
+            okvis::computeMatrixSqrt(lambda_B, choleskyFactor);
             Eigen::Matrix<double, 6, 6> sqrtInfo = choleskyFactor.transpose() *
                 lcd_params_->relative_pose_info_damper_;
 //            LOG(INFO) << "lc relative pose cholesky factor \n"
