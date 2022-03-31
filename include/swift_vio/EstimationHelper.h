@@ -6,7 +6,7 @@
 #include "okvis/Time.hpp"
 
 #include "swift_vio/CameraRig.hpp"
-#include <swift_vio/ceres/RsReprojectionErrorAidp.hpp>
+#include <swift_vio/ceres/RsReprojectionErrorAidpAdapter.hpp>
 #include "swift_vio/imu/BoundedImuDeque.hpp"
 #include "swift_vio/imu/ImuRig.hpp"
 #include <swift_vio/MapPoint.h>
@@ -83,6 +83,12 @@ public:
 
   static void
   addImuObservations(const okvis::ImuMeasurementDeque &imuMeasurements, size_t imuId,
+                     int imuModelId, const okvis::ImuParameters &imuParameters,
+                     States &lastState, States &currentState,
+                     std::shared_ptr<okvis::ceres::Map> mapPtr);
+
+  static void
+  addImuObservationsConstBias(const okvis::ImuMeasurementDeque &imuMeasurements, size_t imuId,
                      int imuModelId, const okvis::ImuParameters &imuParameters,
                      States &lastState, States &currentState,
                      std::shared_ptr<okvis::ceres::Map> mapPtr);
@@ -206,12 +212,14 @@ public:
       okvis::Time targetImageTime, ::ceres::LossFunction *lossFunctionPtr) {
     double obsVar = (obs.size * obs.size) / 64.0;
     Eigen::Matrix2d covariance = Eigen::Vector2d(obsVar, obsVar).asDiagonal();
-    std::shared_ptr<okvis::ceres::RsReprojectionErrorAidp<GEOMETRY_TYPE>>
+    std::shared_ptr<okvis::ceres::RsReprojectionErrorAidpAdapter<GEOMETRY_TYPE>>
         reprojectionError(
-            new okvis::ceres::RsReprojectionErrorAidp<GEOMETRY_TYPE>(
+            new okvis::ceres::RsReprojectionErrorAidpAdapter<GEOMETRY_TYPE>(
+                CameraIdentifier(kpi.frameId, kpi.cameraIndex), hostCamera,
                 obs.uv.cast<double>(), covariance, cameraGeometry,
                 targetState.imuReadingWindow, imuParameters,
                 targetState.timestamp, targetImageTime));
+    reprojectionError->setParameterBlockAndResidualSizes();
     size_t imuIdx = 0u;
     std::vector<std::shared_ptr<okvis::ceres::ParameterBlock>>
         parameterBlockPtrs{
@@ -260,6 +268,7 @@ public:
                                           .at(imuIdx)
                                           .at(ImuSensorStates::MA)
                                           .id)};
+    reprojectionError->uniqueBlocks(&parameterBlockPtrs);
     ::ceres::ResidualBlockId retVal = mapPtr->addResidualBlock(
         reprojectionError, lossFunctionPtr, parameterBlockPtrs);
 

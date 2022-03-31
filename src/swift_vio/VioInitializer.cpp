@@ -120,9 +120,9 @@ void VioInitializer::estimate(
   size_t imuId = 0u;
   okvis::ImuMeasurementDeque imuMeas = inertialMeasForStates_.find((++statesMap_.rbegin())->second.timestamp,
                                                                    statesMap_.rbegin()->second.timestamp, true);
-  EstimationHelper::addImuObservations(imuMeas, imuId, imuRig_.getModelId(imuId),
-                                       *imuParametersVec_.at(imuId),
-                                       (++statesMap_.rbegin())->second, statesMap_.rbegin()->second, mapPtr_);
+  EstimationHelper::addImuObservationsConstBias(
+      imuMeas, imuId, imuRig_.getModelId(imuId), *imuParametersVec_.at(imuId),
+      (++statesMap_.rbegin())->second, statesMap_.rbegin()->second, mapPtr_);
 
   EstimationHelper::addCameraParameterConstraints(
       cameraNoiseParametersVec_, (++statesMap_.rbegin())->second,

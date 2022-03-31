@@ -176,6 +176,7 @@ void VioSimTestSystem::createEstimator(const TestSetting &testSetting) {
   estimator_ = swift_vio::createBackend(testSetting.backendParams);
 
   okvis::VioParameters vioParameters;
+  vioParameters.initialState = initialNavState_;
   vioParameters.optimization = testSetting.backendParams;
   vioParameters.pointLandmarkOptions = testSetting.landmarkOptions;
   vioParameters.imu = initialImuParameters;
