@@ -3,13 +3,14 @@
 
 #include <ceres/ceres.h>
 
-#include <swift_vio/ExtrinsicReps.hpp>
-#include <swift_vio/ProjectionIntrinsicReps.h>
+#include <swift_vio/CameraIdentifier.h>
 #include <swift_vio/ceres/CameraTimeParamBlock.hpp>
 #include <swift_vio/ceres/EuclideanParamBlock.hpp>
 #include <swift_vio/ceres/EuclideanParamBlockSized.hpp>
 #include <swift_vio/ceres/RsReprojectionErrorAidp.hpp>
 #include <swift_vio/ceres/RsReprojectionError.hpp>
+#include <swift_vio/ExtrinsicReps.hpp>
+#include <swift_vio/ProjectionIntrinsicReps.h>
 
 #include <okvis/FrameTypedefs.hpp>
 #include <okvis/Parameters.hpp>
@@ -97,6 +98,7 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
   LOG(INFO) << "created " << visibleLandmarks.size()
             << " visible points and add respective reprojection error terms... ";
   int verifyTimes = 0;
+  int verifyHostTimes = 0;
   for (size_t i = 0u; i < visibleLandmarks.size(); ++i) {
     jacTest.addLandmark(visibleLandmarks[i]);
     for (size_t j = 0; j < pointObservationList[i].size(); ++j) {
@@ -131,14 +133,19 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
                  okvis::ceres::RsReprojectionErrorAidpBase::kModelId) {
         std::shared_ptr<::ceres::CostFunction> costFunctionPtr;
         std::shared_ptr<okvis::ceres::ErrorInterface> errorInterface;
-
-        std::shared_ptr<okvis::ceres::RsReprojectionErrorAidp<
+        swift_vio::CameraIdentifier targetCameraId(j, jacTest.obsCamId_);
+        swift_vio::CameraIdentifier hostCameraId(jacTest.hostFrameId_,
+                                                 jacTest.hostCamId_);
+        std::shared_ptr<okvis::ceres::RsReprojectionErrorAidpAdapter<
             swift_vio::DistortedPinholeCameraGeometry>>
-            localCostFunctionPtr(new okvis::ceres::RsReprojectionErrorAidp<
-                                 swift_vio::DistortedPinholeCameraGeometry>(
-                pointObservationList[i][j], swift_vio::kCovariance,
-                cameraGeometry, imuMeasDequePtr, imuParameters,
-                jacTest.stateEpoch(j), jacTest.getImageTimestamp(j, 0)));
+            localCostFunctionPtr(
+                new okvis::ceres::RsReprojectionErrorAidpAdapter<
+                    swift_vio::DistortedPinholeCameraGeometry>(
+                    targetCameraId, hostCameraId, pointObservationList[i][j],
+                    swift_vio::kCovariance, cameraGeometry, imuMeasDequePtr,
+                    imuParameters, jacTest.stateEpoch(j),
+                    jacTest.getImageTimestamp(j, 0)));
+        localCostFunctionPtr->setParameterBlockAndResidualSizes();
         costFunctionPtr = std::static_pointer_cast<::ceres::CostFunction>(
             localCostFunctionPtr);
         errorInterface = std::static_pointer_cast<okvis::ceres::ErrorInterface>(
@@ -146,8 +153,12 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
         jacTest.addResidual(costFunctionPtr, j, i);
         std::shared_ptr<swift_vio::PointSharedData> pointDataPtr;
         if (i % 20 == 0) {
+          LOG(INFO) << "#" << verifyTimes << " Jacobian check for ReprojectionErrorAidp: frame "
+                    << j << ", host " << jacTest.hostFrameId_ << ".";
           jacTest.verifyJacobians(errorInterface, j, i, pointDataPtr,
                                   cameraGeometry, pointObservationList[i][j]);
+          if ((int)j == jacTest.hostFrameId_)
+            ++verifyHostTimes;
           ++verifyTimes;
         }
       }
@@ -155,8 +166,8 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
   }
   LOG(INFO) << "Successfully constructed ceres solver pose optimization "
                "problem and verified "
-            << verifyTimes << " Jacobians.";
-
+            << verifyTimes << " Jacobians and " << verifyHostTimes
+            << " host Jacobians.";
   jacTest.solveAndCheck();
 }
 

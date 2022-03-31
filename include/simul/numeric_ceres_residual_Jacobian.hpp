@@ -1,14 +1,18 @@
 #ifndef INCLUDE_SWIFT_VIO_NUMERIC_CERES_RESIDUAL_JACOBIAN_HPP_
 #define INCLUDE_SWIFT_VIO_NUMERIC_CERES_RESIDUAL_JACOBIAN_HPP_
+
+#include <sstream>
+
 #include <Eigen/Core>
+#include <gtest/gtest.h>
+
 #include <okvis/ceres/ErrorInterface.hpp>
 #include <okvis/ceres/HomogeneousPointParameterBlock.hpp>
 #include <okvis/ceres/ParameterBlock.hpp>
 
-#include <swift_vio/ceres/PoseParameterBlock.hpp>
-
-#include <swift_vio/ceres/NormalVectorParameterBlock.hpp>
 #include <swift_vio/PointLandmark.hpp>
+#include <swift_vio/ceres/NormalVectorParameterBlock.hpp>
+#include <swift_vio/ceres/PoseParameterBlock.hpp>
 
 namespace simul {
 #define ARE_MATRICES_CLOSE(ref, computed, tol)                                 \
@@ -19,71 +23,73 @@ namespace simul {
                                (ref.cwiseAbs().array() > tol)                  \
                                    .select(ref.cwiseAbs().array(), 1)))        \
                            .maxCoeff();                                        \
-    if (diffRatio > tol) {                                                     \
-      std::cout << "Two matrices " << #ref << " and " << #computed             \
-                << " largest elementwise difference is " +                     \
-                       std::to_string(diffRatio)                               \
-                << std::endl;                                                  \
-      std::cout << #ref << std::endl;                                          \
-      if (ref.cols() == 1)                                                     \
-        std::cout << ref.transpose() << std::endl;                             \
-      else                                                                     \
-        std::cout << ref << std::endl;                                         \
-      std::cout << #computed << std::endl;                                     \
-      if (computed.cols() == 1)                                                \
-        std::cout << computed.transpose() << std::endl;                        \
-      else                                                                     \
-        std::cout << computed << std::endl;                                    \
-      std::cout << '(' << #ref << '-' << #computed << ").cwiseAbs"             \
-                << std::endl;                                                  \
-      if (ref.cols() == 1)                                                     \
-        std::cout << (ref - computed).cwiseAbs().transpose() << std::endl;     \
-      else                                                                     \
-        std::cout << (ref - computed).cwiseAbs() << std::endl;                 \
-      std::cout << "cwiseQuotient" << std::endl;                               \
-      if (ref.cols() == 1)                                                     \
-        std::cout << (ref - computed)                                          \
-                         .cwiseAbs()                                           \
-                         .cwiseQuotient(Eigen::MatrixXd(                       \
-                             (ref.cwiseAbs().array() > tol)                    \
-                                 .select(ref.cwiseAbs().array(), 1)))          \
-                         .transpose();                                         \
-      else                                                                     \
-        std::cout << (ref - computed)                                          \
-                         .cwiseAbs()                                           \
-                         .cwiseQuotient(Eigen::MatrixXd(                       \
-                             (ref.cwiseAbs().array() > tol)                    \
-                                 .select(ref.cwiseAbs().array(), 1)));         \
-      std::cout << std::endl;                                                  \
-    }                                                                          \
+    std::stringstream ss;                                                      \
+    ss << "Two matrices " << #ref << " and " << #computed                      \
+       << " largest elementwise difference is " + std::to_string(diffRatio)    \
+       << "\n";                                                                \
+    ss << #ref << "\n";                                                        \
+    if (ref.cols() == 1)                                                       \
+      ss << ref.transpose() << "\n";                                           \
+    else                                                                       \
+      ss << ref << "\n";                                                       \
+    ss << #computed << "\n";                                                   \
+    if (computed.cols() == 1)                                                  \
+      ss << computed.transpose() << "\n";                                      \
+    else                                                                       \
+      ss << computed << "\n";                                                  \
+    ss << '(' << #ref << '-' << #computed << ").cwiseAbs"                      \
+       << "\n";                                                                \
+    if (ref.cols() == 1)                                                       \
+      ss << (ref - computed).cwiseAbs().transpose() << "\n";                   \
+    else                                                                       \
+      ss << (ref - computed).cwiseAbs() << "\n";                               \
+    ss << "cwiseQuotient"                                                      \
+       << "\n";                                                                \
+    if (ref.cols() == 1)                                                       \
+      ss << (ref - computed)                                                   \
+                .cwiseAbs()                                                    \
+                .cwiseQuotient(                                                \
+                    Eigen::MatrixXd((ref.cwiseAbs().array() > tol)             \
+                                        .select(ref.cwiseAbs().array(), 1)))   \
+                .transpose();                                                  \
+    else                                                                       \
+      ss << (ref - computed)                                                   \
+                .cwiseAbs()                                                    \
+                .cwiseQuotient(                                                \
+                    Eigen::MatrixXd((ref.cwiseAbs().array() > tol)             \
+                                        .select(ref.cwiseAbs().array(), 1)));  \
+    EXPECT_LT(diffRatio, tol) << ss.str();                                     \
   } while (0)
 
 #define ARE_MATRICES_CLOSE_IN_VALUE(ref, computed, tol, res)                   \
   do {                                                                         \
     double diffAbs = (ref - computed).cwiseAbs().maxCoeff();                   \
-    if (diffAbs > tol) {                                                       \
+    stringstream ss;                                                           \
+    ss << "Two matrices " << #ref << " and " << #computed                      \
+       << " largest elementwise absolute difference is " +                     \
+              std::to_string(diffAbs)                                          \
+       << "\n";                                                                \
+    ss << #ref << "\n";                                                        \
+    if (ref.cols() == 1)                                                       \
+      ss << ref.transpose() << "\n";                                           \
+    else                                                                       \
+      ss << ref << "\n";                                                       \
+    ss << #computed << "\n";                                                   \
+    if (computed.cols() == 1)                                                  \
+      ss << computed.transpose() << "\n";                                      \
+    else                                                                       \
+      ss << computed << "\n";                                                  \
+    ss << '(' << #ref << '-' << #computed << ").cwiseAbs"                      \
+       << "\n";                                                                \
+    if (ref.cols() == 1)                                                       \
+      ss << (ref - computed).cwiseAbs().transpose() << "\n";                   \
+    else                                                                       \
+      ss << (ref - computed).cwiseAbs() << "\n";                               \
+    if (diffAbs > tol)                                                         \
       res = false;                                                             \
-      std::cout << "Two matrices " << #ref << " and " << #computed             \
-                << " largest elementwise absolute difference is " +            \
-                       std::to_string(diffAbs)                                 \
-                << std::endl;                                                  \
-      std::cout << #ref << std::endl;                                          \
-      if (ref.cols() == 1)                                                     \
-        std::cout << ref.transpose() << std::endl;                             \
-      else                                                                     \
-        std::cout << ref << std::endl;                                         \
-      std::cout << #computed << std::endl;                                     \
-      if (computed.cols() == 1)                                                \
-        std::cout << computed.transpose() << std::endl;                        \
-      else                                                                     \
-        std::cout << computed << std::endl;                                    \
-      std::cout << '(' << #ref << '-' << #computed << ").cwiseAbs"             \
-                << std::endl;                                                  \
-      if (ref.cols() == 1)                                                     \
-        std::cout << (ref - computed).cwiseAbs().transpose() << std::endl;     \
-      else                                                                     \
-        std::cout << (ref - computed).cwiseAbs() << std::endl;                 \
-    } else { res = true; }                                                     \
+    else                                                                       \
+      res = true;                                                              \
+    EXPECT_LT(diffAbs, tol) << ss.str();                                       \
   } while (0)
 
 #define ARE_MATRICES_CLOSE_IN_RATIO(ref, computed, tol)                        \
@@ -94,37 +100,37 @@ namespace simul {
                                (ref.cwiseAbs().array() > tol)                  \
                                    .select(ref.cwiseAbs().array(), 1)))        \
                            .maxCoeff();                                        \
-    if (diffRatio > tol) {                                                     \
-      std::cout << "Two matrices " << #ref << " and " << #computed             \
-                << " largest elementwise normalized difference is " +          \
-                       std::to_string(diffRatio)                               \
-                << std::endl;                                                  \
-      std::cout << #ref << std::endl;                                          \
-      if (ref.cols() == 1)                                                     \
-        std::cout << ref.transpose() << std::endl;                             \
-      else                                                                     \
-        std::cout << ref << std::endl;                                         \
-      std::cout << #computed << std::endl;                                     \
-      if (computed.cols() == 1)                                                \
-        std::cout << computed.transpose() << std::endl;                        \
-      else                                                                     \
-        std::cout << computed << std::endl;                                    \
-      std::cout << "cwiseQuotient" << std::endl;                               \
-      if (ref.cols() == 1)                                                     \
-        std::cout << (ref - computed)                                          \
-                         .cwiseAbs()                                           \
-                         .cwiseQuotient(Eigen::MatrixXd(                       \
-                             (ref.cwiseAbs().array() > tol)                    \
-                                 .select(ref.cwiseAbs().array(), 1)))          \
-                         .transpose();                                         \
-      else                                                                     \
-        std::cout << (ref - computed)                                          \
-                         .cwiseAbs()                                           \
-                         .cwiseQuotient(Eigen::MatrixXd(                       \
-                             (ref.cwiseAbs().array() > tol)                    \
-                                 .select(ref.cwiseAbs().array(), 1)));         \
-      std::cout << std::endl;                                                  \
-    }                                                                          \
+    stringstream ss;                                                           \
+    ss << "Two matrices " << #ref << " and " << #computed                      \
+       << " largest elementwise normalized difference is " +                   \
+              std::to_string(diffRatio)                                        \
+       << "\n";                                                                \
+    ss << #ref << "\n";                                                        \
+    if (ref.cols() == 1)                                                       \
+      ss << ref.transpose() << "\n";                                           \
+    else                                                                       \
+      ss << ref << "\n";                                                       \
+    ss << #computed << "\n";                                                   \
+    if (computed.cols() == 1)                                                  \
+      ss << computed.transpose() << "\n";                                      \
+    else                                                                       \
+      ss << computed << "\n";                                                  \
+    ss << "cwiseQuotient"                                                      \
+       << "\n";                                                                \
+    if (ref.cols() == 1)                                                       \
+      ss << (ref - computed)                                                   \
+                .cwiseAbs()                                                    \
+                .cwiseQuotient(                                                \
+                    Eigen::MatrixXd((ref.cwiseAbs().array() > tol)             \
+                                        .select(ref.cwiseAbs().array(), 1)))   \
+                .transpose();                                                  \
+    else                                                                       \
+      ss << (ref - computed)                                                   \
+                .cwiseAbs()                                                    \
+                .cwiseQuotient(                                                \
+                    Eigen::MatrixXd((ref.cwiseAbs().array() > tol)             \
+                                        .select(ref.cwiseAbs().array(), 1)));  \
+    EXPECT_LT(diffRatio, tol) << ss.str();                                     \
   } while (0)
 
 /**

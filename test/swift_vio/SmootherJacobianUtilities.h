@@ -17,6 +17,7 @@
 #include <swift_vio/ceres/EuclideanParamBlock.hpp>
 #include <swift_vio/ceres/EuclideanParamBlockSized.hpp>
 #include <swift_vio/ceres/PoseParameterBlock.hpp>
+#include <swift_vio/ceres/RsReprojectionErrorAidpAdapter.hpp>
 #include <swift_vio/imu/BoundedImuDeque.hpp>
 
 #include <okvis/Time.hpp>
@@ -27,8 +28,6 @@
 #include <okvis/ceres/HomogeneousPointLocalParameterization.hpp>
 #include <okvis/ceres/HomogeneousPointParameterBlock.hpp>
 #include <okvis/ceres/PoseLocalParameterization.hpp>
-
-#include <swift_vio/ceres/RsReprojectionErrorAidp.hpp>
 #include <okvis/ceres/SpeedAndBiasParameterBlock.hpp>
 #include <okvis/kinematics/Transformation.hpp>
 
@@ -186,7 +185,7 @@ public:
       std::shared_ptr<swift_vio::PointSharedData> pointDataPtr) const;
 
   void addResidual(std::shared_ptr<::ceres::CostFunction> costFunctionPtr,
-                   int observationIndex, int landmarkIndex, int hostIndex  = 0);
+                   int observationIndex, int landmarkIndex);
 
   void setImuParameters(std::shared_ptr<const okvis::ImuParameters> imuParameters);
 
@@ -195,14 +194,13 @@ public:
       int observationIndex, int landmarkIndex,
       std::shared_ptr<swift_vio::PointSharedData> pointDataPtr,
       std::shared_ptr<DistortedPinholeCameraGeometry> cameraGeometry,
-      const Eigen::Vector2d &imagePoint, int hostIndex  = 0) const;
+      const Eigen::Vector2d &imagePoint) const;
 
   void verifyJacobiansAIDP(
-      std::shared_ptr<const okvis::ceres::ErrorInterface> costFunctionPtr,
-      int observationIndex, int landmarkIndex,
-      std::shared_ptr<swift_vio::PointSharedData> pointDataPtr,
-      std::shared_ptr<DistortedPinholeCameraGeometry> cameraGeometry,
-      const Eigen::Vector2d &imagePoint, int hostIndex  = 0) const;
+      std::shared_ptr<const okvis::ceres::RsReprojectionErrorAidpAdapter<
+          DistortedPinholeCameraGeometry>>
+          costFunctionPtr,
+      int observationIndex, int landmarkIndex) const;
 
   void verifyJacobiansHPP(
       std::shared_ptr<const okvis::ceres::ErrorInterface> costFunctionPtr,
@@ -221,6 +219,10 @@ public:
   void solveAndCheck();
 
   CameraObservationOptions coo_;
+
+  int hostFrameId_ = 0;
+  int hostCamId_ = 0;
+  int obsCamId_ = 0;
 
 private:
   // Details for the main host frame, associate host frame, and observing target frame.
@@ -254,10 +256,9 @@ private:
   std::vector<std::shared_ptr<okvis::ceres::ParameterBlock>>
       cameraParameterBlocks_;
 
-  //T_g,T_s,T_a
-  std::shared_ptr<okvis::ceres::ParameterBlock> TgParameterBlocks_;
-  std::shared_ptr<okvis::ceres::ParameterBlock> TsParameterBlocks_;
-  std::shared_ptr<okvis::ceres::ParameterBlock> TaParameterBlocks_;
+  std::shared_ptr<okvis::ceres::ParameterBlock> MgParameterBlock_;
+  std::shared_ptr<okvis::ceres::ParameterBlock> TsParameterBlock_;
+  std::shared_ptr<okvis::ceres::ParameterBlock> MaParameterBlock_;
 
   std::shared_ptr<okvis::ceres::NormalVectorParameterBlock> unitgWBlock_;
 
