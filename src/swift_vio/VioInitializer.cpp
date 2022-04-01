@@ -39,16 +39,23 @@ void VioInitializer::estimate(
 
   inertialMeasForStates_.push_back(syncedData->imuMeasurements);
 
-  EstimationHelper::updateFeatureTracks(syncedData->featureTracks, syncedData->currentNFrame, &landmarksMap_, &nframeToLandmarkIds_);
+  if (syncedData->currentNFrame->isKeyframe())
+    EstimationHelper::updateFeatureTracks(
+        syncedData->featureTracks, syncedData->currentNFrame, &landmarksMap_,
+        &nframeToLandmarkIds_);
 
   if (numNFrames_ == 0) {
     OKVIS_ASSERT_TRUE(Exception, syncedData->currentNFrame->isKeyframe(), "First NFrame should be a keyframe!");
     okvis::kinematics::Transformation T_WS;
-    bool success = swift_vio::initPoseFromImu(syncedData->imuMeasurements, stateTime, T_WS);
-    OKVIS_ASSERT_TRUE_DBG(
-        Exception, success,
-        "Pose could not be initialized from imu measurements.");
-    initialNavState_.updatePose(T_WS, stateTime);
+    if (initialNavState_.initializeToCustomPose) {
+      T_WS.set(initialNavState_.p_WS, initialNavState_.q_WS);
+    } else {
+      bool success = swift_vio::initPoseFromImu(syncedData->imuMeasurements, stateTime, T_WS);
+      OKVIS_ASSERT_TRUE_DBG(
+          Exception, success,
+          "Pose could not be initialized from imu measurements.");
+      initialNavState_.updatePose(T_WS, stateTime);
+    }
     statesMap_.emplace(
         std::piecewise_construct,
         std::forward_as_tuple(syncedData->currentNFrame->id()),

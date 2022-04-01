@@ -1373,30 +1373,4 @@ void EstimationHelper::getVariableCameraIntrinsics(
   cameraParams->tail<2>() = Eigen::Vector2d(tdEstimate, trEstimate);
 }
 
-void EstimationHelper::printNavState(
-    std::ostream &stream, const StateMap &statesMap,
-    std::shared_ptr<const okvis::ceres::Map> mapPtr, uint64_t poseId,
-    const std::string delim) {
-  std::shared_ptr<const PoseParameterBlock> poseParamBlockPtr =
-      std::static_pointer_cast<const PoseParameterBlock>(
-          mapPtr->parameterBlockPtr(poseId));
-  okvis::kinematics::Transformation T_WS = poseParamBlockPtr->estimate();
-
-  const States &stateInQuestion = statesMap.at(poseId);
-  okvis::Time currentTime = stateInQuestion.timestamp;
-
-  Eigen::Quaterniond q_WS = T_WS.q();
-  if (q_WS.w() < 0) {
-    q_WS.coeffs() *= -1;
-  }
-  stream << currentTime << delim << poseId << delim
-         << T_WS.parameters().transpose().format(swift_vio::kSpaceInitFmt);
-  uint64_t vid = stateInQuestion.global.at(GlobalStates::v_WS).id;
-  std::shared_ptr<const okvis::ceres::SpeedParameterBlock> speedParamBlockPtr =
-      std::static_pointer_cast<const okvis::ceres::SpeedParameterBlock>(
-          mapPtr->parameterBlockPtr(vid));
-  Eigen::Vector3d v = speedParamBlockPtr->estimate();
-  stream << delim << v.transpose().format(swift_vio::kSpaceInitFmt);
-}
-
 } // namespace swift_vio

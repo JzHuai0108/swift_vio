@@ -838,10 +838,10 @@ void VioSystem::getCalibrationParameters(
     result->vector_of_T_SCi.emplace_back(T_SC);
 
     Eigen::VectorXd optimizedExtrinsicCoeffs;
-    estimator->getVariableCameraExtrinsics(i, &optimizedExtrinsicCoeffs);
+    estimator->getVariableCameraExtrinsics(latestNFrameId, i, &optimizedExtrinsicCoeffs);
 
     Eigen::VectorXd optimizedIntrinsics;
-    estimator->getVariableCameraIntrinsics(i, &optimizedIntrinsics);
+    estimator->getVariableCameraIntrinsics(latestNFrameId, i, &optimizedIntrinsics);
 
     result->variableCameraParams_.at(i).resize(
         optimizedExtrinsicCoeffs.size() + optimizedIntrinsics.size(), 1);
@@ -851,7 +851,7 @@ void VioSystem::getCalibrationParameters(
         optimizedIntrinsics;
   }
 
-  estimator->getImuAugmentedStatesEstimate(0u, &result->imuExtraParams_);
+  estimator->getImuAugmentedStatesEstimate(latestNFrameId, 0u, &result->imuExtraParams_);
   estimator->getStateStd(&result->stateStd_);
 }
 

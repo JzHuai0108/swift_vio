@@ -282,17 +282,18 @@ public:
    * @param camIdx
    * @return
    */
-  void getVariableCameraExtrinsics(size_t camIdx, Eigen::Matrix<double, Eigen::Dynamic, 1> *extrinsicParams) const;
+  void getVariableCameraExtrinsics(
+      uint64_t poseId, size_t camIdx,
+      Eigen::Matrix<double, Eigen::Dynamic, 1> *extrinsicParams) const;
 
-  virtual void getVariableCameraIntrinsics(size_t /*camIdx*/, Eigen::Matrix<double, Eigen::Dynamic, 1>* intrinsicParams) const {
-    intrinsicParams->resize(0);
-  }
+  void getVariableCameraIntrinsics(
+      uint64_t poseId, size_t camIdx,
+      Eigen::Matrix<double, Eigen::Dynamic, 1> *intrinsicParams) const;
 
-  virtual void getImuAugmentedStatesEstimate(
-      size_t /*imuId*/,
-      Eigen::Matrix<double, Eigen::Dynamic, 1>* extraParams) const {
-    extraParams->resize(0);
-  }
+  void getImuAugmentedStatesEstimate(
+      uint64_t poseId,
+      size_t imuId,
+      Eigen::Matrix<double, Eigen::Dynamic, 1>* extraParams) const;
 
   uint64_t currentKeyframeId() const {
     for (std::map<uint64_t, States>::const_reverse_iterator rit = statesMap_.rbegin();
@@ -365,7 +366,11 @@ public:
 
   void printNavState(std::ostream& stream, uint64_t poseId) const;
 
-  void printImuParameters(std::ostream& stream, uint64_t poseId, size_t imuIdx = 0) const;
+  void printImuParameters(std::ostream& stream, uint64_t poseId) const;
+
+  void printGravityParameters(std::ostream &stream) const;
+
+  void printCameraParameters(std::ostream &stream, uint64_t poseId) const;
 
   virtual void printTrackLengthHistogram(std::ostream& /*stream*/) const {}
 

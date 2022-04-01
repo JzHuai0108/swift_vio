@@ -59,6 +59,8 @@ public:
 
   static void initializeClonedNavStateCov(StateMap *stateMap, Eigen::MatrixXd *covariance, size_t clonedStateStartIdx, size_t gravityIdx);
 
+  static void saveCovariance(const Eigen::MatrixXd &cov, const std::string &outputdir);
+
   static void initializeNavStateCov(const InitialNavState &initialNavState,
                                     const okvis::ImuParameters &gParams,
                                     Eigen::MatrixXd *covariance, size_t gWStartIndex);

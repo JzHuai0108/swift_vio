@@ -289,9 +289,6 @@ public:
       size_t camIdx, bool fixCameraIntrinsics,
       Eigen::Matrix<double, Eigen::Dynamic, 1> *cameraParams);
 
-  static void printNavState(std::ostream &stream, const StateMap &statesMap,
-                            std::shared_ptr<const okvis::ceres::Map> mapPtr,
-                            uint64_t poseId, const std::string delim = " ");
 };
 }  // namespace swift_vio
 #endif // ESTIMATIONHELPER_H

@@ -117,13 +117,5 @@ int main(int argc, char **argv) {
   extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC", "P_BC_Q_BC"};
   testSlidingWindowFilter(extrinsicRepNames, imuModelType, "stereo_MG_TS_MA");
 
-  // monocular
-  imuModelType = "BG_BA";
-  extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC"};
-  testSlidingWindowFilter(extrinsicRepNames, imuModelType, "mono_BG_BA");
-
-  // stereo
-  imuModelType = "BG_BA";
-  extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC", "P_BC_Q_BC"};
-  testSlidingWindowFilter(extrinsicRepNames, imuModelType, "stereo_BG_BA");
+  // to estimate with BG_BA model, set the variance fo
 }

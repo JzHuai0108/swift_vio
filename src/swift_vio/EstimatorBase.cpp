@@ -1,6 +1,8 @@
 #include "swift_vio/EstimatorBase.h"
 
+#include "swift_vio/EstimationHelper.h"
 #include "swift_vio/IoUtil.hpp"
+#include "swift_vio/ceres/NormalVectorParameterBlock.hpp"
 #include "swift_vio/ceres/PoseParameterBlock.hpp"
 #include "swift_vio/ceres/EuclideanParamBlockSizedLin.hpp"
 
@@ -82,10 +84,46 @@ void EstimatorBase::printNavState(std::ostream& stream, uint64_t poseId) const {
   stream << " " << speed.transpose().format(swift_vio::kSpaceInitFmt);
 }
 
-void EstimatorBase::printImuParameters(std::ostream& stream, uint64_t poseId, size_t imuIdx) const {
-  Eigen::Matrix<double, 6, 1> biases;
-  getImuBiases(poseId, imuIdx, biases);
-  stream << " " << biases.transpose().format(swift_vio::kSpaceInitFmt);
+void EstimatorBase::printImuParameters(std::ostream &stream,
+                                       uint64_t poseId) const {
+  for (size_t imuIdx = 0; imuIdx < imuRig_.numImus(); ++imuIdx) {
+    Eigen::Matrix<double, 6, 1> biases;
+    getImuBiases(poseId, imuIdx, biases);
+    stream << " " << biases.transpose().format(kSpaceInitFmt);
+    Eigen::Matrix<double, Eigen::Dynamic, 1> extraParams;
+    getImuAugmentedStatesEstimate(poseId, imuIdx, &extraParams);
+    if (extraParams.size() > 0) {
+      stream << " " << extraParams.transpose().format(kSpaceInitFmt);
+    }
+  }
+}
+
+void EstimatorBase::printGravityParameters(std::ostream &stream) const {
+  uint64_t id =
+      statesMap_.rbegin()->second.global.at(GlobalStates::GravityDirection).id;
+  Eigen::Vector3d gravity =
+      std::static_pointer_cast<okvis::ceres::NormalVectorParameterBlock>(
+          mapPtr_->parameterBlockPtr(id))
+          ->estimate();
+  gravity *= imuParametersVec_.at(0)->g;
+  stream << " " << gravity.transpose().format(kSpaceInitFmt);
+}
+
+void EstimatorBase::printCameraParameters(std::ostream &stream,
+                                       uint64_t poseId) const {
+  size_t numCameras = cameraRig_.numCameras();
+  for (size_t camIdx = 0u; camIdx < numCameras; ++camIdx) {
+    Eigen::VectorXd extrinsicParams;
+    getVariableCameraExtrinsics(poseId, camIdx, &extrinsicParams);
+    if (extrinsicParams.size())
+      stream << " " << extrinsicParams.transpose().format(kSpaceInitFmt);
+
+    Eigen::VectorXd cameraParams;
+    EstimationHelper::getVariableCameraIntrinsics(statesMap_.at(poseId), mapPtr_, camIdx,
+                                  cameraRig_.fixCameraIntrinsics(camIdx), &cameraParams);
+    if (cameraParams.size())
+      stream << " " << cameraParams.transpose().format(kSpaceInitFmt);
+  }
 }
 
 bool EstimatorBase::set_T_WS(uint64_t poseId,
@@ -234,9 +272,26 @@ void EstimatorBase::getImuBiases(uint64_t poseId, size_t imuIdx, Eigen::Matrix<d
   biases = bParamBlockPtr->estimate();
 }
 
-void EstimatorBase::getVariableCameraExtrinsics(
+void EstimatorBase::getImuAugmentedStatesEstimate(uint64_t poseId,
+    size_t imuId, Eigen::Matrix<double, Eigen::Dynamic, 1> *extraParams) const {
+  std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
+      imuAugmentedParamPtrs = EstimationHelper::getImuAugmentedParameterPtrs(
+          statesMap_.at(poseId), mapPtr_, imuId);
+  swift_vio::getImuAugmentedStatesEstimate(imuAugmentedParamPtrs, extraParams,
+                                           imuRig_.getModelId(imuId));
+}
+
+void EstimatorBase::getVariableCameraIntrinsics(uint64_t poseId,
+    size_t camIdx,
+    Eigen::Matrix<double, Eigen::Dynamic, 1> *intrinsicParams) const {
+  EstimationHelper::getVariableCameraIntrinsics(
+      statesMap_.at(poseId), mapPtr_, camIdx,
+      cameraRig_.fixCameraIntrinsics(camIdx), intrinsicParams);
+}
+
+void EstimatorBase::getVariableCameraExtrinsics(uint64_t poseId,
     size_t camIdx, Eigen::Matrix<double, Eigen::Dynamic, 1> *extrinsicParams) const {
-  const States &currentState = statesMap_.rbegin()->second;
+  const States &currentState = statesMap_.at(poseId);
   if (!cameraRig_.fixCameraExtrinsics(camIdx)) {
     uint64_t extrinsicId = currentState.sensors.at(SensorStates::Camera)
                                .at(camIdx)
@@ -266,12 +321,10 @@ bool EstimatorBase::printStatesAndStdevs(std::ostream& stream) const {
 
   printImuParameters(stream, poseId);
 
-  size_t numCameras = cameraNoiseParametersVec_.size();
-  for (size_t camIdx = 0u; camIdx < numCameras; ++camIdx) {
-    Eigen::VectorXd extrinsicValues;
-    getVariableCameraExtrinsics(camIdx, &extrinsicValues);
-    stream << " " << extrinsicValues.transpose().format(swift_vio::kSpaceInitFmt);
-  }
+  printGravityParameters(stream);
+
+  printCameraParameters(stream, poseId);
+
   Eigen::MatrixXd covariance;
   computeCovariance(&covariance);
   Eigen::VectorXd stateStd = covariance.diagonal().cwiseSqrt();

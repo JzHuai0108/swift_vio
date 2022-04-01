@@ -290,6 +290,8 @@ void SlidingWindowFilter::initializeFrom(const InitialNavState &initialState, Co
 
   // initialize cov for cloned nav state variables.
   FilterHelper::initializeClonedNavStateCov(&statesMap_, &covariance_, covDim, gWStartIndex);
+  // check
+  FilterHelper::saveCovariance(covariance_, FLAGS_log_dir);
 
   initStatus_ = swift_vio::InitializationStatus::RunningNonlinEst;
 }
@@ -1102,39 +1104,13 @@ SlidingWindowFilter::measurementJacobianAutoDiff(
 }
 
 bool SlidingWindowFilter::printStatesAndStdevs(std::ostream& stream) const {
-  EstimationHelper::printNavState(stream, statesMap_, mapPtr_, statesMap_.rbegin()->first, " ");
-  Eigen::Matrix<double, 6, 1> biases;
-  getImuBiases(statesMap_.rbegin()->first, 0u, biases);
-  stream << " " << biases.transpose().format(kSpaceInitFmt);
-  Eigen::Matrix<double, Eigen::Dynamic, 1> extraParams;
-  getImuAugmentedStatesEstimate(0u, &extraParams);
-  if (extraParams.size() > 0) {
-    stream << " " << extraParams.transpose().format(kSpaceInitFmt);
-  }
+  EstimatorBase::printNavState(stream, statesMap_.rbegin()->first);
 
-  uint64_t id = statesMap_.rbegin()
-                    ->second.global.at(GlobalStates::GravityDirection)
-                    .id;
-  Eigen::Vector3d gravity =
-      std::static_pointer_cast<okvis::ceres::NormalVectorParameterBlock>(
-          mapPtr_->parameterBlockPtr(id))
-          ->estimate();
-  gravity *= imuParametersVec_.at(0)->g;
-  stream << " " << gravity.transpose().format(kSpaceInitFmt);
+  EstimatorBase::printImuParameters(stream, statesMap_.rbegin()->first);
 
-  size_t numCameras = cameraRig_.numCameras();
-  for (size_t camIdx = 0u; camIdx < numCameras; ++camIdx) {
-    Eigen::VectorXd extrinsicParams;
-    getVariableCameraExtrinsics(camIdx, &extrinsicParams);
-    if (extrinsicParams.size())
-      stream << " " << extrinsicParams.transpose().format(kSpaceInitFmt);
+  EstimatorBase::printGravityParameters(stream);
 
-    Eigen::VectorXd cameraParams;
-    EstimationHelper::getVariableCameraIntrinsics(statesMap_.rbegin()->second, mapPtr_, camIdx,
-                                  cameraRig_.fixCameraIntrinsics(camIdx), &cameraParams);
-    if (cameraParams.size())
-      stream << " " << cameraParams.transpose().format(kSpaceInitFmt);
-  }
+  EstimatorBase::printCameraParameters(stream, statesMap_.rbegin()->first);
 
   const int stateDim = startIndexOfClonedStatesFast();
   Eigen::Matrix<double, Eigen::Dynamic, 1> variances =
@@ -1198,23 +1174,6 @@ void SlidingWindowFilter::printTrackLengthHistogram(std::ostream &stream) const 
     stream << *it << "\t";
   }
   stream << std::endl;
-}
-
-void SlidingWindowFilter::getVariableCameraIntrinsics(
-    size_t camIdx,
-    Eigen::Matrix<double, Eigen::Dynamic, 1> *intrinsicParams) const {
-  EstimationHelper::getVariableCameraIntrinsics(
-      statesMap_.rbegin()->second, mapPtr_, camIdx,
-      cameraRig_.fixCameraIntrinsics(camIdx), intrinsicParams);
-}
-
-void SlidingWindowFilter::getImuAugmentedStatesEstimate(
-    size_t imuId, Eigen::Matrix<double, Eigen::Dynamic, 1> *extraParams) const {
-  std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
-      imuAugmentedParamPtrs = EstimationHelper::getImuAugmentedParameterPtrs(
-          statesMap_.rbegin()->second, mapPtr_, imuId);
-  swift_vio::getImuAugmentedStatesEstimate(imuAugmentedParamPtrs, extraParams,
-                                           imuRig_.getModelId(imuId));
 }
 
 bool SlidingWindowFilter::getStateStd(

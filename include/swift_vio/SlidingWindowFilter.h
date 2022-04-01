@@ -131,12 +131,6 @@ public:
 
   void printTrackLengthHistogram(std::ostream &stream) const final;
 
-  void getVariableCameraIntrinsics(size_t camIdx,
-      Eigen::Matrix<double, Eigen::Dynamic, 1>* intrinsicParams) const final;
-
-  void getImuAugmentedStatesEstimate(size_t imuId,
-      Eigen::Matrix<double, Eigen::Dynamic, 1>* extraParams) const final;
-
   bool getStateStd(Eigen::Matrix<double, Eigen::Dynamic, 1>* stateStd) const final;
 
   Eigen::VectorXd getDesiredImuAugmentedParamStdevs() const;
