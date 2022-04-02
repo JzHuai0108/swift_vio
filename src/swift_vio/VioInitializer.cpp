@@ -73,9 +73,12 @@ void VioInitializer::estimate(
           &statesMap_.rbegin()->second, mapPtr_,
           imuParametersVec_.at(0)->estimateGravityDirection);
 
-    EstimationHelper::addImuParameters(imuRig_, &statesMap_.rbegin()->second, mapPtr_);
+    EstimationHelper::addImuParameters(imuRig_, imuParametersVec_,
+                                       &statesMap_.rbegin()->second, mapPtr_);
 
-    EstimationHelper::addCameraParameters(cameraRig_, &statesMap_.rbegin()->second, mapPtr_);
+    EstimationHelper::addCameraParameters(cameraRig_, cameraNoiseParametersVec_,
+                                          &statesMap_.rbegin()->second,
+                                          mapPtr_);
 
     EstimationHelper::addNavStatePriorFactor(initialNavState_,
                                        &statesMap_.rbegin()->second,
@@ -201,10 +204,10 @@ void VioInitializer::estimate(
 
   MapPointVector removedPoints;
   applyMarginalizationStrategy(removedPoints);
-  if ((int)numNFrames_ > estimatorOptions_.numKeyframes) {
+  ++numNFrames_;
+  if ((int)numNFrames_ >= estimatorOptions_.numKeyframes) {
     initStatus_ = InitializationStatus::RunningNonlinEst;
   }
-  ++numNFrames_;
 }
 
 void VioInitializer::correctPoseByCameraMotion(

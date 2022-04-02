@@ -34,9 +34,11 @@ public:
 
   static void addImuBiasParameters(const ImuRig &imuRig, States *latestState, std::shared_ptr<okvis::ceres::Map> mapPtr);
 
-  static void addImuParameters(const ImuRig &imuRig, States *latestState, std::shared_ptr<okvis::ceres::Map> mapPtr);
+  static void addImuParameters(const ImuRig &imuRig, std::vector<std::shared_ptr<okvis::ImuNoiseParameters>> &noiseVec,
+                               States *latestState, std::shared_ptr<okvis::ceres::Map> mapPtr);
 
   static void addCameraParameters(const CameraRig &cameraRig,
+                                  const okvis::CameraNoiseParametersVec &noiseVec,
                                   States *latestState,
                                   std::shared_ptr<okvis::ceres::Map> mapPtr);
 
@@ -84,13 +86,13 @@ public:
   static void
   addImuObservations(const okvis::ImuMeasurementDeque &imuMeasurements, size_t imuId,
                      int imuModelId, const okvis::ImuParameters &imuParameters,
-                     States &lastState, States &currentState,
+                     const States &lastState, const States &currentState,
                      std::shared_ptr<okvis::ceres::Map> mapPtr);
 
   static void
   addImuObservationsConstBias(const okvis::ImuMeasurementDeque &imuMeasurements, size_t imuId,
                      int imuModelId, const okvis::ImuParameters &imuParameters,
-                     States &lastState, States &currentState,
+                     const States &lastState, const States &currentState,
                      std::shared_ptr<okvis::ceres::Map> mapPtr);
 
   static void addCameraParameterConstraints(
@@ -289,6 +291,129 @@ public:
       size_t camIdx, bool fixCameraIntrinsics,
       Eigen::Matrix<double, Eigen::Dynamic, 1> *cameraParams);
 
+  // Remove an observation from a landmark's feature track.
+  static bool removeObservationAndResidual(
+      ::ceres::ResidualBlockId residualBlockId,
+      std::shared_ptr<okvis::ceres::Map> mapPtr, PointMap *landmarksMap,
+      std::unordered_map<uint64_t, BareMultiFrame> *nframeToLandmarkIds);
+
+  static void removeObservationInFrames(
+      const std::vector<uint64_t> &orderedRemoveFrames,
+      Eigen::AlignedMap<okvis::KeypointIdentifier, KeypointObservation>
+          *observations,
+      std::shared_ptr<okvis::ceres::Map> mapPtr,
+      std::unordered_map<uint64_t, BareMultiFrame> *nframeToLandmarkIds);
+
+  // Redundant states are ordinary states except for the last one and
+  // those key states more distant in time to the current state.
+  template <typename StateMapT>
+  static void findRedundantNavStates(const StateMapT &statesMap,
+                                     std::vector<uint64_t> *toRemoveStateIds,
+                                     size_t numImuFrames,
+                                     size_t minCulledFrames) {
+    int closeFrames(0), oldFrames(0);
+    uint64_t latestKeyframeId = 0;
+    toRemoveStateIds->clear();
+    toRemoveStateIds->reserve(minCulledFrames);
+    auto rit = statesMap.rbegin();
+    for (size_t j = 0; j < numImuFrames; ++j) {
+      if (rit->second.isKeyframe && latestKeyframeId == 0) {
+        latestKeyframeId = rit->first;
+      }
+      ++rit;
+    }
+    for (; rit != statesMap.rend(); ++rit) {
+      if (toRemoveStateIds->size() >= minCulledFrames) {
+        break;
+      }
+      if (!rit->second.isKeyframe) {
+        toRemoveStateIds->push_back(rit->first);
+        ++closeFrames;
+      } else {
+        if (latestKeyframeId == 0) {
+          latestKeyframeId = rit->first;
+        }
+      }
+    }
+    if (toRemoveStateIds->size() < minCulledFrames) {
+      for (auto it = statesMap.begin(); it != --statesMap.end(); ++it) {
+        if (it->first == latestKeyframeId) {
+          break;
+        }
+        if (it->second.isKeyframe) {
+          toRemoveStateIds->push_back(it->first);
+          ++oldFrames;
+        }
+        if (toRemoveStateIds->size() >= minCulledFrames)
+          break;
+      }
+    }
+    sort(toRemoveStateIds->begin(), toRemoveStateIds->end());
+  }
+
+  /**
+   * @brief Find redundant nav states using a distance heuristic.
+   *   Redundant states are ordinary states except for the last one and
+   *   those key states more distant in position to the current state.
+   * @param[out] toRemoveStateIds sorted in ascending order.
+   */
+  template <typename StateMapT>
+  static void
+  findRedundantNavStates(const StateMapT &statesMap,
+                         std::shared_ptr<const okvis::ceres::Map> mapPtr,
+                         std::vector<uint64_t> *toRemoveStateIds,
+                         size_t numImuFrames, size_t minCulledFrames) {
+    toRemoveStateIds->clear();
+    toRemoveStateIds->reserve(minCulledFrames);
+    auto rit = statesMap.rbegin();
+    for (size_t j = 0; j < numImuFrames; ++j) {
+      ++rit;
+    }
+    for (; rit != statesMap.rend(); ++rit) {
+      if (toRemoveStateIds->size() >= minCulledFrames) {
+        break;
+      }
+      if (!rit->second.isKeyframe) {
+        toRemoveStateIds->push_back(rit->first);
+      }
+    }
+    if (toRemoveStateIds->size() < minCulledFrames) {
+      // pick up the keyframes most distant to the current frame.
+      okvis::kinematics::Transformation T_WBc =
+          std::static_pointer_cast<const PoseParameterBlock>(
+              mapPtr->parameterBlockPtr(statesMap.rbegin()->first))
+              ->estimate();
+      std::vector<std::pair<uint64_t, double>> keyframeIdToDistances;
+      keyframeIdToDistances.reserve(4);
+      auto rend = statesMap.end();
+      for (size_t j = 0; j < numImuFrames; ++j) {
+        --rend;
+      }
+      for (auto it = statesMap.begin(); it != rend; ++it) {
+        if (it->second.isKeyframe) {
+          okvis::kinematics::Transformation T_WBk =
+              std::static_pointer_cast<const PoseParameterBlock>(
+                  mapPtr->parameterBlockPtr(it->first))
+                  ->estimate();
+          double dist = (T_WBc.r() - T_WBk.r()).norm();
+          keyframeIdToDistances.emplace_back(it->first, dist);
+        }
+      }
+      std::sort(keyframeIdToDistances.begin(), keyframeIdToDistances.end(),
+                [](const std::pair<uint64_t, double> &a,
+                   const std::pair<uint64_t, double> &b) -> bool {
+                  return a.second > b.second;
+                });
+      for (auto it = keyframeIdToDistances.begin();
+           it != --keyframeIdToDistances.end(); ++it) {
+        toRemoveStateIds->push_back(it->first);
+        if (toRemoveStateIds->size() >= minCulledFrames) {
+          break;
+        }
+      }
+    }
+    sort(toRemoveStateIds->begin(), toRemoveStateIds->end());
+  }
 };
 }  // namespace swift_vio
 #endif // ESTIMATIONHELPER_H

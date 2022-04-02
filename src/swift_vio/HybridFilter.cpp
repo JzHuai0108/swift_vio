@@ -22,6 +22,7 @@
 #include <swift_vio/ceres/NormalVectorParameterBlock.hpp>
 #include <swift_vio/ceres/PoseParameterBlock.hpp>
 #include <swift_vio/EkfUpdater.h>
+#include <swift_vio/EstimationHelper.h>
 #include <swift_vio/ExtrinsicReps.hpp>
 #include <swift_vio/FilterHelper.hpp>
 #include <swift_vio/filterJacobians.h>
@@ -694,7 +695,7 @@ int HybridFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t numImuF
     return 0;
   }
   std::vector<uint64_t> toRemoveStateIds;
-  FilterHelper::findRedundantNavStates(statesMap_, &toRemoveStateIds, numImuFrames, minCulledFrames_);
+  EstimationHelper::findRedundantNavStates(statesMap_, &toRemoveStateIds, numImuFrames, minCulledFrames_);
 
   size_t numMsckfLandmarks = 0u;
   const size_t gravityDimInCov = imuParametersVec_.at(0)->estimateGravityDirection ? 2u: 0u;

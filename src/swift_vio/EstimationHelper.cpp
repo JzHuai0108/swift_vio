@@ -94,8 +94,8 @@ void EstimationHelper::addImuBiasParameters(
 }
 
 void EstimationHelper::addImuParameters(
-    const ImuRig &imuRig, States *latestState,
-    std::shared_ptr<okvis::ceres::Map> mapPtr) {
+    const ImuRig &imuRig, std::vector<std::shared_ptr<okvis::ImuNoiseParameters>> &noiseVec,
+    States *latestState, std::shared_ptr<okvis::ceres::Map> mapPtr) {
   addImuBiasParameters(imuRig, latestState, mapPtr);
 
   for (size_t i = 0; i < imuRig.numImus(); ++i) {
@@ -111,6 +111,9 @@ void EstimationHelper::addImuParameters(
           new okvis::ceres::ShapeMatrixParamBlock(MG, id));
       mapPtr->addParameterBlock(MgBlockPtr, okvis::ceres::Map::Trivial);
       imuInfo.at(ImuSensorStates::MG).id = id;
+      if (noiseVec.at(i)->sigma_Mg_element == 0.0) {
+        mapPtr->setParameterBlockConstant(id);
+      }
 
       const Eigen::Matrix<double, 9, 1> TS = imuAugmentedParams.segment<9>(9);
       id = okvis::IdProvider::instance().newId();
@@ -118,6 +121,9 @@ void EstimationHelper::addImuParameters(
           new okvis::ceres::ShapeMatrixParamBlock(TS, id));
       mapPtr->addParameterBlock(TsBlockPtr, okvis::ceres::Map::Trivial);
       imuInfo.at(ImuSensorStates::TS).id = id;
+      if (noiseVec.at(i)->sigma_Ts_element == 0.0) {
+        mapPtr->setParameterBlockConstant(id);
+      }
 
       Eigen::Matrix<double, 6, 1> MA = imuAugmentedParams.tail<6>();
       id = okvis::IdProvider::instance().newId();
@@ -125,6 +131,10 @@ void EstimationHelper::addImuParameters(
           new okvis::ceres::BiasParameterBlock(MA, id));
       mapPtr->addParameterBlock(MaBlockPtr, okvis::ceres::Map::Trivial);
       imuInfo.at(ImuSensorStates::MA).id = id;
+      if (noiseVec.at(i)->sigma_Ma_element == 0.0) {
+        mapPtr->setParameterBlockConstant(id);
+      }
+
       imuInfo.at(ImuSensorStates::MG).exists = true;
       imuInfo.at(ImuSensorStates::TS).exists = true;
       imuInfo.at(ImuSensorStates::MA).exists = true;
@@ -140,8 +150,8 @@ void EstimationHelper::addImuParameters(
 }
 
 void EstimationHelper::addCameraParameters(
-    const CameraRig &cameraRig, States *latestState,
-    std::shared_ptr<okvis::ceres::Map> mapPtr) {
+    const CameraRig &cameraRig, const okvis::CameraNoiseParametersVec &noiseVec,
+    States *latestState, std::shared_ptr<okvis::ceres::Map> mapPtr) {
   for (size_t i = 0; i < cameraRig.numCameras(); ++i) {
     SpecificSensorStatesContainer cameraInfos(5);
     cameraInfos.at(CameraSensorStates::T_XCi).exists = true;
@@ -195,6 +205,9 @@ void EstimationHelper::addCameraParameters(
     mapPtr->addParameterBlock(tdParamBlockPtr,
                               okvis::ceres::Map::Parameterization::Trivial);
     cameraInfos.at(CameraSensorStates::TD).id = id;
+    if (noiseVec.at(i).sigma_td == 0) {
+      mapPtr->setParameterBlockConstant(id);
+    }
 
     id = okvis::IdProvider::instance().newId();
     std::shared_ptr<okvis::ceres::CameraTimeParamBlock> trParamBlockPtr(
@@ -203,6 +216,9 @@ void EstimationHelper::addCameraParameters(
     mapPtr->addParameterBlock(trParamBlockPtr,
                               okvis::ceres::Map::Parameterization::Trivial);
     cameraInfos.at(CameraSensorStates::TR).id = id;
+    if (noiseVec.at(i).sigma_tr == 0) {
+      mapPtr->setParameterBlockConstant(id);
+    }
 
     latestState->sensors.at(SensorStates::Camera).push_back(cameraInfos);
   }
@@ -482,7 +498,7 @@ int EstimationHelper::propagateNavStateAndCov(
 void EstimationHelper::addImuObservations(
     const okvis::ImuMeasurementDeque &imuMeasurements, size_t imuId,
     int imuModelId, const okvis::ImuParameters &imuParameters,
-    States &lastState, States &currentState,
+    const States &lastState, const States &currentState,
     std::shared_ptr<okvis::ceres::Map> mapPtr) {
   switch (imuModelId) {
   case Imu_BG_BA_MG_TS_MA::kModelId: {
@@ -555,7 +571,7 @@ void EstimationHelper::addImuObservations(
 void EstimationHelper::addImuObservationsConstBias(
     const okvis::ImuMeasurementDeque &imuMeasurements, size_t imuId,
     int imuModelId, const okvis::ImuParameters &imuParameters,
-    States &lastState, States &currentState,
+    const States &lastState, const States &currentState,
     std::shared_ptr<okvis::ceres::Map> mapPtr) {
   switch (imuModelId) {
   case Imu_BG_BA_MG_TS_MA::kModelId: {

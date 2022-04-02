@@ -2,6 +2,7 @@
 #define VIOINITIALIZER_H
 
 #include <swift_vio/EstimatorBase.h>
+#include <okvis/ceres/MarginalizationError.hpp>
 
 namespace swift_vio {
 class VioInitializer : public EstimatorBase
@@ -51,6 +52,8 @@ private:
   std::shared_ptr<okvis::ceres::LocalParamizationAdditionalInterfaces> landmarkParamizationPtr_;
   std::shared_ptr< ::ceres::LossFunction> cauchyLossFunctionPtr_; ///< Cauchy loss.
   std::shared_ptr< ::ceres::LossFunction> huberLossFunctionPtr_; ///< Huber loss.
+
+  std::shared_ptr<okvis::ceres::MarginalizationError> marginalizationErrorPtr_; ///< The marginalisation class
   ::ceres::ResidualBlockId marginalizationResidualId_; ///< Remembers the marginalisation object's Id
 
   size_t numNFrames_;

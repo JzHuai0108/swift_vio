@@ -277,8 +277,8 @@ void SlidingWindowFilter::initializeFrom(const InitialNavState &initialState, Co
         imuParametersVec_.at(0)->gravityDirection(),
         &statesMap_.rbegin()->second, mapPtr_,
         imuParametersVec_.at(0)->estimateGravityDirection);
-  EstimationHelper::addImuParameters(imuRig_, &statesMap_.rbegin()->second, mapPtr_);
-  EstimationHelper::addCameraParameters(cameraRig_, &statesMap_.rbegin()->second, mapPtr_);
+  EstimationHelper::addImuParameters(imuRig_, imuParametersVec_, &statesMap_.rbegin()->second, mapPtr_);
+  EstimationHelper::addCameraParameters(cameraRig_, cameraNoiseParametersVec_, &statesMap_.rbegin()->second, mapPtr_);
 
   // initialize covariance for global states and sensor parameters
   int covDim = startIndexOfClonedStates();
@@ -309,6 +309,24 @@ void SlidingWindowFilter::initializeFrom(std::shared_ptr<EstimatorBase> other) {
   // initialize cov for cloned nav state variables.
   FilterHelper::initializeClonedNavStateCov(&statesMap_, &covariance_, covDim, gWStartIndex);
 
+  // check
+  FilterHelper::saveCovariance(covariance_, FLAGS_log_dir);
+
+  // remove residual blocks which are not needed by the filter.
+  for (PointMap::iterator it = landmarksMap_.begin(); it != landmarksMap_.end(); ++it) {
+    for (auto observationIter = it->second.observations.rbegin();
+         observationIter != it->second.observations.rend();
+         ++observationIter) {
+      if (observationIter->second.residualId) {
+        mapPtr_->removeResidualBlock(
+            reinterpret_cast<::ceres::ResidualBlockId>(
+                observationIter->second.residualId));
+        observationIter->second.residualId = 0;
+      }
+    }
+  }
+  mapPtr_->removeAllResidualBlocks();
+
   // initialize landmarks into the landmarkVector and covariance
   uint64_t currFrameId = currentFrameId();
   for (PointMap::iterator it = landmarksMap_.begin(); it != landmarksMap_.end(); ++it) {
@@ -330,29 +348,14 @@ void SlidingWindowFilter::initializeFrom(std::shared_ptr<EstimatorBase> other) {
         it->second.setMeasurementType(
             FeatureTrackStatus::MeasurementType::kSlamInitialization);
       } else {
-        // This landmark is not observed in the current NFrame, so we discard it.
+        // This landmark will not be added to the filter,
+        // so we discard its initial position.
         mapPtr_->removeParameterBlock(it->second.id);
       }
       it->second.setInState(false);
     }
   }
-
   initializeLandmarksInFilter();
-
-  // remove residual blocks which are not needed by the filter.
-  for (PointMap::iterator it = landmarksMap_.begin(); it != landmarksMap_.end(); ++it) {
-    for (auto observationIter = it->second.observations.rbegin();
-         observationIter != it->second.observations.rend();
-         ++observationIter) {
-      if (observationIter->second.residualId) {
-        mapPtr_->removeResidualBlock(
-            reinterpret_cast<::ceres::ResidualBlockId>(
-                observationIter->second.residualId));
-        observationIter->second.residualId = 0;
-      }
-    }
-  }
-  mapPtr_->removeAllResidualBlocks();
 }
 
 void SlidingWindowFilter::estimate(std::shared_ptr<const VisualMatcherOutput> syncedData) {
@@ -883,7 +886,7 @@ int SlidingWindowFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t 
   }
   std::vector<uint64_t> toRemoveStateIds;
   // jhuai: I think removing one frame or several frames at once does not make much difference.
-  FilterHelper::findRedundantNavStates(statesMap_, mapPtr_, &toRemoveStateIds,
+  EstimationHelper::findRedundantNavStates(statesMap_, mapPtr_, &toRemoveStateIds,
                                        numImuFrames, minCulledFrames_);
 
   size_t numMsckfLandmarks = 0u;

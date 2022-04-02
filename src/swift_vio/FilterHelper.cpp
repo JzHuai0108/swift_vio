@@ -291,15 +291,25 @@ void FilterHelper::initializeClonedNavStateCov(StateMap *stateMap, Eigen::Matrix
     }
   }
 
-  // initialize for the first nav state
+  // initialize off diagonal blocks for the first nav state
   for (size_t i = 0; i < stateMap->size(); ++i) {
       covariance->block(0, i * 9 + clonedStateIdx, 9, 9) =
           covariance->block<9, 9>((stateMap->size() - 1) * 9 + clonedStateIdx, i * 9 + clonedStateIdx);
       covariance->block(i * 9 + clonedStateIdx, 0, 9, 9) =
           covariance->block(0, i * 9 + clonedStateIdx, 9, 9).transpose();
   }
+
+  // refresh cov block for the first nav state
   covariance->block(0, 0, 9, 9) =
       covariance->block<9, 9>((stateMap->size() - 1) * 9 + clonedStateIdx, (stateMap->size() - 1) * 9 + clonedStateIdx);
+}
+
+void FilterHelper::saveCovariance(const Eigen::MatrixXd &cov, const std::string &outputdir) {
+  std::string covfile = outputdir + "/cov.txt";
+  std::ofstream fs(covfile);
+  fs << "#cov rows " << cov.rows() << "\n";
+  fs << cov.format(swift_vio::kSpaceInitFmt) << "\n";
+  fs.close();
 }
 
 void FilterHelper::initializeNavStateCov(const InitialNavState &initialNavState,

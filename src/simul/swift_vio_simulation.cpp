@@ -42,7 +42,6 @@ void testSlidingWindowFilter(
     bfs::create_directory(fullpath);
 
   int cameraObservationModelId = 0;
-  int landmarkModelId = FLAGS_sim_landmark_model;
   double landmarkRadius = 5;
 
   simul::SimImuParameters imuParams(
@@ -70,7 +69,7 @@ void testSlidingWindowFilter(
   plOptions.minTrackLengthForSlam = FLAGS_min_track_length_for_Slam;
   plOptions.maxHibernationFrames = FLAGS_max_hibernation_frames;
   plOptions.maxInStateLandmarks = 80;
-  plOptions.landmarkModelId = landmarkModelId;
+  plOptions.landmarkModelId = FLAGS_sim_landmark_model;
 
   simul::TestSetting testSetting(imuParams, visionParams,
                                  estimatorOptions, plOptions, "SlidingWindowFilter",
