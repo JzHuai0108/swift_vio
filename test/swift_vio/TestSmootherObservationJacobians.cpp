@@ -63,7 +63,7 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
 
   int numberLandmarks = visibleLandmarks.size();
   std::vector<uint64_t> frameIds = jacTest.frameIds();
-  std::vector<std::shared_ptr<swift_vio::PoseParameterBlock>> poseBlocks =
+  std::vector<std::shared_ptr<okvis::ceres::PoseParameterBlock>> poseBlocks =
       jacTest.poseBlocks();
   LOG(INFO) << "Number landmarks " << numberLandmarks;
 
@@ -78,7 +78,7 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
     for (int j = 0; j < 3; ++j) {
       double kpN = pointObservationList[i][j][1] / imageHeight - 0.5;
       okvis::KeypointIdentifier kpi(frameIds[j], 0, i);
-      std::shared_ptr<const swift_vio::PoseParameterBlock> T_WBj_ptr(poseBlocks[j]);
+      std::shared_ptr<const okvis::ceres::PoseParameterBlock> T_WBj_ptr(poseBlocks[j]);
       okvis::Time imageStamp = jacTest.getImageTimestamp(j, 0);
       pointDataPtr->addKeypointObservation(kpi, T_WBj_ptr, kpN, imageStamp);
     }

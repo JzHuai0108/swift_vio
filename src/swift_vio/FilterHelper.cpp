@@ -1,7 +1,8 @@
 #include "swift_vio/FilterHelper.hpp"
 
-#include "swift_vio/ceres/PoseParameterBlock.hpp"
+#include "okvis/ceres/PoseParameterBlock.hpp"
 #include <swift_vio/ceres/EuclideanParamBlock.hpp>
+#include <swift_vio/IoUtil.hpp>
 
 #include <Eigen/QR>
 
@@ -503,8 +504,8 @@ void FilterHelper::updateCameraSensorStates(const States& currentState,
         .at(camIdx);
     if (!cameraRig.fixCameraExtrinsics(camIdx)) {
       uint64_t extrinsicId = camInfo.at(CameraSensorStates::T_XCi).id;
-      std::shared_ptr<PoseParameterBlock> extrinsicParamBlockPtr =
-          std::static_pointer_cast<PoseParameterBlock>(
+      std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicParamBlockPtr =
+          std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
               mapPtr->parameterBlockPtr(extrinsicId));
 
       okvis::kinematics::Transformation T_XC = extrinsicParamBlockPtr->estimate();

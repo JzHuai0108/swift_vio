@@ -43,8 +43,8 @@ uint64_t CameraObservationJacobianTest::addNavStatesAndExtrinsic(
     frameIds_.push_back(nextBlockIndex_);
     stateEpochs_.push_back(stateEpoch);
 
-    std::shared_ptr<swift_vio::PoseParameterBlock> poseParameterBlock(
-        new swift_vio::PoseParameterBlock(T_WB, nextBlockIndex_++,
+    std::shared_ptr<okvis::ceres::PoseParameterBlock> poseParameterBlock(
+        new okvis::ceres::PoseParameterBlock(T_WB, nextBlockIndex_++,
                                              stateEpoch));
     problem_->AddParameterBlock(poseParameterBlock->parameters(),
                                 poseParameterBlock->dimension(),
@@ -83,8 +83,8 @@ uint64_t CameraObservationJacobianTest::addNavStatesAndExtrinsic(
   okvis::kinematics::Transformation T_BC(
       simul::create_T_BC(simul::CameraOrientation::Right, 0));
 
-  std::shared_ptr<swift_vio::PoseParameterBlock> extrinsicsParameterBlock(
-      new swift_vio::PoseParameterBlock(T_BC, nextBlockIndex_++, startEpoch));
+  std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicsParameterBlock(
+      new okvis::ceres::PoseParameterBlock(T_BC, nextBlockIndex_++, startEpoch));
   problem_->AddParameterBlock(extrinsicsParameterBlock->parameters(),
                               extrinsicsParameterBlock->dimension(),
                               extrinsicLocalParameterization_.get());

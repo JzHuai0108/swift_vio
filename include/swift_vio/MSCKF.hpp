@@ -15,10 +15,8 @@
 #include <okvis/Variables.hpp>
 #include <okvis/assert_macros.hpp>
 #include <okvis/ceres/CeresIterationCallback.hpp>
-#include <okvis/ceres/HomogeneousPointParameterBlock.hpp>
 #include <okvis/ceres/Map.hpp>
 #include <okvis/ceres/MarginalizationError.hpp>
-#include <okvis/ceres/PoseParameterBlock.hpp>
 #include <okvis/ceres/ReprojectionError.hpp>
 #include <okvis/ceres/SpeedAndBiasParameterBlock.hpp>
 

@@ -18,11 +18,6 @@
 #include <okvis/assert_macros.hpp>
 #include <okvis/cameras/EquidistantDistortion.hpp>
 #include <okvis/cameras/PinholeCamera.hpp>
-#include <okvis/ceres/HomogeneousPointError.hpp>
-#include <okvis/ceres/HomogeneousPointLocalParameterization.hpp>
-#include <okvis/ceres/HomogeneousPointParameterBlock.hpp>
-#include <okvis/ceres/PoseLocalParameterization.hpp>
-#include <okvis/ceres/PoseParameterBlock.hpp>
 #include <okvis/ceres/ReprojectionError.hpp>
 #include <okvis/ceres/SpeedAndBiasParameterBlock.hpp>
 #include <okvis/kinematics/Transformation.hpp>

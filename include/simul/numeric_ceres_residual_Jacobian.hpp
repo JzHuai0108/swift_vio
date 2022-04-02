@@ -7,12 +7,11 @@
 #include <gtest/gtest.h>
 
 #include <okvis/ceres/ErrorInterface.hpp>
-#include <okvis/ceres/HomogeneousPointParameterBlock.hpp>
 #include <okvis/ceres/ParameterBlock.hpp>
 
 #include <swift_vio/PointLandmark.hpp>
 #include <swift_vio/ceres/NormalVectorParameterBlock.hpp>
-#include <swift_vio/ceres/PoseParameterBlock.hpp>
+#include <okvis/ceres/PoseParameterBlock.hpp>
 
 namespace simul {
 #define ARE_MATRICES_CLOSE(ref, computed, tol)                                 \
@@ -164,7 +163,7 @@ void computeNumericJac(okvis::ceres::ParameterBlock &paramBlock,
   }
 }
 
-void computeNumericJacPose(swift_vio::PoseParameterBlock &paramBlock,
+void computeNumericJacPose(okvis::ceres::PoseParameterBlock &paramBlock,
                            const okvis::ceres::ErrorInterface *costFuncPtr,
                            double const *const *parameters,
                            const Eigen::VectorXd &residuals,

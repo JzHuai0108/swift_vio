@@ -2,7 +2,7 @@
 #include <simul/numeric_ceres_residual_Jacobian.hpp>
 
 namespace simul {
-void computeNumericJacPose(swift_vio::PoseParameterBlock& paramBlock,
+void computeNumericJacPose(okvis::ceres::PoseParameterBlock& paramBlock,
                            const okvis::ceres::ErrorInterface* costFuncPtr,
                            double const* const* parameters,
                            const Eigen::VectorXd& residuals,

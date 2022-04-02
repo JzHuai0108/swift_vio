@@ -15,7 +15,8 @@
 #include <okvis/ceres/HomogeneousPointParameterBlock.hpp>
 #include <okvis/ceres/ImuError.hpp>
 #include <okvis/ceres/PoseError.hpp>
-#include <okvis/ceres/PoseLocalParameterization.hpp>
+
+#include <swift_vio/ExtrinsicReps.hpp>
 #include <okvis/ceres/PoseParameterBlock.hpp>
 #include <okvis/ceres/SpeedAndBiasParameterBlock.hpp>
 #include <okvis/timing/Timer.hpp>
@@ -80,9 +81,9 @@ void ViBundleAdjustment::buildOptimizationProblem(
   problem_.reset(new ::ceres::Problem(problemOptions));
 
   extrinsicLocalParameterization_.reset(
-      new okvis::ceres::PoseLocalParameterization());
+      new swift_vio::PoseLocalParameterizationSimplified());
   poseLocalParameterization_.reset(
-      new okvis::ceres::PoseLocalParameterization());
+      new swift_vio::PoseLocalParameterizationSimplified());
   landmarkParameterizationPtr_.reset(
       new swift_vio::InverseDepthParameterization());
   normalVectorParameterizationPtr_.reset(

@@ -187,6 +187,12 @@ public:
   static void configureSolver(std::shared_ptr<okvis::ceres::Map> mapPtr, size_t numIter,
                                          size_t numThreads, bool verbose);
 
+  // transfer the state variables in map to a new world frame, so that
+  // the state pose at poseId is T_W0B0.
+  static void transferWorldFrame(
+      const StateMap &statesMap, const okvis::kinematics::Transformation &T_W0B0, uint64_t poseId,
+      std::shared_ptr<okvis::ceres::Map> mapPtr, PointMap *landmarks);
+
   static void updateLandmarksFromMap(
       std::shared_ptr<const okvis::ceres::Map> mapPtr, const CameraRig &cameraRig,
       PointMap *landmarksMap);
@@ -380,7 +386,7 @@ public:
     if (toRemoveStateIds->size() < minCulledFrames) {
       // pick up the keyframes most distant to the current frame.
       okvis::kinematics::Transformation T_WBc =
-          std::static_pointer_cast<const PoseParameterBlock>(
+          std::static_pointer_cast<const okvis::ceres::PoseParameterBlock>(
               mapPtr->parameterBlockPtr(statesMap.rbegin()->first))
               ->estimate();
       std::vector<std::pair<uint64_t, double>> keyframeIdToDistances;
@@ -392,7 +398,7 @@ public:
       for (auto it = statesMap.begin(); it != rend; ++it) {
         if (it->second.isKeyframe) {
           okvis::kinematics::Transformation T_WBk =
-              std::static_pointer_cast<const PoseParameterBlock>(
+              std::static_pointer_cast<const okvis::ceres::PoseParameterBlock>(
                   mapPtr->parameterBlockPtr(it->first))
                   ->estimate();
           double dist = (T_WBc.r() - T_WBk.r()).norm();

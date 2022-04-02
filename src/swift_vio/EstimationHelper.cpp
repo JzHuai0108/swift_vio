@@ -7,23 +7,24 @@
 #include "swift_vio/EstimationHelper.h"
 
 #include <swift_vio/ceres/CameraTimeParamBlock.hpp>
-
 #include <swift_vio/ceres/DynamicImuError.hpp>
 #include <swift_vio/ceres/EuclideanParamBlock.hpp>
 #include <swift_vio/ceres/EuclideanParamBlockSizedLin.hpp>
 #include <swift_vio/ceres/EuclideanParamError.hpp>
 #include <swift_vio/ceres/ImuErrorConstBias.hpp>
 #include <swift_vio/ceres/NormalVectorParameterBlock.hpp>
-#include <swift_vio/ceres/PoseError.hpp>
-#include <swift_vio/ceres/PoseParameterBlock.hpp>
-#include <swift_vio/ceres/RelativePoseError.hpp>
+
 #include <swift_vio/FeatureTriangulation.hpp>
 #include <swift_vio/imu/ImuOdometry.h>
 #include <swift_vio/IoUtil.hpp>
 #include <swift_vio/PointSharedData.hpp>
 
 #include <okvis/CameraModelSwitch.hpp>
+#include <okvis/ceres/HomogeneousPointParameterBlock.hpp>
 #include <okvis/ceres/ImuError.hpp>
+#include <okvis/ceres/PoseError.hpp>
+#include <okvis/ceres/PoseParameterBlock.hpp>
+#include <okvis/ceres/RelativePoseError.hpp>
 #include <okvis/IdProvider.hpp>
 
 namespace swift_vio {
@@ -33,8 +34,8 @@ void EstimationHelper::addNavStateVariables(
     const okvis::kinematics::Transformation &T_WS, const Eigen::Vector3d &v_WS,
     States *latestState, std::shared_ptr<okvis::ceres::Map> mapPtr,
     bool fixLinPoint) {
-  std::shared_ptr<swift_vio::PoseParameterBlock> poseParameterBlock(
-      new swift_vio::PoseParameterBlock(T_WS, latestState->id,
+  std::shared_ptr<okvis::ceres::PoseParameterBlock> poseParameterBlock(
+      new okvis::ceres::PoseParameterBlock(T_WS, latestState->id,
                                         latestState->timestamp));
   latestState->global.at(GlobalStates::T_WS).exists = true;
   latestState->global.at(GlobalStates::T_WS).id = latestState->id;
@@ -165,16 +166,16 @@ void EstimationHelper::addCameraParameters(
         cameraRig.getCameraExtrinsic(kMainCameraIndex);
     uint64_t id = okvis::IdProvider::instance().newId();
     okvis::Time stateEpoch = latestState->timestamp;
-    std::shared_ptr<PoseParameterBlock> extrinsicsParameterBlockPtr;
+    std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicsParameterBlockPtr;
     switch (cameraRig.getExtrinsicRepId(i)) {
     case Extrinsic_p_CB::kModelId:
     case Extrinsic_p_BC_q_BC::kModelId:
       extrinsicsParameterBlockPtr.reset(
-          new PoseParameterBlock(T_BC, id, stateEpoch));
+          new okvis::ceres::PoseParameterBlock(T_BC, id, stateEpoch));
       break;
     case Extrinsic_p_C0C_q_C0C::kModelId:
       extrinsicsParameterBlockPtr.reset(
-          new PoseParameterBlock(T_BC0.inverse() * T_BC, id, stateEpoch));
+          new okvis::ceres::PoseParameterBlock(T_BC0.inverse() * T_BC, id, stateEpoch));
       break;
     }
 
@@ -228,8 +229,8 @@ void EstimationHelper::addNavStatePriorFactor(
     const InitialNavState &initialNavState, States *latestState,
     std::shared_ptr<okvis::ceres::Map> mapPtr) {
   uint64_t id = latestState->global.at(GlobalStates::T_WS).id;
-  std::shared_ptr<PoseParameterBlock> poseParameterBlock =
-      std::static_pointer_cast<PoseParameterBlock>(
+  std::shared_ptr<okvis::ceres::PoseParameterBlock> poseParameterBlock =
+      std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
           mapPtr->parameterBlockPtr(id));
   okvis::kinematics::Transformation T_WS = poseParameterBlock->estimate();
 
@@ -241,7 +242,7 @@ void EstimationHelper::addNavStatePriorFactor(
 
   Eigen::Matrix<double, 6, 6> information;
   initialNavState.toInformation(&information);
-  std::shared_ptr<PoseError> poseError(new PoseError(T_WS, information));
+  std::shared_ptr<okvis::ceres::PoseError> poseError(new okvis::ceres::PoseError(T_WS, information));
   mapPtr->addResidualBlock(poseError, NULL, poseParameterBlock);
 
   Eigen::Vector3d speedvariance = initialNavState.std_v_WS.cwiseAbs2();
@@ -265,8 +266,8 @@ void EstimationHelper::addCameraParamPriorFactor(
     if (translationVariance > 1.0e-16 && rotationVariance > 1.0e-16) {
       const okvis::kinematics::Transformation T_SC =
           cameraRig.getCameraExtrinsic(i);
-      std::shared_ptr<PoseError> cameraPoseError(
-          new PoseError(T_SC, translationVariance, rotationVariance));
+      std::shared_ptr<okvis::ceres::PoseError> cameraPoseError(
+          new okvis::ceres::PoseError(T_SC, translationVariance, rotationVariance));
       mapPtr->addResidualBlock(cameraPoseError, NULL,
                                mapPtr->parameterBlockPtr(
                                    latestState->sensors.at(SensorStates::Camera)
@@ -382,7 +383,7 @@ int EstimationHelper::predictNavState(
                         mapPtr->parameterBlockExists(T_WS_id),
                         "this is an okvis bug. previous pose does not exist.");
 
-  *T_WS = std::static_pointer_cast<const PoseParameterBlock>(
+  *T_WS = std::static_pointer_cast<const okvis::ceres::PoseParameterBlock>(
               mapPtr->parameterBlockPtr(T_WS_id))
               ->estimate();
 
@@ -442,7 +443,7 @@ int EstimationHelper::propagateNavStateAndCov(
 
   uint64_t T_WS_id = previousState.id;
   uint64_t speedId = previousState.global.at(GlobalStates::v_WS).id;
-  std::shared_ptr<const PoseParameterBlock> posePtr = std::static_pointer_cast<const PoseParameterBlock>(
+  std::shared_ptr<const okvis::ceres::PoseParameterBlock> posePtr = std::static_pointer_cast<const okvis::ceres::PoseParameterBlock>(
         mapPtr->parameterBlockPtr(T_WS_id));
   *T_WS = posePtr->estimate();
   std::shared_ptr<const okvis::ceres::SpeedParameterBlock> speedPtr =
@@ -652,8 +653,8 @@ void EstimationHelper::addCameraParameterConstraints(
       double rotationSigmaC =
           cameraNoiseParametersList.at(i).sigma_c_relative_orientation;
       double rotationVariance = rotationSigmaC * rotationSigmaC * dt;
-      std::shared_ptr<RelativePoseError> relativeExtrinsicsError(
-          new RelativePoseError(translationVariance, rotationVariance));
+      std::shared_ptr<okvis::ceres::RelativePoseError> relativeExtrinsicsError(
+          new okvis::ceres::RelativePoseError(translationVariance, rotationVariance));
       mapPtr->addResidualBlock(
           relativeExtrinsicsError, NULL,
           mapPtr->parameterBlockPtr(lastState.sensors.at(SensorStates::Camera)
@@ -787,8 +788,8 @@ size_t EstimationHelper::gatherMapPointObservationsRs(
     double sigma = kpSize / 8;
     obsStdList->emplace_back(sigma, sigma);
 
-    std::shared_ptr<const PoseParameterBlock> parameterBlockPtr =
-        std::static_pointer_cast<const PoseParameterBlock>(mapPtr->parameterBlockPtr(poseId));
+    std::shared_ptr<const okvis::ceres::PoseParameterBlock> parameterBlockPtr =
+        std::static_pointer_cast<const okvis::ceres::PoseParameterBlock>(mapPtr->parameterBlockPtr(poseId));
 
     uint32_t imageHeight = cameraGeometry->imageHeight();
     double kpN = measurement[1] / imageHeight - 0.5;
@@ -837,8 +838,8 @@ size_t EstimationHelper::gatherMapPointObservations(
     double sigma = kpSize / 8;
     obsStdList->emplace_back(sigma, sigma);
 
-    std::shared_ptr<const PoseParameterBlock> parameterBlockPtr =
-        std::static_pointer_cast<const PoseParameterBlock>(mapPtr->parameterBlockPtr(poseId));
+    std::shared_ptr<const okvis::ceres::PoseParameterBlock> parameterBlockPtr =
+        std::static_pointer_cast<const okvis::ceres::PoseParameterBlock>(mapPtr->parameterBlockPtr(poseId));
 
     uint32_t imageHeight = cameraGeometry->imageHeight();
     double kpN = measurement[1] / imageHeight - 0.5;
@@ -1113,7 +1114,7 @@ Eigen::Vector4d EstimationHelper::anchoredInverseDepthToWorldCoordinates(
     std::shared_ptr<const okvis::ceres::Map> mapPtr, const CameraRig &cameraRig,
     const Eigen::Vector4d &ab1rho, const CameraIdentifier &anchorCamera) {
   okvis::kinematics::Transformation T_WB =
-      std::static_pointer_cast<const PoseParameterBlock>(
+      std::static_pointer_cast<const okvis::ceres::PoseParameterBlock>(
           mapPtr->parameterBlockPtr(anchorCamera.frameId))
           ->estimate();
   const okvis::kinematics::Transformation T_BCa =
@@ -1196,6 +1197,41 @@ void EstimationHelper::configureSolver(
   }
 }
 
+void EstimationHelper::transferWorldFrame(
+    const StateMap &statesMap, const okvis::kinematics::Transformation &T_W0B0, uint64_t poseId,
+    std::shared_ptr<okvis::ceres::Map> mapPtr,
+    PointMap *landmarks) {
+  okvis::kinematics::Transformation T_W1B0;
+  get_T_WB(mapPtr, poseId, T_W1B0);
+
+  okvis::kinematics::Transformation T_W0W1 = T_W0B0 * T_W1B0.inverse();
+  for (const auto & state : statesMap) {
+      uint64_t sid = state.first;
+      std::shared_ptr<okvis::ceres::ParameterBlock> parameterBlockPtr = mapPtr
+          ->parameterBlockPtr(sid);
+      std::shared_ptr<okvis::ceres::PoseParameterBlock> poseBlockPtr =
+      std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(parameterBlockPtr);
+      poseBlockPtr->setEstimate(T_W0W1 * poseBlockPtr->estimate());
+
+      uint64_t vid = state.second.global.at(GlobalStates::v_WS).id;
+      std::shared_ptr<okvis::ceres::ParameterBlock> blockPtr = mapPtr
+          ->parameterBlockPtr(vid);
+      std::shared_ptr<okvis::ceres::SpeedParameterBlock> speedBlockPtr =
+      std::static_pointer_cast<okvis::ceres::SpeedParameterBlock>(blockPtr);
+      speedBlockPtr->setEstimate(T_W0W1.C() * speedBlockPtr->estimate());
+  }
+  for (auto &point : *landmarks) {
+    if (point.second.inState() && point.second.anchorStateId == 0) {
+      std::shared_ptr<okvis::ceres::ParameterBlock> blockPtr =
+          mapPtr->parameterBlockPtr(point.first);
+      std::shared_ptr<okvis::ceres::HomogeneousPointParameterBlock> pBlockPtr =
+          std::static_pointer_cast<
+              okvis::ceres::HomogeneousPointParameterBlock>(blockPtr);
+      pBlockPtr->setEstimate(T_W0W1 * pBlockPtr->estimate());
+    }
+  }
+}
+
 void EstimationHelper::updateLandmarksFromMap(
     std::shared_ptr<const okvis::ceres::Map> mapPtr, const CameraRig &cameraRig,
     PointMap *landmarksMap) {
@@ -1254,8 +1290,8 @@ void EstimationHelper::updateCameraRig(
                     .at(kMainCameraIndex)
                     .at(CameraSensorStates::T_XCi)
                     .id;
-  std::shared_ptr<const PoseParameterBlock> parameterBlockPtr =
-      std::dynamic_pointer_cast<const PoseParameterBlock>(
+  std::shared_ptr<const okvis::ceres::PoseParameterBlock> parameterBlockPtr =
+      std::dynamic_pointer_cast<const okvis::ceres::PoseParameterBlock>(
           mapPtr->parameterBlockPtr(id));
   okvis::kinematics::Transformation T_BC0 = parameterBlockPtr->estimate();
 
@@ -1266,8 +1302,8 @@ void EstimationHelper::updateCameraRig(
       int extrinsicRepId = cameraRig->getExtrinsicRepId(camIdx);
       okvis::kinematics::Transformation T_XCi;
       uint64_t eid = camInfo.at(CameraSensorStates::T_XCi).id;
-      std::shared_ptr<const PoseParameterBlock> parameterBlockPtr =
-          std::dynamic_pointer_cast<const PoseParameterBlock>(
+      std::shared_ptr<const okvis::ceres::PoseParameterBlock> parameterBlockPtr =
+          std::dynamic_pointer_cast<const okvis::ceres::PoseParameterBlock>(
               mapPtr->parameterBlockPtr(eid));
       switch (extrinsicRepId) {
       case Extrinsic_p_CB::kModelId:
@@ -1340,8 +1376,8 @@ void EstimationHelper::get_T_WB(std::shared_ptr<const okvis::ceres::Map> mapPtr,
                                 okvis::kinematics::Transformation &T_WB) {
   std::shared_ptr<const okvis::ceres::ParameterBlock> parameterBlockPtr =
       mapPtr->parameterBlockPtr(poseId);
-  std::shared_ptr<const swift_vio::PoseParameterBlock> stateParameterBlockPtr =
-      std::static_pointer_cast<const swift_vio::PoseParameterBlock>(
+  std::shared_ptr<const okvis::ceres::PoseParameterBlock> stateParameterBlockPtr =
+      std::static_pointer_cast<const okvis::ceres::PoseParameterBlock>(
           parameterBlockPtr);
   T_WB = stateParameterBlockPtr->estimate();
 }
@@ -1351,8 +1387,8 @@ void EstimationHelper::get_T_WB_lin(
     okvis::kinematics::Transformation &T_WB) {
   std::shared_ptr<const okvis::ceres::ParameterBlock> parameterBlockPtr =
       mapPtr->parameterBlockPtr(poseId);
-  std::shared_ptr<const swift_vio::PoseParameterBlock> stateParameterBlockPtr =
-      std::static_pointer_cast<const swift_vio::PoseParameterBlock>(
+  std::shared_ptr<const okvis::ceres::PoseParameterBlock> stateParameterBlockPtr =
+      std::static_pointer_cast<const okvis::ceres::PoseParameterBlock>(
           parameterBlockPtr);
   T_WB = stateParameterBlockPtr->linPoint();
 }
@@ -1387,6 +1423,60 @@ void EstimationHelper::getVariableCameraIntrinsics(
           mapPtr->parameterBlockPtr(trid));
   trEstimate = trPtr->estimate();
   cameraParams->tail<2>() = Eigen::Vector2d(tdEstimate, trEstimate);
+}
+
+bool EstimationHelper::removeObservationAndResidual(
+    ::ceres::ResidualBlockId residualBlockId,
+    std::shared_ptr<okvis::ceres::Map> mapPtr, PointMap *landmarksMap,
+    std::unordered_map<uint64_t, BareMultiFrame> *nframeToLandmarkIds) {
+  const okvis::ceres::Map::ParameterBlockCollection parameters =
+      mapPtr->parameters(residualBlockId);
+  const uint64_t landmarkId = parameters.at(1).first;
+  // remove in landmarksMap
+  MapPoint &mapPoint = landmarksMap->at(landmarkId);
+  for (std::map<okvis::KeypointIdentifier, KeypointObservation>::iterator it =
+           mapPoint.observations.begin();
+       it != mapPoint.observations.end();) {
+    if (it->second.residualId == uint64_t(residualBlockId)) {
+      auto mfp = nframeToLandmarkIds->find(it->first.frameId);
+      mfp->second.setLandmarkId(it->first.cameraIndex, it->first.keypointIndex,
+                                0);
+      it = mapPoint.observations.erase(it);
+      break;
+    } else {
+      it++;
+    }
+  }
+  // remove residual block
+  mapPtr->removeResidualBlock(residualBlockId);
+  return true;
+}
+
+void EstimationHelper::removeObservationInFrames(
+    const std::vector<uint64_t> &orderedRemoveFrames,
+    Eigen::AlignedMap<okvis::KeypointIdentifier, KeypointObservation>
+        *observations,
+    std::shared_ptr<okvis::ceres::Map> mapPtr,
+    std::unordered_map<uint64_t, BareMultiFrame> *nframeToLandmarkIds) {
+  ObservationMap::iterator obsIter = observations->begin();
+  for (uint64_t stateId : orderedRemoveFrames) {
+    while (obsIter != observations->end() && obsIter->first.frameId < stateId) {
+      ++obsIter;
+    }
+    while (obsIter != observations->end() &&
+           obsIter->first.frameId == stateId) {
+      // loop in case that there are more than one observations in an NFrame for
+      // a landmark.
+      const okvis::KeypointIdentifier &kpi = obsIter->first;
+      if (nframeToLandmarkIds) {
+        auto mfp = nframeToLandmarkIds->find(kpi.frameId);
+        mfp->second.setLandmarkId(kpi.cameraIndex, kpi.keypointIndex, 0);
+      }
+      mapPtr->removeResidualBlock(reinterpret_cast<::ceres::ResidualBlockId>(
+          obsIter->second.residualId));
+      obsIter = observations->erase(obsIter);
+    }
+  }
 }
 
 } // namespace swift_vio

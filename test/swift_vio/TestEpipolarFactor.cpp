@@ -5,7 +5,7 @@
 #include <swift_vio/ceres/CameraTimeParamBlock.hpp>
 #include <swift_vio/ceres/EpipolarFactor.hpp>
 #include <swift_vio/ceres/EuclideanParamBlock.hpp>
-#include <swift_vio/ceres/PoseParameterBlock.hpp>
+#include <okvis/ceres/PoseParameterBlock.hpp>
 #include <swift_vio/ExtrinsicReps.hpp>
 
 #include <okvis/cameras/EquidistantDistortion.hpp>
@@ -162,12 +162,12 @@ TEST(EpipolarFactor, Jacobians) {
 
     // add parameter blocks
     uint64_t id = 1u;
-    swift_vio::PoseParameterBlock poseParameterBlock0(two_T_WS[0], id++,
+    okvis::ceres::PoseParameterBlock poseParameterBlock0(two_T_WS[0], id++,
                                                          twoTimes[0]);
-    swift_vio::PoseParameterBlock poseParameterBlock1(two_T_WS[1], id++,
+    okvis::ceres::PoseParameterBlock poseParameterBlock1(two_T_WS[1], id++,
                                                          twoTimes[1]);
 
-    swift_vio::PoseParameterBlock extrinsicsParameterBlock(T_SC, id++,
+    okvis::ceres::PoseParameterBlock extrinsicsParameterBlock(T_SC, id++,
                                                               twoTimes[0]);
 
     // camera parameters

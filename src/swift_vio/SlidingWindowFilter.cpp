@@ -805,8 +805,8 @@ void SlidingWindowFilter::updateStates(
   uint64_t stateId = currentState.id;
 
   // update global states
-  std::shared_ptr<PoseParameterBlock> poseParamBlockPtr =
-      std::static_pointer_cast<PoseParameterBlock>(
+  std::shared_ptr<okvis::ceres::PoseParameterBlock> poseParamBlockPtr =
+      std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
           mapPtr_->parameterBlockPtr(stateId));
   okvis::kinematics::Transformation T_WS = poseParamBlockPtr->estimate();
   swift_vio::PoseLocalParameterizationSimplified::oplus(
@@ -846,7 +846,7 @@ void SlidingWindowFilter::updateStates(
     stateId = iter->first;
     size_t pOffset = iter->second.global.at(GlobalStates::T_WS).startIndexInCov;
 
-    poseParamBlockPtr = std::static_pointer_cast<PoseParameterBlock>(
+    poseParamBlockPtr = std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
         mapPtr_->parameterBlockPtr(stateId));
     T_WS = poseParamBlockPtr->estimate();
     swift_vio::PoseLocalParameterizationSimplified::oplus(
@@ -1357,8 +1357,8 @@ Eigen::VectorXd SlidingWindowFilter::computeCameraParamsError(
               .at(camIdx)
               .at(CameraSensorStates::T_XCi)
               .id;
-      std::shared_ptr<PoseParameterBlock> extrinsicParamBlockPtr =
-          std::static_pointer_cast<PoseParameterBlock>(
+      std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicParamBlockPtr =
+          std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
               mapPtr_->parameterBlockPtr(extrinsicId));
 
       okvis::kinematics::Transformation T_XCi =

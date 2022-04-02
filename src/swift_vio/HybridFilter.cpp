@@ -8,10 +8,6 @@
 #include <okvis/assert_macros.hpp>
 
 #include <okvis/ceres/Map.hpp>
-#include <okvis/ceres/PoseError.hpp>
-#include <okvis/ceres/PoseLocalParameterization.hpp>
-
-#include <okvis/ceres/RelativePoseError.hpp>
 #include <okvis/ceres/SpeedAndBiasError.hpp>
 #include <okvis/IdProvider.hpp>
 #include <okvis/MultiFrame.hpp>
@@ -20,7 +16,7 @@
 #include <swift_vio/ceres/CameraTimeParamBlock.hpp>
 #include <swift_vio/ceres/EuclideanParamBlock.hpp>
 #include <swift_vio/ceres/NormalVectorParameterBlock.hpp>
-#include <swift_vio/ceres/PoseParameterBlock.hpp>
+#include <okvis/ceres/PoseParameterBlock.hpp>
 #include <swift_vio/EkfUpdater.h>
 #include <swift_vio/EstimationHelper.h>
 #include <swift_vio/ExtrinsicReps.hpp>
@@ -200,19 +196,19 @@ void HybridFilter::initializeCameraParamBlocks(
   const okvis::kinematics::Transformation T_BC0 =
       cameraRig_.getCameraExtrinsic(kMainCameraIndex);
   uint64_t id = okvis::IdProvider::instance().newId();
-  std::shared_ptr<PoseParameterBlock> extrinsicsParameterBlockPtr;
+  std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicsParameterBlockPtr;
   switch (cameraRig_.getExtrinsicRepId(cameraIndex)) {
     case Extrinsic_p_CB::kModelId:
     case Extrinsic_p_BC_q_BC::kModelId:
       extrinsicsParameterBlockPtr.reset(
-          new PoseParameterBlock(T_BC, id, stateEpoch));
+          new okvis::ceres::PoseParameterBlock(T_BC, id, stateEpoch));
       break;
     case Extrinsic_p_C0C_q_C0C::kModelId:
-      extrinsicsParameterBlockPtr.reset(new PoseParameterBlock(
+      extrinsicsParameterBlockPtr.reset(new okvis::ceres::PoseParameterBlock(
           T_BC0.inverse() * T_BC, id, stateEpoch));
       break;
   }
-  mapPtr_->addParameterBlock(extrinsicsParameterBlockPtr, okvis::ceres::Map::Pose6d);
+  mapPtr_->addParameterBlock(extrinsicsParameterBlockPtr, okvis::ceres::Map::Pose6dSimple);
   cameraInfos->at(okvis::EstimatorBase::CameraSensorStates::T_XCi).id = id;
   if (fixCameraExtrinsicParams_[cameraIndex]) {
     mapPtr_->setParameterBlockConstant(id);
@@ -321,7 +317,7 @@ bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
     OKVIS_ASSERT_TRUE_DBG(
         Exception, mapPtr_->parameterBlockExists(T_WS_id),
         "this is an okvis bug. previous pose does not exist.");
-    T_WS = std::static_pointer_cast<PoseParameterBlock>(
+    T_WS = std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
                mapPtr_->parameterBlockPtr(T_WS_id))
                ->estimate();
 
@@ -403,8 +399,8 @@ bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
                         "pose ID" << states.id << " was used before!");
 
   // create global states
-  std::shared_ptr<PoseParameterBlock> poseParameterBlock(
-      new PoseParameterBlock(T_WS, states.id,
+  std::shared_ptr<okvis::ceres::PoseParameterBlock> poseParameterBlock(
+      new okvis::ceres::PoseParameterBlock(T_WS, states.id,
                                            correctedStateTime));
   states.global.at(GlobalStates::T_WS).exists = true;
   states.global.at(GlobalStates::T_WS).id = states.id;
@@ -416,7 +412,7 @@ bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
   if (statesMap_.empty()) {
     referencePoseId_ = states.id;  // set this as reference pose
   }
-  mapPtr_->addParameterBlock(poseParameterBlock, okvis::ceres::Map::Pose6d);
+  mapPtr_->addParameterBlock(poseParameterBlock, okvis::ceres::Map::Pose6dSimple);
   // add to buffer
   statesMap_.insert(std::pair<uint64_t, States>(states.id, states));
   multiFramePtrMap_.insert(
@@ -1363,8 +1359,8 @@ void HybridFilter::updateCameraSensorStates(const States& currentState,
                                  .at(camIdx)
                                  .at(okvis::EstimatorBase::CameraSensorStates::T_XCi)
                                  .id;
-      std::shared_ptr<PoseParameterBlock> extrinsicParamBlockPtr =
-          std::static_pointer_cast<PoseParameterBlock>(
+      std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicParamBlockPtr =
+          std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
               mapPtr_->parameterBlockPtr(extrinsicId));
 
       okvis::kinematics::Transformation T_XC = extrinsicParamBlockPtr->estimate();
@@ -1555,7 +1551,7 @@ void HybridFilter::boxminusFromInput(
   deltaX->resize(covDim, 1);
   // nav states
   Eigen::Matrix<double, 6, 1> delta_T_WB;
-  okvis::ceres::PoseLocalParameterization::minus(
+  swift_vio::PoseLocalParameterizationSimplified::ominus(
       refStates.at(0).parameterBlockPtr->parameters(),
       refStates.at(0).parameterEstimate.data(), delta_T_WB.data());
   deltaX->head<6>() = delta_T_WB;
@@ -1654,7 +1650,7 @@ void HybridFilter::boxminusFromInput(
   for (auto iter = refStates.begin() + stateBlockIndex; iter != refStates.end();
        ++iter) {
     Eigen::Matrix<double, 6, 1> delta_T_WB;
-    okvis::ceres::PoseLocalParameterization::minus(
+    swift_vio::PoseLocalParameterizationSimplified::ominus(
         iter->parameterBlockPtr->parameters(), iter->parameterEstimate.data(),
         delta_T_WB.data());
     deltaX->segment<6>(covStateIndex) = delta_T_WB;
@@ -1696,8 +1692,8 @@ void HybridFilter::updateStates(
   uint64_t stateId = currentState.id;
 
   // update global states
-  std::shared_ptr<PoseParameterBlock> poseParamBlockPtr =
-      std::static_pointer_cast<PoseParameterBlock>(
+  std::shared_ptr<okvis::ceres::PoseParameterBlock> poseParamBlockPtr =
+      std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
           mapPtr_->parameterBlockPtr(stateId));
   okvis::kinematics::Transformation T_WS = poseParamBlockPtr->estimate();
   swift_vio::PoseLocalParameterizationSimplified::oplus(
@@ -1745,7 +1741,7 @@ void HybridFilter::updateStates(
     stateId = iter->first;
     size_t pOffset = startIndexOfClonedStatesFast() + kClonedStateMinimalDim * jack;
 
-    poseParamBlockPtr = std::static_pointer_cast<PoseParameterBlock>(
+    poseParamBlockPtr = std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
         mapPtr_->parameterBlockPtr(stateId));
     T_WS = poseParamBlockPtr->estimate();
     swift_vio::PoseLocalParameterizationSimplified::oplus(
@@ -1799,7 +1795,7 @@ Eigen::Vector4d HybridFilter::anchoredInverseDepthToWorldCoordinates(
     const Eigen::Vector4d &ab1rho, uint64_t anchorStateId,
     size_t anchorCameraId) const {
   okvis::kinematics::Transformation T_WB =
-      std::static_pointer_cast<PoseParameterBlock>(
+      std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
           mapPtr_->parameterBlockPtr(anchorStateId))
           ->estimate();
   const okvis::kinematics::Transformation T_BCa =
@@ -2125,8 +2121,8 @@ size_t HybridFilter::restoreSpeedAndBiases() {
 void HybridFilter::updatePositionVelocityLin() {
   const int imuIdx = 0;
   for (auto iter = statesMap_.begin(); iter != statesMap_.end(); ++iter) {
-    std::shared_ptr<PoseParameterBlock> poseParamBlockPtr =
-        std::static_pointer_cast<PoseParameterBlock>(
+    std::shared_ptr<okvis::ceres::PoseParameterBlock> poseParamBlockPtr =
+        std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
             mapPtr_->parameterBlockPtr(iter->first));
     iter->second.positionVelocityLin->head<3>() =
         poseParamBlockPtr->estimate().r();
@@ -2157,9 +2153,9 @@ void HybridFilter::adaptCameraExtrinsicParamBlock(bool adaptToOptimizer) {
         switch (cameraRig_.getExtrinsicRepId(camIdx)) {
         case Extrinsic_p_C0C_q_C0C::kModelId: {
 
-          std::shared_ptr<PoseParameterBlock>
+          std::shared_ptr<okvis::ceres::PoseParameterBlock>
               extrinsicParamBlockPtr =
-                  std::static_pointer_cast<PoseParameterBlock>(
+                  std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
                       mapPtr_->parameterBlockPtr(extrinsicId));
 
           extrinsicParamBlockPtr->setEstimate(
@@ -2180,9 +2176,9 @@ void HybridFilter::adaptCameraExtrinsicParamBlock(bool adaptToOptimizer) {
                   .at(camIdx)
                   .at(okvis::EstimatorBase::CameraSensorStates::T_XCi)
                   .id;
-          std::shared_ptr<PoseParameterBlock>
+          std::shared_ptr<okvis::ceres::PoseParameterBlock>
               extrinsicParamBlockPtr =
-                  std::static_pointer_cast<PoseParameterBlock>(
+                  std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
                       mapPtr_->parameterBlockPtr(extrinsicId));
 
           extrinsicParamBlockPtr->setEstimate(
@@ -2958,7 +2954,7 @@ size_t HybridFilter::gatherMapPointObservations(
     uint32_t imageHeight = cameraGeometry->imageHeight();
     double kpN = measurement[1] / imageHeight - 0.5;
     pointDataPtr->addKeypointObservation(
-          itObs->first, std::dynamic_pointer_cast<const PoseParameterBlock>(parameterBlockPtr),
+          itObs->first, std::dynamic_pointer_cast<const okvis::ceres::PoseParameterBlock>(parameterBlockPtr),
           kpN, imageTimestamp);
   }
   return pointDataPtr->numObservations();
@@ -3471,8 +3467,8 @@ Eigen::VectorXd HybridFilter::computeCameraParamsError(
               .at(camIdx)
               .at(okvis::EstimatorBase::CameraSensorStates::T_XCi)
               .id;
-      std::shared_ptr<PoseParameterBlock> extrinsicParamBlockPtr =
-          std::static_pointer_cast<PoseParameterBlock>(
+      std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicParamBlockPtr =
+          std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
               mapPtr_->parameterBlockPtr(extrinsicId));
 
       okvis::kinematics::Transformation T_XCi =

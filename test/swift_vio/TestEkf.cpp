@@ -76,7 +76,7 @@ public:
     int covDim = covariance_.rows();
     deltaX->resize(covDim, 1);
     Eigen::Matrix<double, 6, 1> delta_T_WC;
-    okvis::ceres::PoseLocalParameterization::minus(
+    swift_vio::PoseLocalParameterizationSimplified::ominus(
         refState.at(0).parameterBlockPtr->parameters(),
         refState.at(0).parameterEstimate.data(), delta_T_WC.data());
     deltaX->head<6>() = delta_T_WC;

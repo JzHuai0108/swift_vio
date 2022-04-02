@@ -2,6 +2,7 @@
 
 #include <okvis/CameraModelSwitch.hpp>
 #include <okvis/IdProvider.hpp>
+#include <okvis/ceres/SpeedAndBiasParameterBlock.hpp>
 
 #include <swift_vio/ceres/NormalVectorParameterBlock.hpp>
 #include <swift_vio/ceres/ChordalDistance.hpp>
@@ -1277,8 +1278,12 @@ bool FilterJacobians::slamFeatureJacobian(const MapPoint &mp, const StateMap &st
     std::shared_ptr<const okvis::ceres::ParameterBlock> parameterBlockPtr = mapPtr->parameterBlockPtr(poseId);
 
     double kpN = measurement[1] / imageHeight - 0.5;
-    pointDataPtr->addKeypointObservation(itObs->first, std::dynamic_pointer_cast<const PoseParameterBlock>(parameterBlockPtr), kpN,
-                                         imageTimestamp);
+    pointDataPtr->addKeypointObservation(
+        itObs->first,
+        std::dynamic_pointer_cast<
+            const okvis::ceres::PoseParameterBlock>(
+            parameterBlockPtr),
+        kpN, imageTimestamp);
 
     AnchorFrameIdentifier anchorId{mp.anchorStateId, mp.anchorCameraId, 0u};
     pointDataPtr->setAnchors({anchorId});
@@ -1316,7 +1321,11 @@ bool FilterJacobians::slamFeatureJacobian(const MapPoint &mp, const StateMap &st
       uint32_t imageHeight = cameraGeometry->imageHeight();
       double kpN = measurement[1] / imageHeight - 0.5;
       pointDataPtr->addKeypointObservation(
-            itObs->first, std::dynamic_pointer_cast<const PoseParameterBlock>(parameterBlockPtr), kpN, imageTimestamp);
+          itObs->first,
+          std::dynamic_pointer_cast<
+              const okvis::ceres::PoseParameterBlock>(
+              parameterBlockPtr),
+          kpN, imageTimestamp);
       ++numNewObservations;
     } else {
       break;

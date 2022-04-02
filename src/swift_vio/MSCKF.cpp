@@ -4,9 +4,6 @@
 
 #include <okvis/assert_macros.hpp>
 #include <okvis/cameras/PinholeCamera.hpp>
-#include <okvis/ceres/PoseError.hpp>
-#include <okvis/ceres/PoseParameterBlock.hpp>
-#include <okvis/ceres/RelativePoseError.hpp>
 #include <okvis/ceres/SpeedAndBiasError.hpp>
 #include <okvis/IdProvider.hpp>
 #include <okvis/MultiFrame.hpp>

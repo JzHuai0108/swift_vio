@@ -3,14 +3,14 @@
 #include "swift_vio/EstimationHelper.h"
 #include "swift_vio/InitialNavState.hpp"
 #include "swift_vio/TimingUtilities.h"
-#include "swift_vio/ceres/PoseParameterBlock.hpp"
 #include "swift_vio/ceres/EuclideanParamBlockSized.hpp"
+#include "swift_vio/ceres/InverseDepthPointBlock.hpp"
+#include "swift_vio/ceres/RsReprojectionErrorAidpAdapter.hpp"
 #include "swift_vio/FeatureTriangulation.hpp"
 #include <swift_vio/PointLandmark.hpp>
 
 #include <okvis/IdProvider.hpp>
 #include "okvis/ceres/ImuError.hpp"
-#include "okvis/ceres/HomogeneousPointParameterBlock.hpp"
 #include <okvis/timing/Timers.hpp>
 
 namespace swift_vio {
@@ -61,35 +61,37 @@ void VioInitializer::estimate(
         std::forward_as_tuple(syncedData->currentNFrame->id()),
         std::forward_as_tuple(syncedData->currentNFrame->id(), stateTime,
                               syncedData->currentNFrame->isKeyframe()));
+    States &currentState = statesMap_.rbegin()->second;
 
-    EstimationHelper::setImuWindow(inertialMeasForStates_, &statesMap_.rbegin()->second, half_window_);
+    EstimationHelper::setImuWindow(inertialMeasForStates_, &currentState, half_window_);
 
     EstimationHelper::addNavStateVariables(
         T_WS, initialNavState_.v_WS,
-        &statesMap_.rbegin()->second, mapPtr_, false);
+        &currentState, mapPtr_, false);
+
 
     EstimationHelper::addGravityVariable(
           imuParametersVec_.at(0)->gravityDirection(),
-          &statesMap_.rbegin()->second, mapPtr_,
+          &currentState, mapPtr_,
           imuParametersVec_.at(0)->estimateGravityDirection);
 
     EstimationHelper::addImuParameters(imuRig_, imuParametersVec_,
-                                       &statesMap_.rbegin()->second, mapPtr_);
+                                       &currentState, mapPtr_);
 
     EstimationHelper::addCameraParameters(cameraRig_, cameraNoiseParametersVec_,
-                                          &statesMap_.rbegin()->second,
+                                          &currentState,
                                           mapPtr_);
 
     EstimationHelper::addNavStatePriorFactor(initialNavState_,
-                                       &statesMap_.rbegin()->second,
+                                       &currentState,
                                        mapPtr_);
 
     EstimationHelper::addCameraParamPriorFactor(
-        cameraNoiseParametersVec_, cameraRig_, &statesMap_.rbegin()->second,
+        cameraNoiseParametersVec_, cameraRig_, &currentState,
         mapPtr_);
 
     EstimationHelper::addImuPriorFactor(imuParametersVec_,
-                                        &statesMap_.rbegin()->second, mapPtr_);
+                                        &currentState, mapPtr_);
     ++numNFrames_;
     return;
   } else if (!syncedData->currentNFrame->isKeyframe()) {
@@ -114,29 +116,32 @@ void VioInitializer::estimate(
       std::forward_as_tuple(syncedData->currentNFrame->id(), stateTime,
                             syncedData->currentNFrame->isKeyframe()));
 
-  EstimationHelper::setImuWindow(inertialMeasForStates_, &statesMap_.rbegin()->second, half_window_);
+  uint64_t currentStateId = statesMap_.rbegin()->first;
+  States &currentState = statesMap_.rbegin()->second;
+  const States &previousState = (++statesMap_.rbegin())->second;
+  EstimationHelper::setImuWindow(inertialMeasForStates_, &currentState, half_window_);
 
   EstimationHelper::addNavStateVariables(
-      T_WS, v_WS, &statesMap_.rbegin()->second, mapPtr_, false);
+      T_WS, v_WS, &currentState, mapPtr_, false);
 
-  EstimationHelper::usePreviousGravity((++statesMap_.rbegin())->second, &statesMap_.rbegin()->second);
+  EstimationHelper::usePreviousGravity(previousState, &currentState);
 
-  EstimationHelper::usePreviousImuBias((++statesMap_.rbegin())->second, &statesMap_.rbegin()->second);
+  EstimationHelper::usePreviousImuBias(previousState, &currentState);
 
-  EstimationHelper::usePreviousImuAugmentedParameters((++statesMap_.rbegin())->second, &statesMap_.rbegin()->second);
+  EstimationHelper::usePreviousImuAugmentedParameters(previousState, &currentState);
 
-  EstimationHelper::usePreviousCameraParameters((++statesMap_.rbegin())->second, &statesMap_.rbegin()->second);
+  EstimationHelper::usePreviousCameraParameters(previousState, &currentState);
 
   size_t imuId = 0u;
-  okvis::ImuMeasurementDeque imuMeas = inertialMeasForStates_.find((++statesMap_.rbegin())->second.timestamp,
-                                                                   statesMap_.rbegin()->second.timestamp, true);
+  okvis::ImuMeasurementDeque imuMeas = inertialMeasForStates_.find(previousState.timestamp,
+                                                                   currentState.timestamp, true);
   EstimationHelper::addImuObservationsConstBias(
       imuMeas, imuId, imuRig_.getModelId(imuId), *imuParametersVec_.at(imuId),
-      (++statesMap_.rbegin())->second, statesMap_.rbegin()->second, mapPtr_);
+      previousState, currentState, mapPtr_);
 
   EstimationHelper::addCameraParameterConstraints(
-      cameraNoiseParametersVec_, (++statesMap_.rbegin())->second,
-      statesMap_.rbegin()->second, mapPtr_);
+      cameraNoiseParametersVec_, previousState,
+      currentState, mapPtr_);
 
   Eigen::AlignedVector<PointLandmark> newLandmarkList;
   okvis::TimerSwitchable triangulateTimer("3.1.1.1 triangulateMapPoint", true);
@@ -179,8 +184,8 @@ void VioInitializer::estimate(
       }
 
       // add landmark variable to map
-      std::shared_ptr<okvis::ceres::HomogeneousPointParameterBlock>
-          pointParameterBlock(new okvis::ceres::HomogeneousPointParameterBlock(
+      std::shared_ptr<okvis::ceres::InverseDepthPointBlock>
+          pointParameterBlock(new okvis::ceres::InverseDepthPointBlock(
               lmkParams, pit->first));
       if (!mapPtr_->addParameterBlock(pointParameterBlock,
                                       okvis::ceres::Map::InverseDepthPoint)) {

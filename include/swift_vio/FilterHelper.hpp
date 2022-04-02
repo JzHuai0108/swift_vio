@@ -8,7 +8,6 @@
 #include <okvis/ceres/Map.hpp>
 
 #include <swift_vio/CameraRig.hpp>
-#include <swift_vio/ceres/PoseParameterBlock.hpp>
 #include <swift_vio/imu/ImuRig.hpp>
 #include <swift_vio/States.h>
 

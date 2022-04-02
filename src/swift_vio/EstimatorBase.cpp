@@ -3,7 +3,7 @@
 #include "swift_vio/EstimationHelper.h"
 #include "swift_vio/IoUtil.hpp"
 #include "swift_vio/ceres/NormalVectorParameterBlock.hpp"
-#include "swift_vio/ceres/PoseParameterBlock.hpp"
+#include "okvis/ceres/PoseParameterBlock.hpp"
 #include "swift_vio/ceres/EuclideanParamBlockSizedLin.hpp"
 
 namespace swift_vio {
@@ -61,8 +61,8 @@ int EstimatorBase::addImu(const okvis::ImuParameters & imuParameters)
 }
 
 void EstimatorBase::printNavState(std::ostream& stream, uint64_t poseId) const {
-  std::shared_ptr<PoseParameterBlock> poseParamBlockPtr =
-      std::static_pointer_cast<PoseParameterBlock>(
+  std::shared_ptr<okvis::ceres::PoseParameterBlock> poseParamBlockPtr =
+      std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
           mapPtr_->parameterBlockPtr(poseId));
   okvis::kinematics::Transformation T_WS = poseParamBlockPtr->estimate();
 
@@ -143,7 +143,7 @@ bool EstimatorBase::set_T_WS(uint64_t poseId,
   }
   std::shared_ptr<okvis::ceres::ParameterBlock> parameterBlockPtr = mapPtr_
       ->parameterBlockPtr(id);
-  std::static_pointer_cast<swift_vio::PoseParameterBlock>(parameterBlockPtr)->setEstimate(
+  std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(parameterBlockPtr)->setEstimate(
       T_WS);
   return true;
 }
@@ -224,8 +224,8 @@ bool EstimatorBase::get_T_WS(uint64_t poseId,
   }
   std::shared_ptr<okvis::ceres::ParameterBlock> parameterBlockPtr =
       mapPtr_->parameterBlockPtr(id);
-  std::shared_ptr<swift_vio::PoseParameterBlock> stateParameterBlockPtr =
-      std::static_pointer_cast<swift_vio::PoseParameterBlock>(
+  std::shared_ptr<okvis::ceres::PoseParameterBlock> stateParameterBlockPtr =
+      std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
           parameterBlockPtr);
   T_WS = stateParameterBlockPtr->estimate();
   return true;
@@ -297,8 +297,8 @@ void EstimatorBase::getVariableCameraExtrinsics(uint64_t poseId,
                                .at(camIdx)
                                .at(CameraSensorStates::T_XCi)
                                .id;
-    std::shared_ptr<PoseParameterBlock> extrinsicParamBlockPtr =
-        std::static_pointer_cast<PoseParameterBlock>(
+    std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicParamBlockPtr =
+        std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
             mapPtr_->parameterBlockPtr(extrinsicId));
     okvis::kinematics::Transformation T_XC = extrinsicParamBlockPtr->estimate();
     swift_vio::ExtrinsicRepToParamValues(

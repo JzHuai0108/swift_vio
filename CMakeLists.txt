@@ -184,7 +184,6 @@ list(APPEND SOURCEFILES
     src/feature_tracker/distance.cpp
     src/feature_tracker/FeatureTracker.cpp
     src/feature_tracker/Feature2d2dMatchingAlgorithm.cpp
-    src/feature_tracker/KeyframeDescriptorMatchingAlgorithm.cpp
     src/feature_tracker/SimpleFrameRelativeAdapter.cpp
     src/feature_tracker/StereoMatchingAlgorithm.cpp
 

@@ -20,6 +20,7 @@
 #include <okvis/ceres/ImuError.hpp>
 #include <okvis/IdProvider.hpp>
 
+#include <okvis/ceres/PoseParameterBlock.hpp>
 #include <swift_vio/IoUtil.hpp>
 #include <swift_vio/FeatureTriangulation.hpp>
 
@@ -472,11 +473,11 @@ bool FixedLagSmoother::addStates(
 
   if (statesMap_.empty()) {
     referencePoseId_ = states.id;  // set this as reference pose
-    if (!mapPtr_->addParameterBlock(poseParameterBlock, okvis::ceres::Map::Pose6d)) {
+    if (!mapPtr_->addParameterBlock(poseParameterBlock, okvis::ceres::Map::Pose6dSimple)) {
       return false;
     }
   } else {
-    if (!mapPtr_->addParameterBlock(poseParameterBlock, okvis::ceres::Map::Pose6d)) {
+    if (!mapPtr_->addParameterBlock(poseParameterBlock, okvis::ceres::Map::Pose6dSimple)) {
       return false;
     }
   }
@@ -514,7 +515,7 @@ bool FixedLagSmoother::addStates(
           extrinsicsParameterBlockPtr(new okvis::ceres::PoseParameterBlock(
               T_SC, id, newStateTime));
       if (!mapPtr_->addParameterBlock(extrinsicsParameterBlockPtr,
-                                      okvis::ceres::Map::Pose6d)) {
+                                      okvis::ceres::Map::Pose6dSimple)) {
         return false;
       }
       cameraInfos.at(okvis::EstimatorBase::CameraSensorStates::T_XCi).id = id;

@@ -1267,8 +1267,12 @@ bool HybridFilter::slamFeatureJacobian(const okvis::MapPoint &mp,
                                     parameterBlockPtr);
 
     double kpN = measurement[1] / imageHeight - 0.5;
-    pointDataPtr->addKeypointObservation(itObs->first, std::dynamic_pointer_cast<const PoseParameterBlock>(parameterBlockPtr), kpN,
-                                         imageTimestamp);
+    pointDataPtr->addKeypointObservation(
+        itObs->first,
+        std::dynamic_pointer_cast<
+            const okvis::ceres::PoseParameterBlock>(
+            parameterBlockPtr),
+        kpN, imageTimestamp);
 
     AnchorFrameIdentifier anchorId{mp.anchorStateId, mp.anchorCameraId, 0u};
     pointDataPtr->setAnchors({anchorId});
@@ -1311,7 +1315,10 @@ bool HybridFilter::slamFeatureJacobian(const okvis::MapPoint &mp,
       uint32_t imageHeight = cameraGeometry->imageHeight();
       double kpN = measurement[1] / imageHeight - 0.5;
       pointDataPtr->addKeypointObservation(
-            itObs->first, std::dynamic_pointer_cast<const PoseParameterBlock>(parameterBlockPtr), kpN, imageTimestamp);
+          itObs->first,
+          std::dynamic_pointer_cast<const okvis::ceres::PoseParameterBlock>(
+              parameterBlockPtr),
+          kpN, imageTimestamp);
       ++numNewObservations;
     } else {
       break;
