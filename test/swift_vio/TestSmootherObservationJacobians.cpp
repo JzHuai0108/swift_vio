@@ -96,13 +96,10 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
       std::shared_ptr<okvis::ceres::ErrorInterface> errorInterface;
       switch (cameraObservationModelId) {
         case okvis::ceres::ChordalDistanceBase::kModelId: {
-          std::shared_ptr<okvis::ceres::ChordalDistance<swift_vio::DistortedPinholeCameraGeometry,
-                                        swift_vio::ProjIntrinsic_FXY_CXY,
-                                        swift_vio::Extrinsic_p_CB>>
+          std::shared_ptr<okvis::ceres::ChordalDistance<swift_vio::DistortedPinholeCameraGeometry>>
               localCostFunctionPtr(
                   new okvis::ceres::ChordalDistance<
-                      swift_vio::DistortedPinholeCameraGeometry,
-                      swift_vio::ProjIntrinsic_FXY_CXY, swift_vio::Extrinsic_p_CB>(
+                      swift_vio::DistortedPinholeCameraGeometry>(
                       cameraGeometry, pointObservationList[i][observationIndex],
                       swift_vio::kCovariance, observationIndex, pointDataPtr.get(), R_WCnmf));
           costFunctionPtr = std::static_pointer_cast<::ceres::CostFunction>(localCostFunctionPtr);
@@ -110,13 +107,9 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
           break;
         }
         case okvis::ceres::RsReprojectionErrorPapBase::kModelId: {
-          std::shared_ptr<okvis::ceres::RsReprojectionErrorPap<swift_vio::DistortedPinholeCameraGeometry,
-                                                 swift_vio::ProjIntrinsic_FXY_CXY,
-                                                 swift_vio::Extrinsic_p_CB>>
+          std::shared_ptr<okvis::ceres::RsReprojectionErrorPap<swift_vio::DistortedPinholeCameraGeometry>>
               localCostFunctionPtr(
-                  new okvis::ceres::RsReprojectionErrorPap<
-                      swift_vio::DistortedPinholeCameraGeometry,
-                      swift_vio::ProjIntrinsic_FXY_CXY, swift_vio::Extrinsic_p_CB>(
+                  new okvis::ceres::RsReprojectionErrorPap<swift_vio::DistortedPinholeCameraGeometry>(
                       cameraGeometry, pointObservationList[i][observationIndex],
                       swift_vio::kCovariance, observationIndex, pointDataPtr.get()));
           costFunctionPtr = std::static_pointer_cast<::ceres::CostFunction>(localCostFunctionPtr);

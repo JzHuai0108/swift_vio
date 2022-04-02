@@ -4,7 +4,6 @@
  */
 #include <okvis/CameraModelSwitch.hpp>
 
-#include <swift_vio/ceres/ChordalDistance.hpp>
 #include <swift_vio/ceres/RsReprojectionErrorPap.hpp>
 #include <swift_vio/ceres/RsReprojectionErrorAidp.hpp>
 #include <swift_vio/ceres/RsReprojectionError.hpp>

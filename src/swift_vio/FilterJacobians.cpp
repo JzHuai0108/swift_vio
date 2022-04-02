@@ -296,9 +296,6 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
   Eigen::VectorXd intrinsicParams;
   cameraRig_.cameraGeometry(camIdx)->getIntrinsics(intrinsicParams);
   int intrinsicDim = intrinsicParams.size();
-  int distortionDim =
-      cameraRig_.cameraGeometry(camIdx)->noDistortionParameters();
-  int projIntrinsicDim = intrinsicDim - distortionDim;
 
   std::shared_ptr<const okvis::ceres::ParameterBlock> tdParamBlockPtr =
       pointData.cameraTimeDelayParameterBlockPtr(camIdx);
@@ -356,7 +353,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
         sbParamBlockPtr->parameters());
     okvis::SpeedAndBiases speedAndBiasLin = latestSpeedAndBias;
     speedAndBiasLin.head<3>() = posVelLin->tail<3>();
-    parameters[7] = speedAndBiasLin.data();
+    parameters[6] = speedAndBiasLin.data();
 
     Eigen::Matrix<double, 2, 7, Eigen::RowMajor> duv_dT_WBt;
     Eigen::Matrix<double, 2, 6, Eigen::RowMajor> duv_dT_WBt_minimal;
@@ -366,8 +363,6 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
     Eigen::Matrix<double, 2, Extrinsic_p_BC_q_BC::kNumParams, Eigen::RowMajor>
         duv_dT_BCt_minimal;
     Eigen::Matrix<double, 2, -1, Eigen::RowMajor> duv_dIntrinsic(2, intrinsicDim);
-    Eigen::Matrix<double, 2, -1, Eigen::RowMajor> duv_ddistortion(
-        2, distortionDim);
     Eigen::Matrix<double, 2, 1> duv_dtr;
     Eigen::Matrix<double, 2, 1> duv_dtd;
     Eigen::Matrix<double, 2, 9, Eigen::RowMajor> duv_dsb;
@@ -399,12 +394,6 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
     FilterJacobians::computeExtrinsicJacobians(
         T_BCt, T_BC0, extrinsicRepId, mainCameraExtrinsicRepId, camIdx,
         kMainCameraIndex, &dT_BCi_dExtrinsics, &involvedCameraIndices);
-
-    Eigen::Matrix<double, 2, -1> duv_dProjIntrinsic_minimal =
-        duv_dIntrinsic.topLeftCorner<2, 4>();
-    ProjIntrinsicRepMinimalIntrinsicJacobian(projIntrinsicRepId,
-                                          &duv_dProjIntrinsic_minimal);
-    duv_ddistortion = duv_dIntrinsic.topRightCorner(2, distortionDim);
 
     // find indices in the covariance matrix for these Jacobian blocks.
     std::vector<std::pair<int, size_t>> startIndexToMinDim;
@@ -453,13 +442,8 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
       startIndexToMinDim.emplace_back(
           startIndexOfCameraParamsFast(
               camIdx, okvis::EstimatorBase::CameraSensorStates::Intrinsics),
-          duv_dProjIntrinsic_minimal.cols());
-      duv_dX_list.emplace_back(duv_dProjIntrinsic_minimal);
-      startIndexToMinDim.emplace_back(
-          startIndexOfCameraParamsFast(
-              camIdx, okvis::EstimatorBase::CameraSensorStates::Distortion),
-          duv_ddistortion.cols());
-      duv_dX_list.emplace_back(duv_ddistortion);
+          duv_dIntrinsic.cols());
+      duv_dX_list.emplace_back(duv_dIntrinsic);
     }
     // camera time offset and readout time
     startIndexToMinDim.emplace_back(
@@ -744,18 +728,13 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
   case okvis::ceres::ChordalDistanceBase::kModelId: {
     // create cost function.
     bool R_WCnmf = false;
-    int distortionDim;
     switch (distortionType) {
 #define DISTORTION_MODEL_CASE(CameraGeometry)                                  \
   {                                                                            \
     std::shared_ptr<const CameraGeometry> targetCamera =                       \
         std::static_pointer_cast<const CameraGeometry>(baseCameraGeometry);    \
-    observationError.reset(                                                    \
-        new okvis::ceres::ChordalDistance<                                     \
-            CameraGeometry, ProjIntrinsic_FXY_CXY, Extrinsic_p_BC_q_BC>(        \
-            targetCamera, obs, obsCov, observationIndex, &pointData,         \
-            R_WCnmf));                                                         \
-    distortionDim = CameraGeometry::distortion_t::NumDistortionIntrinsics;     \
+    observationError.reset(new okvis::ceres::ChordalDistance<CameraGeometry>(  \
+        targetCamera, obs, obsCov, observationIndex, &pointData, R_WCnmf));    \
   }
 
       DISTORTION_MODEL_NO_NODISTORTION_SWITCH_CASES
@@ -788,7 +767,6 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
         pointLandmark.data(),
         T_BCt.parameterPtr(),
         intrinsicParams.data(),
-        intrinsicParams.data() + projIntrinsicDim,
         trParamBlockPtr->parameters(),
         tdParamBlockPtr->parameters(),
         sbParamBlockPtr->parameters(),
@@ -822,16 +800,11 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
     Eigen::Matrix<double, krd, Extrinsic_p_BC_q_BC::kNumParams, Eigen::RowMajor>
         de_dExtrinsic_minimal;
 
-    Eigen::Matrix<double, krd, ProjIntrinsic_FXY_CXY::kNumParams,
-                  Eigen::RowMajor>
-        de_dproj_intrinsic;
-    Eigen::Matrix<double, krd, ProjIntrinsic_FXY_CXY::kNumParams,
-                  Eigen::RowMajor>
-        de_dproj_intrinsic_minimal;
-    Eigen::Matrix<double, krd, -1, Eigen::RowMajor> de_ddistortion(
-        krd, distortionDim);
-    Eigen::Matrix<double, krd, -1, Eigen::RowMajor> de_ddistortion_minimal(
-        krd, distortionDim);
+    Eigen::Matrix<double, krd, -1, Eigen::RowMajor> de_dintrinsic(krd,
+                                                                  intrinsicDim);
+    Eigen::Matrix<double, krd, -1, Eigen::RowMajor> de_dintrinsic_minimal(
+        krd, intrinsicDim);
+
     Eigen::Matrix<double, krd, 1> de_dtr;
     Eigen::Matrix<double, krd, 1> de_dtr_minimal;
     Eigen::Matrix<double, krd, 1> de_dtd;
@@ -842,8 +815,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
                            de_dTWB[2].data(),
                            de_dPoint.data(),
                            de_dExtrinsic.data(),
-                           de_dproj_intrinsic.data(),
-                           de_ddistortion.data(),
+                           de_dintrinsic.data(),
                            de_dtr.data(),
                            de_dtd.data(),
                            de_dSpeedAndBias[0].data(),
@@ -854,8 +826,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
                                   de_dTWB_minimal[2].data(),
                                   de_dPoint_minimal.data(),
                                   de_dExtrinsic_minimal.data(),
-                                  de_dproj_intrinsic_minimal.data(),
-                                  de_ddistortion_minimal.data(),
+                                  de_dintrinsic_minimal.data(),
                                   de_dtr_minimal.data(),
                                   de_dtd_minimal.data(),
                                   de_dSpeedAndBias_minimal[0].data(),
@@ -883,8 +854,8 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
         J_X->topLeftCorner(krd, cameraParamsDim) << de_dtd_minimal,
             de_dtr_minimal;
       } else {
-        J_X->topLeftCorner(krd, cameraParamsDim) << de_dproj_intrinsic_minimal,
-            de_ddistortion_minimal, de_dtd_minimal, de_dtr_minimal;
+        J_X->topLeftCorner(krd, cameraParamsDim) << de_dintrinsic_minimal,
+            de_dtd_minimal, de_dtr_minimal;
       }
     } else {
       if (fixCameraIntrinsicParams_[camIdx]) {
@@ -892,7 +863,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
             de_dtd_minimal, de_dtr_minimal;
       } else {
         J_X->topLeftCorner(krd, cameraParamsDim) << de_dExtrinsic_minimal,
-            de_dproj_intrinsic_minimal, de_ddistortion_minimal, de_dtd_minimal,
+            de_dintrinsic_minimal, de_dtd_minimal,
             de_dtr_minimal;
       }
     }
@@ -918,17 +889,14 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
   }
 
   case okvis::ceres::RsReprojectionErrorPapBase::kModelId: {
-    int distortionDim;
     switch (distortionType) {
 #define DISTORTION_MODEL_CASE(CameraGeometry)                                  \
   {                                                                            \
     std::shared_ptr<const CameraGeometry> targetCamera =                       \
         std::static_pointer_cast<const CameraGeometry>(baseCameraGeometry);    \
     observationError.reset(                                                    \
-        new okvis::ceres::RsReprojectionErrorPap<                            \
-            CameraGeometry, ProjIntrinsic_FXY_CXY, Extrinsic_p_BC_q_BC>(        \
-            targetCamera, obs, obsCov, observationIndex, &pointData));       \
-    distortionDim = CameraGeometry::distortion_t::NumDistortionIntrinsics;     \
+        new okvis::ceres::RsReprojectionErrorPap<CameraGeometry>(              \
+            targetCamera, obs, obsCov, observationIndex, &pointData));         \
   }
 
       DISTORTION_MODEL_NO_NODISTORTION_SWITCH_CASES
@@ -961,7 +929,6 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
         pointLandmark.data(),
         T_BCt.parameterPtr(),
         intrinsicParams.data(),
-        intrinsicParams.data() + projIntrinsicDim,
         trParamBlockPtr->parameters(),
         tdParamBlockPtr->parameters(),
         sbParamBlockPtr->parameters(),
@@ -995,16 +962,11 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
     Eigen::Matrix<double, krd, Extrinsic_p_BC_q_BC::kNumParams, Eigen::RowMajor>
         de_dExtrinsic_minimal;
 
-    Eigen::Matrix<double, krd, ProjIntrinsic_FXY_CXY::kNumParams,
-                  Eigen::RowMajor>
-        de_dproj_intrinsic;
-    Eigen::Matrix<double, krd, ProjIntrinsic_FXY_CXY::kNumParams,
-                  Eigen::RowMajor>
-        de_dproj_intrinsic_minimal;
-    Eigen::Matrix<double, krd, -1, Eigen::RowMajor> de_ddistortion(
-        krd, distortionDim);
-    Eigen::Matrix<double, krd, -1, Eigen::RowMajor> de_ddistortion_minimal(
-        krd, distortionDim);
+    Eigen::Matrix<double, krd, -1, Eigen::RowMajor> de_dintrinsic(krd,
+                                                                  intrinsicDim);
+    Eigen::Matrix<double, krd, -1, Eigen::RowMajor> de_dintrinsic_minimal(
+        krd, intrinsicDim);
+
     Eigen::Matrix<double, krd, 1> de_dtr;
     Eigen::Matrix<double, krd, 1> de_dtr_minimal;
     Eigen::Matrix<double, krd, 1> de_dtd;
@@ -1015,8 +977,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
                            de_dTWB[2].data(),
                            de_dPoint.data(),
                            de_dExtrinsic.data(),
-                           de_dproj_intrinsic.data(),
-                           de_ddistortion.data(),
+                           de_dintrinsic.data(),
                            de_dtr.data(),
                            de_dtd.data(),
                            de_dSpeedAndBias[0].data(),
@@ -1027,8 +988,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
                                   de_dTWB_minimal[2].data(),
                                   de_dPoint_minimal.data(),
                                   de_dExtrinsic_minimal.data(),
-                                  de_dproj_intrinsic_minimal.data(),
-                                  de_ddistortion_minimal.data(),
+                                  de_dintrinsic_minimal.data(),
                                   de_dtr_minimal.data(),
                                   de_dtd_minimal.data(),
                                   de_dSpeedAndBias_minimal[0].data(),
@@ -1056,8 +1016,8 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
         J_X->topLeftCorner(krd, cameraParamsDim) << de_dtd_minimal,
             de_dtr_minimal;
       } else {
-        J_X->topLeftCorner(krd, cameraParamsDim) << de_dproj_intrinsic_minimal,
-            de_ddistortion_minimal, de_dtd_minimal, de_dtr_minimal;
+        J_X->topLeftCorner(krd, cameraParamsDim) << de_dintrinsic_minimal,
+             de_dtd_minimal, de_dtr_minimal;
       }
     } else {
       if (fixCameraIntrinsicParams_[camIdx]) {
@@ -1065,7 +1025,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
             de_dtd_minimal, de_dtr_minimal;
       } else {
         J_X->topLeftCorner(krd, cameraParamsDim) << de_dExtrinsic_minimal,
-            de_dproj_intrinsic_minimal, de_ddistortion_minimal, de_dtd_minimal,
+            de_dintrinsic_minimal, de_dtd_minimal,
             de_dtr_minimal;
       }
     }

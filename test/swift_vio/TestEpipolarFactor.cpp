@@ -62,7 +62,7 @@ TEST(EpipolarFactor, Jacobians) {
 
   // create camera geometry
   std::string projIntrinsicRepName = "FXY_CXY";
-  std::string extrinsicRepName = "P_CB";
+  std::string extrinsicRepName = "P_BC_Q_BC";
   simul::SimCameraModelType cameraModelId = simul::SimCameraModelType::EUROC;
   simul::CameraOrientation cameraOrientationId = simul::CameraOrientation::Forward;
   simul::CameraSystemCreator csc(cameraModelId, cameraOrientationId,
@@ -123,10 +123,11 @@ TEST(EpipolarFactor, Jacobians) {
       std::static_pointer_cast<DistortedPinholeCameraGeometry>(
           cameraGeometry0);
   // create epipolar constraints from two view measurements and imu meas
+  constexpr int kIntrinsicDim = DistortedPinholeCameraGeometry::NumIntrinsics;
   for (int j = 0; j < std::min(numValidPoint, 3); ++j) {
-    const int distortionDim =
-        DistortedPinholeCameraGeometry::distortion_t::NumDistortionIntrinsics;
-    const int projIntrinsicDim = swift_vio::ProjIntrinsic_FXY_CXY::kNumParams;
+//    const int distortionDim =
+//        DistortedPinholeCameraGeometry::distortion_t::NumDistortionIntrinsics;
+//    const int projIntrinsicDim = swift_vio::ProjIntrinsic_FXY_CXY::kNumParams;
     const Eigen::Matrix2d covariance = Eigen::Matrix2d::Identity() / 0.36;
 
     std::vector<Eigen::Vector2d, Eigen::aligned_allocator<Eigen::Vector2d>>
@@ -154,9 +155,7 @@ TEST(EpipolarFactor, Jacobians) {
     }
 
     ::ceres::CostFunction* epiFactor =
-        new okvis::ceres::EpipolarFactor<DistortedPinholeCameraGeometry,
-                                         swift_vio::Extrinsic_p_BC_q_BC,
-                                         swift_vio::ProjIntrinsic_FXY_CXY>(
+        new okvis::ceres::EpipolarFactor<DistortedPinholeCameraGeometry>(
             cameraGeometryArg, j + 100, measurement12, covariance12,
             imuMeasCanopy, twoTimes, twoTimes, sb2, imuParameters.g);
 
@@ -178,16 +177,9 @@ TEST(EpipolarFactor, Jacobians) {
       tr = 0.033;
     }
 
-    int projIntrinsicRepId = swift_vio::ProjIntrinsicRepNameToId(projIntrinsicRepName);
-    Eigen::VectorXd projIntrinsics;
-    swift_vio::ProjIntrinsicRepGlobalToLocal(projIntrinsicRepId, intrinsicParams,
-                                      &projIntrinsics);
+    okvis::ceres::EuclideanParamBlock intrinsicParamBlock(
+        intrinsicParams, id++, twoTimes[0], kIntrinsicDim);
 
-    Eigen::VectorXd distortion = intrinsicParams.tail(distortionDim);
-    okvis::ceres::EuclideanParamBlock projectionParamBlock(
-        projIntrinsics, id++, twoTimes[0], projIntrinsicDim);
-    okvis::ceres::EuclideanParamBlock distortionParamBlock(
-        distortion, id++, twoTimes[0], distortionDim);
     okvis::ceres::CameraTimeParamBlock trParamBlock(tr, id++, twoTimes[0]);
 
     double timeOffset(0.0);
@@ -197,8 +189,7 @@ TEST(EpipolarFactor, Jacobians) {
     double const* const parameters[] = {poseParameterBlock0.parameters(),
                                         poseParameterBlock1.parameters(),
                                         extrinsicsParameterBlock.parameters(),
-                                        projectionParamBlock.parameters(),
-                                        distortionParamBlock.parameters(),
+                                        intrinsicParamBlock.parameters(),
                                         trParamBlock.parameters(),
                                         tdParamBlock.parameters()};
     double residual;
@@ -206,30 +197,23 @@ TEST(EpipolarFactor, Jacobians) {
     Eigen::Matrix<double, 1, 7, Eigen::RowMajor> de_dT_SC;
     Eigen::Matrix<double, 1, 6, Eigen::RowMajor> de_dT_WS_minimal[2];
     Eigen::Matrix<double, 1, 6, Eigen::RowMajor> de_dT_SC_minimal;
-    Eigen::Matrix<double, 1, projIntrinsicDim, Eigen::RowMajor>
-        de_dproj_intrinsic;
-    Eigen::Matrix<double, 1, distortionDim, Eigen::RowMajor> de_ddistortion;
+    Eigen::Matrix<double, 1, kIntrinsicDim, Eigen::RowMajor>
+        de_dintrinsic;
     Eigen::Matrix<double, 1, 1> de_dtr;
     Eigen::Matrix<double, 1, 1> de_dtd;
 
     double* jacobians[] = {de_dT_WS[0].data(),    de_dT_WS[1].data(),
-                           de_dT_SC.data(),       de_dproj_intrinsic.data(),
-                           de_ddistortion.data(), de_dtr.data(),
-                           de_dtd.data()};
+                           de_dT_SC.data(),       de_dintrinsic.data(),
+                           de_dtr.data(),         de_dtd.data()};
     double* jacobiansMinimal[] = {de_dT_WS_minimal[0].data(),
                                   de_dT_WS_minimal[1].data(),
                                   de_dT_SC_minimal.data(),
-                                  de_dproj_intrinsic.data(),
-                                  de_ddistortion.data(),
+                                  de_dintrinsic.data(),
                                   de_dtr.data(),
                                   de_dtd.data()};
 
-    okvis::ceres::EpipolarFactor<DistortedPinholeCameraGeometry,
-                                 swift_vio::Extrinsic_p_BC_q_BC,
-                                 swift_vio::ProjIntrinsic_FXY_CXY>* costFuncPtr =
-        static_cast<okvis::ceres::EpipolarFactor<DistortedPinholeCameraGeometry,
-                                                 swift_vio::Extrinsic_p_BC_q_BC,
-                                                 swift_vio::ProjIntrinsic_FXY_CXY>*>(
+    okvis::ceres::EpipolarFactor<DistortedPinholeCameraGeometry>* costFuncPtr =
+        static_cast<okvis::ceres::EpipolarFactor<DistortedPinholeCameraGeometry>*>(
             epiFactor);
     costFuncPtr->EvaluateWithMinimalJacobians(parameters, &residual, jacobians,
                                               jacobiansMinimal);
@@ -246,9 +230,7 @@ TEST(EpipolarFactor, Jacobians) {
       Eigen::Matrix<double, -1, -1, Eigen::RowMajor>(1, 6)
     };
     Eigen::Matrix<double, -1, -1, Eigen::RowMajor> de_dT_SC_minimal_numeric(1, 6);
-    Eigen::Matrix<double, -1, -1, Eigen::RowMajor>
-        de_dproj_intrinsic_numeric(1, projIntrinsicDim);
-    Eigen::Matrix<double, -1, -1, Eigen::RowMajor> de_ddistortion_numeric(1, distortionDim);
+    Eigen::Matrix<double, -1, -1, Eigen::RowMajor> de_dintrinsic_numeric(1, kIntrinsicDim);
     Eigen::Matrix<double, 1, 1> de_dtr_numeric;
     Eigen::Matrix<double, 1, 1> de_dtd_numeric;
     simul::computeNumericJacPose(poseParameterBlock0, costFuncPtr, parameters,
@@ -268,10 +250,8 @@ TEST(EpipolarFactor, Jacobians) {
                                  parameters, residualMat, &de_dT_SC_minimal_numeric,
                                  true);
 
-    simul::computeNumericJac(projectionParamBlock, costFuncPtr, parameters,
-                             residualMat, &de_dproj_intrinsic_numeric);
-    simul::computeNumericJac(distortionParamBlock, costFuncPtr, parameters,
-                             residualMat, &de_ddistortion_numeric);
+    simul::computeNumericJac(intrinsicParamBlock, costFuncPtr, parameters,
+                             residualMat, &de_dintrinsic_numeric);
     simul::computeNumericJac<Eigen::Matrix<double, 1, 1>>(trParamBlock, costFuncPtr, parameters,
                              residualMat, &de_dtr_numeric);
     simul::computeNumericJac<Eigen::Matrix<double, 1, 1>>(tdParamBlock, costFuncPtr, parameters,
@@ -284,8 +264,7 @@ TEST(EpipolarFactor, Jacobians) {
     ARE_MATRICES_CLOSE(de_dT_WS_minimal_numeric[0], de_dT_WS_minimal[0], tol);
     ARE_MATRICES_CLOSE(de_dT_WS_minimal_numeric[1], de_dT_WS_minimal[1], tol);
     ARE_MATRICES_CLOSE(de_dT_SC_minimal_numeric, de_dT_SC_minimal, 5e-2);
-    ARE_MATRICES_CLOSE(de_dproj_intrinsic_numeric, de_dproj_intrinsic, 5e-5);
-    ARE_MATRICES_CLOSE(de_ddistortion_numeric, de_ddistortion, 1e-4);
+    ARE_MATRICES_CLOSE(de_dintrinsic_numeric, de_dintrinsic, 5e-5);
     // Surprisingly, the numeric Jacobians for tr td speed and biases are zeros.
     tol = 1e-6;
     ARE_MATRICES_CLOSE(de_dtr_numeric, de_dtr, tol);

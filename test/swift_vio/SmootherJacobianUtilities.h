@@ -41,8 +41,7 @@ public:
                            bool _rollingShutter, bool _noisyKeypoint)
       : perturbPose(_perturbPose),
         rollingShutter(_rollingShutter),
-        noisyKeypoint(_noisyKeypoint),
-        projIntrinsicRepName("FXY_CXY"), extrinsicRepName("P_BC_Q_BC") {
+        noisyKeypoint(_noisyKeypoint) {
     setObservationModelId(_observationModelId);
   }
 
@@ -57,23 +56,23 @@ public:
   bool noisyKeypoint;
 
   int landmarkModelId;
-
-  std::string projIntrinsicRepName;
-  std::string extrinsicRepName;
 };
 
 typedef okvis::cameras::PinholeCamera<okvis::cameras::EquidistantDistortion>
     DistortedPinholeCameraGeometry;
-static const int kDistortionDim =
-    DistortedPinholeCameraGeometry::distortion_t::NumDistortionIntrinsics;
-static const int kProjIntrinsicDim =
-    swift_vio::ProjIntrinsic_FXY_CXY::kNumParams;
-static const int kIntrinsicDim = kProjIntrinsicDim + kDistortionDim;
-static const int kExtrinsicMinimalDim = 3;
+
+static const int kIntrinsicDim = DistortedPinholeCameraGeometry::NumIntrinsics;
+static const int kExtrinsicMinimalDim = 6;
 
 static const Eigen::Matrix2d kCovariance = Eigen::Matrix2d::Identity() / 0.36;
 static const Eigen::Matrix2d kSquareRootInformation =
     Eigen::Matrix2d::Identity() * 0.6;
+
+enum CameraParamIndex {
+  Intrinsics = 0,
+  TR,
+  TD,
+};
 
 class CameraObservationJacobianTest {
 public:
@@ -88,14 +87,10 @@ public:
     problemOptions.cost_function_ownership =
         ::ceres::Ownership::DO_NOT_TAKE_OWNERSHIP;
     problem_.reset(new ::ceres::Problem(problemOptions));
-    int extrinsicRepId =
-        swift_vio::ExtrinsicRepNameToId(coo_.extrinsicRepName);
-    if (extrinsicRepId == 1) {
-      extrinsicLocalParameterization_.reset(new swift_vio::Extrinsic_p_CB());
-    } else {
-      extrinsicLocalParameterization_.reset(
+
+    extrinsicLocalParameterization_.reset(
           new swift_vio::PoseLocalParameterizationSimplified());
-    }
+
     poseLocalParameterization_.reset(
         new swift_vio::PoseLocalParameterizationSimplified());
 
@@ -232,8 +227,9 @@ private:
   okvis::kinematics::Transformation initial_T_WB_;  // initial pose for the target frame to the estimator.
   okvis::kinematics::Transformation ref_T_WB_;  // true pose for the target frame.
 
-  std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
+  std::vector<std::shared_ptr<okvis::ceres::ParameterBlock>>
       imuAugmentedBlocks_;
+
   std::shared_ptr<const okvis::ImuParameters> imuParameters_;
 
   std::vector<std::shared_ptr<::ceres::CostFunction>> costFunctions_;
@@ -244,10 +240,6 @@ private:
   // projection intrinsics, distortion, readout time, time offset
   std::vector<std::shared_ptr<okvis::ceres::ParameterBlock>>
       cameraParameterBlocks_;
-
-  std::shared_ptr<okvis::ceres::ParameterBlock> MgParameterBlock_;
-  std::shared_ptr<okvis::ceres::ParameterBlock> TsParameterBlock_;
-  std::shared_ptr<okvis::ceres::ParameterBlock> MaParameterBlock_;
 
   std::shared_ptr<okvis::ceres::NormalVectorParameterBlock> unitgWBlock_;
 
@@ -295,7 +287,6 @@ public:
                     cameraParameterBlocks_[0]->parameters(),
                     cameraParameterBlocks_[1]->parameters(),
                     cameraParameterBlocks_[2]->parameters(),
-                    cameraParameterBlocks_[3]->parameters(),
                     speedAndBiasBlocks_[observationIndex]->parameters(),
                     speedAndBiasBlocks_[0]->parameters(),
                     speedAndBiasBlocks_[1]->parameters()},
@@ -461,13 +452,14 @@ public:
           *de_dExtrinsic_minimal) {
     Eigen::VectorXd residual(krd_);
     okvis::kinematics::Transformation ref_T_BC = extrinsicBlock_->estimate();
-    Eigen::Matrix<double, 6, 1> delta;
-    for (int j = 0; j < 3; ++j) {
+    constexpr int kMinExtrinsicDim = 6;
+    Eigen::Matrix<double, kMinExtrinsicDim, 1> delta;
+    for (int j = 0; j < kMinExtrinsicDim; ++j) {
       delta.setZero();
       delta[j] = h;
       std::pair<Eigen::Vector3d, Eigen::Quaterniond> T_BC(ref_T_BC.r(),
                                                           ref_T_BC.q());
-      swift_vio::Extrinsic_p_CB::oplus(delta.data(), &T_BC);
+      swift_vio::Extrinsic_p_BC_q_BC::oplus(delta.data(), &T_BC);
 
       extrinsicBlock_->setEstimate(
           okvis::kinematics::Transformation(T_BC.first, T_BC.second));
@@ -480,60 +472,32 @@ public:
       // reset
       extrinsicBlock_->setEstimate(ref_T_BC);
     }
-    Eigen::Matrix<double, 3, 7, Eigen::RowMajor> jLift;
-    swift_vio::Extrinsic_p_CB::liftJacobian(ref_T_BC.parameters().data(),
+    Eigen::Matrix<double, kMinExtrinsicDim, 7, Eigen::RowMajor> jLift;
+    swift_vio::Extrinsic_p_BC_q_BC::liftJacobian(ref_T_BC.parameters().data(),
                                             jLift.data());
     *de_dExtrinsic = (*de_dExtrinsic_minimal) * jLift;
   }
 
-  void computeNumericJacobianForProjectionIntrinsic(
+  void computeNumericJacobianForIntrinsic(
       Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>
-          *de_dProjectionIntrinsic) {
+          *de_dIntrinsic) {
     Eigen::VectorXd residual(krd_);
-    Eigen::Matrix<double, kProjIntrinsicDim, 1> refProjectionIntrinsic =
-        Eigen::Map<Eigen::Matrix<double, kProjIntrinsicDim, 1>>(
+    Eigen::Matrix<double, kIntrinsicDim, 1> refIntrinsics =
+        Eigen::Map<Eigen::Matrix<double, kIntrinsicDim, 1>>(
             cameraParameterBlocks_[0]->parameters());
-    Eigen::VectorXd refIntrinsics(kIntrinsicDim);
-    cameraGeometryBase_->getIntrinsics(refIntrinsics);
-
-    for (int j = 0; j < kProjIntrinsicDim; ++j) {
-      Eigen::Map<Eigen::Matrix<double, kProjIntrinsicDim, 1>>
-          projectionIntrinsic(cameraParameterBlocks_[0]->parameters());
-      projectionIntrinsic[j] += h;
-      Eigen::VectorXd intrinsics = refIntrinsics;
+    for (int j = 0; j < kIntrinsicDim; ++j) {
+      Eigen::Map<Eigen::Matrix<double, kIntrinsicDim, 1>>
+          intrinsics(cameraParameterBlocks_[0]->parameters());
       intrinsics[j] += h;
+
+      // This is a hack to adjust the camera geometry shared by
+      // ChordalDistance for computing residuals and Jacobians.
       cameraGeometryBase_->setIntrinsics(intrinsics);
       costFunctionPtr_->EvaluateWithMinimalJacobians(
           parameters_, residual.data(), nullptr, nullptr);
-      de_dProjectionIntrinsic->col(j) = (residual - refResidual_) / h;
+      de_dIntrinsic->col(j) = (residual - refResidual_) / h;
       // reset
-      projectionIntrinsic[j] = refProjectionIntrinsic[j];
-      cameraGeometryBase_->setIntrinsics(refIntrinsics);
-    }
-  }
-
-  void computeNumericJacobianForDistortion(
-      Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>
-          *de_dDistortion) {
-    Eigen::VectorXd residual(krd_);
-    Eigen::Matrix<double, kDistortionDim, 1> refDistortion =
-        Eigen::Map<Eigen::Matrix<double, kDistortionDim, 1>>(
-            cameraParameterBlocks_[1]->parameters());
-    Eigen::VectorXd refIntrinsics(kIntrinsicDim);
-    cameraGeometryBase_->getIntrinsics(refIntrinsics);
-
-    for (int j = 0; j < kDistortionDim; ++j) {
-      Eigen::Map<Eigen::Matrix<double, kDistortionDim, 1>> distortion(
-          cameraParameterBlocks_[1]->parameters());
-      distortion[j] += h;
-      Eigen::VectorXd intrinsics = refIntrinsics;
-      intrinsics[j + kProjIntrinsicDim] += h;
-      cameraGeometryBase_->setIntrinsics(intrinsics);
-      costFunctionPtr_->EvaluateWithMinimalJacobians(
-          parameters_, residual.data(), nullptr, nullptr);
-      de_dDistortion->col(j) = (residual - refResidual_) / h;
-      // reset
-      distortion[j] = refDistortion[j];
+      intrinsics[j] = refIntrinsics[j];
       cameraGeometryBase_->setIntrinsics(refIntrinsics);
     }
   }
@@ -541,15 +505,15 @@ public:
   void computeNumericJacobianForReadoutTime(
       Eigen::Matrix<double, Eigen::Dynamic, 1> *de_dtr) {
     Eigen::VectorXd residual(krd_);
-    double refReadoutTime = cameraParameterBlocks_[2]->parameters()[0];
-    cameraParameterBlocks_[2]->parameters()[0] += h;
+    double refReadoutTime = cameraParameterBlocks_[CameraParamIndex::TR]->parameters()[0];
+    cameraParameterBlocks_[CameraParamIndex::TR]->parameters()[0] += h;
     pointDataPtr_->computePoseAndVelocityAtObservation();
     pointDataPtr_->computePoseAndVelocityForJacobians();
     costFunctionPtr_->EvaluateWithMinimalJacobians(parameters_, residual.data(),
                                                    nullptr, nullptr);
     *de_dtr = (residual - refResidual_) / h;
     // reset
-    cameraParameterBlocks_[2]->parameters()[0] = refReadoutTime;
+    cameraParameterBlocks_[CameraParamIndex::TR]->parameters()[0] = refReadoutTime;
     pointDataPtr_->computePoseAndVelocityAtObservation();
     pointDataPtr_->computePoseAndVelocityForJacobians();
   }
@@ -557,8 +521,8 @@ public:
   void computeNumericJacobianForCameraDelay(
       Eigen::Matrix<double, Eigen::Dynamic, 1> *de_dtd) {
     Eigen::VectorXd residual(krd_);
-    double refCameraDelay = cameraParameterBlocks_[3]->parameters()[0];
-    cameraParameterBlocks_[3]->parameters()[0] += h;
+    double refCameraDelay = cameraParameterBlocks_[CameraParamIndex::TD]->parameters()[0];
+    cameraParameterBlocks_[CameraParamIndex::TD]->parameters()[0] += h;
     pointDataPtr_->computePoseAndVelocityAtObservation();
 
     pointDataPtr_->computePoseAndVelocityForJacobians();
@@ -566,7 +530,7 @@ public:
                                                    nullptr, nullptr);
     *de_dtd = (residual - refResidual_) / h;
     // reset
-    cameraParameterBlocks_[3]->parameters()[0] = refCameraDelay;
+    cameraParameterBlocks_[CameraParamIndex::TD]->parameters()[0] = refCameraDelay;
     pointDataPtr_->computePoseAndVelocityAtObservation();
     pointDataPtr_->computePoseAndVelocityForJacobians();
   }

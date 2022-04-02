@@ -1,5 +1,6 @@
 
 #include <simul/numeric_ceres_residual_Jacobian.hpp>
+#include <okvis/ceres/PoseLocalParameterization.hpp>
 
 namespace simul {
 void computeNumericJacPose(okvis::ceres::PoseParameterBlock& paramBlock,
@@ -44,6 +45,12 @@ void computeNumericJacPose(okvis::ceres::PoseParameterBlock& paramBlock,
     jacNumeric->col(jack) = (purturbedResiduals - residuals) / epsilon;
     paramBlock.setEstimate(T_init);
   }
+  // We compensate for the plusJac because all the residual factors in this codebase
+  // adopts the PoseLocalParameterizationSimplified.
+  Eigen::Matrix<double, 7, 6, Eigen::RowMajor> plusJac;
+  okvis::ceres::PoseLocalParameterization::plusJacobian(T_init.parameterPtr(), plusJac.data());
+  jacNumeric->leftCols<6>() = (*jacNumeric * plusJac).eval();
+  jacNumeric->col(6).setZero();
 }
 
 void computeNumericJacPoint(
