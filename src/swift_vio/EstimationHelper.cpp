@@ -1472,8 +1472,17 @@ void EstimationHelper::removeObservationInFrames(
         auto mfp = nframeToLandmarkIds->find(kpi.frameId);
         mfp->second.setLandmarkId(kpi.cameraIndex, kpi.keypointIndex, 0);
       }
-      mapPtr->removeResidualBlock(reinterpret_cast<::ceres::ResidualBlockId>(
-          obsIter->second.residualId));
+      if (obsIter->second.residualId) {
+        mapPtr->removeResidualBlock(reinterpret_cast<::ceres::ResidualBlockId>(
+            obsIter->second.residualId));
+      } else {
+        // This happens when the landmark of the feature track has not been
+        // triangulated and thus none of the observations is added as a residual.
+        VLOG(2) << "No residual is associated to frame "
+                << obsIter->first.frameId << ", cam "
+                << obsIter->first.cameraIndex << ", keypoint "
+                << obsIter->first.keypointIndex << "!";
+      }
       obsIter = observations->erase(obsIter);
     }
   }
