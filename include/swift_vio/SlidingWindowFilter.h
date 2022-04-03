@@ -123,7 +123,7 @@ public:
   /// print out the most recent state vector and the stds of its elements.
   /// It can be called in the optimizationLoop, but a better way to save
   /// results is to save in the publisher loop
-  bool printStatesAndStdevs(std::ostream &stream) const final;
+  bool printStatesAndStdevs(std::ostream &stream, const Eigen::MatrixXd *covariance) const final;
 
   std::vector<std::string> variableLabels() const final;
 

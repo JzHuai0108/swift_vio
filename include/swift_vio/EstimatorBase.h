@@ -362,7 +362,7 @@ public:
     return true;
   }
 
-  virtual bool printStatesAndStdevs(std::ostream& stream) const;
+  virtual bool printStatesAndStdevs(std::ostream& stream, const Eigen::MatrixXd *covariance) const;
 
   void printNavState(std::ostream& stream, uint64_t poseId) const;
 

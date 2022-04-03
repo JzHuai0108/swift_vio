@@ -3087,7 +3087,7 @@ swift_vio::TriangulationStatus HybridFilter::triangulateMapPoint(
   return status;
 }
 
-bool HybridFilter::printStatesAndStdevs(std::ostream& stream) const {
+bool HybridFilter::printStatesAndStdevs(std::ostream& stream, const Eigen::MatrixXd *covariance) const {
   printNavStateAndBiases(stream, statesMap_.rbegin()->first);
   Eigen::Matrix<double, Eigen::Dynamic, 1> extraParams;
   getImuAugmentedStatesEstimate(0u, &extraParams);
@@ -3118,8 +3118,12 @@ bool HybridFilter::printStatesAndStdevs(std::ostream& stream) const {
   }
 
   const int stateDim = startIndexOfClonedStatesFast();
-  Eigen::Matrix<double, Eigen::Dynamic, 1> variances =
-      covariance_.topLeftCorner(stateDim, stateDim).diagonal();
+  Eigen::Matrix<double, Eigen::Dynamic, 1> variances;
+  if (covariance) {
+    variances = covariance->topLeftCorner(stateDim, stateDim).diagonal();
+  } else {
+    variances = covariance_.topLeftCorner(stateDim, stateDim).diagonal();
+  }
   stream << " " << variances.cwiseSqrt().transpose().format(kSpaceInitFmt);
   return true;
 }

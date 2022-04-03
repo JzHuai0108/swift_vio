@@ -370,11 +370,12 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
 
         ++frameCount;
 
-        estimator_->printStatesAndStdevs(debugStream);
-        debugStream << std::endl;
-
         Eigen::MatrixXd covariance;
         estimator_->computeCovariance(&covariance);
+
+        estimator_->printStatesAndStdevs(debugStream, &covariance);
+        debugStream << std::endl;
+
         Eigen::VectorXd errors;
         estimator_->computeErrors(T_WS_ref, v_WS_ref, biasRef, refImuParams, refCameraSystem_,
                                   &errors);
@@ -648,11 +649,12 @@ void VioSimTestSystem::runFromInitializer(const simul::TestSetting &testSetting,
 
         ++frameCount;
 
-        estimatorToPublish->printStatesAndStdevs(debugStream);
-        debugStream << std::endl;
-
         Eigen::MatrixXd covariance;
         estimatorToPublish->computeCovariance(&covariance);
+
+        estimatorToPublish->printStatesAndStdevs(debugStream, &covariance);
+        debugStream << std::endl;
+
         Eigen::VectorXd errors;
         estimatorToPublish->computeErrors(T_WS_ref, v_WS_ref, biasRef, refImuParams, refCameraSystem_,
                                   &errors);
@@ -1048,11 +1050,13 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
           }
 
           ++frameCount;
-          estimator_->printStatesAndStdevs(debugStream);
-          debugStream << std::endl;
 
           Eigen::MatrixXd covariance;
           estimator_->computeCovariance(&covariance);
+
+          estimator_->printStatesAndStdevs(debugStream, &covariance);
+          debugStream << std::endl;
+
           Eigen::VectorXd errors;
           estimator_->computeErrors(T_WS_ref, v_WS_ref, biasRef, refImuParams, refCameraSystem_,
                                     &errors);

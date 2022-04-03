@@ -315,7 +315,7 @@ bool EstimatorBase::getDesiredStdevs(Eigen::VectorXd *desiredStdevs) const {
   return true;
 }
 
-bool EstimatorBase::printStatesAndStdevs(std::ostream& stream) const {
+bool EstimatorBase::printStatesAndStdevs(std::ostream& stream, const Eigen::MatrixXd *cov) const {
   uint64_t poseId = statesMap_.rbegin()->first;
   printNavState(stream, poseId);
 
@@ -325,9 +325,14 @@ bool EstimatorBase::printStatesAndStdevs(std::ostream& stream) const {
 
   printCameraParameters(stream, poseId);
 
-  Eigen::MatrixXd covariance;
-  computeCovariance(&covariance);
-  Eigen::VectorXd stateStd = covariance.diagonal().cwiseSqrt();
+  Eigen::VectorXd stateStd;
+  if (cov == nullptr) {
+    Eigen::MatrixXd covariance;
+    computeCovariance(&covariance);
+    stateStd = covariance.diagonal().cwiseSqrt();
+  } else {
+    stateStd = cov->diagonal().cwiseSqrt();
+  }
   stream << " " << stateStd.transpose().format(swift_vio::kSpaceInitFmt);
   return true;
 }

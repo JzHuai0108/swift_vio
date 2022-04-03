@@ -1106,7 +1106,7 @@ SlidingWindowFilter::measurementJacobianAutoDiff(
   return status;
 }
 
-bool SlidingWindowFilter::printStatesAndStdevs(std::ostream& stream) const {
+bool SlidingWindowFilter::printStatesAndStdevs(std::ostream& stream, const Eigen::MatrixXd *covariance) const {
   EstimatorBase::printNavState(stream, statesMap_.rbegin()->first);
 
   EstimatorBase::printImuParameters(stream, statesMap_.rbegin()->first);
@@ -1116,8 +1116,12 @@ bool SlidingWindowFilter::printStatesAndStdevs(std::ostream& stream) const {
   EstimatorBase::printCameraParameters(stream, statesMap_.rbegin()->first);
 
   const int stateDim = startIndexOfClonedStatesFast();
-  Eigen::Matrix<double, Eigen::Dynamic, 1> variances =
-      covariance_.topLeftCorner(stateDim, stateDim).diagonal();
+  Eigen::Matrix<double, Eigen::Dynamic, 1> variances;
+  if (covariance) {
+    variances = covariance->topLeftCorner(stateDim, stateDim).diagonal();
+  } else {
+    variances = covariance_.topLeftCorner(stateDim, stateDim).diagonal();
+  }
   stream << " " << variances.cwiseSqrt().transpose().format(kSpaceInitFmt);
   return true;
 }

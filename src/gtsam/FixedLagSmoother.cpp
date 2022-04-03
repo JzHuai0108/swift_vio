@@ -1981,9 +1981,14 @@ void findSlotsOfFactorsWithKey(
   }
 }
 
-bool FixedLagSmoother::printStatesAndStdevs(std::ostream& stream) const {
+bool FixedLagSmoother::printStatesAndStdevs(std::ostream& stream, const Eigen::MatrixXd *covariance) const {
   printNavStateAndBiases(stream, statesMap_.rbegin()->first);
-  Eigen::Matrix<double, Eigen::Dynamic, 1> variances = covariance_.diagonal();
+  Eigen::Matrix<double, Eigen::Dynamic, 1> variances;
+  if (covariance) {
+    variances = covariance->diagonal();
+  } else {
+    variances = covariance_.diagonal();
+  }
   stream << " " << variances.cwiseSqrt().transpose().format(kSpaceInitFmt);
   return true;
 }

@@ -30,6 +30,8 @@ public:
    */
   bool computeCovariance(Eigen::MatrixXd* cov) const override;
 
+  bool computeCovarianceSchur(Eigen::MatrixXd *cov) const;
+
   /**
    * @brief computeCovarianceCeres compute covariance by ceres::Covariance which
    * can handle rank deficiency if DENSE_SVD is used.

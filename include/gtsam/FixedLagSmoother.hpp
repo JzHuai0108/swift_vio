@@ -168,7 +168,7 @@ class FixedLagSmoother : public okvis::EstimatorBase {
   bool getStateStd(
       Eigen::Matrix<double, Eigen::Dynamic, 1>* stateStd) const final;
 
-  bool printStatesAndStdevs(std::ostream& stream) const override;
+  bool printStatesAndStdevs(std::ostream& stream, const Eigen::MatrixXd *covariance) const override;
 
   /**
    * @brief getMapLmkIdsTo3dPointsInTimeHorizon Get valid 3D points and corresponding lmk id.

@@ -69,7 +69,6 @@ void VioInitializer::estimate(
         T_WS, initialNavState_.v_WS,
         &currentState, mapPtr_, false);
 
-
     EstimationHelper::addGravityVariable(
           imuParametersVec_.at(0)->gravityDirection(),
           &currentState, mapPtr_,
