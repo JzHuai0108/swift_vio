@@ -560,8 +560,6 @@ void VioSimTestSystem::runFromInitializer(const simul::TestSetting &testSetting,
     headerLine = estimator_->headerLine();
     rmseHeaderLine = estimator_->rmseHeaderLine();
 
-    std::vector<std::string> perturbationLabels = estimator_->perturbationLabels();
-
     debugStream << headerLine << std::endl;
 
     int frameCount = 0;     // number of frames used in estimator
@@ -574,6 +572,9 @@ void VioSimTestSystem::runFromInitializer(const simul::TestSetting &testSetting,
     int expectedNumFrames = simData_->expectedNumNFrames();
     neesAccumulator.refreshBuffer(expectedNumFrames);
     rmseAccumulator.refreshBuffer(expectedNumFrames);
+
+    std::shared_ptr<const swift_vio::EstimatorBase> estimatorToPublish;
+
 #ifndef DEBUG_EXCEPTION
     try {
 #endif
@@ -623,7 +624,6 @@ void VioSimTestSystem::runFromInitializer(const simul::TestSetting &testSetting,
           trackedFeatures = featureMatches->featureTracks.size();
         }
 
-        std::shared_ptr<const swift_vio::EstimatorBase> estimatorToPublish;
         if (!initializer_->wellInitialized()) {
           optimizationTimer.start();
           initializer_->estimate(featureMatches);
@@ -671,7 +671,8 @@ void VioSimTestSystem::runFromInitializer(const simul::TestSetting &testSetting,
       } while (simData_->nextNFrame());
 
       Eigen::VectorXd desiredStdevs;
-      estimator_->getDesiredStdevs(&desiredStdevs);
+      estimatorToPublish->getDesiredStdevs(&desiredStdevs);
+      std::vector<std::string> perturbationLabels = estimatorToPublish->perturbationLabels();
       checkMseCallback_(rmseAccumulator.lastValue(), desiredStdevs, perturbationLabels);
       checkNeesCallback_(neesAccumulator.lastValue());
 
@@ -691,7 +692,7 @@ void VioSimTestSystem::runFromInitializer(const simul::TestSetting &testSetting,
       std::string trackStatFile =
           pathEstimatorTrajectory + "_trackstat_" + ss.str() + ".txt";
       std::ofstream trackStatStream(trackStatFile, std::ios_base::out);
-      estimator_->printTrackLengthHistogram(trackStatStream);
+      estimatorToPublish->printTrackLengthHistogram(trackStatStream);
       trackStatStream.close();
 #ifndef DEBUG_EXCEPTION
     } catch (std::exception &e) {

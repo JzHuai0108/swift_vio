@@ -374,13 +374,9 @@ public:
 
   virtual void printTrackLengthHistogram(std::ostream& /*stream*/) const {}
 
-  virtual std::vector<std::string> variableLabels() const {
-    return std::vector<std::string>();
-  }
+  virtual std::vector<std::string> variableLabels() const;
 
-  virtual std::vector<std::string> perturbationLabels() const {
-    return std::vector<std::string>();
-  }
+  virtual std::vector<std::string> perturbationLabels() const;
 
   /**
    * @brief headerLine
