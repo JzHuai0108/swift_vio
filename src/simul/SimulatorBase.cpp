@@ -652,10 +652,11 @@ void SimFromSplineData::navStateAtStart(swift_vio::InitialNavState* initialState
 
 CurveData::CurveData(SimulatedTrajectoryType trajectoryType,
                      const okvis::ImuParameters& imuParameters,
+                     double duration,
                      bool addImageNoise, bool addImuNoise) :
   SimulatorBase(imuParameters, addImageNoise, addImuNoise) {
   startTime_ = okvis::Time(100);
-  finishTime_ =  startTime_ + okvis::Duration(kDuration);
+  finishTime_ =  startTime_ + okvis::Duration(duration);
 
   trajectory_ = simul::createSimulatedTrajectory(
       trajectoryType, imuParameters.rate, imuParameters.g);

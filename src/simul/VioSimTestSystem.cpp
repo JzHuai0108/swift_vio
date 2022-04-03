@@ -222,7 +222,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
 
   if (testSetting.simDataPath.empty()) {
     simData_ = std::shared_ptr<SimulatorBase>(
-        new CurveData(testSetting.imuParams.trajectoryId, refImuParameters_,
+        new CurveData(testSetting.imuParams.trajectoryId, refImuParameters_, FLAGS_sim_duration,
                       testSetting.visionParams.addImageNoise, testSetting.imuParams.addImuNoise));
   } else if (vio::endswith(testSetting.simDataPath, ".txt") || vio::endswith(testSetting.simDataPath, ".csv")) {
     std::string imuYaml = FLAGS_sim_imu_yaml;
@@ -489,7 +489,7 @@ void VioSimTestSystem::runFromInitializer(const simul::TestSetting &testSetting,
 
   if (testSetting.simDataPath.empty()) {
     simData_ = std::shared_ptr<SimulatorBase>(
-        new CurveData(testSetting.imuParams.trajectoryId, refImuParameters_,
+        new CurveData(testSetting.imuParams.trajectoryId, refImuParameters_, FLAGS_sim_duration,
                       testSetting.visionParams.addImageNoise, testSetting.imuParams.addImuNoise));
   } else if (vio::endswith(testSetting.simDataPath, ".txt") || vio::endswith(testSetting.simDataPath, ".csv")) {
     std::string imuYaml = FLAGS_sim_imu_yaml;
@@ -926,7 +926,7 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
     createSensorSystem(testSetting);
 
     simData_ = std::shared_ptr<SimulatorBase>(
-        new CurveData(testSetting.imuParams.trajectoryId, refImuParameters_,
+        new CurveData(testSetting.imuParams.trajectoryId, refImuParameters_, FLAGS_sim_duration,
                       testSetting.visionParams.addImageNoise, testSetting.imuParams.addImuNoise));
 
     LOG(INFO) << "IMU rate " << refImuParameters_.rate << " sigma_g_c " << refImuParameters_.sigma_g_c

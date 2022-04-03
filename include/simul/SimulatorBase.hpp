@@ -210,13 +210,13 @@ private:
 class CurveData : public SimulatorBase {
 private:
   static const int kCameraIntervalRatio = 10; // #imu meas. for 1 camera nframe.
-  const double kDuration = 300.0; // length of motion in seconds
   std::shared_ptr<CircularSinusoidalTrajectory> trajectory_;
 
 public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   CurveData(SimulatedTrajectoryType trajectoryType,
-            const okvis::ImuParameters &imuParameters, bool addImageNoise, bool addImuNoise);
+            const okvis::ImuParameters &imuParameters,
+            double duration, bool addImageNoise, bool addImuNoise);
 
   virtual ~CurveData() {}
 

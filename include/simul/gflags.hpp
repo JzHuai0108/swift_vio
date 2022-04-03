@@ -44,6 +44,8 @@ DECLARE_string(sim_landmark_csv);
 
 DECLARE_string(sim_cam_imu_yaml);
 
+DECLARE_double(sim_duration);
+
 DECLARE_bool(sim_use_Mahalanobis);
 
 DECLARE_int32(min_track_length_for_Slam);

@@ -25,6 +25,8 @@ DEFINE_bool(noisy_initial_sensor_params, false,
 DEFINE_bool(sim_compute_OKVIS_NEES, false,
             "False to analyze OKVIS accuracy, true to analyze OKVIS consistency!");
 
+DEFINE_double(sim_duration, 300, "Duration of internally generated simulation trajectory in seconds.");
+
 DEFINE_int32(num_runs, 2, "How many times to run one simulation?");
 
 DEFINE_double(
