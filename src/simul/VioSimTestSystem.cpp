@@ -126,7 +126,7 @@ void VioSimTestSystem::createEstimator(const TestSetting &testSetting,
 
     Eigen::Vector3d refUnitG = initialImuParameters.gravityDirection();
     swift_vio::NormalVectorElement nve(refUnitG), nvePlus;
-    nve.boxPlus(Eigen::Vector2d::Random() * refImuParameters_.sigmaGravityDirection, nvePlus);
+    nve.boxPlus(Eigen::Vector2d::Random() * refImuParameters_.sigma_gravity_direction, nvePlus);
     Eigen::Vector3d noisyUnitG = nvePlus.getVec();
     initialImuParameters.setGravityDirection(noisyUnitG);
   }
@@ -135,12 +135,6 @@ void VioSimTestSystem::createEstimator(const TestSetting &testSetting,
 
   vioParameters->initialState = initialNavState_;
   vioParameters->imu = initialImuParameters;
-//  if (vioParameters->camera_noise.fixIntrinsics()) {
-//    initialCameraSystem_->setCameraIntrinsicsFixed(i);
-//  }
-//  if (vioParameters->camera_noise.fixExtrinsics()) {
-//    initialCameraSystem_->setCameraExtrinsicsFixed(i);
-//  }
 
   initialCameraSystem_->initializeTo(&vioParameters->nCameraSystem);
 

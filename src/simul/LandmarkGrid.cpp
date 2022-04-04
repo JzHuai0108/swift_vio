@@ -137,5 +137,6 @@ void initCameraNoiseParams(
       std::vector<double>{5e-2, 5e-2, 5e-2, 5e-2, 5e-2};
   cameraNoiseParams->sigma_td = 1e-2;
   cameraNoiseParams->sigma_tr = 5e-3;
+  cameraNoiseParams->updateParameterStatus();
 }
 } // namespace simul

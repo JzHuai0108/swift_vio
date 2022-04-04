@@ -58,7 +58,7 @@ void EstimationHelper::addNavStateVariables(
 
 void EstimationHelper::addGravityVariable(
     const Eigen::Vector3d &gW, States *latestState,
-    std::shared_ptr<okvis::ceres::Map> mapPtr, bool estimateGravityDirection) {
+    std::shared_ptr<okvis::ceres::Map> mapPtr, bool estimate_gravity_direction) {
   uint64_t gid = okvis::IdProvider::instance().newId();
   std::shared_ptr<okvis::ceres::NormalVectorParameterBlock>
       gDirectionParamBlock(
@@ -68,7 +68,7 @@ void EstimationHelper::addGravityVariable(
 
   latestState->global.at(GlobalStates::GravityDirection).id = gid;
   latestState->global.at(GlobalStates::GravityDirection).exists = true;
-  if (estimateGravityDirection) {
+  if (estimate_gravity_direction) {
     mapPtr->setParameterBlockVariable(gid);
   } else {
     mapPtr->setParameterBlockConstant(gid);
@@ -182,7 +182,7 @@ void EstimationHelper::addCameraParameters(
     mapPtr->addParameterBlock(extrinsicsParameterBlockPtr,
                               okvis::ceres::Map::Pose6dSimple);
     cameraInfos.at(CameraSensorStates::T_XCi).id = id;
-    if (cameraRig.fixCameraExtrinsics(i)) {
+    if (noiseVec.at(i).isExtrinsicsFixed()) {
       mapPtr->setParameterBlockConstant(id);
     }
 
@@ -195,7 +195,7 @@ void EstimationHelper::addCameraParameters(
     mapPtr->addParameterBlock(intrinsicParamBlockPtr,
                               okvis::ceres::Map::Parameterization::Trivial);
     cameraInfos.at(CameraSensorStates::Intrinsics).id = id;
-    if (cameraRig.fixCameraIntrinsics(i)) {
+    if (noiseVec.at(i).isIntrinsicsFixed()) {
       mapPtr->setParameterBlockConstant(id);
     }
 
@@ -454,7 +454,7 @@ int EstimationHelper::propagateNavStateAndCov(
   posVelLinPoint.head<3>() = posePtr->positionLinPoint();
   posVelLinPoint.tail<3>() = speedPtr->linPoint();
 
-  imuParameters.estimateGravityDirection = true; // Let the propagation function also consider gravity.
+  imuParameters.estimate_gravity_direction = true; // Let the propagation function also consider gravity.
 
   int numUsedImuMeasurements = -1;
   if (imuModelId == Imu_BG_BA_MG_TS_MA::kModelId) {
@@ -1283,6 +1283,7 @@ void EstimationHelper::updateLandmarksFromMap(
 
 void EstimationHelper::updateCameraRig(
     const States &lastState, std::shared_ptr<const okvis::ceres::Map> mapPtr,
+    const okvis::CameraNoiseParametersVec &noiseVec,
     CameraRig *cameraRig) {
   size_t numCameras = cameraRig->numCameras();
 
@@ -1298,7 +1299,7 @@ void EstimationHelper::updateCameraRig(
   for (size_t camIdx = 0u; camIdx < numCameras; ++camIdx) {
     const SpecificSensorStatesContainer &camInfo = lastState.sensors.at(SensorStates::Camera)
           .at(camIdx);
-    if (!cameraRig->fixCameraExtrinsics(camIdx)) {
+    if (!noiseVec.at(camIdx).isExtrinsicsFixed()) {
       int extrinsicRepId = cameraRig->getExtrinsicRepId(camIdx);
       okvis::kinematics::Transformation T_XCi;
       uint64_t eid = camInfo.at(CameraSensorStates::T_XCi).id;
@@ -1316,7 +1317,7 @@ void EstimationHelper::updateCameraRig(
       } break;
       }
     }
-    if (!cameraRig->fixCameraIntrinsics(camIdx)) {
+    if (!noiseVec.at(camIdx).isIntrinsicsFixed()) {
       uint64_t inid = camInfo.at(CameraSensorStates::Intrinsics).id;
       std::shared_ptr<const okvis::ceres::EuclideanParamBlock> intrinsicPtr =
           std::dynamic_pointer_cast<const okvis::ceres::EuclideanParamBlock>(

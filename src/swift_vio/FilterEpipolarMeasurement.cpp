@@ -327,11 +327,11 @@ FeatureJacobianStatus HybridFilter::featureJacobianEpipolar(
   int minExtrinsicDim = cameraRig_.getMinimalExtrinsicDim(camIdx);
   int minProjIntrinsicDim = cameraRig_.getMinimalProjectionIntrinsicDim(camIdx);
   int minDistortDim = cameraRig_.getDistortionDim(camIdx);
-  if (fixCameraIntrinsicParams_[camIdx]) {
+  if (cameraNoiseParametersVec_.at(camIdx).isIntrinsicsFixed()) {
     minProjIntrinsicDim = 0;
     minDistortDim = 0;
   }
-  if (fixCameraExtrinsicParams_[camIdx]) {
+  if (cameraNoiseParametersVec_.at(camIdx).isExtrinsicsFixed()) {
     minExtrinsicDim = 0;
   }
   EpipolarMeasurement epiMeas(*this, tempCameraGeometry->imageHeight(),

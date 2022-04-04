@@ -28,6 +28,7 @@ bool FilterJacobians::measurementJacobian(
     size_t observationIndex,
     const swift_vio::PointSharedData &pointData,
     const CameraRig &cameraRig,
+    const okvis::CameraNoiseParametersVec &camNoiseVec,
     const StateMap &statesMap,
     const okvis::EstimatorOptions &estimatorOptions,
     std::shared_ptr<const okvis::ImuParameters> imuParams,
@@ -170,7 +171,7 @@ bool FilterJacobians::measurementJacobian(
     // Extrinsic Jacobians.
     int mainExtrinsicRepId =
         cameraRig.getExtrinsicRepId(kMainCameraIndex);
-    if (!cameraRig.fixCameraExtrinsics(camIndices[ja])) {
+    if (!camNoiseVec.at(camIndices[ja]).isExtrinsicsFixed()) {
       Eigen::Matrix<double, 4, 6> dpoint_dT_BC = mtpj.dp_dT(mtpjExtrinsicIndices[ja]);
       std::vector<size_t> involvedCameraIndices;
       Eigen::AlignedVector<Eigen::MatrixXd> dT_BC_dExtrinsics;
@@ -245,7 +246,7 @@ bool FilterJacobians::measurementJacobian(
     ++iterIndex;
   }
   // Jacobian relative to camera parameters.
-  if (!cameraRig.fixCameraIntrinsics(camIdx)) {
+  if (!camNoiseVec.at(camIdx).isIntrinsicsFixed()) {
     int projIntrinsicRepId = cameraRig.getProjectionIntrinsicRepId(camIdx);
     ProjIntrinsicRepMinimalIntrinsicJacobian(projIntrinsicRepId, &intrinsicsJacobian);
     size_t startIndex =
@@ -265,6 +266,7 @@ swift_vio::MeasurementJacobianStatus FilterJacobians::measurementJacobianAutoDif
     size_t observationIndex,
     const swift_vio::PointSharedData &pointData,
     const CameraRig &cameraRig,
+    const okvis::CameraNoiseParametersVec &camNoiseVec,
     const StateMap &statesMap,
     const okvis::EstimatorOptions &estimatorOptions,
     std::shared_ptr<const okvis::ImuParameters> imuParams,
@@ -445,7 +447,7 @@ swift_vio::MeasurementJacobianStatus FilterJacobians::measurementJacobianAutoDif
 
     // camera extrinsics
     if (involvedCameraIndices.size() > 1u &&
-        !cameraRig.fixCameraExtrinsics(kMainCameraIndex)) {
+        !camNoiseVec.at(kMainCameraIndex).isExtrinsicsFixed()) {
       Eigen::Matrix<double, 2, -1> duv_dExtrinsic0_minimal =
           duv_dT_BCt_minimal * dT_BCi_dExtrinsics[1];
       startIndexToMinDim.emplace_back(
@@ -454,7 +456,7 @@ swift_vio::MeasurementJacobianStatus FilterJacobians::measurementJacobianAutoDif
       duv_dX_list.emplace_back(duv_dExtrinsic0_minimal);
     }
 
-    if (!cameraRig.fixCameraExtrinsics(camIdx)) {
+    if (!camNoiseVec.at(camIdx).isExtrinsicsFixed()) {
       Eigen::Matrix<double, 2, -1> duv_dExtrinsici_minimal =
           duv_dT_BCt_minimal * dT_BCi_dExtrinsics[0];
       startIndexToMinDim.emplace_back(startIndexOfCameraParamsFast(statesMap, camIdx),
@@ -462,7 +464,7 @@ swift_vio::MeasurementJacobianStatus FilterJacobians::measurementJacobianAutoDif
       duv_dX_list.emplace_back(duv_dExtrinsici_minimal);
     }
     // camera intrinsics including distortion for the target camera
-    if (!cameraRig.fixCameraIntrinsics(camIdx)) {
+    if (!camNoiseVec.at(camIdx).isIntrinsicsFixed()) {
       startIndexToMinDim.emplace_back(
           startIndexOfCameraParamsFast(statesMap,
               camIdx, CameraSensorStates::Intrinsics),
@@ -672,7 +674,7 @@ swift_vio::MeasurementJacobianStatus FilterJacobians::measurementJacobianAutoDif
     std::vector<size_t> targetHostCameraIds{camIdx, anchorCameraId};
     for (int e = 0; e < 2; ++e) {
       if (involvedCameraIndices[e].size() > 1u &&
-          !cameraRig.fixCameraExtrinsics(kMainCameraIndex)) {
+          !camNoiseVec.at(kMainCameraIndex).isExtrinsicsFixed()) {
         Eigen::Matrix<double, 2, -1> duv_dExtrinsic0_minimal =
             duv_dT_BC_minimal[e] * dT_BC_dExtrinsics[e][1];
         startIndexToMinDim.emplace_back(
@@ -681,7 +683,7 @@ swift_vio::MeasurementJacobianStatus FilterJacobians::measurementJacobianAutoDif
         duv_dX_list.emplace_back(duv_dExtrinsic0_minimal);
       }
 
-      if (!cameraRig.fixCameraExtrinsics(targetHostCameraIds[e])) {
+      if (!camNoiseVec.at(targetHostCameraIds[e]).isExtrinsicsFixed()) {
         Eigen::Matrix<double, 2, -1> duv_dExtrinsici_minimal =
             duv_dT_BC_minimal[e] * dT_BC_dExtrinsics[e][0];
         startIndexToMinDim.emplace_back(
@@ -691,7 +693,7 @@ swift_vio::MeasurementJacobianStatus FilterJacobians::measurementJacobianAutoDif
       }
     }
     // camera intrinsics including distortion for the target camera
-    if (!cameraRig.fixCameraIntrinsics(camIdx)) {
+    if (!camNoiseVec.at(camIdx).isIntrinsicsFixed()) {
       startIndexToMinDim.emplace_back(
           startIndexOfCameraParamsFast(statesMap,
               camIdx, CameraSensorStates::Intrinsics),
@@ -865,10 +867,10 @@ swift_vio::MeasurementJacobianStatus FilterJacobians::measurementJacobianAutoDif
             AssociateAnchorProjectionFailed;
       }
     }
-    int cameraParamsDim = cameraRig.getCameraParamsMinimalDim(camIdx);
+    int cameraParamsDim = cameraRig.getCameraParamsMinimalDim(camIdx, camNoiseVec.at(camIdx));
     J_X->setZero();
-    if (cameraRig.fixCameraExtrinsics(camIdx)) {
-      if (cameraRig.fixCameraIntrinsics(camIdx)) {
+    if (camNoiseVec.at(camIdx).isExtrinsicsFixed()) {
+      if (camNoiseVec.at(camIdx).isIntrinsicsFixed()) {
         J_X->topLeftCorner(krd, cameraParamsDim) << de_dtd_minimal,
             de_dtr_minimal;
       } else {
@@ -876,7 +878,7 @@ swift_vio::MeasurementJacobianStatus FilterJacobians::measurementJacobianAutoDif
              de_dtd_minimal, de_dtr_minimal;
       }
     } else {
-      if (cameraRig.fixCameraIntrinsics(camIdx)) {
+      if (camNoiseVec.at(camIdx).isIntrinsicsFixed()) {
         J_X->topLeftCorner(krd, cameraParamsDim) << de_dExtrinsic_minimal,
             de_dtd_minimal, de_dtr_minimal;
       } else {
@@ -1026,10 +1028,10 @@ swift_vio::MeasurementJacobianStatus FilterJacobians::measurementJacobianAutoDif
             AssociateAnchorProjectionFailed;
       }
     }
-    int cameraParamsDim = cameraRig.getCameraParamsMinimalDim(0);
+    int cameraParamsDim = cameraRig.getCameraParamsMinimalDim(0,camNoiseVec.at(0));
     J_X->setZero();
-    if (cameraRig.fixCameraExtrinsics(camIdx)) {
-      if (cameraRig.fixCameraIntrinsics(camIdx)) {
+    if (camNoiseVec.at(camIdx).isExtrinsicsFixed()) {
+      if (camNoiseVec.at(camIdx).isIntrinsicsFixed()) {
         J_X->topLeftCorner(krd, cameraParamsDim) << de_dtd_minimal,
             de_dtr_minimal;
       } else {
@@ -1037,7 +1039,7 @@ swift_vio::MeasurementJacobianStatus FilterJacobians::measurementJacobianAutoDif
              de_dtd_minimal, de_dtr_minimal;
       }
     } else {
-      if (cameraRig.fixCameraIntrinsics(camIdx)) {
+      if (camNoiseVec.at(camIdx).isIntrinsicsFixed()) {
         J_X->topLeftCorner(krd, cameraParamsDim) << de_dExtrinsic_minimal,
             de_dtd_minimal, de_dtr_minimal;
       } else {
@@ -1079,6 +1081,7 @@ FeatureJacobianStatus FilterJacobians::featureJacobian(
     std::shared_ptr<const okvis::ceres::Map> mapPtr,
     const BareMultiFrameMap &frameTimeMap,
     const CameraRig &cameraRig,
+    const okvis::CameraNoiseParametersVec &camNoiseVec,
     std::shared_ptr<const okvis::ImuParameters> imuParams,
     const okvis::EstimatorOptions &estimatorOptions,
     swift_vio::PointLandmark *pointLandmark,
@@ -1138,7 +1141,7 @@ FeatureJacobianStatus FilterJacobians::featureJacobian(
 
     bool validJacobian = measurementJacobian(
         *pointLandmark, obsList[observationIndex],
-        observationIndex, *pointDataPtr, cameraRig, statesMap,
+        observationIndex, *pointDataPtr, cameraRig, camNoiseVec, statesMap,
         estimatorOptions, imuParams, &J_x, &J_pfi, &residual);
     if (!validJacobian) {
         ++observationIter;
@@ -1198,6 +1201,7 @@ bool FilterJacobians::slamFeatureJacobian(const MapPoint &mp, const StateMap &st
                          std::shared_ptr<const okvis::ceres::Map> mapPtr,
                          const BareMultiFrameMap &frameTimeMap,
                          const CameraRig &cameraRig,
+                         const okvis::CameraNoiseParametersVec &camNoiseVec,
                          std::shared_ptr<const okvis::ImuParameters> imuParams,
                          const okvis::EstimatorOptions &estimatorOptions,
                          uint64_t currentFrameId,
@@ -1347,7 +1351,8 @@ bool FilterJacobians::slamFeatureJacobian(const MapPoint &mp, const StateMap &st
     // An earlier linearization point is not needed for anchored inverse depth parameterization.
     bool validJacobian = measurementJacobian(
         homoPointRep, obsInPixel[observationIndex],
-        observationIndex, *pointDataPtr, cameraRig, statesMap, estimatorOptions, imuParams, &J_x, &J_pfi, &residual);
+        observationIndex, *pointDataPtr, cameraRig, camNoiseVec,
+          statesMap, estimatorOptions, imuParams, &J_x, &J_pfi, &residual);
     if (!validJacobian) {
         ++observationIter;
         imageNoiseIter = imageNoiseStd.erase(imageNoiseIter);
@@ -1442,6 +1447,7 @@ void FilterJacobians::changeAnchors(
     const std::vector<uint64_t> &sortedRemovedStateIds,
     const StateMap &statesMap, std::shared_ptr<const okvis::ceres::Map> mapPtr,
     const CameraRig &cameraRig,
+    const okvis::CameraNoiseParametersVec &camNoiseVec,
     std::deque<PointLandmark> *orderedLandmarks,
     PointMap *landmarksMap,
     Eigen::MatrixXd *covariance) {
@@ -1556,7 +1562,7 @@ void FilterJacobians::changeAnchors(
       mtpj.computeJacobians();
       for (size_t ja = 0; ja < camIndices.size(); ++ja) {
         // Extrinsic Jacobians.
-        if (!cameraRig.fixCameraExtrinsics(camIndices[ja])) {
+        if (!camNoiseVec.at(camIndices[ja]).isExtrinsicsFixed()) {
           Eigen::Matrix<double, 4, 6> dpoint_dT_BC =
               mtpj.dp_dT(mtpjExtrinsicIndices[ja]);
           std::vector<size_t> involvedCameraIndices;

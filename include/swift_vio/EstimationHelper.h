@@ -30,7 +30,7 @@ public:
 
   static void addGravityVariable(const Eigen::Vector3d &gW, States *latestState,
                           std::shared_ptr<okvis::ceres::Map> mapPtr,
-                          bool estimateGravityDirection);
+                          bool estimate_gravity_direction);
 
   static void addImuBiasParameters(const ImuRig &imuRig, States *latestState, std::shared_ptr<okvis::ceres::Map> mapPtr);
 
@@ -200,6 +200,7 @@ public:
 
   static void updateCameraRig(const States &lastState,
                               std::shared_ptr<const okvis::ceres::Map> mapPtr,
+                              const okvis::CameraNoiseParametersVec &noiseVec,
                               CameraRig *cameraRig);
 
   static void updateImuRig(const States &lastState,

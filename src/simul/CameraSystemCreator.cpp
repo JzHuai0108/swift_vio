@@ -199,9 +199,7 @@ std::shared_ptr<swift_vio::CameraRig> createNoisyCameraSystem(
     }
     noisyCameraSystem->addCamera(T_SC_noisy, cameraGeometry,
                                  cameraSystem->getProjectionIntrinsicRepId(camIdx),
-                                 cameraSystem->getExtrinsicRepId(camIdx),
-                                 cameraSystem->fixCameraIntrinsics(camIdx),
-                                 cameraSystem->fixCameraExtrinsics(camIdx));
+                                 cameraSystem->getExtrinsicRepId(camIdx));
   }
   return noisyCameraSystem;
 }

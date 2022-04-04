@@ -120,7 +120,7 @@ void EstimatorBase::printCameraParameters(std::ostream &stream,
 
     Eigen::VectorXd cameraParams;
     EstimationHelper::getVariableCameraIntrinsics(statesMap_.at(poseId), mapPtr_, camIdx,
-                                  cameraRig_.fixCameraIntrinsics(camIdx), &cameraParams);
+                                  cameraNoiseParametersVec_.at(camIdx).isIntrinsicsFixed(), &cameraParams);
     if (cameraParams.size())
       stream << " " << cameraParams.transpose().format(kSpaceInitFmt);
   }
@@ -286,13 +286,13 @@ void EstimatorBase::getVariableCameraIntrinsics(uint64_t poseId,
     Eigen::Matrix<double, Eigen::Dynamic, 1> *intrinsicParams) const {
   EstimationHelper::getVariableCameraIntrinsics(
       statesMap_.at(poseId), mapPtr_, camIdx,
-      cameraRig_.fixCameraIntrinsics(camIdx), intrinsicParams);
+      cameraNoiseParametersVec_.at(camIdx).isIntrinsicsFixed(), intrinsicParams);
 }
 
 void EstimatorBase::getVariableCameraExtrinsics(uint64_t poseId,
     size_t camIdx, Eigen::Matrix<double, Eigen::Dynamic, 1> *extrinsicParams) const {
   const States &currentState = statesMap_.at(poseId);
-  if (!cameraRig_.fixCameraExtrinsics(camIdx)) {
+  if (!cameraNoiseParametersVec_.at(camIdx).isExtrinsicsFixed()) {
     uint64_t extrinsicId = currentState.sensors.at(SensorStates::Camera)
                                .at(camIdx)
                                .at(CameraSensorStates::T_XCi)

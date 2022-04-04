@@ -210,7 +210,7 @@ void HybridFilter::initializeCameraParamBlocks(
   }
   mapPtr_->addParameterBlock(extrinsicsParameterBlockPtr, okvis::ceres::Map::Pose6dSimple);
   cameraInfos->at(okvis::EstimatorBase::CameraSensorStates::T_XCi).id = id;
-  if (fixCameraExtrinsicParams_[cameraIndex]) {
+  if (cameraNoiseParametersVec_.at(cameraIndex).isExtrinsicsFixed()) {
     mapPtr_->setParameterBlockConstant(id);
   }
 
@@ -220,7 +220,7 @@ void HybridFilter::initializeCameraParamBlocks(
   int projIntrinsicRepId = cameraRig_.getProjectionIntrinsicRepId(cameraIndex);
   const int minProjectionIntrinsicDim =
       cameraRig_.getMinimalProjectionIntrinsicDim(cameraIndex);
-  if (!fixCameraIntrinsicParams_[cameraIndex]) {
+  if (!cameraNoiseParametersVec_.at(cameraIndex).isIntrinsicsFixed()) {
     Eigen::VectorXd optProjIntrinsics;
     ProjIntrinsicRepGlobalToLocal(projIntrinsicRepId, allIntrinsics,
                                &optProjIntrinsics);
@@ -249,7 +249,7 @@ void HybridFilter::initializeCameraParamBlocks(
   mapPtr_->addParameterBlock(distortionParamBlockPtr,
                              okvis::ceres::Map::Parameterization::Trivial);
   cameraInfos->at(okvis::EstimatorBase::CameraSensorStates::Distortion).id = id;
-  if (fixCameraIntrinsicParams_[cameraIndex]) {
+  if (cameraNoiseParametersVec_.at(cameraIndex).isIntrinsicsFixed()) {
     mapPtr_->setParameterBlockConstant(id);
   }
 
@@ -481,7 +481,7 @@ bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
     statesMap_.rbegin()
         ->second.global.at(GlobalStates::GravityDirection)
         .exists = true;
-    if (imuParametersVec_.at(0)->estimateGravityDirection) {
+    if (imuParametersVec_.at(0)->estimate_gravity_direction) {
       mapPtr_->setParameterBlockVariable(id);
     } else {
       mapPtr_->setParameterBlockConstant(id);
@@ -568,14 +568,14 @@ void HybridFilter::initCovariance() {
       break;
   }
 
-  if (imuParametersVec_.at(0)->estimateGravityDirection) {
+  if (imuParametersVec_.at(0)->estimate_gravity_direction) {
     int gWStartIndex = navStateAndImuParamsMinimalDim();
     statesMap_.rbegin()
         ->second.global.at(GlobalStates::GravityDirection)
         .startIndexInCov = gWStartIndex;
     covariance_.block<2, 2>(gWStartIndex, gWStartIndex) =
-        imuParametersVec_.at(0)->sigmaGravityDirection *
-        imuParametersVec_.at(0)->sigmaGravityDirection *
+        imuParametersVec_.at(0)->sigma_gravity_direction *
+        imuParametersVec_.at(0)->sigma_gravity_direction *
         Eigen::Matrix2d::Identity();
   }
 
@@ -600,7 +600,7 @@ void HybridFilter::initCameraParamCovariance(int camIdx) {
       statesMap_.rbegin()->second.sensors.at(SensorStates::Camera).at(camIdx);
 
   cameraInfos.at(okvis::EstimatorBase::CameraSensorStates::T_XCi).startIndexInCov = camParamIndex;
-  if (!fixCameraExtrinsicParams_[camIdx]) {
+  if (!cameraNoiseParametersVec_.at(camIdx).isExtrinsicsFixed()) {
     covExtrinsic =
         ExtrinsicRepInitCov(cameraRig_.getExtrinsicRepId(camIdx),
                               cameraNoiseParametersVec_.at(camIdx)
@@ -612,7 +612,7 @@ void HybridFilter::initCameraParamCovariance(int camIdx) {
     camParamIndex += minExtrinsicDim;
   }
   cameraInfos.at(okvis::EstimatorBase::CameraSensorStates::Intrinsics).startIndexInCov = camParamIndex;
-  if (!fixCameraIntrinsicParams_[camIdx]) {
+  if (!cameraNoiseParametersVec_.at(camIdx).isIntrinsicsFixed()) {
     covProjIntrinsics = ProjectionIntrinsicRepGetInitCov(
         cameraRig_.getProjectionIntrinsicRepId(camIdx),
         cameraNoiseParametersVec_.at(camIdx).sigma_focal_length,
@@ -694,7 +694,7 @@ int HybridFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t numImuF
   EstimationHelper::findRedundantNavStates(statesMap_, &toRemoveStateIds, numImuFrames, minCulledFrames_);
 
   size_t numMsckfLandmarks = 0u;
-  const size_t gravityDimInCov = imuParametersVec_.at(0)->estimateGravityDirection ? 2u: 0u;
+  const size_t gravityDimInCov = imuParametersVec_.at(0)->estimate_gravity_direction ? 2u: 0u;
   int featureVariableDim = gravityDimInCov + minimalDimOfAllCameraParams() +
       kClonedStateMinimalDim * (statesMap_.size() - 1);
   int navAndImuParamsDim = navStateAndImuParamsMinimalDim();
@@ -1005,7 +1005,7 @@ void HybridFilter::changeAnchors(
       mtpj.computeJacobians();
       for (size_t ja = 0; ja < camIndices.size(); ++ja) {
         // Extrinsic Jacobians.
-        if (!fixCameraExtrinsicParams_[camIndices[ja]]) {
+        if (!cameraNoiseParametersVec_.at(camIndices[ja]).isExtrinsicsFixed()) {
           Eigen::Matrix<double, 4, 6> dpoint_dT_BC =
               mtpj.dp_dT(mtpjExtrinsicIndices[ja]);
           std::vector<size_t> involvedCameraIndices;
@@ -1354,7 +1354,7 @@ void HybridFilter::updateCameraSensorStates(const States& currentState,
     // better than estimating T_SCr. see eq(5) in A comparative analysis of
     // tightly-coupled monocular, binocular, and stereo VINS.
     // Therefore, we may save T_C0Ci in place of T_SCi.
-    if (!fixCameraExtrinsicParams_[camIdx]) {
+    if (!cameraNoiseParametersVec_.at(camIdx).isExtrinsicsFixed()) {
       uint64_t extrinsicId = currentState.sensors.at(SensorStates::Camera)
                                  .at(camIdx)
                                  .at(okvis::EstimatorBase::CameraSensorStates::T_XCi)
@@ -1378,7 +1378,7 @@ void HybridFilter::updateCameraSensorStates(const States& currentState,
       camParamIndex += minExtrinsicDim;
     }
 
-    if (!fixCameraIntrinsicParams_[camIdx]) {
+    if (!cameraNoiseParametersVec_.at(camIdx).isIntrinsicsFixed()) {
       const int minProjectionIntrinsicDim =
           cameraRig_.getMinimalProjectionIntrinsicDim(camIdx);
       uint64_t intrinsicId = currentState.sensors.at(SensorStates::Camera)
@@ -1432,7 +1432,7 @@ void HybridFilter::updateCameraSensorStates(const States& currentState,
 void HybridFilter::cloneCameraParameterStates(
     const States& currentState, StatePointerAndEstimateList* currentStates,
     size_t camIdx) const {
-  if (!fixCameraExtrinsicParams_[camIdx]) {
+  if (!cameraNoiseParametersVec_.at(camIdx).isExtrinsicsFixed()) {
     uint64_t extrinsicId = currentState.sensors.at(SensorStates::Camera)
                                .at(camIdx)
                                .at(okvis::EstimatorBase::CameraSensorStates::T_XCi)
@@ -1444,7 +1444,7 @@ void HybridFilter::cloneCameraParameterStates(
     currentStates->emplace_back(extrinsicBlockPtr, T_XC);
   }
 
-  if (!fixCameraIntrinsicParams_[camIdx]) {
+  if (!cameraNoiseParametersVec_.at(camIdx).isIntrinsicsFixed()) {
     uint64_t intrinsicId = currentState.sensors.at(SensorStates::Camera)
                                .at(camIdx)
                                .at(okvis::EstimatorBase::CameraSensorStates::Intrinsics)
@@ -1508,7 +1508,7 @@ void HybridFilter::cloneFilterStates(
 
   cloneImuAugmentedStates(currentState, currentStates);
 
-  if (imuParametersVec_.at(0)->estimateGravityDirection) {
+  if (imuParametersVec_.at(0)->estimate_gravity_direction) {
     uint64_t gWId =
         currentState.global.at(GlobalStates::GravityDirection).id;
     std::shared_ptr<const okvis::ceres::NormalVectorParameterBlock>
@@ -1585,7 +1585,7 @@ void HybridFilter::boxminusFromInput(
     break;
   }
 
-  if (imuParametersVec_.at(0)->estimateGravityDirection) {
+  if (imuParametersVec_.at(0)->estimate_gravity_direction) {
     Eigen::Map<const Eigen::Matrix<double, 3, 1>> gWNew(
         refStates.at(stateBlockIndex).parameterBlockPtr->parameters());
     Eigen::VectorXd gWOld =
@@ -1600,7 +1600,7 @@ void HybridFilter::boxminusFromInput(
 
   // camera related parameters
   for (size_t camIdx = 0u; camIdx < cameraRig_.numCameras(); ++camIdx) {
-    if (!fixCameraExtrinsicParams_[camIdx]) {
+    if (!cameraNoiseParametersVec_.at(camIdx).isExtrinsicsFixed()) {
       int extrinsicRepId = cameraRig_.getExtrinsicRepId(camIdx);
       int minExtrinsicDim = cameraRig_.getMinimalExtrinsicDim(camIdx);
       Eigen::VectorXd delta(minExtrinsicDim);
@@ -1613,7 +1613,7 @@ void HybridFilter::boxminusFromInput(
       ++stateBlockIndex;
     }
 
-    if (!fixCameraIntrinsicParams_[camIdx]) {
+    if (!cameraNoiseParametersVec_.at(camIdx).isIntrinsicsFixed()) {
       const int minProjectionIntrinsicDim =
           cameraRig_.getMinimalProjectionIntrinsicDim(camIdx);
       Eigen::Map<const Eigen::VectorXd> cameraIntrinsics(
@@ -1715,7 +1715,7 @@ void HybridFilter::updateStates(
   int imuIntrinsicDim = imuRig_.getAugmentedMinimalDim(0);
   updateImuAugmentedStates(currentState, deltaX.segment(15, imuIntrinsicDim));
 
-  if (imuParametersVec_.at(0)->estimateGravityDirection) {
+  if (imuParametersVec_.at(0)->estimate_gravity_direction) {
     uint64_t gWId = currentState.global.at(GlobalStates::GravityDirection).id;
 
     std::shared_ptr<okvis::ceres::NormalVectorParameterBlock>
@@ -3094,7 +3094,7 @@ bool HybridFilter::printStatesAndStdevs(std::ostream& stream, const Eigen::Matri
   if (extraParams.size() > 0) {
     stream << " " << extraParams.transpose().format(kSpaceInitFmt);
   }
-  if (imuParametersVec_.at(0)->estimateGravityDirection) {
+  if (imuParametersVec_.at(0)->estimate_gravity_direction) {
     uint64_t id = statesMap_.rbegin()
                       ->second.global.at(GlobalStates::GravityDirection)
                       .id;
@@ -3140,7 +3140,7 @@ std::vector<std::string> HybridFilter::variableLabels() const {
       ImuModelNameToId(imuParametersVec_.at(0)->model_type), &imuParameterNames);
   variableList.insert(variableList.end(), imuParameterNames.begin(),
                       imuParameterNames.end());
-  if (imuParametersVec_.at(0)->estimateGravityDirection) {
+  if (imuParametersVec_.at(0)->estimate_gravity_direction) {
     variableList.push_back("Gravity_x");
     variableList.push_back("Gravity_y");
     variableList.push_back("Gravity_z");
@@ -3165,7 +3165,7 @@ std::vector<std::string> HybridFilter::perturbationLabels() const {
       ImuModelNameToId(imuParametersVec_.at(0)->model_type), &imuParameterNames);
   minVarList.insert(minVarList.end(), imuParameterNames.begin(),
                       imuParameterNames.end());
-  if (imuParametersVec_.at(0)->estimateGravityDirection) {
+  if (imuParametersVec_.at(0)->estimate_gravity_direction) {
     minVarList.push_back("delta_gx");
     minVarList.push_back("delta_gy");
   }
@@ -3194,7 +3194,7 @@ void HybridFilter::getVariableCameraIntrinsics(size_t camIdx,
   Eigen::VectorXd projectionIntrinsics;
   Eigen::VectorXd distortionCoeffs;
   const uint64_t poseId = statesMap_.rbegin()->first;
-  if (!fixCameraIntrinsicParams_[camIdx]) {
+  if (!cameraNoiseParametersVec_.at(camIdx).isIntrinsicsFixed()) {
     getSensorStateEstimateAs<okvis::ceres::EuclideanParamBlock>(
         poseId, camIdx, SensorStates::Camera,
         okvis::EstimatorBase::CameraSensorStates::Intrinsics, projectionIntrinsics);
@@ -3312,7 +3312,7 @@ Eigen::VectorXd HybridFilter::getDesiredCameraParamStdevs() const {
   int index = 0;
   size_t numCameras = cameraNoiseParametersVec_.size();
   for (size_t j = 0u; j < numCameras; ++j) {
-    if (!fixCameraExtrinsicParams_[j]) {
+    if (!cameraNoiseParametersVec_.at(j).isExtrinsicsFixed()) {
       Eigen::VectorXd camExtrinsicStdevs;
       ExtrinsicRepToDesiredStdevs(cameraRig_.getExtrinsicRepId(j),
                                     &camExtrinsicStdevs);
@@ -3321,7 +3321,7 @@ Eigen::VectorXd HybridFilter::getDesiredCameraParamStdevs() const {
       index += camExtrinsicStdevs.size();
     }
 
-    if (!fixCameraIntrinsicParams_[j]) {
+    if (!cameraNoiseParametersVec_.at(j).isIntrinsicsFixed()) {
       Eigen::VectorXd camProjectionIntrinsicStdevs;
       ProjIntrinsicRepToDesiredStdevs(cameraRig_.getProjectionIntrinsicRepId(j),
                                    &camProjectionIntrinsicStdevs);
@@ -3349,7 +3349,7 @@ std::vector<std::string> HybridFilter::getCameraParamLabels(bool minimal) const 
   std::vector<std::string> cameraParamLabels;
   size_t numCameras = cameraNoiseParametersVec_.size();
   for (size_t j = 0u; j < numCameras; ++j) {
-    if (!fixCameraExtrinsicParams_[j]) {
+    if (!cameraNoiseParametersVec_.at(j).isExtrinsicsFixed()) {
       std::vector<std::string> camExtrinsicLabels;
       if (minimal) {
         ExtrinsicRepToMinDimensionLabels(cameraRig_.getExtrinsicRepId(j),
@@ -3363,7 +3363,7 @@ std::vector<std::string> HybridFilter::getCameraParamLabels(bool minimal) const 
                                camExtrinsicLabels.end());
     }
 
-    if (!fixCameraIntrinsicParams_[j]) {
+    if (!cameraNoiseParametersVec_.at(j).isIntrinsicsFixed()) {
       std::vector<std::string> camProjectionIntrinsicLabels;
       ProjIntrinsicRepToDimensionLabels(cameraRig_.getProjectionIntrinsicRepId(j),
                                      &camProjectionIntrinsicLabels);
@@ -3396,7 +3396,7 @@ bool HybridFilter::getDesiredStdevs(Eigen::VectorXd *desiredStdevs) const {
                   desiredStdevs->size(), "Wrong stdev vector dimension!");
   desiredStdevs->segment(15, desiredImuIntrinsicStdevs.size()) =
       desiredImuIntrinsicStdevs;
-  if (imuParametersVec_.at(0)->estimateGravityDirection) {
+  if (imuParametersVec_.at(0)->estimate_gravity_direction) {
     desiredStdevs->segment<2>(navStateAndImuParamsMinimalDim())
         .setConstant(0.01);
   }
@@ -3425,7 +3425,7 @@ bool HybridFilter::computeErrors(
   OKVIS_ASSERT_EQ(Exception, (int)navStateAndImuParamsGravityMinDim() + cameraParamsError.size(),
                   errors->size(), "Wrong error vector dimension!");
   errors->segment(15, imuIntrinsicsError.size()) = imuIntrinsicsError;
-  if (imuParametersVec_.at(0)->estimateGravityDirection) {
+  if (imuParametersVec_.at(0)->estimate_gravity_direction) {
     uint64_t gWId = statesMap_.rbegin()
                         ->second.global.at(GlobalStates::GravityDirection)
                         .id;
@@ -3452,7 +3452,7 @@ Eigen::VectorXd HybridFilter::computeCameraParamsError(
   int paramIndex = 0;
   Eigen::Matrix<double, -1, 1> cameraErrors(minimalDimOfAllCameraParams());
   for (size_t camIdx = 0u; camIdx < cameraRig_.numCameras(); ++camIdx) {
-    if (!fixCameraExtrinsicParams_[camIdx]) {
+    if (!cameraNoiseParametersVec_.at(camIdx).isExtrinsicsFixed()) {
       int extrinsicRepId = cameraRig_.getExtrinsicRepId(camIdx);
       okvis::kinematics::Transformation ref_T_BCi =
           *refCameraSystem->T_SC(camIdx);
@@ -3486,7 +3486,7 @@ Eigen::VectorXd HybridFilter::computeCameraParamsError(
       paramIndex += minExtrinsicDim;
     }
 
-    if (!fixCameraIntrinsicParams_[camIdx]) {
+    if (!cameraNoiseParametersVec_.at(camIdx).isIntrinsicsFixed()) {
       const int minProjectionIntrinsicDim = cameraRig_.getMinimalProjectionIntrinsicDim(camIdx);
       uint64_t intrinsicId =
           currentState.sensors.at(SensorStates::Camera)

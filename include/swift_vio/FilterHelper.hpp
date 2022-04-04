@@ -81,7 +81,9 @@ public:
 
   static void updateCameraSensorStates(
       const States &currentState, const Eigen::VectorXd &deltaX,
-      const CameraRig &cameraRig, std::shared_ptr<okvis::ceres::Map> mapPtr);
+      const CameraRig &cameraRig,
+      const okvis::CameraNoiseParametersVec &cameraNoiseParametersVec,
+      std::shared_ptr<okvis::ceres::Map> mapPtr);
 
   /**
    * Chi-square thresholds based on the DOF of state (chi2(0.95,DOF))

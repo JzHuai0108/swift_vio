@@ -154,7 +154,7 @@ bool HybridFilter::measurementJacobian(
   Eigen::AlignedVector<Eigen::MatrixXd> dpoint_dX; // drhoxpCtj_dParameters
   // compute drhoxpCtj_dParameters
   size_t gravityDimInCov =
-      imuParametersVec_.at(0)->estimateGravityDirection ? 2u : 0u;
+      imuParametersVec_.at(0)->estimate_gravity_direction ? 2u : 0u;
   size_t cameraParamStartIndex =
       startIndexOfCameraParamsFast(kMainCameraIndex);
   size_t intactDim = cameraParamStartIndex - gravityDimInCov;
@@ -163,7 +163,7 @@ bool HybridFilter::measurementJacobian(
     // Extrinsic Jacobians.
     int mainExtrinsicRepId =
         cameraRig_.getExtrinsicRepId(kMainCameraIndex);
-    if (!fixCameraExtrinsicParams_[camIndices[ja]]) {
+    if (!cameraNoiseParametersVec_.at(camIndices[ja]).isExtrinsicsFixed()) {
       Eigen::Matrix<double, 4, 6> dpoint_dT_BC = mtpj.dp_dT(mtpjExtrinsicIndices[ja]);
       std::vector<size_t> involvedCameraIndices;
       Eigen::AlignedVector<Eigen::MatrixXd> dT_BC_dExtrinsics;
@@ -238,7 +238,7 @@ bool HybridFilter::measurementJacobian(
     ++iterIndex;
   }
   // Jacobian relative to camera parameters.
-  if (!fixCameraIntrinsicParams_[camIdx]) {
+  if (!cameraNoiseParametersVec_.at(camIdx).isIntrinsicsFixed()) {
     int projIntrinsicRepId = cameraRig_.getProjectionIntrinsicRepId(camIdx);
     ProjIntrinsicRepMinimalIntrinsicJacobian(projIntrinsicRepId, &intrinsicsJacobian);
     size_t startIndex =
@@ -401,7 +401,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
     Eigen::AlignedVector<Eigen::Matrix<double, 2, -1>> duv_dX_list;
 
     size_t gravityDimInCov =
-        imuParametersVec_.at(0)->estimateGravityDirection ? 2u : 0u;
+        imuParametersVec_.at(0)->estimate_gravity_direction ? 2u : 0u;
     size_t cameraParamStartIndex =
         startIndexOfCameraParamsFast(kMainCameraIndex);
     size_t intactDim = cameraParamStartIndex - gravityDimInCov;
@@ -421,7 +421,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
 
     // camera extrinsics
     if (involvedCameraIndices.size() > 1u &&
-        !fixCameraExtrinsicParams_[kMainCameraIndex]) {
+        !cameraNoiseParametersVec_.at(kMainCameraIndex).isExtrinsicsFixed()) {
       Eigen::Matrix<double, 2, -1> duv_dExtrinsic0_minimal =
           duv_dT_BCt_minimal * dT_BCi_dExtrinsics[1];
       startIndexToMinDim.emplace_back(
@@ -430,7 +430,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
       duv_dX_list.emplace_back(duv_dExtrinsic0_minimal);
     }
 
-    if (!fixCameraExtrinsicParams_[camIdx]) {
+    if (!cameraNoiseParametersVec_.at(camIdx).isExtrinsicsFixed()) {
       Eigen::Matrix<double, 2, -1> duv_dExtrinsici_minimal =
           duv_dT_BCt_minimal * dT_BCi_dExtrinsics[0];
       startIndexToMinDim.emplace_back(startIndexOfCameraParamsFast(camIdx),
@@ -438,7 +438,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
       duv_dX_list.emplace_back(duv_dExtrinsici_minimal);
     }
     // camera intrinsics including distortion for the target camera
-    if (!fixCameraIntrinsicParams_[camIdx]) {
+    if (!cameraNoiseParametersVec_.at(camIdx).isIntrinsicsFixed()) {
       startIndexToMinDim.emplace_back(
           startIndexOfCameraParamsFast(
               camIdx, okvis::EstimatorBase::CameraSensorStates::Intrinsics),
@@ -632,7 +632,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
     Eigen::AlignedVector<Eigen::Matrix<double, 2, -1>> duv_dX_list;
 
     size_t gravityDimInCov =
-        imuParametersVec_.at(0)->estimateGravityDirection ? 2u : 0u;
+        imuParametersVec_.at(0)->estimate_gravity_direction ? 2u : 0u;
     size_t cameraParamStartIndex =
         startIndexOfCameraParamsFast(kMainCameraIndex);
     size_t intactDim = cameraParamStartIndex - gravityDimInCov;
@@ -654,7 +654,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
     std::vector<size_t> targetHostCameraIds{camIdx, anchorCameraId};
     for (int e = 0; e < 2; ++e) {
       if (involvedCameraIndices[e].size() > 1u &&
-          !fixCameraExtrinsicParams_[kMainCameraIndex]) {
+          !cameraNoiseParametersVec_.at(kMainCameraIndex).isExtrinsicsFixed()) {
         Eigen::Matrix<double, 2, -1> duv_dExtrinsic0_minimal =
             duv_dT_BC_minimal[e] * dT_BC_dExtrinsics[e][1];
         startIndexToMinDim.emplace_back(
@@ -663,7 +663,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
         duv_dX_list.emplace_back(duv_dExtrinsic0_minimal);
       }
 
-      if (!fixCameraExtrinsicParams_[targetHostCameraIds[e]]) {
+      if (!cameraNoiseParametersVec_.at(targetHostCameraIds[e]).isExtrinsicsFixed()) {
         Eigen::Matrix<double, 2, -1> duv_dExtrinsici_minimal =
             duv_dT_BC_minimal[e] * dT_BC_dExtrinsics[e][0];
         startIndexToMinDim.emplace_back(
@@ -673,7 +673,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
       }
     }
     // camera intrinsics including distortion for the target camera
-    if (!fixCameraIntrinsicParams_[camIdx]) {
+    if (!cameraNoiseParametersVec_.at(camIdx).isIntrinsicsFixed()) {
       startIndexToMinDim.emplace_back(
           startIndexOfCameraParamsFast(
               camIdx, okvis::EstimatorBase::CameraSensorStates::Intrinsics),
@@ -849,8 +849,8 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
     }
     int cameraParamsDim = cameraParamsMinimalDim(camIdx);
     J_X->setZero();
-    if (fixCameraExtrinsicParams_[camIdx]) {
-      if (fixCameraIntrinsicParams_[camIdx]) {
+    if (cameraNoiseParametersVec_.at(camIdx).isExtrinsicsFixed()) {
+      if (cameraNoiseParametersVec_.at(camIdx).isIntrinsicsFixed()) {
         J_X->topLeftCorner(krd, cameraParamsDim) << de_dtd_minimal,
             de_dtr_minimal;
       } else {
@@ -858,7 +858,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
             de_dtd_minimal, de_dtr_minimal;
       }
     } else {
-      if (fixCameraIntrinsicParams_[camIdx]) {
+      if (cameraNoiseParametersVec_.at(camIdx).isIntrinsicsFixed()) {
         J_X->topLeftCorner(krd, cameraParamsDim) << de_dExtrinsic_minimal,
             de_dtd_minimal, de_dtr_minimal;
       } else {
@@ -1011,8 +1011,8 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
     }
     int cameraParamsDim = cameraParamsMinimalDim();
     J_X->setZero();
-    if (fixCameraExtrinsicParams_[camIdx]) {
-      if (fixCameraIntrinsicParams_[camIdx]) {
+    if (cameraNoiseParametersVec_.at(camIdx).isExtrinsicsFixed()) {
+      if (cameraNoiseParametersVec_.at(camIdx).isIntrinsicsFixed()) {
         J_X->topLeftCorner(krd, cameraParamsDim) << de_dtd_minimal,
             de_dtr_minimal;
       } else {
@@ -1020,7 +1020,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
              de_dtd_minimal, de_dtr_minimal;
       }
     } else {
-      if (fixCameraIntrinsicParams_[camIdx]) {
+      if (cameraNoiseParametersVec_.at(camIdx).isIntrinsicsFixed()) {
         J_X->topLeftCorner(krd, cameraParamsDim) << de_dExtrinsic_minimal,
             de_dtd_minimal, de_dtr_minimal;
       } else {
@@ -1080,7 +1080,7 @@ FeatureJacobianStatus HybridFilter::featureJacobian(
   }
 
   computeHTimer.start();
-  const size_t gravityDimInCov = imuParametersVec_.at(0)->estimateGravityDirection ? 2u : 0u;
+  const size_t gravityDimInCov = imuParametersVec_.at(0)->estimate_gravity_direction ? 2u : 0u;
   // dimension of variables used in computing feature Jacobians, including
   // gravity direction, camera intrinsics and cloned states except the most recent one
   // in which an observation should never occur for a MSCKF feature.
@@ -1294,7 +1294,7 @@ bool HybridFilter::slamFeatureJacobian(const okvis::MapPoint &mp,
   propagatePoseAndVelocityForMapPoint(pointDataPtr.get());
 
   computeHTimer.start();
-  const size_t gravityDimInCov = imuParametersVec_.at(0)->estimateGravityDirection ? 2u : 0u;
+  const size_t gravityDimInCov = imuParametersVec_.at(0)->estimate_gravity_direction ? 2u : 0u;
   // dimension of variables used in computing feature Jacobians, including
   // gravity direction, camera intrinsics, and all cloned states.
   int featureVariableDim = gravityDimInCov + minimalDimOfAllCameraParams() +

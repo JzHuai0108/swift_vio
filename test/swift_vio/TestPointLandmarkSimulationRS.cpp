@@ -33,6 +33,7 @@ class PointLandmarkSimulationRSTest : public ::testing::Test {
       okvis::CameraNoiseParameters cameraNoiseParameters;
       cameraNoiseParameters.sigma_distortion =
           std::vector<double>{0.05, 0.01, 0.001, 0.001, 0.0001};
+      cameraNoiseParameters.updateParameterStatus();
       csc.createNominalCameraSystem(
           &cameraSystem,
           okvis::cameras::NCameraSystem::DistortionType::RadialTangential,

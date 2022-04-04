@@ -319,8 +319,8 @@ void FilterHelper::initializeNavStateCov(const InitialNavState &initialNavState,
   covariance->block<3, 3>(3, 3) = initialNavState.sigma_q_WS.cwiseAbs2().asDiagonal();
   covariance->block<3, 3>(6, 6) = initialNavState.sigma_v_WS.cwiseAbs2().asDiagonal();
   covariance->block<2, 2>(gWStartIndex, gWStartIndex) =
-      imuParams.sigmaGravityDirection *
-      imuParams.sigmaGravityDirection *
+      imuParams.sigma_gravity_direction *
+      imuParams.sigma_gravity_direction *
       Eigen::Matrix2d::Identity();
 }
 
@@ -393,7 +393,7 @@ void FilterHelper::initializeCameraStateCov(
 
     cameraInfos.at(CameraSensorStates::T_XCi)
         .startIndexInCov = camParamIndex;
-    if (!cameraRig.fixCameraExtrinsics(camIdx)) {
+    if (!cameraNoiseParametersVec.at(camIdx).isExtrinsicsFixed()) {
       covExtrinsic = ExtrinsicRepInitCov(
           cameraRig.getExtrinsicRepId(camIdx),
           cameraNoiseParametersVec.at(camIdx).sigma_absolute_translation,
@@ -403,7 +403,7 @@ void FilterHelper::initializeCameraStateCov(
       camParamIndex += minExtrinsicDim;
     }
     cameraInfos.at(CameraSensorStates::Intrinsics).startIndexInCov = camParamIndex;
-    if (!cameraRig.fixCameraIntrinsics(camIdx)) {
+    if (!cameraNoiseParametersVec.at(camIdx).isIntrinsicsFixed()) {
       Eigen::MatrixXd covProjIntrinsics = ProjectionIntrinsicRepGetInitCov(
           cameraRig.getProjectionIntrinsicRepId(camIdx),
           cameraNoiseParametersVec.at(camIdx).sigma_focal_length,
@@ -493,6 +493,7 @@ void FilterHelper::updateImuStates(const States &currentState,
 void FilterHelper::updateCameraSensorStates(const States& currentState,
                                             const Eigen::VectorXd& deltaX,
                                             const CameraRig &cameraRig,
+                                            const okvis::CameraNoiseParametersVec &cameraNoiseParametersVec,
                                             std::shared_ptr<okvis::ceres::Map> mapPtr) {
   const int numCameras = cameraRig.numCameras();
   for (int camIdx = 0; camIdx < numCameras; ++camIdx) {
@@ -502,7 +503,7 @@ void FilterHelper::updateCameraSensorStates(const States& currentState,
     // Therefore, we may save T_C0Ci in place of T_BCi.
     const SpecificSensorStatesContainer &camInfo = currentState.sensors.at(SensorStates::Camera)
         .at(camIdx);
-    if (!cameraRig.fixCameraExtrinsics(camIdx)) {
+    if (!cameraNoiseParametersVec.at(camIdx).isExtrinsicsFixed()) {
       uint64_t extrinsicId = camInfo.at(CameraSensorStates::T_XCi).id;
       std::shared_ptr<okvis::ceres::PoseParameterBlock> extrinsicParamBlockPtr =
           std::static_pointer_cast<okvis::ceres::PoseParameterBlock>(
@@ -514,7 +515,7 @@ void FilterHelper::updateCameraSensorStates(const States& currentState,
       extrinsicParamBlockPtr->setEstimate(T_XC);
     }
 
-    if (!cameraRig.fixCameraIntrinsics(camIdx)) {
+    if (!cameraNoiseParametersVec.at(camIdx).isIntrinsicsFixed()) {
       const int intrinsicDim =
           cameraRig.getIntrinsicDim(camIdx);
       uint64_t intrinsicId = camInfo.at(CameraSensorStates::Intrinsics).id;

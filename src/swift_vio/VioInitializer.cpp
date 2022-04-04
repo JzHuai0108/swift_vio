@@ -72,7 +72,7 @@ void VioInitializer::estimate(
     EstimationHelper::addGravityVariable(
           imuParametersVec_.at(0)->gravityDirection(),
           &currentState, mapPtr_,
-          imuParametersVec_.at(0)->estimateGravityDirection);
+          imuParametersVec_.at(0)->estimate_gravity_direction);
 
     EstimationHelper::addImuParameters(imuRig_, imuParametersVec_,
                                        &currentState, mapPtr_);

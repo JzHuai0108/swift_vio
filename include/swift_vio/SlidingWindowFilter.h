@@ -208,7 +208,7 @@ protected:
     }
     dim += 2u; // gravity direction
     for (size_t j = 0; j < cameraRig_.numCameras(); ++j) {
-      dim += cameraRig_.getCameraParamsMinimalDim(j);
+      dim += cameraRig_.getCameraParamsMinimalDim(j, cameraNoiseParametersVec_.at(j));
     }
     return dim;
   }
@@ -250,7 +250,7 @@ protected:
     }
     dim += 2u;
     for (size_t j = 0; j < camIdx; ++j) {
-      dim += cameraRig_.getCameraParamsMinimalDim(j);
+      dim += cameraRig_.getCameraParamsMinimalDim(j, cameraNoiseParametersVec_.at(j));
     }
     return dim;
   }
