@@ -399,13 +399,13 @@ int SimFromRealData::expectedNumNFrames() const {
   return vimap_.vertices().size();
 }
 
-void SimFromRealData::navStateAtStart(swift_vio::InitialNavState* initialStateAndCov) const {
+void SimFromRealData::navStateAtStart(swift_vio::InitialNavState* initialStateAndCov, double sigma_init_speed) const {
   initialStateAndCov->p_WS = ref_T_WS_list_.front().r();
   initialStateAndCov->q_WS = ref_T_WS_list_.front().q();
   initialStateAndCov->v_WS = ref_v_WS_list_.front();
-  initialStateAndCov->std_p_WS = Eigen::Vector3d(0.1, 0.1, 0.1);
-  initialStateAndCov->std_q_WS = Eigen::Vector3d(3 * M_PI / 180, 3 * M_PI / 180, M_PI / 180);
-  initialStateAndCov->std_v_WS = Eigen::Vector3d(0.1, 0.1, 0.1);
+  initialStateAndCov->sigma_p_WS = Eigen::Vector3d(0.1, 0.1, 0.1);
+  initialStateAndCov->sigma_q_WS = Eigen::Vector3d(3 * M_PI / 180, 3 * M_PI / 180, M_PI / 180);
+  initialStateAndCov->sigma_v_WS.setConstant(sigma_init_speed);
   initialStateAndCov->initializeToCustomPose = true;
 }
 
@@ -639,13 +639,13 @@ int SimFromSplineData::expectedNumNFrames() const {
   return (int)((finishTime_ - startTime_).toSec() * kCameraRate);
 }
 
-void SimFromSplineData::navStateAtStart(swift_vio::InitialNavState* initialStateAndCov) const {
+void SimFromSplineData::navStateAtStart(swift_vio::InitialNavState* initialStateAndCov, double sigma_init_speed) const {
   initialStateAndCov->p_WS = ref_T_WS_list_.front().r();
   initialStateAndCov->q_WS = ref_T_WS_list_.front().q();
   initialStateAndCov->v_WS = ref_v_WS_list_.front();
-  initialStateAndCov->std_p_WS = Eigen::Vector3d(0.1, 0.1, 0.1);
-  initialStateAndCov->std_q_WS = Eigen::Vector3d(M_PI / 180, M_PI / 180, M_PI / 180);
-  initialStateAndCov->std_v_WS = Eigen::Vector3d(0.02, 0.02, 0.02);
+  initialStateAndCov->sigma_p_WS = Eigen::Vector3d(0.1, 0.1, 0.1);
+  initialStateAndCov->sigma_q_WS = Eigen::Vector3d(M_PI / 180, M_PI / 180, M_PI / 180);
+  initialStateAndCov->sigma_v_WS.setConstant(sigma_init_speed);
   initialStateAndCov->initializeToCustomPose = true;
 }
 #endif
@@ -751,13 +751,13 @@ void CurveData::addFeaturesToNFrame(
       addImageNoise_ ? &imageNoiseMag_ : nullptr);
 }
 
-void CurveData::navStateAtStart(swift_vio::InitialNavState* initialStateAndCov) const {
+void CurveData::navStateAtStart(swift_vio::InitialNavState* initialStateAndCov, double sigma_init_speed) const {
   initialStateAndCov->p_WS = ref_T_WS_list_.front().r();
   initialStateAndCov->q_WS = ref_T_WS_list_.front().q();
   initialStateAndCov->v_WS = ref_v_WS_list_.front();
-  initialStateAndCov->std_p_WS = Eigen::Vector3d(1e-5, 1e-5, 1e-5);
-  initialStateAndCov->std_q_WS = Eigen::Vector3d(M_PI / 180, M_PI / 180, 1e-5);
-  initialStateAndCov->std_v_WS = Eigen::Vector3d(5e-2, 5e-2, 5e-2);
+  initialStateAndCov->sigma_p_WS = Eigen::Vector3d(1e-5, 1e-5, 1e-5);
+  initialStateAndCov->sigma_q_WS = Eigen::Vector3d(M_PI / 180, M_PI / 180, 1e-5);
+  initialStateAndCov->sigma_v_WS.setConstant(sigma_init_speed);
   initialStateAndCov->initializeToCustomPose = true;
 }
 } // namespace simul

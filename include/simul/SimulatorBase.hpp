@@ -90,7 +90,7 @@ public:
 
   virtual int expectedNumNFrames() const = 0;
 
-  virtual void navStateAtStart(swift_vio::InitialNavState* initialStateAndCov) const = 0;
+  virtual void navStateAtStart(swift_vio::InitialNavState* initialStateAndCov, double sigma_init_speed) const = 0;
 
   virtual void initializeLandmarkGrid(LandmarkGridType gridType, double landmarkRadius, double minDepth = 1.5,
                                       const swift_vio::CameraRig *refCameraSystem = nullptr) = 0;
@@ -193,7 +193,7 @@ public:
 
   int expectedNumNFrames() const final;
 
-  void navStateAtStart(swift_vio::InitialNavState* initialStateAndCov) const final;
+  void navStateAtStart(swift_vio::InitialNavState* initialStateAndCov, double sigma_init_speed) const final;
 
 private:
   okvis::kinematics::Transformation
@@ -236,7 +236,7 @@ public:
     return times_.size() / kCameraIntervalRatio + 1;
   }
 
-  void navStateAtStart(swift_vio::InitialNavState* initialStateAndCov) const final;
+  void navStateAtStart(swift_vio::InitialNavState* initialStateAndCov, double sigma_init_speed) const final;
 };
 
 #ifdef HAVE_BSPLINES
@@ -294,7 +294,7 @@ public:
 
   int expectedNumNFrames() const final;
 
-  void navStateAtStart(swift_vio::InitialNavState* initialStateAndCov) const final;
+  void navStateAtStart(swift_vio::InitialNavState* initialStateAndCov, double sigma_init_speed) const final;
 
   void generatePoints(
       const swift_vio::CameraRig *refCameraSystem,

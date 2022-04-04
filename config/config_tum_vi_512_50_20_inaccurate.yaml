@@ -73,9 +73,9 @@ imu_params:
     model_type: BG_BA_MG_TS_MA
 
 initial_state:
-    std_v_WS: [0.1, 0.1, 0.1]
-    std_q_WS: [0.2, 0.2, 0.05]
-    std_p_WS: [0.1, 0.1, 0.1]
+    sigma_v_WS: [0.1, 0.1, 0.1]
+    sigma_q_WS: [0.2, 0.2, 0.05]
+    sigma_p_WS: [0.1, 0.1, 0.1]
 
 # Estimator parameters
 numKeyframes: 5 # number of keyframes in optimisation window

@@ -53,9 +53,9 @@ void RiFixedLagSmoother::addInitialPriorFactors() {
 
   Eigen::Matrix<double, 9, 9> state_prior_covariance =
       Eigen::Matrix<double, 9, 9>::Zero();
-  state_prior_covariance.diagonal().head<3>() = initialNavState_.std_q_WS.cwiseAbs2();
-  state_prior_covariance.diagonal().segment<3>(3) = initialNavState_.std_v_WS.cwiseAbs2();
-  state_prior_covariance.diagonal().tail(3) = initialNavState_.std_p_WS.cwiseAbs2();
+  state_prior_covariance.diagonal().head<3>() = initialNavState_.sigma_q_WS.cwiseAbs2();
+  state_prior_covariance.diagonal().segment<3>(3) = initialNavState_.sigma_v_WS.cwiseAbs2();
+  state_prior_covariance.diagonal().tail(3) = initialNavState_.sigma_p_WS.cwiseAbs2();
 
   // Add RVP prior.
   // Lock Jacobian for the prior factor is unneeded.

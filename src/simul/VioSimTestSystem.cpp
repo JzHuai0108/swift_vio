@@ -76,9 +76,6 @@ VioSimTestSystem::VioSimTestSystem(const CheckMseCallback &checkMseCallback,
       diffJacStatusLmks_(0), poorJacobianLmks_(0), goodJacobianLmks_(0) {}
 
 void VioSimTestSystem::createSensorSystem(const TestSetting &testSetting) {
-  initCameraNoiseParams(testSetting.visionParams.sigma_abs_position,
-                        testSetting.visionParams.sigma_abs_orientation,
-                        &refCameraNoiseParameters_);
   if (testSetting.simDataPath.empty()) {
     simul::CameraSystemCreator csc(testSetting.visionParams.cameraModelId,
                                    testSetting.visionParams.cameraOrientationId,
@@ -101,53 +98,22 @@ void VioSimTestSystem::createSensorSystem(const TestSetting &testSetting) {
     }
   }
 
-  refImuParameters_.model_type = testSetting.imuParams.imuModel;
-  simul::initImuNoiseParams(testSetting.imuParams, &refImuParameters_);
+  refImuParameters_ = testSetting.imuNoiseParams;
 }
 
-void VioSimTestSystem::createEstimator(const TestSetting &testSetting) {
-  simData_->navStateAtStart(&refNavState_);
-
+void VioSimTestSystem::createEstimator(const TestSetting &testSetting,
+                                       okvis::VioParameters *vioParameters) {
+  simData_->navStateAtStart(&refNavState_, testSetting.sigma_initial_speed);
   initialNavState_ = refNavState_;
-  if (testSetting.imuParams.noisyInitialSpeed) {
-    initialNavState_.v_WS =
-        refNavState_.v_WS +
-        vio::Sample::gaussian(1, 3).cwiseProduct(refNavState_.std_v_WS);
-  }
+  initialNavState_.v_WS = refNavState_.v_WS +
+        vio::Sample::gaussian(1, 3) * testSetting.sigma_initial_speed;
 
-  if (testSetting.visionParams.noisyInitialSensorParams) {
-    initialCameraSystem_ = createNoisyCameraSystem(
-        refCameraSystem_, refCameraNoiseParameters_,
+  initialCameraSystem_ = createNoisyCameraSystem(
+        refCameraSystem_, testSetting.camNoiseParams,
           testSetting.visionParams.extrinsicRepNames);
-  } else {
-    initialCameraSystem_ = refCameraSystem_->deepCopyPtr();
-  }
 
-  initialCameraNoiseParameters_ = refCameraNoiseParameters_;
-  if (testSetting.visionParams.fixCameraInternalParams) {
-    initialCameraNoiseParameters_.sigma_focal_length = 0;
-    initialCameraNoiseParameters_.sigma_principal_point = 0;
-    for (size_t i = 0u;
-         i < initialCameraNoiseParameters_.sigma_distortion.size(); ++i) {
-      initialCameraNoiseParameters_.sigma_distortion[i] = 0;
-    }
-    initialCameraNoiseParameters_.sigma_td = 0;
-    initialCameraNoiseParameters_.sigma_tr = 0;
-    for (size_t i = 0 ; i < initialCameraSystem_->numCameras(); ++i) {
-      initialCameraSystem_->setCameraIntrinsicsFixed(i, true);
-    }
-  }
-
-  if (testSetting.visionParams.sigma_abs_position == 0 &&
-      testSetting.visionParams.sigma_abs_orientation == 0) {
-    for (size_t i = 0; i < initialCameraSystem_->numCameras(); ++i) {
-      initialCameraSystem_->setCameraExtrinsicsFixed(i, true);
-    }
-  }
-
-  // IMU parameters to initialize the estimator.
-  okvis::ImuParameters initialImuParameters = refImuParameters_;
-  if (testSetting.imuParams.noisyInitialSensorParams && testSetting.imuParams.imuModel == "BG_BA_MG_TS_MA") {
+  okvis::ImuParameters initialImuParameters = vioParameters->imu;
+  {
     initialImuParameters.setGyroCorrectionMatrix(
         refImuParameters_.gyroCorrectionMatrix() +
         vio::Sample::gaussian(refImuParameters_.sigma_Mg_element, 9));
@@ -157,41 +123,38 @@ void VioSimTestSystem::createEstimator(const TestSetting &testSetting) {
     initialImuParameters.setAccelCorrectionMatrix(
         refImuParameters_.accelCorrectionMatrix() +
         vio::Sample::gaussian(refImuParameters_.sigma_Ma_element, 6));
-  }
 
-  if (testSetting.imuParams.noisyInitialGravityDirection) {
-    Eigen::Vector3d refGravity = initialImuParameters.gravityDirection();
-    Eigen::Vector3d noisyGravity = refGravity;
-    initialImuParameters.setGravityDirection(noisyGravity);
-  }
-
-  if (testSetting.imuParams.fixImuIntrinsicParams) {
-    initialImuParameters.sigma_Mg_element = 0;
-    initialImuParameters.sigma_Ts_element = 0;
-    initialImuParameters.sigma_Ma_element = 0;
+    Eigen::Vector3d refUnitG = initialImuParameters.gravityDirection();
+    swift_vio::NormalVectorElement nve(refUnitG), nvePlus;
+    nve.boxPlus(Eigen::Vector2d::Random() * refImuParameters_.sigmaGravityDirection, nvePlus);
+    Eigen::Vector3d noisyUnitG = nvePlus.getVec();
+    initialImuParameters.setGravityDirection(noisyUnitG);
   }
 
   evaluationCallback_.reset(new swift_vio::VioEvaluationCallback());
 
-  estimator_ = swift_vio::createBackend(testSetting.backendParams);
+  vioParameters->initialState = initialNavState_;
+  vioParameters->imu = initialImuParameters;
+//  if (vioParameters->camera_noise.fixIntrinsics()) {
+//    initialCameraSystem_->setCameraIntrinsicsFixed(i);
+//  }
+//  if (vioParameters->camera_noise.fixExtrinsics()) {
+//    initialCameraSystem_->setCameraExtrinsicsFixed(i);
+//  }
 
-  okvis::VioParameters vioParameters;
-  vioParameters.initialState = initialNavState_;
-  vioParameters.optimization = testSetting.backendParams;
-  vioParameters.pointLandmarkOptions = testSetting.landmarkOptions;
-  vioParameters.imu = initialImuParameters;
-  initialCameraSystem_->initializeTo(&vioParameters.nCameraSystem);
-  vioParameters.camera_noise = initialCameraNoiseParameters_;
+  initialCameraSystem_->initializeTo(&vioParameters->nCameraSystem);
 
-  swift_vio::configureEstimator(vioParameters, estimator_);
+  estimator_ = swift_vio::createBackend(vioParameters->optimization);
+  swift_vio::configureEstimator(*vioParameters, estimator_);
 
-  initializer_.reset(new swift_vio::VioInitializer(vioParameters.optimization));
-  swift_vio::configureEstimator(vioParameters, initializer_);
+  initializer_.reset(new swift_vio::VioInitializer(vioParameters->optimization));
+  swift_vio::configureEstimator(*vioParameters, initializer_);
 
   estimatedCameraSystem_ = initialCameraSystem_->deepCopyPtr();
 }
 
 void VioSimTestSystem::run(const simul::TestSetting &testSetting,
+                           okvis::VioParameters *vioParams,
                            const std::string &outputPath) {
   swift_vio::StatAccumulator neesAccumulator;
   swift_vio::StatAccumulator rmseAccumulator;
@@ -207,8 +170,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
   okvis::timing::Timer runTimer("Estimation run", true);
 
   std::string testIdentifier = testSetting.estimatorLabel + "_" + testSetting.imuParams.trajLabel;
-  LOG(INFO) << "Estimator algorithm: " << testSetting.estimatorLabel << " trajectory "
-            << testSetting.imuParams.trajLabel;
+
   std::string pathEstimatorTrajectory = outputPath + "/" + testIdentifier;
   std::string neesFile = pathEstimatorTrajectory + "_NEES.txt";
   std::string rmseFile = pathEstimatorTrajectory + "_RMSE.txt";
@@ -245,10 +207,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
     refImuParameters_ = simData_->imuParameters();
   }
 
-  LOG(INFO) << "IMU rate " << refImuParameters_.rate << " sigma_g_c " << refImuParameters_.sigma_g_c
-            << " sigma_gw_c " << refImuParameters_.sigma_gw_c << " sigma_a_c "
-            << refImuParameters_.sigma_a_c << " sigma_aw_c " << refImuParameters_.sigma_aw_c <<
-               "\ngravity in world frame " << refImuParameters_.g * refImuParameters_.gravityDirection().transpose();
+  LOG(INFO) << testSetting.toString();
 
   simData_->initializeLandmarkGrid(testSetting.visionParams.gridType,
                                    testSetting.visionParams.landmarkRadius, 1.5,
@@ -286,7 +245,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
         simData_->homogeneousPoints(), simData_->landmarkIds(),
         refCameraSystem_->numCameras(), frontendOptions));
 
-    createEstimator(testSetting);
+    createEstimator(testSetting, vioParams);
 
     std::ofstream debugStream;
     debugStream.open(outputFile, std::ofstream::out);
@@ -457,6 +416,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
 }
 
 void VioSimTestSystem::runFromInitializer(const simul::TestSetting &testSetting,
+                                          okvis::VioParameters *vioparameters,
                                           const std::string &outputPath) {
   swift_vio::StatAccumulator neesAccumulator;
   swift_vio::StatAccumulator rmseAccumulator;
@@ -474,8 +434,6 @@ void VioSimTestSystem::runFromInitializer(const simul::TestSetting &testSetting,
   okvis::timing::Timer convertEstimatorTimer("initializer to estimator", true);
 
   std::string testIdentifier = testSetting.estimatorLabel + "_" + testSetting.imuParams.trajLabel;
-  LOG(INFO) << "Estimator algorithm: " << testSetting.estimatorLabel << " trajectory "
-            << testSetting.imuParams.trajLabel;
   std::string pathEstimatorTrajectory = outputPath + "/" + testIdentifier;
   std::string neesFile = pathEstimatorTrajectory + "_NEES.txt";
   std::string rmseFile = pathEstimatorTrajectory + "_RMSE.txt";
@@ -512,10 +470,7 @@ void VioSimTestSystem::runFromInitializer(const simul::TestSetting &testSetting,
     refImuParameters_ = simData_->imuParameters();
   }
 
-  LOG(INFO) << "IMU rate " << refImuParameters_.rate << " sigma_g_c " << refImuParameters_.sigma_g_c
-            << " sigma_gw_c " << refImuParameters_.sigma_gw_c << " sigma_a_c "
-            << refImuParameters_.sigma_a_c << " sigma_aw_c " << refImuParameters_.sigma_aw_c <<
-               "\ngravity in world frame " << refImuParameters_.g * refImuParameters_.gravityDirection().transpose();
+  LOG(INFO) << testSetting.toString();
 
   simData_->initializeLandmarkGrid(testSetting.visionParams.gridType,
                                    testSetting.visionParams.landmarkRadius, 1.5,
@@ -553,7 +508,7 @@ void VioSimTestSystem::runFromInitializer(const simul::TestSetting &testSetting,
         simData_->homogeneousPoints(), simData_->landmarkIds(),
         refCameraSystem_->numCameras(), frontendOptions));
 
-    createEstimator(testSetting);
+    createEstimator(testSetting, vioparameters);
 
     std::ofstream debugStream;
     debugStream.open(outputFile, std::ofstream::out);
@@ -915,12 +870,11 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
 }
 
 void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
+                                    okvis::VioParameters *vioParameters,
                                     const std::string &outputPath) {
     okvis::timing::Timer runTimer("Estimation run", true);
 
     std::string testIdentifier = testSetting.estimatorLabel + "_" + testSetting.imuParams.trajLabel;
-    LOG(INFO) << "Estimator algorithm: " << testSetting.estimatorLabel << " trajectory "
-              << testSetting.imuParams.trajLabel;
     std::string pathEstimatorTrajectory = outputPath + "/" + testIdentifier;
     std::string headerLine;
 
@@ -930,10 +884,7 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
         new CurveData(testSetting.imuParams.trajectoryId, refImuParameters_, FLAGS_sim_duration,
                       testSetting.visionParams.addImageNoise, testSetting.imuParams.addImuNoise));
 
-    LOG(INFO) << "IMU rate " << refImuParameters_.rate << " sigma_g_c " << refImuParameters_.sigma_g_c
-              << " sigma_gw_c " << refImuParameters_.sigma_gw_c << " sigma_a_c "
-              << refImuParameters_.sigma_a_c << " sigma_aw_c " << refImuParameters_.sigma_aw_c <<
-                 "\ngravity in world frame " << refImuParameters_.gravity().transpose();
+    LOG(INFO) << testSetting.toString();
 
     simData_->initializeLandmarkGrid(testSetting.visionParams.gridType,
                                      testSetting.visionParams.landmarkRadius, 1.5,
@@ -970,7 +921,7 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
           simData_->homogeneousPoints(), simData_->landmarkIds(),
           refCameraSystem_->numCameras(), frontendOptions));
 
-      createEstimator(testSetting);
+      createEstimator(testSetting, vioParameters);
 
       std::ofstream debugStream;
       debugStream.open(outputFile, std::ofstream::out);
@@ -1043,10 +994,10 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
           }
           if (frameCount > 3) {
             if (testSetting.checkTriangulation) {
-              checkTriangulation(testSetting.landmarkOptions.landmarkModelId);
+              checkTriangulation(vioParameters->pointLandmarkOptions.landmarkModelId);
             }
             if (testSetting.checkMeasurementJacobian) {
-              checkMeasurementJacobian(testSetting.landmarkOptions.landmarkModelId);
+              checkMeasurementJacobian(vioParameters->pointLandmarkOptions.landmarkModelId);
             }
           }
 

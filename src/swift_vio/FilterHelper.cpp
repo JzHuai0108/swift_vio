@@ -315,9 +315,9 @@ void FilterHelper::saveCovariance(const Eigen::MatrixXd &cov, const std::string 
 
 void FilterHelper::initializeNavStateCov(const InitialNavState &initialNavState,
                                          const okvis::ImuParameters &imuParams, Eigen::MatrixXd *covariance, size_t gWStartIndex) {
-  covariance->topLeftCorner<3, 3>() = initialNavState.std_p_WS.cwiseAbs2().asDiagonal();
-  covariance->block<3, 3>(3, 3) = initialNavState.std_q_WS.cwiseAbs2().asDiagonal();
-  covariance->block<3, 3>(6, 6) = initialNavState.std_v_WS.cwiseAbs2().asDiagonal();
+  covariance->topLeftCorner<3, 3>() = initialNavState.sigma_p_WS.cwiseAbs2().asDiagonal();
+  covariance->block<3, 3>(3, 3) = initialNavState.sigma_q_WS.cwiseAbs2().asDiagonal();
+  covariance->block<3, 3>(6, 6) = initialNavState.sigma_v_WS.cwiseAbs2().asDiagonal();
   covariance->block<2, 2>(gWStartIndex, gWStartIndex) =
       imuParams.sigmaGravityDirection *
       imuParams.sigmaGravityDirection *

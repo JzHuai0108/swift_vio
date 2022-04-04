@@ -1,12 +1,12 @@
 #include <gtest/gtest.h>
 
-#include <simul/gflags.hpp>
 #include <simul/VioSimTestSystem.hpp>
+#include <simul/gflags.hpp>
 #include <swift_vio/ceres/RsReprojectionError.hpp>
 #include <swift_vio/ceres/RsReprojectionErrorAidp.hpp>
 
-DECLARE_string(log_dir); // FLAGS_log_dir can be passed in commandline as --log_dir=/some/log/dir
-
+DECLARE_string(log_dir); // FLAGS_log_dir can be passed in commandline as
+                         // --log_dir=/some/log/dir
 
 namespace {
 void checkMSE(const Eigen::VectorXd &mse, const Eigen::VectorXd &desiredStdevs,
@@ -22,29 +22,44 @@ void checkNEES(const Eigen::Matrix<double, 6, 1> &nees) {
   EXPECT_LT(nees[1], 5) << "Orientation NEES";
   EXPECT_LT(nees[2], 10) << "Pose NEES";
 }
-}  // namespace
+} // namespace
 
-// If both addImuNoise and addImageNoise are false, the results in different
-// runs by an estimator are almost identical.
-TEST(SlidingWindowFilterMono, TrajectoryLabel) {
+void testEstimator(const std::vector<std::string> &extrinsicRepNames) {
   int cameraObservationModelId = 0;
   int landmarkModelId = FLAGS_sim_landmark_model;
   double landmarkRadius = 5;
-  simul::SimImuParameters imuParams(
-      FLAGS_sim_trajectory_label, true, FLAGS_noisy_initial_speed,
-      FLAGS_noisy_initial_sensor_params, FLAGS_fix_Imu_intrinsic_params,
-      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
-      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
-      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_MG_TS_MA");
+  okvis::VioParameters vioparameters;
+  vioparameters.imu.model_type = "BG_BA_MG_TS_MA";
+  //  std::vector<std::string> extrinsicRepNames = {"P_BC_Q_BC", "P_BC_Q_BC"};
+
+  // parameters for generating simulation data.
+  okvis::ImuNoiseParameters simImuNoiseParams;
+  simul::initImuNoiseParams(vioparameters.imu.model_type, FLAGS_sim_sigma_g_c,
+                            FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_gw_c,
+                            FLAGS_sim_sigma_aw_c, &simImuNoiseParams);
+
+  okvis::CameraNoiseParameters simCamNoiseParams;
+  simul::initCameraNoiseParams(2e-2, 1e-2, &simCamNoiseParams);
+
+  simul::SimImuParameters imuParams(FLAGS_sim_trajectory_label, true,
+                                    FLAGS_sim_imu_noise_factor,
+                                    FLAGS_sim_imu_bias_noise_factor);
+
   simul::SimVisionParameters visionParams(
       true, true, simul::SimCameraModelType::EUROC,
-      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_BC_Q_BC"},
-      FLAGS_fix_camera_internal_params, 2e-2, 1e-2, FLAGS_sim_camera_time_offset_sec,
-      FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
-      simul::LandmarkGridType::FourWalls, landmarkRadius);
+      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY",
+      extrinsicRepNames, FLAGS_sim_camera_time_offset_sec,
+      FLAGS_sim_frame_readout_time_sec, simul::LandmarkGridType::FourWalls,
+      landmarkRadius);
+
+  simul::TestSetting testSetting(imuParams, visionParams, FLAGS_sim_sigma_speed,
+                                 simImuNoiseParams, simCamNoiseParams,
+                                 "SlidingWindowFilterMono", FLAGS_num_runs,
+                                 FLAGS_sim_data_path);
 
   okvis::EstimatorOptions estimatorOptions;
-  estimatorOptions.algorithm = swift_vio::EstimatorAlgorithm::SlidingWindowFilter;
+  estimatorOptions.algorithm =
+      swift_vio::EstimatorAlgorithm::SlidingWindowFilter;
   estimatorOptions.cameraObservationModelId = cameraObservationModelId;
   estimatorOptions.computeOkvisNees = false;
   estimatorOptions.numKeyframes = 5;
@@ -57,32 +72,48 @@ TEST(SlidingWindowFilterMono, TrajectoryLabel) {
   plOptions.maxInStateLandmarks = 80;
   plOptions.landmarkModelId = landmarkModelId;
 
-  simul::TestSetting testSetting(imuParams, visionParams,
-                                 estimatorOptions, plOptions, "SlidingWindowFilterMono",
-                                 FLAGS_num_runs, FLAGS_sim_data_path);
+  vioparameters.optimization = estimatorOptions;
+  vioparameters.pointLandmarkOptions = plOptions;
+
   simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
-  simSystem.run(testSetting, FLAGS_log_dir);
+  simSystem.run(testSetting, &vioparameters, FLAGS_log_dir);
 }
 
-TEST(SlidingWindowFilter, TrajectoryLabel) {
-  int cameraObservationModelId = 0;
-  int landmarkModelId = FLAGS_sim_landmark_model;
+void testMeasurementJacobian(int cameraObservationModelId, int landmarkModelId,
+                             bool checkTriangulation, bool checkJacobian) {
   double landmarkRadius = 5;
-  simul::SimImuParameters imuParams(
-      FLAGS_sim_trajectory_label, true, FLAGS_noisy_initial_speed,
-      FLAGS_noisy_initial_sensor_params, FLAGS_fix_Imu_intrinsic_params,
-      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
-      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
-      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_MG_TS_MA");
+  okvis::VioParameters vioparameters;
+  vioparameters.imu.model_type = "BG_BA_MG_TS_MA";
+  std::vector<std::string> extrinsicRepNames = {"P_BC_Q_BC", "P_BC_Q_BC"};
+
+  // parameters for generating simulation data.
+  okvis::ImuNoiseParameters simImuNoiseParams;
+  simul::initImuNoiseParams(vioparameters.imu.model_type, FLAGS_sim_sigma_g_c,
+                            FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_gw_c,
+                            FLAGS_sim_sigma_aw_c, &simImuNoiseParams);
+
+  okvis::CameraNoiseParameters simCamNoiseParams;
+  simul::initCameraNoiseParams(0.0, 0.0, &simCamNoiseParams);
+
+  simul::SimImuParameters imuParams(FLAGS_sim_trajectory_label, false,
+                                    FLAGS_sim_imu_noise_factor,
+                                    FLAGS_sim_imu_bias_noise_factor);
+
   simul::SimVisionParameters visionParams(
-      true, true, simul::SimCameraModelType::EUROC,
-      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_BC_Q_BC", "P_BC_Q_BC"},
-      FLAGS_fix_camera_internal_params, 2e-2, 1e-2, FLAGS_sim_camera_time_offset_sec,
-      FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
-      simul::LandmarkGridType::FourWalls, landmarkRadius);
+      false, true, simul::SimCameraModelType::EUROC,
+      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY",
+      extrinsicRepNames, FLAGS_sim_camera_time_offset_sec,
+      FLAGS_sim_frame_readout_time_sec, simul::LandmarkGridType::FourWalls,
+      landmarkRadius);
+
+  simul::TestSetting testSetting(imuParams, visionParams, FLAGS_sim_sigma_speed,
+                                 simImuNoiseParams, simCamNoiseParams,
+                                 "SlidingWindowFilterMono", 1, "",
+                                 checkTriangulation, checkJacobian);
 
   okvis::EstimatorOptions estimatorOptions;
-  estimatorOptions.algorithm = swift_vio::EstimatorAlgorithm::SlidingWindowFilter;
+  estimatorOptions.algorithm =
+      swift_vio::EstimatorAlgorithm::SlidingWindowFilter;
   estimatorOptions.cameraObservationModelId = cameraObservationModelId;
   estimatorOptions.computeOkvisNees = false;
   estimatorOptions.numKeyframes = 5;
@@ -95,160 +126,35 @@ TEST(SlidingWindowFilter, TrajectoryLabel) {
   plOptions.maxInStateLandmarks = 80;
   plOptions.landmarkModelId = landmarkModelId;
 
-  simul::TestSetting testSetting(imuParams, visionParams,
-                                 estimatorOptions, plOptions, "SlidingWindowFilter",
-                                 FLAGS_num_runs, FLAGS_sim_data_path);
+  vioparameters.optimization = estimatorOptions;
+  vioparameters.pointLandmarkOptions = plOptions;
+
   simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
-  simSystem.run(testSetting, FLAGS_log_dir);
+  simSystem.runNoiseFree(testSetting, &vioparameters, FLAGS_log_dir);
+}
+
+TEST(SlidingWindowFilterMono, TrajectoryLabel) { testEstimator({"P_BC_Q_BC"}); }
+
+TEST(SlidingWindowFilter, TrajectoryLabel) {
+  testEstimator({"P_BC_Q_BC", "P_BC_Q_BC"});
 }
 
 TEST(SlidingWindowFilter, triangulateMapPointAIDP) {
   int cameraObservationModelId = okvis::ceres::RsReprojectionErrorAidpBase::kModelId;
-  int landmarkModelId = 1;
-  double landmarkRadius = 5;
-  simul::SimImuParameters imuParams(
-      FLAGS_sim_trajectory_label, false, false,
-      false, true,
-      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
-      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
-      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_MG_TS_MA");
-  simul::SimVisionParameters visionParams(
-      false, true, simul::SimCameraModelType::EUROC,
-      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_BC_Q_BC", "P_BC_Q_BC"},
-      true, 0.0, 0.0, FLAGS_sim_camera_time_offset_sec,
-      FLAGS_sim_frame_readout_time_sec, false,
-      simul::LandmarkGridType::FourWalls, landmarkRadius);
-
-  okvis::EstimatorOptions estimatorOptions;
-  estimatorOptions.algorithm = swift_vio::EstimatorAlgorithm::SlidingWindowFilter;
-  estimatorOptions.cameraObservationModelId = cameraObservationModelId;
-  estimatorOptions.computeOkvisNees = false;
-  estimatorOptions.numKeyframes = 5;
-  estimatorOptions.numImuFrames = 3;
-  estimatorOptions.useMahalanobisGating = FLAGS_sim_use_Mahalanobis;
-
-  swift_vio::PointLandmarkOptions plOptions;
-  plOptions.minTrackLengthForSlam = FLAGS_min_track_length_for_Slam;
-  plOptions.maxHibernationFrames = FLAGS_max_hibernation_frames;
-  plOptions.maxInStateLandmarks = 80;
-  plOptions.landmarkModelId = landmarkModelId;
-
-  simul::TestSetting testSetting(imuParams, visionParams, estimatorOptions, plOptions,
-                                 "SlidingWindowFilter", 1, "", true, false);
-  simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
-  simSystem.runNoiseFree(testSetting, FLAGS_log_dir);
+  testMeasurementJacobian(cameraObservationModelId, 1, true, false);
 }
 
 TEST(SlidingWindowFilter, triangulateMapPointHPP) {
-  int cameraObservationModelId = okvis::ceres::RsReprojectionErrorAidpBase::kModelId;
-  int landmarkModelId = 0;
-  double landmarkRadius = 5;
-  simul::SimImuParameters imuParams(
-      FLAGS_sim_trajectory_label, false, false,
-      false, true,
-      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
-      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
-      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_MG_TS_MA");
-  simul::SimVisionParameters visionParams(
-      false, true, simul::SimCameraModelType::EUROC,
-      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_BC_Q_BC", "P_BC_Q_BC"},
-      true, 0.0, 0.0, FLAGS_sim_camera_time_offset_sec,
-      FLAGS_sim_frame_readout_time_sec, false,
-      simul::LandmarkGridType::FourWalls, landmarkRadius);
-
-  okvis::EstimatorOptions estimatorOptions;
-  estimatorOptions.algorithm = swift_vio::EstimatorAlgorithm::SlidingWindowFilter;
-  estimatorOptions.cameraObservationModelId = cameraObservationModelId;
-  estimatorOptions.computeOkvisNees = false;
-  estimatorOptions.numKeyframes = 5;
-  estimatorOptions.numImuFrames = 3;
-  estimatorOptions.useMahalanobisGating = FLAGS_sim_use_Mahalanobis;
-
-  swift_vio::PointLandmarkOptions plOptions;
-  plOptions.minTrackLengthForSlam = FLAGS_min_track_length_for_Slam;
-  plOptions.maxHibernationFrames = FLAGS_max_hibernation_frames;
-  plOptions.maxInStateLandmarks = 80;
-  plOptions.landmarkModelId = landmarkModelId;
-
-  simul::TestSetting testSetting(imuParams, visionParams,
-                                 estimatorOptions, plOptions,
-                                 "SlidingWindowFilter", 1, "", true, false);
-  simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
-  simSystem.runNoiseFree(testSetting, FLAGS_log_dir);
+  int cameraObservationModelId = okvis::ceres::RsReprojectionErrorBase::kModelId;
+  testMeasurementJacobian(cameraObservationModelId, 0, true, false);
 }
 
 TEST(SlidingWindowFilter, measurementJacobianAIDP) {
   int cameraObservationModelId = okvis::ceres::RsReprojectionErrorAidpBase::kModelId;
-  int landmarkModelId = 1;
-  double landmarkRadius = 5;
-  simul::SimImuParameters imuParams(
-      FLAGS_sim_trajectory_label, false, false,
-      false, true,
-      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
-      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
-      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_MG_TS_MA");
-  simul::SimVisionParameters visionParams(
-      false, true, simul::SimCameraModelType::EUROC,
-      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_BC_Q_BC", "P_BC_Q_BC"},
-      true, 0.0, 0.0, FLAGS_sim_camera_time_offset_sec,
-      FLAGS_sim_frame_readout_time_sec, false,
-      simul::LandmarkGridType::FourWalls, landmarkRadius);
-
-  okvis::EstimatorOptions estimatorOptions;
-  estimatorOptions.algorithm = swift_vio::EstimatorAlgorithm::SlidingWindowFilter;
-  estimatorOptions.cameraObservationModelId = cameraObservationModelId;
-  estimatorOptions.computeOkvisNees = false;
-  estimatorOptions.numKeyframes = 5;
-  estimatorOptions.numImuFrames = 3;
-  estimatorOptions.useMahalanobisGating = FLAGS_sim_use_Mahalanobis;
-
-  swift_vio::PointLandmarkOptions plOptions;
-  plOptions.minTrackLengthForSlam = FLAGS_min_track_length_for_Slam;
-  plOptions.maxHibernationFrames = FLAGS_max_hibernation_frames;
-  plOptions.maxInStateLandmarks = 80;
-  plOptions.landmarkModelId = landmarkModelId;
-
-  simul::TestSetting testSetting(imuParams, visionParams,
-                                 estimatorOptions, plOptions,
-                                 "SlidingWindowFilter", 1, "", false, true);
-  simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
-  simSystem.runNoiseFree(testSetting, FLAGS_log_dir);
+  testMeasurementJacobian(cameraObservationModelId, 1, false, true);
 }
 
 TEST(SlidingWindowFilter, measurementJacobianHPP) {
   int cameraObservationModelId = okvis::ceres::RsReprojectionErrorBase::kModelId;
-  int landmarkModelId = 0;
-  double landmarkRadius = 5;
-  simul::SimImuParameters imuParams(
-      FLAGS_sim_trajectory_label, false, false,
-      false, true,
-      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
-      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
-      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, "BG_BA_MG_TS_MA");
-  simul::SimVisionParameters visionParams(
-      false, true, simul::SimCameraModelType::EUROC,
-      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", {"P_BC_Q_BC", "P_BC_Q_BC"},
-      true, 0.0, 0.0, FLAGS_sim_camera_time_offset_sec,
-      FLAGS_sim_frame_readout_time_sec, false,
-      simul::LandmarkGridType::FourWalls, landmarkRadius);
-
-  okvis::EstimatorOptions estimatorOptions;
-  estimatorOptions.algorithm = swift_vio::EstimatorAlgorithm::SlidingWindowFilter;
-  estimatorOptions.cameraObservationModelId = cameraObservationModelId;
-  estimatorOptions.computeOkvisNees = false;
-  estimatorOptions.numKeyframes = 5;
-  estimatorOptions.numImuFrames = 3;
-  estimatorOptions.useMahalanobisGating = FLAGS_sim_use_Mahalanobis;
-
-  swift_vio::PointLandmarkOptions plOptions;
-  plOptions.minTrackLengthForSlam = FLAGS_min_track_length_for_Slam;
-  plOptions.maxHibernationFrames = FLAGS_max_hibernation_frames;
-  plOptions.maxInStateLandmarks = 80;
-  plOptions.landmarkModelId = landmarkModelId;
-
-  simul::TestSetting testSetting(imuParams, visionParams,
-                                 estimatorOptions, plOptions, "SlidingWindowFilter",
-                                 1, "", false, true);
-  simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
-  simSystem.runNoiseFree(testSetting, FLAGS_log_dir);
+  testMeasurementJacobian(cameraObservationModelId, 0, false, true);
 }

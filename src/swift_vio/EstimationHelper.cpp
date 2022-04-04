@@ -245,7 +245,7 @@ void EstimationHelper::addNavStatePriorFactor(
   std::shared_ptr<okvis::ceres::PoseError> poseError(new okvis::ceres::PoseError(T_WS, information));
   mapPtr->addResidualBlock(poseError, NULL, poseParameterBlock);
 
-  Eigen::Vector3d speedvariance = initialNavState.std_v_WS.cwiseAbs2();
+  Eigen::Vector3d speedvariance = initialNavState.sigma_v_WS.cwiseAbs2();
   std::shared_ptr<okvis::ceres::SpeedParameterError> speedError(
       new okvis::ceres::SpeedParameterError(v_WS, speedvariance));
 

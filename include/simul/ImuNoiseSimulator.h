@@ -14,14 +14,9 @@
 #include <vector>
 
 namespace simul {
-/**
- * @brief initImuNoiseParams
- * @param[in] simImuParameters
- * @param[out] imuParameters
- */
-void initImuNoiseParams(
-    const SimImuParameters& simImuParameters,
-    okvis::ImuParameters* imuParameters);
+void initImuNoiseParams(const std::string &imuModel, double sim_sigma_g_c,
+                        double sim_sigma_a_c, double sim_sigma_gw_c,
+                        double sim_sigma_aw_c, okvis::ImuParameters *imuNoiseParams);
 
 /**
  * @brief addNoiseToImuReadings

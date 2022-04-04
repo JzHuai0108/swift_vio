@@ -3,6 +3,8 @@
 
 #include <gtsam/VioBackEndParams.h>
 
+#include <okvis/Parameters.hpp>
+
 #include <simul/SimulationFrontend.hpp>
 #include <simul/SimulatorBase.hpp>
 #include <simul/SimParameters.h>
@@ -29,15 +31,27 @@ public:
 
   void createSensorSystem(const TestSetting &testSetting);
 
-  void createEstimator(const TestSetting &testSetting);
+  void createEstimator(const TestSetting &testSetting, okvis::VioParameters *vioParameters);
 
   void run(const simul::TestSetting &testSetting,
+           okvis::VioParameters *vioParams,
            const std::string &outputPath);
 
   void runNoiseFree(const simul::TestSetting &testSetting,
+                    okvis::VioParameters *vioParams,
                     const std::string &outputPath);
 
+  /**
+   * @brief run the estimation starting from VioInitializer
+   * @param testSetting determines noise added to the initial state variables and observations.
+   * @param initial values and std devs for VIO parameters.
+   * Their initial values may be reset by predefined values and corrupted by
+   * noise in the simulation. Their std dev will remain intact and will be used
+   * by the VIO estimator, determining whether a parameter is locked up or not.
+   * @param outputPath
+   */
   void runFromInitializer(const simul::TestSetting &testSetting,
+                          okvis::VioParameters *vioParams,
                           const std::string &outputPath);
 
   void checkMeasurementJacobian(int landmarkModelId);
@@ -63,7 +77,6 @@ private:
   std::shared_ptr<swift_vio::CameraRig> initialCameraSystem_;   // camera system used for initilizing the estimator.
   std::shared_ptr<swift_vio::CameraRig> estimatedCameraSystem_; // camera system estimated by the estimator.
 
-  okvis::CameraNoiseParameters refCameraNoiseParameters_;       // camera noise parameters for simulation
   okvis::CameraNoiseParameters initialCameraNoiseParameters_;   // camera noise parameters to initialize the estimator.
 
   okvis::ImuParameters refImuParameters_;                                // IMU parameters for simulation                     

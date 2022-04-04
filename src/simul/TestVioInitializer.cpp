@@ -34,50 +34,40 @@ void checkNEES(const Eigen::Matrix<double, 6, 1> &nees) {
 namespace bfs = boost::filesystem;
 
 void testSlidingWindowFilter(
+    okvis::VioParameters &vioparameters,
     const std::vector<std::string> &extrinsicRepNames,
-    const std::string &imuModelType, const std::string &methodcodename) {
+    const std::string &methodcodename) {
   bfs::path dir(FLAGS_log_dir);
   bfs::path basename(methodcodename);
   bfs::path fullpath = dir / basename;
   if (!boost::filesystem::exists(fullpath))
     bfs::create_directory(fullpath);
 
-  int cameraObservationModelId = 0;
-  int landmarkModelId = FLAGS_sim_landmark_model;
-  double landmarkRadius = 5;
+  // parameters for generating simulation data.
+  okvis::ImuNoiseParameters simImuNoiseParams;
+  simul::initImuNoiseParams(vioparameters.imu.model_type,
+                            FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_gw_c,
+                            FLAGS_sim_sigma_aw_c, &simImuNoiseParams);
 
-  simul::SimImuParameters imuParams(
-      FLAGS_sim_trajectory_label, true, FLAGS_noisy_initial_speed,
-      FLAGS_noisy_initial_sensor_params, FLAGS_fix_Imu_intrinsic_params,
-      5e-3, 2e-2, 5e-3, 1e-3, 5e-3, FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_gw_c,
-      FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_aw_c,
-      FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor, imuModelType);
+  okvis::CameraNoiseParameters simCamNoiseParams;
+  simul::initCameraNoiseParams(2e-2, 1e-2, &simCamNoiseParams);
+
+  simul::SimImuParameters imuParams(FLAGS_sim_trajectory_label, true,
+                                    FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor);
+  double landmarkRadius = 5;
   simul::SimVisionParameters visionParams(
       true, true, simul::SimCameraModelType::EUROC,
       simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", extrinsicRepNames,
-      FLAGS_fix_camera_internal_params, 2e-2, 1e-2, FLAGS_sim_camera_time_offset_sec,
-      FLAGS_sim_frame_readout_time_sec, FLAGS_noisy_initial_sensor_params,
+       FLAGS_sim_camera_time_offset_sec,
+      FLAGS_sim_frame_readout_time_sec,
       simul::LandmarkGridType::FourWalls, landmarkRadius);
 
-  okvis::EstimatorOptions estimatorOptions;
-  estimatorOptions.algorithm = swift_vio::EstimatorAlgorithm::SlidingWindowFilter;
-  estimatorOptions.cameraObservationModelId = cameraObservationModelId;
-  estimatorOptions.computeOkvisNees = false;
-  estimatorOptions.numKeyframes = 5;
-  estimatorOptions.numImuFrames = 3;
-  estimatorOptions.useMahalanobisGating = FLAGS_sim_use_Mahalanobis;
-
-  swift_vio::PointLandmarkOptions plOptions;
-  plOptions.minTrackLengthForSlam = FLAGS_min_track_length_for_Slam;
-  plOptions.maxHibernationFrames = FLAGS_max_hibernation_frames;
-  plOptions.maxInStateLandmarks = 80;
-  plOptions.landmarkModelId = landmarkModelId;
-
   simul::TestSetting testSetting(imuParams, visionParams,
-                                 estimatorOptions, plOptions, "SlidingWindowFilter",
-                                 FLAGS_num_runs, FLAGS_sim_data_path);
+        FLAGS_sim_sigma_speed,
+        simImuNoiseParams, simCamNoiseParams,
+         "SlidingWindowFilter", FLAGS_num_runs, FLAGS_sim_data_path);
   simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
-  simSystem.runFromInitializer(testSetting, fullpath.string());
+  simSystem.runFromInitializer(testSetting, &vioparameters, fullpath.string());
 }
 
 int main(int argc, char **argv) {
@@ -88,34 +78,37 @@ int main(int argc, char **argv) {
   FLAGS_colorlogtostderr = 1;
 
   const std::string nodeName = "swift_vio_with_initializer";
-#if 0
+
   std::string configFilename;
   if (argc >= 2) {
     configFilename = argv[1];
   } else {
-    LOG(ERROR) << "Usage:" << argv[0] << " <config yml> [extra gflags]";
+    LOG(ERROR) << "Usage:" << argv[0] << " </swift_vio_ws/src/swift_vio/config/simulation.yaml> [extra gflags]";
     return 1;
   }
 
+  // load initial values and std devs for VIO parameters.
   okvis::VioParametersReader vio_parameters_reader(configFilename);
-  okvis::VioParameters parameters;
-  vio_parameters_reader.getParameters(parameters);
-  swift_vio::setInputParameters(&parameters.input);
-#endif
+  okvis::VioParameters vioparameters;
+  vio_parameters_reader.getParameters(vioparameters);
 
-  std::string imuModelType = "BG_BA_MG_TS_MA";
-  std::vector<std::string> extrinsicRepNames{"P_BC_Q_BC"};
-  bfs::path dir(FLAGS_log_dir);
+  vioparameters.optimization.useMahalanobisGating = FLAGS_sim_use_Mahalanobis;
+  swift_vio::PointLandmarkOptions plOptions;
+  plOptions.minTrackLengthForSlam = FLAGS_min_track_length_for_Slam;
+  plOptions.maxHibernationFrames = FLAGS_max_hibernation_frames;
+  plOptions.maxInStateLandmarks = 80;
+  plOptions.landmarkModelId = FLAGS_sim_landmark_model;
+  vioparameters.pointLandmarkOptions = plOptions;
 
   // monocular
-  imuModelType = "BG_BA_MG_TS_MA";
-  extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC"};
-  testSlidingWindowFilter(extrinsicRepNames, imuModelType, "mono_MG_TS_MA");
+  okvis::VioParameters parameters1 = vioparameters;
+  parameters1.imu.model_type = "BG_BA_MG_TS_MA";
+  testSlidingWindowFilter(parameters1, std::vector<std::string>{"P_BC_Q_BC"}, "mono_MG_TS_MA");
 
   // stereo
-  imuModelType = "BG_BA_MG_TS_MA";
-  extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC", "P_BC_Q_BC"};
-  testSlidingWindowFilter(extrinsicRepNames, imuModelType, "stereo_MG_TS_MA");
+  okvis::VioParameters parameters2 = vioparameters;
+  parameters2.imu.model_type = "BG_BA_MG_TS_MA";
+  testSlidingWindowFilter(parameters2, std::vector<std::string>{"P_BC_Q_BC", "P_BC_Q_BC"}, "stereo_MG_TS_MA");
 
-  // to estimate with BG_BA model, set the variance fo
+  // to estimate with BG_BA model, set the variance of Mg Ts Ma to zeros in config yaml.
 }

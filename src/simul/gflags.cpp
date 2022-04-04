@@ -4,23 +4,8 @@ DEFINE_string(sim_data_path, "",
               "Case 1 Directory of VIO data in maplab csv format generated from "
               "real data; Case 2 trajectory (T_WB) text file in TUM format!");
 
-DEFINE_bool(fix_camera_internal_params, true,
-            "Set the variance of the camera internal parameters (including intrinsics and temporal parameters) zero."
-            " Otherwise, these parameters will be estimated by the filter.");
-
-DEFINE_bool(fix_Imu_intrinsic_params, true,
-            "Set the variance of the IMU augmented intrinsic parameters zero."
-            " Otherwise, these parameters will be estimated by the filter.");
-
-DEFINE_bool(
-    noisy_initial_speed, true,
+DEFINE_double(sim_sigma_speed, 0.05,
     "add noise to the initial value of velocity which is used to initialize an estimator.");
-
-DEFINE_bool(noisy_initial_sensor_params, false,
-            "add noise to the initial value of sensor parameters, including "
-            "camera extrinsic, intrinsic "
-            "and temporal parameters, and IMU parameters except for biases "
-            "which is used to initialize an estimator.");
 
 DEFINE_bool(sim_compute_OKVIS_NEES, false,
             "False to analyze OKVIS accuracy, true to analyze OKVIS consistency!");

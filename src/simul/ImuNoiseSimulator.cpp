@@ -6,26 +6,21 @@
 
 
 namespace simul {
-void initImuNoiseParams(
-    const SimImuParameters& simParams,
-    okvis::ImuParameters* imuParameters) {
-  imuParameters->a_max = 1000.0;
-  imuParameters->g_max = 1000.0;
 
-  imuParameters->sigma_g_c = simParams.sigma_g_c;
-  imuParameters->sigma_a_c = simParams.sigma_a_c;
-  imuParameters->sigma_gw_c = simParams.sigma_gw_c;
-  imuParameters->sigma_aw_c = simParams.sigma_aw_c;
+void initImuNoiseParams(const std::string &imuModel, double sim_sigma_g_c,
+                        double sim_sigma_a_c, double sim_sigma_gw_c,
+                        double sim_sigma_aw_c, okvis::ImuParameters *imuNoiseParams) {
+  imuNoiseParams->model_type = imuModel;
+  imuNoiseParams->sigma_ba = 5e-3;
+  imuNoiseParams->sigma_ba = 2e-2;
+  imuNoiseParams->sigma_Mg_element = 5e-3;
+  imuNoiseParams->sigma_Ts_element = 1e-3;
+  imuNoiseParams->sigma_Ma_element = 5e-3;
 
-  imuParameters->sigma_bg = simParams.bg_std;
-  imuParameters->sigma_ba = simParams.ba_std;
-  imuParameters->setInitialGyroBias(vio::Sample::gaussian(simParams.bg_std, 3));
-  imuParameters->setInitialAccelBias(vio::Sample::gaussian(simParams.ba_std, 3));
-
-  // std for every element in shape matrices.
-  imuParameters->sigma_Mg_element = simParams.Mg_std;
-  imuParameters->sigma_Ts_element = simParams.Ts_std;
-  imuParameters->sigma_Ma_element = simParams.Ma_std;
+  imuNoiseParams->sigma_g_c = sim_sigma_g_c;
+  imuNoiseParams->sigma_gw_c = sim_sigma_gw_c;
+  imuNoiseParams->sigma_a_c = sim_sigma_a_c;
+  imuNoiseParams->sigma_aw_c = sim_sigma_aw_c;
 }
 
 void

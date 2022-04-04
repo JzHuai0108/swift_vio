@@ -24,23 +24,16 @@ TEST(EpipolarFactor, Jacobians) {
   srand((unsigned int)time(0));
   bool rollingShutter = true;
   // create two view geometry poses, imu meas, from a simulation trajectory
-  bool noisyInitialSpeed = false;
-  bool noisyInitialSensorParams = false;
   bool addImageNoise = true;
-  double bg_std = 5e-3;
-  double ba_std = 2e-2;
-  double Tg_std = 5e-3;
-  double Ts_std = 1e-3;
-  double Ta_std = 5e-3;
-  double sigma_td = 5e-3;
-  bool fixImuIntrinsicParams = true;
-  okvis::ImuParameters imuParameters;
-  imuParameters.model_type = "BG_BA";
-  simul::SimImuParameters simImuParameters(
-      "Squircle", false, noisyInitialSpeed, noisyInitialSensorParams,
-      fixImuIntrinsicParams, bg_std, ba_std, Tg_std, Ts_std, Ta_std);
 
-  simul::initImuNoiseParams(simImuParameters, &imuParameters);
+  double sigma_td = 5e-3;
+  double sigma_g_c = 1.2e-3;
+  double sigma_gw_c = 2e-5;
+  double sigma_a_c = 8e-3;
+  double sigma_aw_c = 5.5e-5;
+  okvis::ImuNoiseParameters imuParameters;
+  simul::initImuNoiseParams("BG_BA", sigma_g_c, sigma_a_c, sigma_gw_c,
+                            sigma_aw_c, &imuParameters);
 
   std::shared_ptr<simul::CircularSinusoidalTrajectory> cst;
   cst.reset(new simul::RoundedSquare(imuParameters.rate,

@@ -213,8 +213,8 @@ void FixedLagSmoother::addInitialPriorFactors() {
   Eigen::Matrix3d B_Rot_W = T_WB.C().transpose();
 
   Eigen::Matrix<double, 6, 6> pose_prior_covariance = Eigen::Matrix<double, 6, 6>::Zero();
-  pose_prior_covariance.diagonal().head<3>() = initialNavState_.std_q_WS.cwiseAbs2();
-  pose_prior_covariance.diagonal().tail<3>() = initialNavState_.std_p_WS.cwiseAbs2();
+  pose_prior_covariance.diagonal().head<3>() = initialNavState_.sigma_q_WS.cwiseAbs2();
+  pose_prior_covariance.diagonal().tail<3>() = initialNavState_.sigma_p_WS.cwiseAbs2();
 
   // Rotate initial uncertainty into local frame, where the uncertainty is
   // specified.
@@ -232,7 +232,7 @@ void FixedLagSmoother::addInitialPriorFactors() {
   getSpeedAndBias(frameId, 0u, vel_bias);
   // Add initial velocity priors.
   gtsam::SharedNoiseModel noise_init_vel_prior =
-      gtsam::noiseModel::Diagonal::Sigmas(initialNavState_.std_v_WS);
+      gtsam::noiseModel::Diagonal::Sigmas(initialNavState_.sigma_v_WS);
   Eigen::Vector3d vel = vel_bias.head<3>();
   new_imu_prior_and_other_factors_.push_back(
       boost::make_shared<gtsam::PriorFactor<gtsam::Vector3>>(

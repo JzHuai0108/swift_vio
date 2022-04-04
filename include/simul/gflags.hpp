@@ -4,13 +4,7 @@
 
 DECLARE_string(sim_data_path);
 
-DECLARE_bool(fix_camera_internal_params);
-
-DECLARE_bool(fix_Imu_intrinsic_params);
-
-DECLARE_bool(noisy_initial_speed);
-
-DECLARE_bool(noisy_initial_sensor_params);
+DECLARE_double(sim_sigma_speed);
 
 DECLARE_bool(sim_compute_OKVIS_NEES);
 

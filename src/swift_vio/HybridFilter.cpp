@@ -512,8 +512,8 @@ void HybridFilter::initCovariance() {
   Eigen::Matrix<double, 6, 6> covPQ =
       Eigen::Matrix<double, 6, 6>::Zero();  // [\delta p_B^G, \delta \theta]
 
-  covPQ.topLeftCorner<3, 3>() = initialNavState_.std_p_WS.cwiseAbs2().asDiagonal();
-  covPQ.bottomRightCorner<3, 3>() = initialNavState_.std_q_WS.cwiseAbs2().asDiagonal();
+  covPQ.topLeftCorner<3, 3>() = initialNavState_.sigma_p_WS.cwiseAbs2().asDiagonal();
+  covPQ.bottomRightCorner<3, 3>() = initialNavState_.sigma_q_WS.cwiseAbs2().asDiagonal();
 
   Eigen::Matrix<double, 9, 9> covSB =
       Eigen::Matrix<double, 9, 9>::Zero();  // $v_B^G, b_g, b_a$
@@ -525,7 +525,7 @@ void HybridFilter::initCovariance() {
     const double gyrBiasVariance = sigma_bg * sigma_bg,
                  accBiasVariance = sigma_ba * sigma_ba;
 
-    covSB.topLeftCorner<3, 3>() = initialNavState_.std_v_WS.cwiseAbs2().asDiagonal();
+    covSB.topLeftCorner<3, 3>() = initialNavState_.sigma_v_WS.cwiseAbs2().asDiagonal();
     covSB.block<3, 3>(3, 3) = Eigen::Matrix3d::Identity() * gyrBiasVariance;
     covSB.bottomRightCorner<3, 3>() =
         Eigen::Matrix3d::Identity() * accBiasVariance;
