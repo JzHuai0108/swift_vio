@@ -481,7 +481,7 @@ bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
     statesMap_.rbegin()
         ->second.global.at(GlobalStates::GravityDirection)
         .exists = true;
-    if (imuParametersVec_.at(0)->estimate_gravity_direction) {
+    if (imuParametersVec_.at(0)->isGravityDirectionVariable()) {
       mapPtr_->setParameterBlockVariable(id);
     } else {
       mapPtr_->setParameterBlockConstant(id);
@@ -568,7 +568,7 @@ void HybridFilter::initCovariance() {
       break;
   }
 
-  if (imuParametersVec_.at(0)->estimate_gravity_direction) {
+  if (imuParametersVec_.at(0)->isGravityDirectionVariable()) {
     int gWStartIndex = navStateAndImuParamsMinimalDim();
     statesMap_.rbegin()
         ->second.global.at(GlobalStates::GravityDirection)
@@ -694,7 +694,7 @@ int HybridFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t numImuF
   EstimationHelper::findRedundantNavStates(statesMap_, &toRemoveStateIds, numImuFrames, minCulledFrames_);
 
   size_t numMsckfLandmarks = 0u;
-  const size_t gravityDimInCov = imuParametersVec_.at(0)->estimate_gravity_direction ? 2u: 0u;
+  const size_t gravityDimInCov = imuParametersVec_.at(0)->isGravityDirectionVariable() ? 2u: 0u;
   int featureVariableDim = gravityDimInCov + minimalDimOfAllCameraParams() +
       kClonedStateMinimalDim * (statesMap_.size() - 1);
   int navAndImuParamsDim = navStateAndImuParamsMinimalDim();
@@ -1508,7 +1508,7 @@ void HybridFilter::cloneFilterStates(
 
   cloneImuAugmentedStates(currentState, currentStates);
 
-  if (imuParametersVec_.at(0)->estimate_gravity_direction) {
+  if (imuParametersVec_.at(0)->isGravityDirectionVariable()) {
     uint64_t gWId =
         currentState.global.at(GlobalStates::GravityDirection).id;
     std::shared_ptr<const okvis::ceres::NormalVectorParameterBlock>
@@ -1585,7 +1585,7 @@ void HybridFilter::boxminusFromInput(
     break;
   }
 
-  if (imuParametersVec_.at(0)->estimate_gravity_direction) {
+  if (imuParametersVec_.at(0)->isGravityDirectionVariable()) {
     Eigen::Map<const Eigen::Matrix<double, 3, 1>> gWNew(
         refStates.at(stateBlockIndex).parameterBlockPtr->parameters());
     Eigen::VectorXd gWOld =
@@ -1715,7 +1715,7 @@ void HybridFilter::updateStates(
   int imuIntrinsicDim = imuRig_.getAugmentedMinimalDim(0);
   updateImuAugmentedStates(currentState, deltaX.segment(15, imuIntrinsicDim));
 
-  if (imuParametersVec_.at(0)->estimate_gravity_direction) {
+  if (imuParametersVec_.at(0)->isGravityDirectionVariable()) {
     uint64_t gWId = currentState.global.at(GlobalStates::GravityDirection).id;
 
     std::shared_ptr<okvis::ceres::NormalVectorParameterBlock>
@@ -3094,7 +3094,7 @@ bool HybridFilter::printStatesAndStdevs(std::ostream& stream, const Eigen::Matri
   if (extraParams.size() > 0) {
     stream << " " << extraParams.transpose().format(kSpaceInitFmt);
   }
-  if (imuParametersVec_.at(0)->estimate_gravity_direction) {
+  if (imuParametersVec_.at(0)->isGravityDirectionVariable()) {
     uint64_t id = statesMap_.rbegin()
                       ->second.global.at(GlobalStates::GravityDirection)
                       .id;
@@ -3137,10 +3137,10 @@ std::vector<std::string> HybridFilter::variableLabels() const {
 
   std::vector<std::string> imuParameterNames;
   ImuModelToAugmentedDimensionLabels(
-      ImuModelNameToId(imuParametersVec_.at(0)->model_type), &imuParameterNames);
+      ImuModelNameToId(imuParametersVec_.at(0)->model_name), &imuParameterNames);
   variableList.insert(variableList.end(), imuParameterNames.begin(),
                       imuParameterNames.end());
-  if (imuParametersVec_.at(0)->estimate_gravity_direction) {
+  if (imuParametersVec_.at(0)->isGravityDirectionVariable()) {
     variableList.push_back("Gravity_x");
     variableList.push_back("Gravity_y");
     variableList.push_back("Gravity_z");
@@ -3162,10 +3162,10 @@ std::vector<std::string> HybridFilter::perturbationLabels() const {
 
   std::vector<std::string> imuParameterNames;
   ImuModelToAugmentedDimensionLabels(
-      ImuModelNameToId(imuParametersVec_.at(0)->model_type), &imuParameterNames);
+      ImuModelNameToId(imuParametersVec_.at(0)->model_name), &imuParameterNames);
   minVarList.insert(minVarList.end(), imuParameterNames.begin(),
                       imuParameterNames.end());
-  if (imuParametersVec_.at(0)->estimate_gravity_direction) {
+  if (imuParametersVec_.at(0)->isGravityDirectionVariable()) {
     minVarList.push_back("delta_gx");
     minVarList.push_back("delta_gy");
   }
@@ -3301,7 +3301,7 @@ bool HybridFilter::getStateStd(
 Eigen::VectorXd HybridFilter::getDesiredImuAugmentedParamStdevs() const {
   Eigen::VectorXd desiredImuIntrinsicStdevs;
   ImuModelToAugmentedDesiredStdevs(
-      ImuModelNameToId(imuParametersVec_.at(0)->model_type),
+      ImuModelNameToId(imuParametersVec_.at(0)->model_name),
       &desiredImuIntrinsicStdevs);
   return desiredImuIntrinsicStdevs;
 }
@@ -3396,7 +3396,7 @@ bool HybridFilter::getDesiredStdevs(Eigen::VectorXd *desiredStdevs) const {
                   desiredStdevs->size(), "Wrong stdev vector dimension!");
   desiredStdevs->segment(15, desiredImuIntrinsicStdevs.size()) =
       desiredImuIntrinsicStdevs;
-  if (imuParametersVec_.at(0)->estimate_gravity_direction) {
+  if (imuParametersVec_.at(0)->isGravityDirectionVariable()) {
     desiredStdevs->segment<2>(navStateAndImuParamsMinimalDim())
         .setConstant(0.01);
   }
@@ -3425,7 +3425,7 @@ bool HybridFilter::computeErrors(
   OKVIS_ASSERT_EQ(Exception, (int)navStateAndImuParamsGravityMinDim() + cameraParamsError.size(),
                   errors->size(), "Wrong error vector dimension!");
   errors->segment(15, imuIntrinsicsError.size()) = imuIntrinsicsError;
-  if (imuParametersVec_.at(0)->estimate_gravity_direction) {
+  if (imuParametersVec_.at(0)->isGravityDirectionVariable()) {
     uint64_t gWId = statesMap_.rbegin()
                         ->second.global.at(GlobalStates::GravityDirection)
                         .id;

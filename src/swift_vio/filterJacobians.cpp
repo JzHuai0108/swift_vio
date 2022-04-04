@@ -867,7 +867,7 @@ swift_vio::MeasurementJacobianStatus FilterJacobians::measurementJacobianAutoDif
             AssociateAnchorProjectionFailed;
       }
     }
-    int cameraParamsDim = cameraRig.getCameraParamsMinimalDim(camIdx, camNoiseVec.at(camIdx));
+    int cameraParamsDim = cameraRig.getCameraParamsVariableDim(camIdx, camNoiseVec.at(camIdx));
     J_X->setZero();
     if (camNoiseVec.at(camIdx).isExtrinsicsFixed()) {
       if (camNoiseVec.at(camIdx).isIntrinsicsFixed()) {
@@ -1028,7 +1028,7 @@ swift_vio::MeasurementJacobianStatus FilterJacobians::measurementJacobianAutoDif
             AssociateAnchorProjectionFailed;
       }
     }
-    int cameraParamsDim = cameraRig.getCameraParamsMinimalDim(0,camNoiseVec.at(0));
+    int cameraParamsDim = cameraRig.getCameraParamsVariableDim(0,camNoiseVec.at(0));
     J_X->setZero();
     if (camNoiseVec.at(camIdx).isExtrinsicsFixed()) {
       if (camNoiseVec.at(camIdx).isIntrinsicsFixed()) {

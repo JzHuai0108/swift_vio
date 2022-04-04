@@ -435,7 +435,7 @@ int EstimationHelper::propagateNavStateAndCov(
   std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
       imuAugmentedParamPtrs = getImuAugmentedParameterPtrs(
           previousState, mapPtr, imuParameters.imuIdx);
-  int imuModelId = ImuModelNameToId(imuParameters.model_type);
+  int imuModelId = ImuModelNameToId(imuParameters.model_name);
   Eigen::VectorXd imuAugmentedParams;
   swift_vio::getImuAugmentedStatesEstimate(imuAugmentedParamPtrs, &imuAugmentedParams,
                                            imuModelId);
@@ -453,8 +453,6 @@ int EstimationHelper::propagateNavStateAndCov(
   Eigen::Matrix<double, 6, 1> posVelLinPoint;
   posVelLinPoint.head<3>() = posePtr->positionLinPoint();
   posVelLinPoint.tail<3>() = speedPtr->linPoint();
-
-  imuParameters.estimate_gravity_direction = true; // Let the propagation function also consider gravity.
 
   int numUsedImuMeasurements = -1;
   if (imuModelId == Imu_BG_BA_MG_TS_MA::kModelId) {

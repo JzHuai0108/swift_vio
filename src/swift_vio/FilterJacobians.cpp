@@ -154,7 +154,7 @@ bool HybridFilter::measurementJacobian(
   Eigen::AlignedVector<Eigen::MatrixXd> dpoint_dX; // drhoxpCtj_dParameters
   // compute drhoxpCtj_dParameters
   size_t gravityDimInCov =
-      imuParametersVec_.at(0)->estimate_gravity_direction ? 2u : 0u;
+      imuParametersVec_.at(0)->isGravityDirectionVariable() ? 2u : 0u;
   size_t cameraParamStartIndex =
       startIndexOfCameraParamsFast(kMainCameraIndex);
   size_t intactDim = cameraParamStartIndex - gravityDimInCov;
@@ -401,7 +401,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
     Eigen::AlignedVector<Eigen::Matrix<double, 2, -1>> duv_dX_list;
 
     size_t gravityDimInCov =
-        imuParametersVec_.at(0)->estimate_gravity_direction ? 2u : 0u;
+        imuParametersVec_.at(0)->isGravityDirectionVariable() ? 2u : 0u;
     size_t cameraParamStartIndex =
         startIndexOfCameraParamsFast(kMainCameraIndex);
     size_t intactDim = cameraParamStartIndex - gravityDimInCov;
@@ -632,7 +632,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
     Eigen::AlignedVector<Eigen::Matrix<double, 2, -1>> duv_dX_list;
 
     size_t gravityDimInCov =
-        imuParametersVec_.at(0)->estimate_gravity_direction ? 2u : 0u;
+        imuParametersVec_.at(0)->isGravityDirectionVariable() ? 2u : 0u;
     size_t cameraParamStartIndex =
         startIndexOfCameraParamsFast(kMainCameraIndex);
     size_t intactDim = cameraParamStartIndex - gravityDimInCov;
@@ -1080,7 +1080,7 @@ FeatureJacobianStatus HybridFilter::featureJacobian(
   }
 
   computeHTimer.start();
-  const size_t gravityDimInCov = imuParametersVec_.at(0)->estimate_gravity_direction ? 2u : 0u;
+  const size_t gravityDimInCov = imuParametersVec_.at(0)->isGravityDirectionVariable() ? 2u : 0u;
   // dimension of variables used in computing feature Jacobians, including
   // gravity direction, camera intrinsics and cloned states except the most recent one
   // in which an observation should never occur for a MSCKF feature.
@@ -1294,7 +1294,7 @@ bool HybridFilter::slamFeatureJacobian(const okvis::MapPoint &mp,
   propagatePoseAndVelocityForMapPoint(pointDataPtr.get());
 
   computeHTimer.start();
-  const size_t gravityDimInCov = imuParametersVec_.at(0)->estimate_gravity_direction ? 2u : 0u;
+  const size_t gravityDimInCov = imuParametersVec_.at(0)->isGravityDirectionVariable() ? 2u : 0u;
   // dimension of variables used in computing feature Jacobians, including
   // gravity direction, camera intrinsics, and all cloned states.
   int featureVariableDim = gravityDimInCov + minimalDimOfAllCameraParams() +

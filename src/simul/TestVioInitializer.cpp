@@ -45,7 +45,7 @@ void testSlidingWindowFilter(
 
   // parameters for generating simulation data.
   okvis::ImuNoiseParameters simImuNoiseParams;
-  simul::initImuNoiseParams(vioparameters.imu.model_type,
+  simul::initImuNoiseParams(vioparameters.imu.model_name,
                             FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_gw_c,
                             FLAGS_sim_sigma_aw_c, &simImuNoiseParams);
 
@@ -102,12 +102,12 @@ int main(int argc, char **argv) {
 
   // monocular
   okvis::VioParameters parameters1 = vioparameters;
-  parameters1.imu.model_type = "BG_BA_MG_TS_MA";
+  parameters1.imu.model_name = "BG_BA_MG_TS_MA";
   testSlidingWindowFilter(parameters1, std::vector<std::string>{"P_BC_Q_BC"}, "mono_MG_TS_MA");
 
   // stereo
   okvis::VioParameters parameters2 = vioparameters;
-  parameters2.imu.model_type = "BG_BA_MG_TS_MA";
+  parameters2.imu.model_name = "BG_BA_MG_TS_MA";
   testSlidingWindowFilter(parameters2, std::vector<std::string>{"P_BC_Q_BC", "P_BC_Q_BC"}, "stereo_MG_TS_MA");
 
   // to estimate with BG_BA model, set the variance of Mg Ts Ma to zeros in config yaml.

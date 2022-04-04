@@ -86,7 +86,7 @@ void VioSystem::init() {
   lastAddedStateTimestamp_ = okvis::Time(0.0);
 
   swift_vio::doesExtrinsicRepFitImuModel(parameters_.nCameraSystem.extrinsicRep(0u),
-                                parameters_.imu.model_type);
+                                parameters_.imu.model_name);
   swift_vio::doesExtrinsicRepFitOkvisBackend(parameters_.nCameraSystem,
                                     parameters_.optimization.algorithm);
 

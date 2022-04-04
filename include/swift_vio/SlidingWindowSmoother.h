@@ -14,8 +14,6 @@ public:
 
   SlidingWindowSmoother(const okvis::EstimatorOptions &options);
 
-//  bool addStates(okvis::MultiFramePtr, const okvis::ImuMeasurementDeque &, bool) final;
-
   bool setOptimizationTimeLimit(double timeLimit);
 
   void estimate(std::shared_ptr<const VisualMatcherOutput> featureMatches) final;

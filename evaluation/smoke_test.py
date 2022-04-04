@@ -119,7 +119,7 @@ if __name__ == '__main__':
                        "numImuFrames": 5,
                        "monocular_input": 1,
                        "landmarkModelId": 1,
-                       "model_type": "BG_BA",
+                       "model_name": "BG_BA",
                        "extrinsic_rep_main_camera": "p_BC_q_BC",
                        "extrinsic_rep_other_camera": "p_C0C_q_C0C",
                        "sigma_absolute_translation": "0.02",

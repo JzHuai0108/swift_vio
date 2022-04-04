@@ -10,7 +10,7 @@ namespace simul {
 void initImuNoiseParams(const std::string &imuModel, double sim_sigma_g_c,
                         double sim_sigma_a_c, double sim_sigma_gw_c,
                         double sim_sigma_aw_c, okvis::ImuParameters *imuNoiseParams) {
-  imuNoiseParams->model_type = imuModel;
+  imuNoiseParams->model_name = imuModel;
   imuNoiseParams->sigma_ba = 5e-3;
   imuNoiseParams->sigma_ba = 2e-2;
   imuNoiseParams->sigma_Mg_element = 5e-3;

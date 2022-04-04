@@ -45,7 +45,7 @@ void testSlidingWindowFilter(
 
   // parameters for generating simulation data.
   okvis::ImuNoiseParameters simImuNoiseParams;
-  simul::initImuNoiseParams(vioparameters.imu.model_type,
+  simul::initImuNoiseParams(vioparameters.imu.model_name,
                             FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_gw_c,
                             FLAGS_sim_sigma_aw_c, &simImuNoiseParams);
 
@@ -106,25 +106,25 @@ int main(int argc, char **argv) {
 
   // monocular
   okvis::VioParameters parameters1 = vioparameters;
-  parameters1.imu.model_type = "BG_BA_MG_TS_MA";
+  parameters1.imu.model_name = "BG_BA_MG_TS_MA";
   extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC"};
   testSlidingWindowFilter(parameters1, extrinsicRepNames, "mono_MG_TS_MA");
 
   // stereo
   okvis::VioParameters parameters2 = vioparameters;
-  parameters2.imu.model_type = "BG_BA_MG_TS_MA";
+  parameters2.imu.model_name = "BG_BA_MG_TS_MA";
   extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC", "P_BC_Q_BC"};
   testSlidingWindowFilter(parameters2, extrinsicRepNames, "stereo_MG_TS_MA");
 
   // monocular
   okvis::VioParameters parameters3 = vioparameters;
-  parameters3.imu.model_type = "BG_BA";
+  parameters3.imu.model_name = "BG_BA";
   extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC"};
   testSlidingWindowFilter(parameters3, extrinsicRepNames, "mono_BG_BA");
 
   // stereo
   okvis::VioParameters parameters4 = vioparameters;
-  parameters4.imu.model_type = "BG_BA";
+  parameters4.imu.model_name = "BG_BA";
   extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC", "P_BC_Q_BC"};
   testSlidingWindowFilter(parameters4, extrinsicRepNames, "stereo_BG_BA");
 }

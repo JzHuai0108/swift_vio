@@ -29,12 +29,12 @@ void testEstimator(const std::vector<std::string> &extrinsicRepNames) {
   int landmarkModelId = FLAGS_sim_landmark_model;
   double landmarkRadius = 5;
   okvis::VioParameters vioparameters;
-  vioparameters.imu.model_type = "BG_BA_MG_TS_MA";
+  vioparameters.imu.model_name = "BG_BA_MG_TS_MA";
   //  std::vector<std::string> extrinsicRepNames = {"P_BC_Q_BC", "P_BC_Q_BC"};
 
   // parameters for generating simulation data.
   okvis::ImuNoiseParameters simImuNoiseParams;
-  simul::initImuNoiseParams(vioparameters.imu.model_type, FLAGS_sim_sigma_g_c,
+  simul::initImuNoiseParams(vioparameters.imu.model_name, FLAGS_sim_sigma_g_c,
                             FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_gw_c,
                             FLAGS_sim_sigma_aw_c, &simImuNoiseParams);
 
@@ -83,12 +83,12 @@ void testMeasurementJacobian(int cameraObservationModelId, int landmarkModelId,
                              bool checkTriangulation, bool checkJacobian) {
   double landmarkRadius = 5;
   okvis::VioParameters vioparameters;
-  vioparameters.imu.model_type = "BG_BA_MG_TS_MA";
+  vioparameters.imu.model_name = "BG_BA_MG_TS_MA";
   std::vector<std::string> extrinsicRepNames = {"P_BC_Q_BC", "P_BC_Q_BC"};
 
   // parameters for generating simulation data.
   okvis::ImuNoiseParameters simImuNoiseParams;
-  simul::initImuNoiseParams(vioparameters.imu.model_type, FLAGS_sim_sigma_g_c,
+  simul::initImuNoiseParams(vioparameters.imu.model_name, FLAGS_sim_sigma_g_c,
                             FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_gw_c,
                             FLAGS_sim_sigma_aw_c, &simImuNoiseParams);
 

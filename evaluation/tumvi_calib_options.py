@@ -54,7 +54,7 @@ def tumvi_calibrated_swiftvio_options():
                  "sigma_Mg_element": 0.0,
                  "sigma_Ts_element": 0.0,
                  "sigma_Ma_element": 0.0,
-                 "model_type": "BG_BA",
+                 "model_name": "BG_BA",
                  "extrinsic_rep_main_camera": "p_BC_q_BC",
                  "extrinsic_rep_other_camera": "p_BC_q_BC",
                  'projection_intrinsic_rep': 'FX_CXY',
@@ -186,7 +186,7 @@ def tumvi_raw_swiftvio_options():
             "sigma_Mg_element": 0.0,
             "sigma_Ts_element": 0.0,
             "sigma_Ma_element": 0.0,
-            "model_type": "BG_BA",
+            "model_name": "BG_BA",
         },
         ('KSWF_cal_imu', 'KSWF'): {
             **SWF_TUMVI_RAW_IMU_PARAMETERS,
@@ -217,7 +217,7 @@ def tumvi_raw_swiftvio_options():
             "sigma_Mg_element": 0.0,
             "sigma_Ts_element": 0.0,
             "sigma_Ma_element": 0.0,
-            "model_type": "BG_BA",
+            "model_name": "BG_BA",
         },
     }
     return algo_option_templates, config_name_to_diffs

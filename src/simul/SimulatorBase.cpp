@@ -203,8 +203,8 @@ SimFromRealData::SimFromRealData(const std::string &dataDir, const std::string& 
   loadImuYaml(imuYaml, &imuParameters_, &g_oldW);
 
   if ((g_oldW - Eigen::Vector3d(0, 0, -9.80665)).norm() > 1.0) {
-    imuParameters_.estimate_gravity_direction = true;
-    LOG(INFO) << "Estimate gravity direction because of unconventional gravity vector " << g_oldW.transpose();
+    if (imuParameters_.isGravityDirectionFixed())
+      LOG(WARNING) << "Gravity direction is unconventional and is locked up as " << g_oldW.transpose() << ".";
   }
 
   const int64_t secToNanos = 1000000000;
@@ -427,7 +427,6 @@ SimFromSplineData::SimFromSplineData(const std::string &tumTrajFile,
   }
   Eigen::Vector3d g_oldW;
   loadImuYaml(imuYaml, &imuParameters_, &g_oldW);
-  imuParameters_.estimate_gravity_direction = false;
   imuParameters_.g = 9.80665;
   imuParameters_.setGravityDirection(Eigen::Vector3d(0, 0, -1));
 

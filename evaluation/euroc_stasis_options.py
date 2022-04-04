@@ -20,7 +20,7 @@ def euroc_stasis_swiftvio_options():
                  "numImuFrames": 5,
                  "sigma_absolute_translation": 0.02,
                  "sigma_absolute_orientation": 0.01,
-                 "model_type": "BG_BA",
+                 "model_name": "BG_BA",
                  'projection_intrinsic_rep': 'FIXED',
                  "extrinsic_rep_main_camera": "P_BC_Q_BC",
                  "extrinsic_rep_other_camera": "P_BC_Q_BC",

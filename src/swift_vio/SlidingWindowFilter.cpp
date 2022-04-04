@@ -277,7 +277,7 @@ void SlidingWindowFilter::initializeFrom(const InitialNavState &initialState, Co
   EstimationHelper::addGravityVariable(
         imuParametersVec_.at(0)->gravityDirection(),
         &statesMap_.rbegin()->second, mapPtr_,
-        imuParametersVec_.at(0)->estimate_gravity_direction);
+        imuParametersVec_.at(0)->isGravityDirectionVariable());
   EstimationHelper::addImuParameters(imuRig_, imuParametersVec_, &statesMap_.rbegin()->second, mapPtr_);
   EstimationHelper::addCameraParameters(cameraRig_, cameraNoiseParametersVec_, &statesMap_.rbegin()->second, mapPtr_);
 
@@ -825,7 +825,7 @@ void SlidingWindowFilter::updateStates(
   // update imu sensor states
   FilterHelper::updateImuStates(currentState, deltaX, imuRig_, mapPtr_);
 
-  if (imuParametersVec_.at(0)->estimate_gravity_direction) {
+  if (imuParametersVec_.at(0)->isGravityDirectionVariable()) {
     uint64_t gWId = currentState.global.at(GlobalStates::GravityDirection).id;
     std::shared_ptr<okvis::ceres::NormalVectorParameterBlock>
         paramBlockPtr = std::static_pointer_cast<
@@ -1140,7 +1140,7 @@ std::vector<std::string> SlidingWindowFilter::variableLabels() const {
 
   std::vector<std::string> imuParameterNames;
   ImuModelToAugmentedDimensionLabels(
-      ImuModelNameToId(imuParametersVec_.at(0)->model_type), &imuParameterNames);
+      ImuModelNameToId(imuParametersVec_.at(0)->model_name), &imuParameterNames);
   variableList.insert(variableList.end(), imuParameterNames.begin(),
                       imuParameterNames.end());
   variableList.push_back("Gravity_x");
@@ -1163,7 +1163,7 @@ std::vector<std::string> SlidingWindowFilter::perturbationLabels() const {
 
   std::vector<std::string> imuParameterNames;
   ImuModelToAugmentedDimensionLabels(
-      ImuModelNameToId(imuParametersVec_.at(0)->model_type), &imuParameterNames);
+      ImuModelNameToId(imuParametersVec_.at(0)->model_name), &imuParameterNames);
   minVarList.insert(minVarList.end(), imuParameterNames.begin(),
                       imuParameterNames.end());
   minVarList.push_back("delta_gx");
@@ -1198,7 +1198,7 @@ bool SlidingWindowFilter::getStateStd(
 Eigen::VectorXd SlidingWindowFilter::getDesiredImuAugmentedParamStdevs() const {
   Eigen::VectorXd desiredImuIntrinsicStdevs;
   ImuModelToAugmentedDesiredStdevs(
-      ImuModelNameToId(imuParametersVec_.at(0)->model_type),
+      ImuModelNameToId(imuParametersVec_.at(0)->model_name),
       &desiredImuIntrinsicStdevs);
   return desiredImuIntrinsicStdevs;
 }
@@ -1289,7 +1289,7 @@ bool SlidingWindowFilter::getDesiredStdevs(Eigen::VectorXd *desiredStdevs) const
   Eigen::VectorXd desiredCameraParamStdevs = getDesiredCameraParamStdevs();
   desiredStdevs->segment(15, desiredImuIntrinsicStdevs.size()) =
       desiredImuIntrinsicStdevs;
-  if (imuParametersVec_.at(0)->estimate_gravity_direction) {
+  if (imuParametersVec_.at(0)->isGravityDirectionVariable()) {
     desiredStdevs->segment<2>(startIndexOfGravity())
         .setConstant(0.01);
   }
@@ -1321,7 +1321,7 @@ bool SlidingWindowFilter::computeErrors(
   OKVIS_ASSERT_EQ(Exception, (int)startIndexOfGravity() + 2 + cameraParamsError.size(),
                   errors->size(), "Wrong error vector dimension!");
   errors->segment(15, imuIntrinsicsError.size()) = imuIntrinsicsError;
-  if (imuParametersVec_.at(0)->estimate_gravity_direction) {
+  if (imuParametersVec_.at(0)->isGravityDirectionVariable()) {
     uint64_t gWId = statesMap_.rbegin()
                         ->second.global.at(GlobalStates::GravityDirection)
                         .id;

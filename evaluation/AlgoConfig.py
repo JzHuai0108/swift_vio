@@ -95,7 +95,7 @@ def apply_config_to_swiftvio_yaml(config_dict, vio_yaml, debug_output_dir):
     sed_cmd += sed_line_with_parameter(config_dict, "maxMarginalizedLandmarks", padding, vio_yaml)
     sed_cmd += sed_line_with_parameter(config_dict, "maxOdometryConstraintForAKeyframe", padding, vio_yaml)
     sed_cmd += sed_line_with_parameter(config_dict, "maxProjectionErrorTol", padding, vio_yaml)
-    sed_cmd += sed_line_with_parameter(config_dict, "model_type", padding, vio_yaml)
+    sed_cmd += sed_line_with_parameter(config_dict, "model_name", padding, vio_yaml)
 
     if "projection_intrinsic_rep" in config_dict.keys():
         find_and_replace(vio_yaml, "projection_intrinsic_rep:", " " * 8 + "projection_intrinsic_rep: {},".format(
