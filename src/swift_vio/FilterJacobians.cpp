@@ -207,10 +207,18 @@ bool HybridFilter::measurementJacobian(
 
       Eigen::Vector2d dt_dtdtr(1, 1);
       dt_dtdtr[1] = pointData.normalizedRow(observationIndices[ja]);
-      size_t cameraDelayIndex =
-          startIndexOfCameraParamsFast(camIndices[ja], okvis::EstimatorBase::CameraSensorStates::TD);
-      startIndexToMinDim.emplace_back(cameraDelayIndex, 2u);
-      dpoint_dX.emplace_back(dpoint_dT_WBt * dT_WBt_dt * dt_dtdtr.transpose());
+      if (!cameraNoiseParametersVec_.at(camIndices[ja]).isTimeDelayFixed()) {
+        size_t cameraDelayIndex = startIndexOfCameraParamsFast(
+            camIndices[ja], okvis::EstimatorBase::CameraSensorStates::TD);
+        startIndexToMinDim.emplace_back(cameraDelayIndex, 1u);
+        dpoint_dX.emplace_back(dpoint_dT_WBt * dT_WBt_dt * dt_dtdtr[0]);
+      }
+      if (!cameraNoiseParametersVec_.at(camIndices[ja]).isReadoutTimeFixed()) {
+        size_t readoutTimeIndex = startIndexOfCameraParamsFast(
+            camIndices[ja], okvis::EstimatorBase::CameraSensorStates::TR);
+        startIndexToMinDim.emplace_back(readoutTimeIndex, 1u);
+        dpoint_dX.emplace_back(dpoint_dT_WBt * dT_WBt_dt * dt_dtdtr[1]);
+      }
 
       double featureDelay =
           pointData.normalizedFeatureTime(observationIndices[ja]);
@@ -446,16 +454,20 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
       duv_dX_list.emplace_back(duv_dIntrinsic);
     }
     // camera time offset and readout time
-    startIndexToMinDim.emplace_back(
-        startIndexOfCameraParamsFast(camIdx,
-                                     okvis::EstimatorBase::CameraSensorStates::TR),
-        duv_dtr.cols());
-    duv_dX_list.emplace_back(duv_dtr);
-    startIndexToMinDim.emplace_back(
-        startIndexOfCameraParamsFast(camIdx,
-                                     okvis::EstimatorBase::CameraSensorStates::TD),
-        duv_dtd.cols());
-    duv_dX_list.emplace_back(duv_dtd);
+    if (!cameraNoiseParametersVec_.at(camIdx).isReadoutTimeFixed()) {
+      startIndexToMinDim.emplace_back(
+          startIndexOfCameraParamsFast(
+              camIdx, okvis::EstimatorBase::CameraSensorStates::TR),
+          duv_dtr.cols());
+      duv_dX_list.emplace_back(duv_dtr);
+    }
+    if (!cameraNoiseParametersVec_.at(camIdx).isTimeDelayFixed()) {
+      startIndexToMinDim.emplace_back(
+          startIndexOfCameraParamsFast(
+              camIdx, okvis::EstimatorBase::CameraSensorStates::TD),
+          duv_dtd.cols());
+      duv_dX_list.emplace_back(duv_dtd);
+    }
 
     // nav state for the target camera
     int orderInCov = targetState.global.at(GlobalStates::T_WS).startIndexInCov;
@@ -681,16 +693,20 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
       duv_dX_list.emplace_back(duv_dIntrinsic_reduced);
     }
     // camera time offsets and readout times
-    startIndexToMinDim.emplace_back(
-        startIndexOfCameraParamsFast(camIdx,
-                                     okvis::EstimatorBase::CameraSensorStates::TR),
-        duv_dtr_minimal.cols());
-    duv_dX_list.emplace_back(duv_dtr_minimal);
-    startIndexToMinDim.emplace_back(
-        startIndexOfCameraParamsFast(camIdx,
-                                     okvis::EstimatorBase::CameraSensorStates::TD),
-        duv_dtd_minimal.cols());
-    duv_dX_list.emplace_back(duv_dtd_minimal);
+    if (!cameraNoiseParametersVec_.at(camIdx).isReadoutTimeFixed()) {
+      startIndexToMinDim.emplace_back(
+          startIndexOfCameraParamsFast(
+              camIdx, okvis::EstimatorBase::CameraSensorStates::TR),
+          duv_dtr_minimal.cols());
+      duv_dX_list.emplace_back(duv_dtr_minimal);
+    }
+    if (!cameraNoiseParametersVec_.at(camIdx).isTimeDelayFixed()) {
+      startIndexToMinDim.emplace_back(
+          startIndexOfCameraParamsFast(
+              camIdx, okvis::EstimatorBase::CameraSensorStates::TD),
+          duv_dtd_minimal.cols());
+      duv_dX_list.emplace_back(duv_dtd_minimal);
+    }
 
     // nav state for the target camera
     int orderInCov = targetState.global.at(GlobalStates::T_WS).startIndexInCov;

@@ -793,6 +793,7 @@ void SlidingWindowFilter::updateStates(
   const size_t numNavImuCamStates = startIndexOfClonedStatesFast();
   const size_t numNavImuCamPoseStates =
       numNavImuCamStates + 9 * statesMap_.size();
+  CHECK_EQ(deltaX.cols(), (int)numNavImuCamStates) << "Inconsistent size of the Kalman correction!";
   CHECK_LT((deltaX.head<9>() - deltaX.segment<9>(numNavImuCamPoseStates - 9))
                .lpNorm<Eigen::Infinity>(),
            1e-7)
@@ -892,7 +893,7 @@ int SlidingWindowFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t 
                                        numImuFrames, minCulledFrames_);
 
   size_t numMsckfLandmarks = 0u;
-  const size_t gravityDimInCov = 2u;
+  const size_t gravityDimInCov = imuParametersVec_.at(0)->isGravityDirectionVariable() ? 2u : 0u;
   int featureVariableDim = gravityDimInCov + minimalDimOfAllCameraParams() +
       kClonedStateMinimalDim * (statesMap_.size() - 1);
   int navAndImuParamsDim = startIndexOfGravity();
@@ -1143,10 +1144,11 @@ std::vector<std::string> SlidingWindowFilter::variableLabels() const {
       ImuModelNameToId(imuParametersVec_.at(0)->model_name), &imuParameterNames);
   variableList.insert(variableList.end(), imuParameterNames.begin(),
                       imuParameterNames.end());
-  variableList.push_back("Gravity_x");
-  variableList.push_back("Gravity_y");
-  variableList.push_back("Gravity_z");
-
+  if (imuParametersVec_.at(0)->isGravityDirectionVariable()) {
+    variableList.push_back("Gravity_x");
+    variableList.push_back("Gravity_y");
+    variableList.push_back("Gravity_z");
+  }
   std::vector<std::string> camParameterNames = getCameraParamLabels();
   variableList.insert(variableList.end(), camParameterNames.begin(),
                       camParameterNames.end());
@@ -1166,9 +1168,10 @@ std::vector<std::string> SlidingWindowFilter::perturbationLabels() const {
       ImuModelNameToId(imuParametersVec_.at(0)->model_name), &imuParameterNames);
   minVarList.insert(minVarList.end(), imuParameterNames.begin(),
                       imuParameterNames.end());
-  minVarList.push_back("delta_gx");
-  minVarList.push_back("delta_gy");
-
+  if (imuParametersVec_.at(0)->isGravityDirectionVariable()) {
+    minVarList.push_back("delta_gx");
+    minVarList.push_back("delta_gy");
+  }
   std::vector<std::string> camParameterNames = getCameraParamLabels(true);
   minVarList.insert(minVarList.end(), camParameterNames.begin(),
                     camParameterNames.end());
@@ -1234,10 +1237,14 @@ Eigen::VectorXd SlidingWindowFilter::getDesiredCameraParamStdevs() const {
           camDistortionStdevs;
       index += camDistortionStdevs.size();
     }
-    desiredCameraParamStdevs[index] = 1e-3;
-    index++;
-    desiredCameraParamStdevs[index] = 1e-3;
-    index++;
+    if (!cameraNoiseParametersVec_.at(j).isTimeDelayFixed()) {
+      desiredCameraParamStdevs[index] = 1e-3;
+      index++;
+    }
+    if (!cameraNoiseParametersVec_.at(j).isReadoutTimeFixed()) {
+      desiredCameraParamStdevs[index] = 1e-3;
+      index++;
+    }
   }
   return desiredCameraParamStdevs;
 }
@@ -1274,8 +1281,12 @@ std::vector<std::string> SlidingWindowFilter::getCameraParamLabels(bool minimal)
                                camDistortionLabels.begin(),
                                camDistortionLabels.end());
     }
-    cameraParamLabels.push_back("td[s]");
-    cameraParamLabels.push_back("tr[s]");
+    if (!cameraNoiseParametersVec_.at(j).isTimeDelayFixed()) {
+      cameraParamLabels.push_back("td[s]");
+    }
+    if (!cameraNoiseParametersVec_.at(j).isReadoutTimeFixed()) {
+      cameraParamLabels.push_back("tr[s]");
+    }
   }
   return cameraParamLabels;
 }
@@ -1318,7 +1329,8 @@ bool SlidingWindowFilter::computeErrors(
   Eigen::VectorXd cameraParamsError = computeCameraParamsError(currentState, refCameraSystem);
 
   errors->conservativeResize(startIndexOfClonedStates(), 1);
-  OKVIS_ASSERT_EQ(Exception, (int)startIndexOfGravity() + 2 + cameraParamsError.size(),
+  int gravityVarDim = imuParametersVec_.at(0)->isGravityDirectionFixed() ? 0 : 2;
+  OKVIS_ASSERT_EQ(Exception, (int)startIndexOfGravity() + gravityVarDim + cameraParamsError.size(),
                   errors->size(), "Wrong error vector dimension!");
   errors->segment(15, imuIntrinsicsError.size()) = imuIntrinsicsError;
   if (imuParametersVec_.at(0)->isGravityDirectionVariable()) {
@@ -1400,26 +1412,30 @@ Eigen::VectorXd SlidingWindowFilter::computeCameraParamsError(
       paramIndex += allIntrinsics.size();
     }
 
-    uint64_t tdId = currentState.sensors.at(SensorStates::Camera)
-                        .at(camIdx)
-                        .at(CameraSensorStates::TD)
-                        .id;
-    std::shared_ptr<okvis::ceres::ParameterBlock> tdParamBlockPtr =
-        mapPtr_->parameterBlockPtr(tdId);
-    cameraErrors[paramIndex] =
-        refCameraSystem->cameraGeometry(camIdx)->imageDelay() -
-            tdParamBlockPtr->parameters()[0];
-    paramIndex += 1;
-
-    uint64_t trId = currentState.sensors.at(SensorStates::Camera)
-                        .at(camIdx)
-                        .at(CameraSensorStates::TR)
-                        .id;
-    std::shared_ptr<okvis::ceres::ParameterBlock> trParamBlockPtr =
-        mapPtr_->parameterBlockPtr(trId);
-    cameraErrors[paramIndex] = refCameraSystem->cameraGeometry(camIdx)->readoutTime() -
-            trParamBlockPtr->parameters()[0];
-    paramIndex += 1;
+    if (!cameraNoiseParametersVec_.at(camIdx).isTimeDelayFixed()) {
+      uint64_t tdId = currentState.sensors.at(SensorStates::Camera)
+                          .at(camIdx)
+                          .at(CameraSensorStates::TD)
+                          .id;
+      std::shared_ptr<okvis::ceres::ParameterBlock> tdParamBlockPtr =
+          mapPtr_->parameterBlockPtr(tdId);
+      cameraErrors[paramIndex] =
+          refCameraSystem->cameraGeometry(camIdx)->imageDelay() -
+          tdParamBlockPtr->parameters()[0];
+      paramIndex += 1;
+    }
+    if (!cameraNoiseParametersVec_.at(camIdx).isReadoutTimeFixed()) {
+      uint64_t trId = currentState.sensors.at(SensorStates::Camera)
+                          .at(camIdx)
+                          .at(CameraSensorStates::TR)
+                          .id;
+      std::shared_ptr<okvis::ceres::ParameterBlock> trParamBlockPtr =
+          mapPtr_->parameterBlockPtr(trId);
+      cameraErrors[paramIndex] =
+          refCameraSystem->cameraGeometry(camIdx)->readoutTime() -
+          trParamBlockPtr->parameters()[0];
+      paramIndex += 1;
+    }
   }
   return cameraErrors;
 }

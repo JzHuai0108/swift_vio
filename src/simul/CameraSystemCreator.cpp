@@ -109,10 +109,14 @@ std::shared_ptr<swift_vio::CameraRig> createNoisyCameraSystem(
     Eigen::Matrix<double, 4, 1> fcNoise = vio::Sample::gaussian(1, 4);
     fcNoise.head<2>() *= cameraNoiseParams.sigma_focal_length;
     fcNoise.tail<2>() *= cameraNoiseParams.sigma_principal_point;
-    Eigen::Matrix<double, 4, 1> kpNoise = vio::Sample::gaussian(1, 4);
-    for (int jack = 0; jack < 4; ++jack) {
+
+    Eigen::Matrix<double, -1, 1> kpNoise(
+        cameraNoiseParams.sigma_distortion.size() > 4u ? cameraNoiseParams.sigma_distortion.size() : 4u);
+    kpNoise.setZero();
+    for (size_t jack = 0; jack < cameraNoiseParams.sigma_distortion.size();
+         ++jack) {
       kpNoise[jack] =
-          std::fabs(kpNoise[jack]) * cameraNoiseParams.sigma_distortion[jack];
+          vio::Sample::gaussian(1) * cameraNoiseParams.sigma_distortion[jack];
     }
     switch (cameraSystem->distortionType(camIdx)) {
     case okvis::cameras::NCameraSystem::FOV:

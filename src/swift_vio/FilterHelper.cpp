@@ -318,10 +318,10 @@ void FilterHelper::initializeNavStateCov(const InitialNavState &initialNavState,
   covariance->topLeftCorner<3, 3>() = initialNavState.sigma_p_WS.cwiseAbs2().asDiagonal();
   covariance->block<3, 3>(3, 3) = initialNavState.sigma_q_WS.cwiseAbs2().asDiagonal();
   covariance->block<3, 3>(6, 6) = initialNavState.sigma_v_WS.cwiseAbs2().asDiagonal();
-  covariance->block<2, 2>(gWStartIndex, gWStartIndex) =
-      imuParams.sigma_gravity_direction *
-      imuParams.sigma_gravity_direction *
-      Eigen::Matrix2d::Identity();
+  if (imuParams.isGravityDirectionVariable())
+    covariance->block<2, 2>(gWStartIndex, gWStartIndex) =
+        imuParams.sigma_gravity_direction * imuParams.sigma_gravity_direction *
+        Eigen::Matrix2d::Identity();
 }
 
 void FilterHelper::initializeImuStateCov(
@@ -422,15 +422,18 @@ void FilterHelper::initializeCameraStateCov(
                         distortionDim) = covDistortion;
       camParamIndex += distortionDim;
     }
-    cameraInfos.at(CameraSensorStates::TD)
-        .startIndexInCov = camParamIndex;
-    cameraInfos.at(CameraSensorStates::TR)
-        .startIndexInCov = camParamIndex + 1;
-    covTDTR = Eigen::Matrix2d::Identity();
-    covTDTR(0, 0) = std::pow(cameraNoiseParametersVec.at(camIdx).sigma_td, 2);
-    covTDTR(1, 1) = std::pow(cameraNoiseParametersVec.at(camIdx).sigma_tr, 2);
-    covariance->block<2, 2>(camParamIndex, camParamIndex) = covTDTR;
-    camParamIndex += 2;
+    cameraInfos.at(CameraSensorStates::TD).startIndexInCov = camParamIndex;
+    if (!cameraNoiseParametersVec.at(camIdx).isTimeDelayFixed()) {
+      (*covariance)(camParamIndex, camParamIndex) =
+          std::pow(cameraNoiseParametersVec.at(camIdx).sigma_td, 2);
+      ++camParamIndex;
+    }
+    cameraInfos.at(CameraSensorStates::TR).startIndexInCov = camParamIndex;
+    if (!cameraNoiseParametersVec.at(camIdx).isReadoutTimeFixed()) {
+      (*covariance)(camParamIndex, camParamIndex) =
+          std::pow(cameraNoiseParametersVec.at(camIdx).sigma_tr, 2);
+      ++camParamIndex;
+    }
   }
 }
 
@@ -528,15 +531,21 @@ void FilterHelper::updateCameraSensorStates(const States& currentState,
       intrinsicParamBlockPtr->setEstimate(cameraIntrinsics);
     }
 
-    uint64_t tdId = camInfo.at(CameraSensorStates::TD).id;
-    std::shared_ptr<okvis::ceres::ParameterBlock> tdParamBlockPtr =
-        mapPtr->parameterBlockPtr(tdId);
-    tdParamBlockPtr->parameters()[0] += deltaX(camInfo.at(CameraSensorStates::TD).startIndexInCov);
+    if (!cameraNoiseParametersVec.at(camIdx).isTimeDelayFixed()) {
+      uint64_t tdId = camInfo.at(CameraSensorStates::TD).id;
+      std::shared_ptr<okvis::ceres::ParameterBlock> tdParamBlockPtr =
+          mapPtr->parameterBlockPtr(tdId);
+      tdParamBlockPtr->parameters()[0] +=
+          deltaX(camInfo.at(CameraSensorStates::TD).startIndexInCov);
+    }
 
-    uint64_t trId = camInfo.at(CameraSensorStates::TR).id;
-    std::shared_ptr<okvis::ceres::ParameterBlock> trParamBlockPtr =
-        mapPtr->parameterBlockPtr(trId);
-    trParamBlockPtr->parameters()[0] += deltaX(camInfo.at(CameraSensorStates::TR).startIndexInCov);
+    if (!cameraNoiseParametersVec.at(camIdx).isReadoutTimeFixed()) {
+      uint64_t trId = camInfo.at(CameraSensorStates::TR).id;
+      std::shared_ptr<okvis::ceres::ParameterBlock> trParamBlockPtr =
+          mapPtr->parameterBlockPtr(trId);
+      trParamBlockPtr->parameters()[0] +=
+          deltaX(camInfo.at(CameraSensorStates::TR).startIndexInCov);
+    }
   }
 }
 

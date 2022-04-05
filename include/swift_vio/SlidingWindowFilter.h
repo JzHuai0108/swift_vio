@@ -110,7 +110,7 @@ public:
                              .back()
                              .at(CameraSensorStates::TR)
                              .startIndexInCov +
-                         1;
+                         (cameraNoiseParametersVec_.back().isReadoutTimeFixed() ? 0u : 1u);
     size_t totalImuDim = statesMap_.rbegin()
                              ->second.sensors.at(SensorStates::Camera)
                              .at(0u)
@@ -232,7 +232,7 @@ protected:
                .back()
                .at(CameraSensorStates::TR)
                .startIndexInCov +
-           1;
+           (cameraNoiseParametersVec_.back().isReadoutTimeFixed() ? 0u : 1u);
   }
 
   inline size_t startIndexOfImuBias(size_t imuIdx = 0u) const {
@@ -248,7 +248,7 @@ protected:
     for (size_t j = 0; j < imuRig_.numImus(); ++j) {
       dim += imuRig_.getImuParamsMinimalDim(j);
     }
-    dim += 2u;
+    dim += (imuParametersVec_.at(0)->isGravityDirectionVariable() ? 2u : 0u);
     for (size_t j = 0; j < camIdx; ++j) {
       dim += cameraRig_.getCameraParamsVariableDim(j, cameraNoiseParametersVec_.at(j));
     }
@@ -281,7 +281,7 @@ protected:
    * @return
    */
   inline size_t cameraParamPoseAndLandmarkMinimalDim() const {
-    return 2u +
+    return (imuParametersVec_.at(0)->isGravityDirectionVariable() ? 2u : 0u) +
            minimalDimOfAllCameraParams() +
            kClonedStateMinimalDim * statesMap_.size() +
            3 * orderedLandmarks_.size();

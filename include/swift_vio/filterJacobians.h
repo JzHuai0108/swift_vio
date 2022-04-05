@@ -39,22 +39,24 @@ public:
         .startIndexInCov;
   }
 
-  static size_t startIndexOfClonedStatesFast(const StateMap &statesMap) {
+  static size_t startIndexOfClonedStatesFast(const StateMap &statesMap,
+                                             const okvis::CameraNoiseParameters &camNoiseParams) {
     return statesMap.rbegin()
                ->second.sensors.at(SensorStates::Camera)
                .back()
                .at(CameraSensorStates::TR)
                .startIndexInCov +
-           1;
+           (camNoiseParams.isReadoutTimeFixed() ? 0u : 1u);
   }
 
-  static size_t minimalDimOfAllCameraParams(const StateMap &statesMap) {
+  static size_t minimalDimOfAllCameraParams(const StateMap &statesMap,
+                                            const okvis::CameraNoiseParameters &camNoiseParams) {
     size_t totalCamDim = statesMap.rbegin()
                              ->second.sensors.at(SensorStates::Camera)
                              .back()
                              .at(CameraSensorStates::TR)
                              .startIndexInCov +
-                         1;
+                         (camNoiseParams.isReadoutTimeFixed() ? 0u : 1u);
     size_t startIndex = statesMap.rbegin()
                              ->second.sensors.at(SensorStates::Camera)
                              .at(0u)

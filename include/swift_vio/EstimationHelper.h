@@ -295,7 +295,7 @@ public:
   static void getVariableCameraIntrinsics(
       const States &currentState,
       std::shared_ptr<const okvis::ceres::Map> mapPtr,
-      size_t camIdx, bool fixCameraIntrinsics,
+      size_t camIdx, const okvis::CameraNoiseParameters &camNoiseParams,
       Eigen::Matrix<double, Eigen::Dynamic, 1> *cameraParams);
 
   // Remove an observation from a landmark's feature track.

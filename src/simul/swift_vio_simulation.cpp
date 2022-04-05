@@ -67,7 +67,7 @@ void testSlidingWindowFilter(
         simImuNoiseParams, simCamNoiseParams,
          "SlidingWindowFilter", FLAGS_num_runs, FLAGS_sim_data_path);
   simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
-  simSystem.runFromInitializer(testSetting, &vioparameters, fullpath.string());
+  simSystem.run(testSetting, &vioparameters, fullpath.string());
 }
 
 int main(int argc, char **argv) {

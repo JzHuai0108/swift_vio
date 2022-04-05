@@ -1322,19 +1322,22 @@ void EstimationHelper::updateCameraRig(
               mapPtr->parameterBlockPtr(inid));
       cameraRig->setCameraIntrinsics(camIdx, intrinsicPtr->estimate());
     }
-    uint64_t tdid = camInfo.at(CameraSensorStates::TD).id;
-    std::shared_ptr<const okvis::ceres::CameraTimeParamBlock> tdBlockPtr =
-        std::dynamic_pointer_cast<const okvis::ceres::CameraTimeParamBlock>(
-            mapPtr->parameterBlockPtr(tdid));
-    double tdEstimate = tdBlockPtr->estimate();
-    cameraRig->setImageDelay(camIdx, tdEstimate);
-
-    uint64_t trid = camInfo.at(CameraSensorStates::TR).id;
-    std::shared_ptr<const okvis::ceres::CameraTimeParamBlock> trBlockPtr =
-        std::dynamic_pointer_cast<const okvis::ceres::CameraTimeParamBlock>(
-            mapPtr->parameterBlockPtr(trid));
-    double trEstimate = trBlockPtr->estimate();
-    cameraRig->setReadoutTime(camIdx, trEstimate);
+    if (!noiseVec.at(camIdx).isTimeDelayFixed()) {
+      uint64_t tdid = camInfo.at(CameraSensorStates::TD).id;
+      std::shared_ptr<const okvis::ceres::CameraTimeParamBlock> tdBlockPtr =
+          std::dynamic_pointer_cast<const okvis::ceres::CameraTimeParamBlock>(
+              mapPtr->parameterBlockPtr(tdid));
+      double tdEstimate = tdBlockPtr->estimate();
+      cameraRig->setImageDelay(camIdx, tdEstimate);
+    }
+    if (!noiseVec.at(camIdx).isReadoutTimeFixed()) {
+      uint64_t trid = camInfo.at(CameraSensorStates::TR).id;
+      std::shared_ptr<const okvis::ceres::CameraTimeParamBlock> trBlockPtr =
+          std::dynamic_pointer_cast<const okvis::ceres::CameraTimeParamBlock>(
+              mapPtr->parameterBlockPtr(trid));
+      double trEstimate = trBlockPtr->estimate();
+      cameraRig->setReadoutTime(camIdx, trEstimate);
+    }
   } // every camera
 }
 
@@ -1358,15 +1361,17 @@ void EstimationHelper::updateImuRig(
 void EstimationHelper::updateImuParametersVector(
     const States &lastState, std::shared_ptr<const okvis::ceres::Map> mapPtr,
     std::vector<std::shared_ptr<okvis::ImuNoiseParameters>> *imuParamsVec) {
-  uint64_t gWId = lastState.global.at(GlobalStates::GravityDirection).id;
-  std::shared_ptr<const okvis::ceres::NormalVectorParameterBlock>
-      paramBlockPtr = std::static_pointer_cast<
-          const okvis::ceres::NormalVectorParameterBlock>(
-          mapPtr->parameterBlockPtr(gWId));
-  Eigen::Vector3d unitgW = paramBlockPtr->estimate();
+  if (imuParamsVec->at(0)->isGravityDirectionVariable()) {
+    uint64_t gWId = lastState.global.at(GlobalStates::GravityDirection).id;
+    std::shared_ptr<const okvis::ceres::NormalVectorParameterBlock>
+        paramBlockPtr = std::static_pointer_cast<
+            const okvis::ceres::NormalVectorParameterBlock>(
+            mapPtr->parameterBlockPtr(gWId));
+    Eigen::Vector3d unitgW = paramBlockPtr->estimate();
 
-  for (size_t i = 0; i < imuParamsVec->size(); ++i) {
-    imuParamsVec->at(i)->setGravityDirection(unitgW);
+    for (size_t i = 0; i < imuParamsVec->size(); ++i) {
+      imuParamsVec->at(i)->setGravityDirection(unitgW);
+    }
   }
 }
 
@@ -1393,35 +1398,46 @@ void EstimationHelper::get_T_WB_lin(
 }
 
 void EstimationHelper::getVariableCameraIntrinsics(
-    const States &currentState,
-    std::shared_ptr<const okvis::ceres::Map> mapPtr,
-    size_t camIdx, bool fixCameraIntrinsics,
+    const States &currentState, std::shared_ptr<const okvis::ceres::Map> mapPtr,
+    size_t camIdx, const okvis::CameraNoiseParameters &camNoiseParams,
     Eigen::Matrix<double, Eigen::Dynamic, 1> *cameraParams) {
   Eigen::VectorXd intrinsics;
-  const SpecificSensorStatesContainer &camInfo = currentState.sensors.at(SensorStates::Camera).at(camIdx);
-  if (!fixCameraIntrinsics) {
-      uint64_t inid = camInfo.at(CameraSensorStates::Intrinsics).id;
-      std::shared_ptr<const okvis::ceres::EuclideanParamBlock> intrinsicPtr =
-          std::dynamic_pointer_cast<const okvis::ceres::EuclideanParamBlock>(
-              mapPtr->parameterBlockPtr(inid));
-      intrinsics = intrinsicPtr->estimate();
+  const SpecificSensorStatesContainer &camInfo =
+      currentState.sensors.at(SensorStates::Camera).at(camIdx);
+  if (!camNoiseParams.isIntrinsicsFixed()) {
+    uint64_t inid = camInfo.at(CameraSensorStates::Intrinsics).id;
+    std::shared_ptr<const okvis::ceres::EuclideanParamBlock> intrinsicPtr =
+        std::dynamic_pointer_cast<const okvis::ceres::EuclideanParamBlock>(
+            mapPtr->parameterBlockPtr(inid));
+    intrinsics = intrinsicPtr->estimate();
   }
+
   cameraParams->resize(intrinsics.size() + 2, 1);
   cameraParams->head(intrinsics.size()) = intrinsics;
 
+  int numCols = intrinsics.size();
   double tdEstimate(0), trEstimate(0);
-  uint64_t tdid = camInfo.at(CameraSensorStates::TD).id;
-  std::shared_ptr<const okvis::ceres::CameraTimeParamBlock> tdPtr =
-      std::dynamic_pointer_cast<const okvis::ceres::CameraTimeParamBlock>(
-          mapPtr->parameterBlockPtr(tdid));
-  tdEstimate = tdPtr->estimate();
+  if (!camNoiseParams.isTimeDelayFixed()) {
+    uint64_t tdid = camInfo.at(CameraSensorStates::TD).id;
+    std::shared_ptr<const okvis::ceres::CameraTimeParamBlock> tdPtr =
+        std::dynamic_pointer_cast<const okvis::ceres::CameraTimeParamBlock>(
+            mapPtr->parameterBlockPtr(tdid));
+    tdEstimate = tdPtr->estimate();
+    (*cameraParams)[numCols] = tdEstimate;
+    ++numCols;
+  }
 
-  uint64_t trid = camInfo.at(CameraSensorStates::TR).id;
-  std::shared_ptr<const okvis::ceres::CameraTimeParamBlock> trPtr =
-      std::dynamic_pointer_cast<const okvis::ceres::CameraTimeParamBlock>(
-          mapPtr->parameterBlockPtr(trid));
-  trEstimate = trPtr->estimate();
-  cameraParams->tail<2>() = Eigen::Vector2d(tdEstimate, trEstimate);
+  if (!camNoiseParams.isReadoutTimeFixed()) {
+    uint64_t trid = camInfo.at(CameraSensorStates::TR).id;
+    std::shared_ptr<const okvis::ceres::CameraTimeParamBlock> trPtr =
+        std::dynamic_pointer_cast<const okvis::ceres::CameraTimeParamBlock>(
+            mapPtr->parameterBlockPtr(trid));
+    trEstimate = trPtr->estimate();
+    (*cameraParams)[numCols] = trEstimate;
+    ++numCols;
+  }
+
+  cameraParams->conservativeResize(numCols, 1);
 }
 
 bool EstimationHelper::removeObservationAndResidual(

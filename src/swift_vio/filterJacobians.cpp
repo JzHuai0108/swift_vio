@@ -162,7 +162,7 @@ bool FilterJacobians::measurementJacobian(
   std::vector<std::pair<size_t, size_t>> startIndexToMinDim;  // start index of sub Jacobians of J_x relative to the covariance matrix and their number of columns.
   Eigen::AlignedVector<Eigen::MatrixXd> dpoint_dX; // drhoxpCtj_dParameters
   // compute drhoxpCtj_dParameters
-  size_t gravityDimInCov = 2u;
+  size_t gravityDimInCov = imuParams->isGravityDirectionVariable() ? 2u : 0u;
   size_t cameraParamStartIndex =
       startIndexOfCameraParamsFast(statesMap, kMainCameraIndex);
   size_t intactDim = cameraParamStartIndex - gravityDimInCov;
@@ -213,13 +213,23 @@ bool FilterJacobians::measurementJacobian(
       dT_WBt_dt.tail<3>() = swift_vio::SimpleImuPropagationJacobian::dtheta_dt(
           omega_Btij, T_WBt_list[ja].q());
 
+      // Jacobian relative to time offset and readout time
       Eigen::Vector2d dt_dtdtr(1, 1);
       dt_dtdtr[1] = pointData.normalizedRow(observationIndices[ja]);
-      size_t cameraDelayIndex =
-          startIndexOfCameraParamsFast(statesMap, camIndices[ja], CameraSensorStates::TD);
-      startIndexToMinDim.emplace_back(cameraDelayIndex, 2u);
-      dpoint_dX.emplace_back(dpoint_dT_WBt * dT_WBt_dt * dt_dtdtr.transpose());
+      if (!camNoiseVec.at(camIndices[ja]).isTimeDelayFixed()) {
+        size_t cameraDelayIndex = startIndexOfCameraParamsFast(
+            statesMap, camIndices[ja], CameraSensorStates::TD);
+        startIndexToMinDim.emplace_back(cameraDelayIndex, 1u);
+        dpoint_dX.emplace_back(dpoint_dT_WBt * dT_WBt_dt * dt_dtdtr[0]);
+      }
+      if (!camNoiseVec.at(camIndices[ja]).isReadoutTimeFixed()) {
+        size_t readoutTimeIndex = startIndexOfCameraParamsFast(
+            statesMap, camIndices[ja], CameraSensorStates::TR);
+        startIndexToMinDim.emplace_back(readoutTimeIndex, 1u);
+        dpoint_dX.emplace_back(dpoint_dT_WBt * dT_WBt_dt * dt_dtdtr[1]);
+      }
 
+      // Jacobian relative to velocity.
       double featureDelay =
           pointData.normalizedFeatureTime(observationIndices[ja]);
       startIndexToMinDim.emplace_back(navStateIndex + 6u, 3u);
@@ -427,7 +437,7 @@ swift_vio::MeasurementJacobianStatus FilterJacobians::measurementJacobianAutoDif
     startIndexToMinDim.reserve(10);
     Eigen::AlignedVector<Eigen::Matrix<double, 2, -1>> duv_dX_list;
 
-    size_t gravityDimInCov = 2u;
+    size_t gravityDimInCov = imuParams->isGravityDirectionVariable() ? 2u : 0u;
     size_t cameraParamStartIndex =
         startIndexOfCameraParamsFast(statesMap, kMainCameraIndex);
     size_t intactDim = cameraParamStartIndex - gravityDimInCov;
@@ -472,16 +482,20 @@ swift_vio::MeasurementJacobianStatus FilterJacobians::measurementJacobianAutoDif
       duv_dX_list.emplace_back(duv_dIntrinsic);
     }
     // camera time offset and readout time
-    startIndexToMinDim.emplace_back(
-        startIndexOfCameraParamsFast(statesMap, camIdx,
-                                     CameraSensorStates::TR),
-        duv_dtr.cols());
-    duv_dX_list.emplace_back(duv_dtr);
-    startIndexToMinDim.emplace_back(
-        startIndexOfCameraParamsFast(statesMap, camIdx,
-                                     CameraSensorStates::TD),
-        duv_dtd.cols());
-    duv_dX_list.emplace_back(duv_dtd);
+    if (!camNoiseVec.at(camIdx).isReadoutTimeFixed()) {
+      startIndexToMinDim.emplace_back(
+          startIndexOfCameraParamsFast(statesMap, camIdx,
+                                       CameraSensorStates::TR),
+          duv_dtr.cols());
+      duv_dX_list.emplace_back(duv_dtr);
+    }
+    if (!camNoiseVec.at(camIdx).isReadoutTimeFixed()) {
+      startIndexToMinDim.emplace_back(
+          startIndexOfCameraParamsFast(statesMap, camIdx,
+                                       CameraSensorStates::TD),
+          duv_dtd.cols());
+      duv_dX_list.emplace_back(duv_dtd);
+    }
 
     // nav state for the target camera
     int orderInCov = targetState.global.at(GlobalStates::T_WS).startIndexInCov;
@@ -652,7 +666,7 @@ swift_vio::MeasurementJacobianStatus FilterJacobians::measurementJacobianAutoDif
     startIndexToMinDim.reserve(10);
     Eigen::AlignedVector<Eigen::Matrix<double, 2, -1>> duv_dX_list;
 
-    size_t gravityDimInCov = 2u;
+    size_t gravityDimInCov = imuParams->isGravityDirectionVariable() ? 2u : 0u;
     size_t cameraParamStartIndex =
         startIndexOfCameraParamsFast(statesMap, kMainCameraIndex);
     size_t intactDim = cameraParamStartIndex - gravityDimInCov;
@@ -701,17 +715,20 @@ swift_vio::MeasurementJacobianStatus FilterJacobians::measurementJacobianAutoDif
       duv_dX_list.emplace_back(duv_dIntrinsic_reduced);
     }
     // camera time offsets and readout times
-    startIndexToMinDim.emplace_back(
-        startIndexOfCameraParamsFast(statesMap, camIdx,
-                                     CameraSensorStates::TR),
-        duv_dtr_minimal.cols());
-    duv_dX_list.emplace_back(duv_dtr_minimal);
-    startIndexToMinDim.emplace_back(
-        startIndexOfCameraParamsFast(statesMap, camIdx,
-                                     CameraSensorStates::TD),
-        duv_dtd_minimal.cols());
-    duv_dX_list.emplace_back(duv_dtd_minimal);
-
+    if (!camNoiseVec.at(camIdx).isReadoutTimeFixed()) {
+      startIndexToMinDim.emplace_back(
+          startIndexOfCameraParamsFast(statesMap, camIdx,
+                                       CameraSensorStates::TR),
+          duv_dtr_minimal.cols());
+      duv_dX_list.emplace_back(duv_dtr_minimal);
+    }
+    if (!camNoiseVec.at(camIdx).isTimeDelayFixed()) {
+      startIndexToMinDim.emplace_back(
+          startIndexOfCameraParamsFast(statesMap, camIdx,
+                                       CameraSensorStates::TD),
+          duv_dtd_minimal.cols());
+      duv_dX_list.emplace_back(duv_dtd_minimal);
+    }
     // nav state for the target camera
     int orderInCov = targetState.global.at(GlobalStates::T_WS).startIndexInCov;
     startIndexToMinDim.emplace_back(orderInCov, duv_dT_WBt_minimal.cols());
@@ -867,25 +884,25 @@ swift_vio::MeasurementJacobianStatus FilterJacobians::measurementJacobianAutoDif
             AssociateAnchorProjectionFailed;
       }
     }
-    int cameraParamsDim = cameraRig.getCameraParamsVariableDim(camIdx, camNoiseVec.at(camIdx));
     J_X->setZero();
-    if (camNoiseVec.at(camIdx).isExtrinsicsFixed()) {
-      if (camNoiseVec.at(camIdx).isIntrinsicsFixed()) {
-        J_X->topLeftCorner(krd, cameraParamsDim) << de_dtd_minimal,
-            de_dtr_minimal;
-      } else {
-        J_X->topLeftCorner(krd, cameraParamsDim) << de_dintrinsic_minimal,
-             de_dtd_minimal, de_dtr_minimal;
-      }
-    } else {
-      if (camNoiseVec.at(camIdx).isIntrinsicsFixed()) {
-        J_X->topLeftCorner(krd, cameraParamsDim) << de_dExtrinsic_minimal,
-            de_dtd_minimal, de_dtr_minimal;
-      } else {
-        J_X->topLeftCorner(krd, cameraParamsDim) << de_dExtrinsic_minimal,
-            de_dintrinsic_minimal, de_dtd_minimal,
-            de_dtr_minimal;
-      }
+    int jacColIndex = 0;
+    if (!camNoiseVec.at(camIdx).isExtrinsicsFixed()) {
+      J_X->block(0, jacColIndex, krd, de_dExtrinsic_minimal.cols()) = de_dExtrinsic_minimal;
+      jacColIndex += de_dExtrinsic_minimal.cols();
+    }
+    if (!camNoiseVec.at(camIdx).isIntrinsicsFixed()) {
+      J_X->block(0, jacColIndex, krd, de_dintrinsic_minimal.cols()) = de_dintrinsic_minimal;
+      jacColIndex += de_dintrinsic_minimal.cols();
+    }
+
+    if (!camNoiseVec.at(camIdx).isTimeDelayFixed()) {
+      J_X->block(0, jacColIndex, krd, 1) = de_dtd_minimal;
+      ++jacColIndex;
+    }
+
+    if (!camNoiseVec.at(camIdx).isReadoutTimeFixed()) {
+      J_X->block(0, jacColIndex, krd, 1) = de_dtr_minimal;
+      ++jacColIndex;
     }
 
     size_t cameraParamStartIndex =
@@ -1028,25 +1045,27 @@ swift_vio::MeasurementJacobianStatus FilterJacobians::measurementJacobianAutoDif
             AssociateAnchorProjectionFailed;
       }
     }
-    int cameraParamsDim = cameraRig.getCameraParamsVariableDim(0,camNoiseVec.at(0));
+
     J_X->setZero();
-    if (camNoiseVec.at(camIdx).isExtrinsicsFixed()) {
-      if (camNoiseVec.at(camIdx).isIntrinsicsFixed()) {
-        J_X->topLeftCorner(krd, cameraParamsDim) << de_dtd_minimal,
-            de_dtr_minimal;
-      } else {
-        J_X->topLeftCorner(krd, cameraParamsDim) << de_dintrinsic_minimal,
-             de_dtd_minimal, de_dtr_minimal;
-      }
-    } else {
-      if (camNoiseVec.at(camIdx).isIntrinsicsFixed()) {
-        J_X->topLeftCorner(krd, cameraParamsDim) << de_dExtrinsic_minimal,
-            de_dtd_minimal, de_dtr_minimal;
-      } else {
-        J_X->topLeftCorner(krd, cameraParamsDim) << de_dExtrinsic_minimal,
-            de_dintrinsic_minimal, de_dtd_minimal,
-            de_dtr_minimal;
-      }
+    int jacColIndex = 0;
+    if (!camNoiseVec.at(camIdx).isExtrinsicsFixed()) {
+      J_X->block(0, jacColIndex, krd, de_dExtrinsic_minimal.cols()) = de_dExtrinsic_minimal;
+      jacColIndex += de_dExtrinsic_minimal.cols();
+    }
+
+    if (!camNoiseVec.at(camIdx).isIntrinsicsFixed()) {
+      J_X->block(0, jacColIndex, krd, de_dintrinsic_minimal.cols()) = de_dintrinsic_minimal;
+      jacColIndex += de_dintrinsic_minimal.cols();
+    }
+
+    if (!camNoiseVec.at(camIdx).isTimeDelayFixed()) {
+      J_X->block(0, jacColIndex, krd, 1) = de_dtd_minimal;
+      ++jacColIndex;
+    }
+
+    if (!camNoiseVec.at(camIdx).isReadoutTimeFixed()) {
+      J_X->block(0, jacColIndex, krd, 1) = de_dtr_minimal;
+      ++jacColIndex;
     }
 
     size_t cameraParamStartIndex =
@@ -1104,12 +1123,14 @@ FeatureJacobianStatus FilterJacobians::featureJacobian(
     return jacobianStatus;
   }
 
-  const size_t gravityDimInCov = 2u;
+  const size_t gravityDimInCov = imuParams->isGravityDirectionVariable() ? 2u : 0u;
   // dimension of variables used in computing feature Jacobians, including
   // gravity direction, camera intrinsics and cloned states except the most recent one
   // in which an observation should never occur for a MSCKF feature.
-  int featureVariableDim = gravityDimInCov + minimalDimOfAllCameraParams(statesMap) +
-                             kClonedStateMinimalDim * (statesMap.size() - 1);
+  int featureVariableDim =
+      gravityDimInCov +
+      minimalDimOfAllCameraParams(statesMap, camNoiseVec.back()) +
+      kClonedStateMinimalDim * (statesMap.size() - 1);
   if (pH_fi == NULL) {
     CHECK_NE(statesMap.rbegin()->first, pointDataPtr->lastFrameId())
         << "The landmark should not be observed by the latest frame for an "
@@ -1211,10 +1232,10 @@ bool FilterJacobians::slamFeatureJacobian(const MapPoint &mp, const StateMap &st
                          Eigen::MatrixXd &R_i, Eigen::MatrixXd &subH_f) {
   std::shared_ptr<swift_vio::PointSharedData> pointDataPtr(new swift_vio::PointSharedData());
 
-  std::vector<Eigen::Vector2d, Eigen::aligned_allocator<Eigen::Vector2d>> obsInPixel;
-  obsInPixel.reserve(2);
-  std::vector<double> imageNoiseStd;
-  imageNoiseStd.reserve(4);
+  Eigen::AlignedVector<Eigen::Vector2d> obsList;
+  obsList.reserve(2);
+  Eigen::AlignedVector<Eigen::Vector2d> obsStdList;
+  obsStdList.reserve(2);
 
   if (homoPointRep.modelId() ==
       swift_vio::InverseDepthParameterization::kModelId) {
@@ -1231,22 +1252,16 @@ bool FilterJacobians::slamFeatureJacobian(const MapPoint &mp, const StateMap &st
 
     uint64_t poseId = mp.anchorStateId;
     Eigen::Vector2d measurement = itObs->second.uv.cast<double>();
-//    auto multiFrameIter = multiFramePtrMap_.find(poseId);
-//    okvis::MultiFramePtr multiFramePtr = multiFrameIter->second;
-//    multiFramePtr->getKeypoint(itObs->first.cameraIndex,
-//                               itObs->first.keypointIndex, measurement);
+
     okvis::Time imageTimestamp = frameTimeMap.at(poseId).timestamp(itObs->first.cameraIndex);
     std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry =
         cameraRig.cameraGeometry(itObs->first.cameraIndex);
     uint32_t imageHeight = cameraGeometry->imageHeight();
-    obsInPixel.push_back(measurement);
+    obsList.push_back(measurement);
 
     double kpSize = itObs->second.size;
-//    multiFramePtr->getKeypointSize(itObs->first.cameraIndex,
-//                                   itObs->first.keypointIndex, kpSize);
     double sigma = kpSize / 8;
-    imageNoiseStd.push_back(sigma);
-    imageNoiseStd.push_back(sigma);
+    obsStdList.emplace_back(Eigen::Vector2d::Constant(sigma));
 
     std::shared_ptr<const okvis::ceres::ParameterBlock> parameterBlockPtr = mapPtr->parameterBlockPtr(poseId);
 
@@ -1269,24 +1284,19 @@ bool FilterJacobians::slamFeatureJacobian(const MapPoint &mp, const StateMap &st
        itObs != iteObs; ++itObs) {
     if (itObs->first.frameId == currentFrameId) {
       if (static_cast<int>(itObs->first.cameraIndex) == cameraId) { // avoid double observations.
-//        LOG(WARNING) << "The OKVIS frontend may associate one landmark with two observations in the same image!";
+        VLOG(2) << "The frontend may associate one landmark with two observations in the same image!";
         continue;
       }
       uint64_t poseId = itObs->first.frameId;
       cameraId = itObs->first.cameraIndex;
       Eigen::Vector2d measurement = itObs->second.uv.cast<double>();
-//      auto multiFrameIter = multiFramePtrMap_.find(poseId);
-//      okvis::MultiFramePtr multiFramePtr = multiFrameIter->second;
-//      multiFramePtr->getKeypoint(itObs->first.cameraIndex,
-//                                 itObs->first.keypointIndex, measurement);
+
       okvis::Time imageTimestamp = frameTimeMap.at(poseId).timestamp(itObs->first.cameraIndex);
-      obsInPixel.push_back(measurement);
+      obsList.push_back(measurement);
 
       double kpSize = itObs->second.size;
-
       double sigma = kpSize / 8;
-      imageNoiseStd.push_back(sigma);
-      imageNoiseStd.push_back(sigma);
+      obsStdList.emplace_back(Eigen::Vector2d::Constant(sigma));
 
       std::shared_ptr<const okvis::ceres::ParameterBlock> parameterBlockPtr = mapPtr->parameterBlockPtr(poseId);
       std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry =
@@ -1313,23 +1323,25 @@ bool FilterJacobians::slamFeatureJacobian(const MapPoint &mp, const StateMap &st
 
   EstimationHelper::propagatePoseAndVelocityForMapPoint(statesMap, mapPtr, imuParams, pointDataPtr.get());
 
-//  computeHTimer.start();
-  const size_t gravityDimInCov = 2u;
+  const size_t gravityDimInCov = imuParams->isGravityDirectionVariable() ? 2u : 0u;
   // dimension of variables used in computing feature Jacobians, including
   // gravity direction, camera intrinsics, and all cloned states.
-  int featureVariableDim = gravityDimInCov + minimalDimOfAllCameraParams(statesMap) +
-                             kClonedStateMinimalDim * statesMap.size();
+  int featureVariableDim =
+      gravityDimInCov +
+      minimalDimOfAllCameraParams(statesMap, camNoiseVec.back()) +
+      kClonedStateMinimalDim * statesMap.size();
+
+  Eigen::AlignedVector<Eigen::Vector2d> obsStdKeep;
+  obsStdKeep.reserve(2);
 
   pointDataPtr->computePoseAndVelocityForJacobians();
   auto observationIter = pointDataPtr->begin();
-  auto imageNoiseIter = imageNoiseStd.begin();
   size_t observationIndex = 0u;
 
   if (homoPointRep.modelId() ==
       swift_vio::InverseDepthParameterization::kModelId) {
     // skip the anchor frame observation.
     ++observationIter;
-    imageNoiseIter += 2;
     ++observationIndex;
   } // else pass
   size_t numObservations = pointDataPtr->numObservations();
@@ -1341,33 +1353,30 @@ bool FilterJacobians::slamFeatureJacobian(const MapPoint &mp, const StateMap &st
   vJ_pfi.reserve(numObservations);
   vri.reserve(numObservations);
 
-  size_t numValidObs = 0u;
   for (; observationIndex < numObservations; ++observationIndex) {
     Eigen::Matrix<double, 2, Eigen::Dynamic> J_x(2, featureVariableDim);
     Eigen::Matrix<double, 2, 3> J_pfi;
     Eigen::Vector2d residual;
     // TODO(jhuai): A point in the state vector and expressed in the world frame should
     // use its first estimate in computing Jacobians for consistency.
-    // An earlier linearization point is not needed for anchored inverse depth parameterization.
+    // An earlier linearization point is not needed for anchored inverse depth parameterization though.
     bool validJacobian = measurementJacobian(
-        homoPointRep, obsInPixel[observationIndex],
+        homoPointRep, obsList[observationIndex],
         observationIndex, *pointDataPtr, cameraRig, camNoiseVec,
           statesMap, estimatorOptions, imuParams, &J_x, &J_pfi, &residual);
     if (!validJacobian) {
         ++observationIter;
-        imageNoiseIter = imageNoiseStd.erase(imageNoiseIter);
-        imageNoiseIter = imageNoiseStd.erase(imageNoiseIter);
         continue;
     }
     vri.push_back(residual);
     vJ_X.push_back(J_x);
     vJ_pfi.push_back(J_pfi);
 
-    ++numValidObs;
     ++observationIter;
-    imageNoiseIter += 2;
+    obsStdKeep.emplace_back(obsStdList[observationIndex]);
   }
 
+  size_t numValidObs = obsStdKeep.size();
   H_x.resize(2 * numValidObs, featureVariableDim);
   subH_f.resize(2 * numValidObs, 3);
   r_i.resize(2 * numValidObs, 1);
@@ -1377,14 +1386,12 @@ bool FilterJacobians::slamFeatureJacobian(const MapPoint &mp, const StateMap &st
     H_x.block(saga2, 0, 2, featureVariableDim) = vJ_X[saga];
     subH_f.block<2, 3>(saga2, 0) = vJ_pfi[saga];
     r_i.segment<2>(saga2) = vri[saga];
-    R_i(saga2, saga2) = imageNoiseStd[saga2] * imageNoiseStd[saga2];
-    R_i(saga2 + 1, saga2 + 1) = imageNoiseStd[saga2 + 1] * imageNoiseStd[saga2 + 1];
+    R_i.block<2, 2>(saga2, saga2) = obsStdKeep[saga].cwiseAbs2().asDiagonal();
   }
 
   vri.clear();
   vJ_pfi.clear();
   vJ_X.clear();
-//  computeHTimer.stop();
   return numValidObs > 0;
 }
 
@@ -1452,7 +1459,7 @@ void FilterJacobians::changeAnchors(
     PointMap *landmarksMap,
     Eigen::MatrixXd *covariance) {
   int covDim = covariance->rows();
-  const size_t numNavImuCamStates = startIndexOfClonedStatesFast(statesMap);
+  const size_t numNavImuCamStates = startIndexOfClonedStatesFast(statesMap, camNoiseVec.back());
   const size_t numNavImuCamPoseStates =
       numNavImuCamStates + 9 * statesMap.size();
   Eigen::Matrix<double, 3, -1> reparamJacobian(3, covDim);
@@ -1561,7 +1568,7 @@ void FilterJacobians::changeAnchors(
       Eigen::AlignedVector<Eigen::MatrixXd> dpoint_dX; // drhoxpCtj_dParameters
       mtpj.computeJacobians();
       for (size_t ja = 0; ja < camIndices.size(); ++ja) {
-        // Extrinsic Jacobians.
+        // Jacobians relative to camera extrinsics.
         if (!camNoiseVec.at(camIndices[ja]).isExtrinsicsFixed()) {
           Eigen::Matrix<double, 4, 6> dpoint_dT_BC =
               mtpj.dp_dT(mtpjExtrinsicIndices[ja]);
