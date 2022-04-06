@@ -116,6 +116,7 @@ struct TestSetting {
   std::string estimatorLabel;
   int numRuns;
   std::string simDataPath; // external input in maplab csv format.
+  std::string outputdir;
   bool checkTriangulation;
   bool checkMeasurementJacobian;
 
@@ -128,13 +129,16 @@ struct TestSetting {
               const okvis::CameraNoiseParameters &_camNoiseParams,
               const std::string _estimatorLabel, int _numRuns,
               const std::string _simDataPath = "",
+              const std::string _outputdir = "",
               bool _checkTriangulation = false,
               bool _checkMeasurementJacobian = false)
       : imuParams(_imuParams), visionParams(_visionParams),
         sigma_initial_speed(_sigma_initial_speed),
         imuNoiseParams(_imuNoiseParams), camNoiseParams(_camNoiseParams),
         estimatorLabel(_estimatorLabel), numRuns(_numRuns),
-        simDataPath(_simDataPath), checkTriangulation(_checkTriangulation),
+        simDataPath(_simDataPath),
+        outputdir(_outputdir),
+        checkTriangulation(_checkTriangulation),
         checkMeasurementJacobian(_checkMeasurementJacobian) {}
 
   std::string toString() const {
@@ -148,6 +152,7 @@ struct TestSetting {
     if (!simDataPath.empty()) {
       ss << "External input dir " << simDataPath << ".\n";
     }
+    ss << "Output dir " << outputdir << ".\n";
     ss << "Check triangulation? " << checkTriangulation << ", check measurement Jacobian? "
        << checkMeasurementJacobian << ".\n";
     return ss.str();

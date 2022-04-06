@@ -44,6 +44,10 @@ public:
   computeCovarianceCeres(Eigen::MatrixXd *cov,
                          ::ceres::CovarianceAlgorithmType covAlgorithm) const;
 
+
+  bool computeFullCovarianceCeres(
+      Eigen::MatrixXd *cov, ::ceres::CovarianceAlgorithmType covAlgorithm) const;
+
 private:
   void correctPoseByCameraMotion(
       const RelativePoseMapType &relPoseToPriorFrames,

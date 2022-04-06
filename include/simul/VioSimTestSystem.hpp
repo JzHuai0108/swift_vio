@@ -34,12 +34,10 @@ public:
   void createEstimator(const TestSetting &testSetting, okvis::VioParameters *vioParameters);
 
   void run(const simul::TestSetting &testSetting,
-           okvis::VioParameters *vioParams,
-           const std::string &outputPath);
+           okvis::VioParameters *vioParams);
 
   void runNoiseFree(const simul::TestSetting &testSetting,
-                    okvis::VioParameters *vioParams,
-                    const std::string &outputPath);
+                    okvis::VioParameters *vioParams);
 
   /**
    * @brief run the estimation starting from VioInitializer
@@ -51,8 +49,7 @@ public:
    * @param outputPath
    */
   void runFromInitializer(const simul::TestSetting &testSetting,
-                          okvis::VioParameters *vioParams,
-                          const std::string &outputPath);
+                          okvis::VioParameters *vioParams);
 
   void checkMeasurementJacobian(int landmarkModelId);
 

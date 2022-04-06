@@ -793,7 +793,8 @@ void SlidingWindowFilter::updateStates(
   const size_t numNavImuCamStates = startIndexOfClonedStatesFast();
   const size_t numNavImuCamPoseStates =
       numNavImuCamStates + 9 * statesMap_.size();
-  CHECK_EQ(deltaX.cols(), (int)numNavImuCamStates) << "Inconsistent size of the Kalman correction!";
+  CHECK_EQ(deltaX.size(), (int)(numNavImuCamPoseStates + orderedLandmarks_.size() * 3))
+      << "Inconsistent size of the Kalman correction!";
   CHECK_LT((deltaX.head<9>() - deltaX.segment<9>(numNavImuCamPoseStates - 9))
                .lpNorm<Eigen::Infinity>(),
            1e-7)

@@ -4,6 +4,7 @@
 
 #include <okvis/IdProvider.hpp>
 
+#include <swift_vio/IoUtil.hpp>
 #include <swift_vio/MapPoint.h>
 #include <swift_vio/PointLandmarkModels.hpp>
 #include <swift_vio/SlidingWindowFilter.h>
@@ -148,8 +149,7 @@ void VioSimTestSystem::createEstimator(const TestSetting &testSetting,
 }
 
 void VioSimTestSystem::run(const simul::TestSetting &testSetting,
-                           okvis::VioParameters *vioParams,
-                           const std::string &outputPath) {
+                           okvis::VioParameters *vioParams) {
   swift_vio::StatAccumulator neesAccumulator;
   swift_vio::StatAccumulator rmseAccumulator;
 
@@ -159,6 +159,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
                                             boost::accumulators::tag::density>>
       frameFeatureTally(boost::accumulators::tag::density::num_bins = 20,
                         boost::accumulators::tag::density::cache_size = 40);
+  const std::string outputPath = testSetting.outputdir;
   std::string featureHistFile = outputPath + "/FeatureHist.txt";
 
   okvis::timing::Timer runTimer("Estimation run", true);
@@ -410,8 +411,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
 }
 
 void VioSimTestSystem::runFromInitializer(const simul::TestSetting &testSetting,
-                                          okvis::VioParameters *vioparameters,
-                                          const std::string &outputPath) {
+                                          okvis::VioParameters *vioparameters) {
   swift_vio::StatAccumulator neesAccumulator;
   swift_vio::StatAccumulator rmseAccumulator;
 
@@ -421,6 +421,7 @@ void VioSimTestSystem::runFromInitializer(const simul::TestSetting &testSetting,
                                             boost::accumulators::tag::density>>
       frameFeatureTally(boost::accumulators::tag::density::num_bins = 20,
                         boost::accumulators::tag::density::cache_size = 40);
+  const std::string outputPath = testSetting.outputdir;
   std::string featureHistFile = outputPath + "/FeatureHist.txt";
 
   okvis::timing::Timer runTimer("Estimation run", true);
@@ -864,11 +865,12 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
 }
 
 void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
-                                    okvis::VioParameters *vioParameters,
-                                    const std::string &outputPath) {
+                                    okvis::VioParameters *vioParameters) {
     okvis::timing::Timer runTimer("Estimation run", true);
 
     std::string testIdentifier = testSetting.estimatorLabel + "_" + testSetting.imuParams.trajLabel;
+
+    const std::string outputPath = testSetting.outputdir;
     std::string pathEstimatorTrajectory = outputPath + "/" + testIdentifier;
     std::string headerLine;
 

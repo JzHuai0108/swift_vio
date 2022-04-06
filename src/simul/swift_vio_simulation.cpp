@@ -33,7 +33,7 @@ void checkNEES(const Eigen::Matrix<double, 6, 1> &nees) {
 namespace bfs = boost::filesystem;
 
 
-void testSlidingWindowFilter(
+simul::TestSetting configureSimulation(
     okvis::VioParameters &vioparameters,
     const std::vector<std::string> &extrinsicRepNames,
     const std::string &methodcodename) {
@@ -62,12 +62,10 @@ void testSlidingWindowFilter(
       FLAGS_sim_frame_readout_time_sec,
       simul::LandmarkGridType::FourWalls, landmarkRadius);
 
-  simul::TestSetting testSetting(imuParams, visionParams,
+  return simul::TestSetting(imuParams, visionParams,
         FLAGS_sim_sigma_speed,
         simImuNoiseParams, simCamNoiseParams,
-         "SlidingWindowFilter", FLAGS_num_runs, FLAGS_sim_data_path);
-  simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
-  simSystem.run(testSetting, &vioparameters, fullpath.string());
+         "SlidingWindowFilter", FLAGS_num_runs, FLAGS_sim_data_path, fullpath.string());
 }
 
 int main(int argc, char **argv) {
@@ -104,27 +102,65 @@ int main(int argc, char **argv) {
   std::string imuModelType = "BG_BA_MG_TS_MA";
   std::vector<std::string> extrinsicRepNames{"P_BC_Q_BC"};
 
-  // monocular
-  okvis::VioParameters parameters1 = vioparameters;
-  parameters1.imu.model_name = "BG_BA_MG_TS_MA";
-  extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC"};
-  testSlidingWindowFilter(parameters1, extrinsicRepNames, "mono_MG_TS_MA");
+  { // monocular vio initializer
+    okvis::VioParameters parameters1 = vioparameters;
+    parameters1.imu.model_name = "BG_BA_MG_TS_MA";
+    extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC"};
+    simul::TestSetting testSetting =
+        configureSimulation(parameters1, extrinsicRepNames, "mono_MG_TS_MA");
+    simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
+    simSystem.runFromInitializer(testSetting, &parameters1);
+  }
 
-  // stereo
-  okvis::VioParameters parameters2 = vioparameters;
-  parameters2.imu.model_name = "BG_BA_MG_TS_MA";
-  extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC", "P_BC_Q_BC"};
-  testSlidingWindowFilter(parameters2, extrinsicRepNames, "stereo_MG_TS_MA");
+  { // stereo vio initializer
+    okvis::VioParameters parameters2 = vioparameters;
+    parameters2.imu.model_name = "BG_BA_MG_TS_MA";
+    extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC", "P_BC_Q_BC"};
+    simul::TestSetting testSetting =
+        configureSimulation(parameters2, extrinsicRepNames, "stereo_MG_TS_MA");
+    simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
+    simSystem.runFromInitializer(testSetting, &parameters2);
+  }
 
-  // monocular
-  okvis::VioParameters parameters3 = vioparameters;
-  parameters3.imu.model_name = "BG_BA";
-  extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC"};
-  testSlidingWindowFilter(parameters3, extrinsicRepNames, "mono_BG_BA");
+  { // monocular SWF
+    okvis::VioParameters parameters1 = vioparameters;
+    parameters1.imu.model_name = "BG_BA_MG_TS_MA";
+    extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC"};
+    simul::TestSetting testSetting =
+        configureSimulation(parameters1, extrinsicRepNames, "mono_MG_TS_MA");
+    simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
+    simSystem.run(testSetting, &parameters1);
+  }
 
-  // stereo
-  okvis::VioParameters parameters4 = vioparameters;
-  parameters4.imu.model_name = "BG_BA";
-  extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC", "P_BC_Q_BC"};
-  testSlidingWindowFilter(parameters4, extrinsicRepNames, "stereo_BG_BA");
+  { // stereo SWF
+    okvis::VioParameters parameters2 = vioparameters;
+    parameters2.imu.model_name = "BG_BA_MG_TS_MA";
+    extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC", "P_BC_Q_BC"};
+    simul::TestSetting testSetting =
+        configureSimulation(parameters2, extrinsicRepNames, "stereo_MG_TS_MA");
+    simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
+    simSystem.run(testSetting, &parameters2);
+  }
+
+  { // monocular SWF
+    okvis::VioParameters parameters3 = vioparameters;
+    parameters3.imu.model_name = "BG_BA";
+    extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC"};
+    simul::TestSetting testSetting =
+        configureSimulation(parameters3, extrinsicRepNames, "mono_BG_BA");
+    simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
+    simSystem.run(testSetting, &parameters3);
+  }
+
+  { // stereo SWF
+    okvis::VioParameters parameters4 = vioparameters;
+    parameters4.imu.model_name = "BG_BA";
+    extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC", "P_BC_Q_BC"};
+    simul::TestSetting testSetting =
+        configureSimulation(parameters4, extrinsicRepNames, "stereo_BG_BA");
+    simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
+    simSystem.run(testSetting, &parameters4);
+  }
+
+  // to estimate with BG_BA model, set the variance of Mg Ts Ma to zeros in config yaml.
 }

@@ -85,12 +85,6 @@ void VioInitializer::estimate(
                                        &currentState,
                                        mapPtr_);
 
-    EstimationHelper::addCameraParamPriorFactor(
-        cameraNoiseParametersVec_, cameraRig_, &currentState,
-        mapPtr_);
-
-    EstimationHelper::addImuPriorFactor(imuParametersVec_,
-                                        &currentState, mapPtr_);
     ++numNFrames_;
     return;
   } else if (!syncedData->currentNFrame->isKeyframe()) {
@@ -200,11 +194,16 @@ void VioInitializer::estimate(
 
   EstimationHelper::configureSolver(mapPtr_, estimatorOptions_.max_iterations, 2, false);
 
+  okvis::kinematics::Transformation T_W0B0;
+  EstimationHelper::get_T_WB(mapPtr_, currentStateId, T_W0B0);
+
   mapPtr_->solve();
 
+  EstimationHelper::transferWorldFrame(statesMap_, T_W0B0, currentStateId, mapPtr_, &landmarksMap_);
+
   EstimationHelper::updateLandmarksFromMap(mapPtr_, cameraRig_, &landmarksMap_);
-  EstimationHelper::updateCameraRig(statesMap_.rbegin()->second, mapPtr_, &cameraRig_);
-  EstimationHelper::updateImuRig(statesMap_.rbegin()->second, mapPtr_, &imuRig_);
+  EstimationHelper::updateCameraRig(currentState, mapPtr_, cameraNoiseParametersVec_, &cameraRig_);
+  EstimationHelper::updateImuRig(currentState, mapPtr_, &imuRig_);
 
   MapPointVector removedPoints;
   applyMarginalizationStrategy(removedPoints);
@@ -499,23 +498,22 @@ bool VioInitializer::applyMarginalizationStrategy(MapPointVector &removedLandmar
 }
 
 bool VioInitializer::computeCovariance(Eigen::MatrixXd* cov) const {
-  Eigen::MatrixXd covQR;
-  auto start1 = std::chrono::high_resolution_clock::now();
-  bool resQR = computeCovarianceCeres(&covQR, ::ceres::CovarianceAlgorithmType::SPARSE_QR);
-  auto stop1 = std::chrono::high_resolution_clock::now();
-  auto duration1 = std::chrono::duration_cast<std::chrono::microseconds>(stop1 - start1);
+//  auto start1 = std::chrono::high_resolution_clock::now();
+//  bool resQR = computeCovarianceCeres(cov, ::ceres::CovarianceAlgorithmType::SPARSE_QR);
+//  auto stop1 = std::chrono::high_resolution_clock::now();
+//  auto duration1 = std::chrono::duration_cast<std::chrono::microseconds>(stop1 - start1);
 
-  auto start2 = std::chrono::high_resolution_clock::now();
+//  Eigen::MatrixXd covSVD;
+//  auto start2 = std::chrono::high_resolution_clock::now();
   bool resSVD = computeCovarianceCeres(cov, ::ceres::CovarianceAlgorithmType::DENSE_SVD);
-  auto stop2 = std::chrono::high_resolution_clock::now();
-  auto duration2 = std::chrono::duration_cast<std::chrono::microseconds>(stop2 - start2);
-
-  if (resQR && resSVD) {
-    LOG(INFO) << "ceres cov QR takes " << duration1.count() << " us vs SVD "
-              << duration2.count() << " us.QR cov\n"
-              << covQR << "\nSVD cov\n"
-              << *cov;
-  }
+//  auto stop2 = std::chrono::high_resolution_clock::now();
+//  auto duration2 = std::chrono::duration_cast<std::chrono::microseconds>(stop2 - start2);
+//  if (resQR && resSVD) {
+//    LOG(INFO) << "ceres cov QR takes " << duration1.count() << " us vs SVD "
+//              << duration2.count() << " us.QR cov\n"
+//              << *cov << "\nSVD cov\n"
+//              << covSVD;
+//  }
   return resSVD;
 }
 
@@ -549,21 +547,59 @@ bool VioInitializer::computeCovarianceCeres(
       {poseId, speedId, biasId}, mapPtr_->problemUnsafe(), &covarianceBlockList,
       covAlgorithm);
   if (status) {
-    cov->resize(6 + 9, 6 + 9);
-    cov->topLeftCorner<6, 6>() = covarianceBlockList[0];
-    cov->block<6, 3>(0, 6) = covarianceBlockList[1];
-    cov->block<6, 6>(0, 9) = covarianceBlockList[2];
-    cov->block<3, 3>(6, 6) = covarianceBlockList[3];
-    cov->block<3, 6>(6, 9) = covarianceBlockList[4];
-    cov->block<6, 6>(9, 9) = covarianceBlockList[5];
-    // the lower triangular part
-    cov->block<3, 6>(6, 0) = covarianceBlockList[1].transpose();
-    cov->block<6, 6>(9, 0) = covarianceBlockList[2].transpose();
-    cov->block<6, 3>(9, 6) = covarianceBlockList[4].transpose();
+    swift_vio::upperTriangularBlocksToSymmMatrix(covarianceBlockList, cov);
   } else {
     LOG(INFO)
         << "The ceres::Covariance with SPARSE_QR often raises rank deficient "
            "Jacobian exception because there are low-disparity landmarks.";
+  }
+  return status;
+}
+
+bool VioInitializer::computeFullCovarianceCeres(
+    Eigen::MatrixXd *cov, ::ceres::CovarianceAlgorithmType covAlgorithm) const {
+  std::vector<uint64_t> varIdList;
+  varIdList.reserve(20);
+  const States &currentState = statesMap_.rbegin()->second;
+
+  for (const SpecificSensorStatesContainer &sensor :
+       currentState.sensors.at(SensorStates::Imu)) {
+    for (const auto &varinfo : sensor) {
+      if (varinfo.exists) {
+        varIdList.emplace_back(varinfo.id);
+      }
+    }
+  }
+
+  const auto &varinfo = currentState.global.at(GlobalStates::GravityDirection);
+  if (varinfo.exists) {
+    varIdList.emplace_back(varinfo.id);
+  }
+
+  for (const SpecificSensorStatesContainer &sensor :
+       currentState.sensors.at(SensorStates::Camera)) {
+    for (const auto &varinfo : sensor) {
+      if (varinfo.exists) {
+        varIdList.emplace_back(varinfo.id);
+      }
+    }
+  }
+
+  for (const auto &state : statesMap_) {
+    varIdList.emplace_back(state.second.global.at(GlobalStates::T_WS).id);
+    varIdList.emplace_back(state.second.global.at(GlobalStates::v_WS).id);
+    // The biases in VioInitializer is assumed random constant.
+  }
+
+  std::vector<
+      Eigen::Matrix<double, -1, -1, Eigen::RowMajor>,
+      Eigen::aligned_allocator<Eigen::Matrix<double, -1, -1, Eigen::RowMajor>>>
+      covarianceBlockList;
+  bool status = mapPtr_->getParameterBlockMinimalCovariance(
+      varIdList, mapPtr_->problemUnsafe(), &covarianceBlockList,
+      covAlgorithm);
+  if (status) {
+    swift_vio::upperTriangularBlocksToSymmMatrix(covarianceBlockList, cov);
   }
   return status;
 }
