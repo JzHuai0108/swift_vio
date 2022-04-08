@@ -7,7 +7,7 @@ else
 end
 startTime = vioData(1, 1);
 endTime = vioData(end, 1);
-sec_to_nanos = 1e9;
+sec_to_nanos = 1.0;
 sticky_time_range = 1e9; % nanosec
 if ~exist('meanSince','var')
     meanSince = input(['To compute average of estimated parameters,', ...
@@ -27,8 +27,8 @@ end
 startIndex = find(abs(startTime + meanSince*sec_to_nanos - vioData(:,1)) ...
     < sticky_time_range, 1);
 if(isempty(startIndex))
-    disp(['Unable to locate start index at time since start ', num2str(startTime)]);
-    disp('Start from the first entry instead.');
+    disp(['Since we are unable to locate the starting row circa ', ...
+        num2str(startTime), ', we use the entire data for plots.']);
     startIndex = 1;
 end
 

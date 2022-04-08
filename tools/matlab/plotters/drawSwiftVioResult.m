@@ -236,9 +236,22 @@ if ~isempty(options.p_camera)
     figure;
     drawMeanAndStdBound(data, options.p_camera, options.p_camera_std, 100.0);
     if ~isempty(options.xlim) xlim(options.xlim); end
-    ylabel('p_{camera}[cm]');
+    ylabel('p_BC[cm]');
     if saveFigures
-    outputfig = [outputPath, '/p_camera.pdf'];
+    outputfig = [outputPath, '/p_BC.pdf'];
+    if exist(outputfig, 'file')==2
+        delete(outputfig);
+    end
+    export_fig(outputfig); end
+end
+
+if ~isempty(options.q_XC)
+    figure;
+    drawMeanAndStdBound(data, options.q_XC(1:3), options.q_XC_std, 180 / pi);
+    if ~isempty(options.xlim) xlim(options.xlim); end
+    ylabel('q_{BC}[°]');
+    if saveFigures
+    outputfig = [outputPath, '/q_BC.pdf'];
     if exist(outputfig, 'file')==2
         delete(outputfig);
     end
