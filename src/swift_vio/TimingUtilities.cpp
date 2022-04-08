@@ -32,7 +32,7 @@ okvis::Time TimingUtilities::computeStateTimestamp(const CameraRig &cameraSystem
     cumDuration += predictedMidRowTimes[i];
   }
   okvis::Duration delta;
-  delta.fromNSec(cumDuration.toNSec() / cameraSystem.numCameras());
+  delta.fromNSec(cumDuration.toNSec() / static_cast<int64_t>(cameraSystem.numCameras()));
   return frame->timestamp(0) + delta;
 }
 }  // namespace swift_vio
