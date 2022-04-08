@@ -10,10 +10,6 @@ DECLARE_bool(sim_compute_OKVIS_NEES);
 
 DECLARE_int32(num_runs);
 
-DECLARE_double(sim_camera_time_offset_sec);
-
-DECLARE_double(sim_frame_readout_time_sec);
-
 DECLARE_double(sim_sigma_g_c);
 
 DECLARE_double(sim_sigma_a_c);
@@ -39,12 +35,6 @@ DECLARE_string(sim_landmark_csv);
 DECLARE_string(sim_cam_imu_yaml);
 
 DECLARE_double(sim_duration);
-
-DECLARE_bool(sim_use_Mahalanobis);
-
-DECLARE_int32(min_track_length_for_Slam);
-
-DECLARE_int32(max_hibernation_frames);
 
 DECLARE_int32(max_match_keyframes);
 

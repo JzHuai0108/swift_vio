@@ -83,8 +83,6 @@ void SimulatorBase::resetImuBiases(const okvis::ImuParameters &imuParameters,
           << std::endl;
     }
     simul::addNoiseToImuReadings(imuParameters, &imuMeasurements_, &refBiases_,
-                                 simParameters.sim_ga_noise_factor,
-                                 simParameters.sim_ga_bias_noise_factor,
                                  inertialStream.get());
   } else {
     refBiases_ = originalBiases_;
@@ -265,8 +263,8 @@ SimFromRealData::SimFromRealData(const std::string &dataDir, const std::string& 
   refBiases_ = originalBiases_;
 }
 
-void SimFromRealData::initializeLandmarkGrid(LandmarkGridType /*gridType*/,
-                                             double /*landmarkRadius*/,
+void SimFromRealData::initializeLandmarkGrid(LandmarkGridType /*landmarkDistribution*/,
+                                             double /*landmarkCylinderRadius*/,
                                              double,
                                              const swift_vio::CameraRig *) {
   homogeneousPoints_.reserve(vimap_.landmarks().size());
@@ -502,7 +500,7 @@ SimFromSplineData::SimFromSplineData(const std::string &tumTrajFile,
 }
 
 void SimFromSplineData::initializeLandmarkGrid(
-    LandmarkGridType /*gridType*/, double maxDepth, double minDepth,
+    LandmarkGridType /*landmarkDistribution*/, double maxDepth, double minDepth,
     const swift_vio::CameraRig *refCameraSystem) {
   if (!landmarkCsv.empty()) {
     CHECK_GT(homogeneousPoints_.size(), 0u) << "Failed to load any landmark from " << landmarkCsv << "!";
@@ -673,13 +671,13 @@ CurveData::CurveData(SimulatedTrajectoryType trajectoryType,
   refBiases_ = originalBiases_;
 }
 
-void CurveData::initializeLandmarkGrid(LandmarkGridType gridType,
-                                       double landmarkRadius,
+void CurveData::initializeLandmarkGrid(LandmarkGridType landmarkDistribution,
+                                       double landmarkCylinderRadius,
                                        double,
                                        const swift_vio::CameraRig *) {
   double halfz = 1.5;
   bool addFloorCeiling = false;
-  switch (gridType) {
+  switch (landmarkDistribution) {
   case LandmarkGridType::FourWalls:
     createBoxLandmarkGrid(&homogeneousPoints_, &lmIds_, halfz, addFloorCeiling);
     break;
@@ -689,7 +687,7 @@ void CurveData::initializeLandmarkGrid(LandmarkGridType gridType,
     createBoxLandmarkGrid(&homogeneousPoints_, &lmIds_, halfz, addFloorCeiling);
     break;
   case LandmarkGridType::Cylinder:
-    createCylinderLandmarkGrid(&homogeneousPoints_, &lmIds_, landmarkRadius);
+    createCylinderLandmarkGrid(&homogeneousPoints_, &lmIds_, landmarkCylinderRadius);
     break;
   }
 }

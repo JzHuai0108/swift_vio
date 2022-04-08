@@ -99,14 +99,17 @@ void EstimatorBase::printImuParameters(std::ostream &stream,
 }
 
 void EstimatorBase::printGravityParameters(std::ostream &stream) const {
-  uint64_t id =
-      statesMap_.rbegin()->second.global.at(GlobalStates::GravityDirection).id;
-  Eigen::Vector3d gravity =
-      std::static_pointer_cast<okvis::ceres::NormalVectorParameterBlock>(
-          mapPtr_->parameterBlockPtr(id))
-          ->estimate();
-  gravity *= imuParametersVec_.at(0)->g;
-  stream << " " << gravity.transpose().format(kSpaceInitFmt);
+  if (imuParametersVec_.at(0)->isGravityDirectionVariable()) {
+    uint64_t id = statesMap_.rbegin()
+                      ->second.global.at(GlobalStates::GravityDirection)
+                      .id;
+    Eigen::Vector3d gravity =
+        std::static_pointer_cast<okvis::ceres::NormalVectorParameterBlock>(
+            mapPtr_->parameterBlockPtr(id))
+            ->estimate();
+    gravity *= imuParametersVec_.at(0)->g;
+    stream << " " << gravity.transpose().format(kSpaceInitFmt);
+  }
 }
 
 void EstimatorBase::printCameraParameters(std::ostream &stream,

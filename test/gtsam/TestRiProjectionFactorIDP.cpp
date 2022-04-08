@@ -34,7 +34,7 @@ class RiProjectionFactorIDPTest : public ::testing::Test {
     // reference camera system
     std::shared_ptr<swift_vio::CameraRig> cameraSystemRef;
     csc.createNominalCameraSystem(
-            &cameraSystemRef, okvis::cameras::NCameraSystem::DistortionType::RadialTangential,
+            &cameraSystemRef, okvis::cameras::DistortionType::RadialTangential,
             {extrinsicRepName});
     std::shared_ptr<okvis::cameras::CameraBase> cameraGeometryRef = cameraSystemRef->cameraGeometryMutable(0);
 

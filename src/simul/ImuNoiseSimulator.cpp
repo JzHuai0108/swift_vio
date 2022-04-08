@@ -27,13 +27,7 @@ void
 addNoiseToImuReadings(const okvis::ImuParameters& imuParameters,
                            okvis::ImuMeasurementDeque* imuMeasurements,
                            okvis::ImuMeasurementDeque* trueBiases,
-                           double gyroAccelNoiseFactor,
-                           double gyroAccelBiasNoiseFactor,
                            std::ofstream* inertialStream) {
-  double noiseFactor = gyroAccelNoiseFactor;
-  double biasNoiseFactor = gyroAccelBiasNoiseFactor;
-  LOG(INFO) << "noise downscale factor " << noiseFactor
-            << " bias noise downscale factor " << biasNoiseFactor;
   double sqrtRate = std::sqrt(imuParameters.rate);
   double sqrtDeltaT = 1 / sqrtRate;
   *trueBiases = (*imuMeasurements);
@@ -58,20 +52,20 @@ addNoiseToImuReadings(const okvis::ImuParameters& imuParameters,
     // eq 50, Oliver Woodman, An introduction to inertial navigation
     imuMeasurements->at(i).measurement.gyroscopes +=
         (bgk +
-         vio::Sample::gaussian(imuParameters.sigma_g_c * sqrtRate * noiseFactor,
+         vio::Sample::gaussian(imuParameters.sigma_g_c * sqrtRate,
                                3));
     imuMeasurements->at(i).measurement.accelerometers +=
         (bak +
-         vio::Sample::gaussian(imuParameters.sigma_a_c * sqrtRate * noiseFactor,
+         vio::Sample::gaussian(imuParameters.sigma_a_c * sqrtRate,
                                3));
     // eq 51, Oliver Woodman, An introduction to inertial navigation,
     // we do not divide sqrtDeltaT by sqrtT because sigma_gw_c is bias white noise density
     // for bias random walk (BRW) whereas eq 51 uses bias instability (BS) having the
     // same unit as the IMU measurements. also see eq 9 therein.
     bgk += vio::Sample::gaussian(
-        imuParameters.sigma_gw_c * sqrtDeltaT * biasNoiseFactor, 3);
+        imuParameters.sigma_gw_c * sqrtDeltaT, 3);
     bak += vio::Sample::gaussian(
-        imuParameters.sigma_aw_c * sqrtDeltaT * biasNoiseFactor, 3);
+        imuParameters.sigma_aw_c * sqrtDeltaT, 3);
     if (inertialStream) {
       Eigen::Vector3d porterGyro = imuMeasurements->at(i).measurement.gyroscopes;
       Eigen::Vector3d porterAcc = imuMeasurements->at(i).measurement.accelerometers;

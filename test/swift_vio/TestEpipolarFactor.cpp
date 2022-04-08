@@ -65,7 +65,7 @@ TEST(EpipolarFactor, Jacobians) {
   std::shared_ptr<swift_vio::CameraRig> cameraSystem0;
   csc.createNominalCameraSystem(
       &cameraSystem0,
-      okvis::cameras::NCameraSystem::DistortionType::RadialTangential,
+      okvis::cameras::DistortionType::RadialTangential,
       {extrinsicRepName});
   std::shared_ptr<okvis::cameras::CameraBase> cameraGeometry0 =
       cameraSystem0->cameraGeometryMutable(0);

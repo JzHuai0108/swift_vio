@@ -92,7 +92,7 @@ public:
 
   virtual void navStateAtStart(swift_vio::InitialNavState* initialStateAndCov, double sigma_init_speed) const = 0;
 
-  virtual void initializeLandmarkGrid(LandmarkGridType gridType, double landmarkRadius, double minDepth = 1.5,
+  virtual void initializeLandmarkGrid(LandmarkGridType landmarkDistribution, double landmarkCylinderRadius, double minDepth = 1.5,
                                       const swift_vio::CameraRig *refCameraSystem = nullptr) = 0;
 
   /**
@@ -179,7 +179,7 @@ public:
 
   virtual ~SimFromRealData() {}
 
-  void initializeLandmarkGrid(LandmarkGridType /*gridType*/, double /*maxDepth*/, double minDepth,
+  void initializeLandmarkGrid(LandmarkGridType /*landmarkDistribution*/, double /*maxDepth*/, double minDepth,
                               const swift_vio::CameraRig *refCameraSystem) final;
 
   bool rewind() final;
@@ -220,7 +220,7 @@ public:
 
   virtual ~CurveData() {}
 
-  void initializeLandmarkGrid(LandmarkGridType gridType, double landmarkRadius, double minDepth,
+  void initializeLandmarkGrid(LandmarkGridType landmarkDistribution, double landmarkCylinderRadius, double minDepth,
                               const swift_vio::CameraRig *refCameraSystem) final;
 
   bool rewind() final;
@@ -280,7 +280,7 @@ public:
 
   virtual ~SimFromSplineData() {}
 
-  void initializeLandmarkGrid(LandmarkGridType gridType, double maxDepth, double minDepth,
+  void initializeLandmarkGrid(LandmarkGridType landmarkDistribution, double maxDepth, double minDepth,
                               const swift_vio::CameraRig *refCameraSystem) final;
 
   bool rewind() final;

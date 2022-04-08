@@ -8,8 +8,7 @@
 #include <gtest/gtest.h>
 
 #include <io_wrap/CommonGflags.hpp>
-#include <okvis/VioParametersReader.hpp>
-#include <simul/gflags.hpp>
+#include <simul/SimParametersReader.hpp>
 
 #include <simul/SimParameters.h>
 #include <simul/VioSimTestSystem.hpp>
@@ -32,40 +31,15 @@ void checkNEES(const Eigen::Matrix<double, 6, 1> &nees) {
 
 namespace bfs = boost::filesystem;
 
-
-simul::TestSetting configureSimulation(
-    okvis::VioParameters &vioparameters,
-    const std::vector<std::string> &extrinsicRepNames,
+void configureIO(
+   simul::SimParameters *simParameters,
     const std::string &methodcodename) {
   bfs::path dir(FLAGS_log_dir);
   bfs::path basename(methodcodename);
   bfs::path fullpath = dir / basename;
   if (!boost::filesystem::exists(fullpath))
     bfs::create_directory(fullpath);
-
-  // parameters for generating simulation data.
-  okvis::ImuNoiseParameters simImuNoiseParams;
-  simul::initImuNoiseParams(vioparameters.imu.model_name,
-                            FLAGS_sim_sigma_g_c, FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_gw_c,
-                            FLAGS_sim_sigma_aw_c, &simImuNoiseParams);
-
-  okvis::CameraNoiseParameters simCamNoiseParams;
-  simul::initCameraNoiseParams(2e-2, 1e-2, &simCamNoiseParams);
-
-  simul::SimImuParameters imuParams(FLAGS_sim_trajectory_label, true,
-                                    FLAGS_sim_imu_noise_factor, FLAGS_sim_imu_bias_noise_factor);
-  double landmarkRadius = 5;
-  simul::SimVisionParameters visionParams(
-      true, true, simul::SimCameraModelType::EUROC,
-      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY", extrinsicRepNames,
-       FLAGS_sim_camera_time_offset_sec,
-      FLAGS_sim_frame_readout_time_sec,
-      simul::LandmarkGridType::FourWalls, landmarkRadius);
-
-  return simul::TestSetting(imuParams, visionParams,
-        FLAGS_sim_sigma_speed,
-        simImuNoiseParams, simCamNoiseParams,
-         "SlidingWindowFilter", FLAGS_num_runs, FLAGS_sim_data_path, fullpath.string());
+  simParameters->outputdir = fullpath.string();
 }
 
 int main(int argc, char **argv) {
@@ -86,80 +60,71 @@ int main(int argc, char **argv) {
   }
 
   // load initial values and std devs for VIO parameters.
-  okvis::VioParametersReader vio_parameters_reader(configFilename);
-  okvis::VioParameters vioparameters;
-  vio_parameters_reader.getParameters(vioparameters);
-
-  vioparameters.optimization.useMahalanobisGating = FLAGS_sim_use_Mahalanobis;
-
-  swift_vio::PointLandmarkOptions plOptions;
-  plOptions.minTrackLengthForSlam = FLAGS_min_track_length_for_Slam;
-  plOptions.maxHibernationFrames = FLAGS_max_hibernation_frames;
-  plOptions.maxInStateLandmarks = 80;
-  plOptions.landmarkModelId = FLAGS_sim_landmark_model;
-  vioparameters.pointLandmarkOptions = plOptions;
+  simul::SimParametersReader simParamsReader(configFilename);
+  okvis::VioParameters vioParameters;
+  simParamsReader.getVioParameters(&vioParameters);
+  simul::SimParameters simParameters;
+  simParamsReader.getSimParameters(&simParameters);
 
   std::string imuModelType = "BG_BA_MG_TS_MA";
   std::vector<std::string> extrinsicRepNames{"P_BC_Q_BC"};
 
   { // monocular vio initializer
-    okvis::VioParameters parameters1 = vioparameters;
-    parameters1.imu.model_name = "BG_BA_MG_TS_MA";
-    extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC"};
-    simul::TestSetting testSetting =
-        configureSimulation(parameters1, extrinsicRepNames, "mono_MG_TS_MA");
+    okvis::VioParameters parameters = vioParameters;
+    parameters.imu.model_name = "BG_BA_MG_TS_MA";
+    parameters.nCameraSystem.removeCamera(1);
+    CHECK_EQ(parameters.nCameraSystem.numCameras(), 1);
+    configureIO(&simParameters, "mono_MG_TS_MA_initializer");
     simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
-    simSystem.runFromInitializer(testSetting, &parameters1);
+    simSystem.runFromInitializer(simParameters, &parameters);
   }
 
   { // stereo vio initializer
-    okvis::VioParameters parameters2 = vioparameters;
-    parameters2.imu.model_name = "BG_BA_MG_TS_MA";
-    extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC", "P_BC_Q_BC"};
-    simul::TestSetting testSetting =
-        configureSimulation(parameters2, extrinsicRepNames, "stereo_MG_TS_MA");
+    okvis::VioParameters parameters = vioParameters;
+    parameters.imu.model_name = "BG_BA_MG_TS_MA";
+    CHECK_EQ(parameters.nCameraSystem.numCameras(), 2);
+
+    configureIO(&simParameters, "stereo_MG_TS_MA_initializer");
     simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
-    simSystem.runFromInitializer(testSetting, &parameters2);
+    simSystem.runFromInitializer(simParameters, &parameters);
   }
 
   { // monocular SWF
-    okvis::VioParameters parameters1 = vioparameters;
-    parameters1.imu.model_name = "BG_BA_MG_TS_MA";
-    extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC"};
-    simul::TestSetting testSetting =
-        configureSimulation(parameters1, extrinsicRepNames, "mono_MG_TS_MA");
+    okvis::VioParameters parameters = vioParameters;
+    parameters.imu.model_name = "BG_BA_MG_TS_MA";
+    parameters.nCameraSystem.removeCamera(1);
+    CHECK_EQ(parameters.nCameraSystem.numCameras(), 1);
+    configureIO(&simParameters, "mono_MG_TS_MA");
     simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
-    simSystem.run(testSetting, &parameters1);
+    simSystem.run(simParameters, &parameters);
   }
 
   { // stereo SWF
-    okvis::VioParameters parameters2 = vioparameters;
-    parameters2.imu.model_name = "BG_BA_MG_TS_MA";
-    extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC", "P_BC_Q_BC"};
-    simul::TestSetting testSetting =
-        configureSimulation(parameters2, extrinsicRepNames, "stereo_MG_TS_MA");
+    okvis::VioParameters parameters = vioParameters;
+    parameters.imu.model_name = "BG_BA_MG_TS_MA";
+    CHECK_EQ(parameters.nCameraSystem.numCameras(), 2);
+    configureIO(&simParameters, "stereo_MG_TS_MA");
     simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
-    simSystem.run(testSetting, &parameters2);
+    simSystem.run(simParameters, &parameters);
   }
 
   { // monocular SWF
-    okvis::VioParameters parameters3 = vioparameters;
-    parameters3.imu.model_name = "BG_BA";
-    extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC"};
-    simul::TestSetting testSetting =
-        configureSimulation(parameters3, extrinsicRepNames, "mono_BG_BA");
+    okvis::VioParameters parameters = vioParameters;
+    parameters.imu.model_name = "BG_BA";
+    parameters.nCameraSystem.removeCamera(1);
+    CHECK_EQ(parameters.nCameraSystem.numCameras(), 1);
+    configureIO(&simParameters, "mono_BG_BA");
     simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
-    simSystem.run(testSetting, &parameters3);
+    simSystem.run(simParameters, &parameters);
   }
 
   { // stereo SWF
-    okvis::VioParameters parameters4 = vioparameters;
-    parameters4.imu.model_name = "BG_BA";
-    extrinsicRepNames = std::vector<std::string>{"P_BC_Q_BC", "P_BC_Q_BC"};
-    simul::TestSetting testSetting =
-        configureSimulation(parameters4, extrinsicRepNames, "stereo_BG_BA");
+    okvis::VioParameters parameters = vioParameters;
+    parameters.imu.model_name = "BG_BA";
+    CHECK_EQ(parameters.nCameraSystem.numCameras(), 2);
+    configureIO(&simParameters, "stereo_BG_BA");
     simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
-    simSystem.run(testSetting, &parameters4);
+    simSystem.run(simParameters, &parameters);
   }
 
   // to estimate with BG_BA model, set the variance of Mg Ts Ma to zeros in config yaml.

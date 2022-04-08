@@ -45,7 +45,7 @@ bool KltFrontend::dataAssociationAndInitialization(
   // left-right stereo match & init
 
   // find distortion type
-  okvis::cameras::NCameraSystem::DistortionType distortionType = params.nCameraSystem
+  okvis::cameras::DistortionType distortionType = params.nCameraSystem
       .distortionType(0);
   for (size_t i = 1; i < params.nCameraSystem.numCameras(); ++i) {
     OKVIS_ASSERT_TRUE(Exception,

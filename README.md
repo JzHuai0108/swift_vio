@@ -192,17 +192,11 @@ rosrun swift_vio swift_vio_test
 rosrun swift_vio swift_vio_test --gtest_filter="*Eigen*"
 rosrun swift_vio okvis_ceres_test --gtest_filter="*Imu_BG_BA_MG_TS_MA*"
 
-# test HybridFilter
+# test SlidingWindowFilter
 rosrun swift_vio swift_vio_test --log_dir="/swift_vio_sim/hf_calib_all" \
-  --gtest_filter="*HybridFilter.TrajectoryLabel*" --num_runs=10 --noisy_initial_sensor_params=true \
- --sim_camera_time_offset_sec=0.5 --sim_frame_readout_time_sec=0.02 --sim_trajectory_label=WavyCircle \
- --fix_Imu_intrinsic_params=0 --fix_camera_internal_params=0 -v=-1
+  --gtest_filter="*SlidingWindowFilter.TrajectoryLabel*" --num_runs=10 \
+ --sim_trajectory_label=WavyCircle -v=-1
 
-# test MSCKF
-rosrun swift_vio swift_vio_test --log_dir="/swift_vio_sim/msckf_calib_all" \
-  --gtest_filter="*MSCKF.TrajectoryLabel*" --num_runs=10 --noisy_initial_sensor_params=true \
- --sim_camera_time_offset_sec=0.5 --sim_frame_readout_time_sec=0.02 --sim_trajectory_label=WavyCircle \
- --fix_Imu_intrinsic_params=0 --fix_camera_internal_params=0 -v=-1
 ```
 
 * To test RPGO,

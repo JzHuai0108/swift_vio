@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <simul/CameraSystemCreator.hpp>
 #include <simul/VioSimTestSystem.hpp>
 #include <simul/gflags.hpp>
 #include <swift_vio/ceres/RsReprojectionError.hpp>
@@ -24,13 +25,53 @@ void checkNEES(const Eigen::Matrix<double, 6, 1> &nees) {
 }
 } // namespace
 
+okvis::VioParameters createVioParameters(const std::vector<std::string> &extrinsicRepNames) {
+  okvis::VioParameters vioparameters;
+  vioparameters.imu.model_name = "BG_BA_MG_TS_MA";
+
+  for (size_t i = 0; i < extrinsicRepNames.size(); ++i) {
+    std::shared_ptr<okvis::kinematics::Transformation> dummy_T_BC(
+        new okvis::kinematics::Transformation());
+    dummy_T_BC->setRandom();
+
+    okvis::cameras::DistortionType distortionType =
+        swift_vio::DistortionNameToTypeId(FLAGS_sim_distortion_type);
+    std::shared_ptr<okvis::cameras::CameraBase> dummyCameraGeometry =
+        simul::CameraSystemCreator::createTestCameraGeometry(distortionType);
+
+    dummyCameraGeometry->setImageDelay(0.0);
+    dummyCameraGeometry->setReadoutTime(0.0);
+    vioparameters.nCameraSystem.addCamera(dummy_T_BC, dummyCameraGeometry,
+                                          distortionType, "FXY_CXY",
+                                          extrinsicRepNames[i], false);
+  }
+  return vioparameters;
+}
+
 void testEstimator(const std::vector<std::string> &extrinsicRepNames) {
   int cameraObservationModelId = 0;
   int landmarkModelId = FLAGS_sim_landmark_model;
-  double landmarkRadius = 5;
-  okvis::VioParameters vioparameters;
-  vioparameters.imu.model_name = "BG_BA_MG_TS_MA";
-  //  std::vector<std::string> extrinsicRepNames = {"P_BC_Q_BC", "P_BC_Q_BC"};
+  double landmarkCylinderRadius = 5;
+
+  okvis::VioParameters vioparameters = createVioParameters(extrinsicRepNames);
+
+  okvis::EstimatorOptions estimatorOptions;
+  estimatorOptions.algorithm =
+      swift_vio::EstimatorAlgorithm::SlidingWindowFilter;
+  estimatorOptions.cameraObservationModelId = cameraObservationModelId;
+  estimatorOptions.computeOkvisNees = false;
+  estimatorOptions.numKeyframes = 5;
+  estimatorOptions.numImuFrames = 3;
+  estimatorOptions.useMahalanobisGating = false;
+
+  swift_vio::PointLandmarkOptions plOptions;
+  plOptions.minTrackLengthForSlam = 6;
+  plOptions.maxHibernationFrames = 3;
+  plOptions.maxInStateLandmarks = 80;
+  plOptions.landmarkModelId = landmarkModelId;
+
+  vioparameters.optimization = estimatorOptions;
+  vioparameters.pointLandmarkOptions = plOptions;
 
   // parameters for generating simulation data.
   okvis::ImuNoiseParameters simImuNoiseParams;
@@ -41,50 +82,28 @@ void testEstimator(const std::vector<std::string> &extrinsicRepNames) {
   okvis::CameraNoiseParameters simCamNoiseParams;
   simul::initCameraNoiseParams(2e-2, 1e-2, &simCamNoiseParams);
 
-  simul::SimImuParameters imuParams(FLAGS_sim_trajectory_label, true,
-                                    FLAGS_sim_imu_noise_factor,
-                                    FLAGS_sim_imu_bias_noise_factor);
+  simul::SimImuParameters imuParams(true);
 
-  simul::SimVisionParameters visionParams(
+  simul::SimCameraParameters cameraParams(
       true, true, simul::SimCameraModelType::EUROC,
-      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY",
-      extrinsicRepNames, FLAGS_sim_camera_time_offset_sec,
-      FLAGS_sim_frame_readout_time_sec, simul::LandmarkGridType::FourWalls,
-      landmarkRadius);
+      simul::CameraOrientation::Forward,
+      simul::LandmarkGridType::FourWalls,
+      landmarkCylinderRadius);
 
-  simul::TestSetting testSetting(imuParams, visionParams, FLAGS_sim_sigma_speed,
+  simul::SimParameters simParameters(FLAGS_sim_trajectory_label, imuParams, cameraParams, FLAGS_sim_sigma_speed,
                                  simImuNoiseParams, simCamNoiseParams,
                                  "SlidingWindowFilterMono", FLAGS_num_runs,
-                                 FLAGS_sim_data_path);
+                                 FLAGS_sim_data_path, FLAGS_log_dir);
 
-  okvis::EstimatorOptions estimatorOptions;
-  estimatorOptions.algorithm =
-      swift_vio::EstimatorAlgorithm::SlidingWindowFilter;
-  estimatorOptions.cameraObservationModelId = cameraObservationModelId;
-  estimatorOptions.computeOkvisNees = false;
-  estimatorOptions.numKeyframes = 5;
-  estimatorOptions.numImuFrames = 3;
-  estimatorOptions.useMahalanobisGating = FLAGS_sim_use_Mahalanobis;
-
-  swift_vio::PointLandmarkOptions plOptions;
-  plOptions.minTrackLengthForSlam = FLAGS_min_track_length_for_Slam;
-  plOptions.maxHibernationFrames = FLAGS_max_hibernation_frames;
-  plOptions.maxInStateLandmarks = 80;
-  plOptions.landmarkModelId = landmarkModelId;
-
-  vioparameters.optimization = estimatorOptions;
-  vioparameters.pointLandmarkOptions = plOptions;
-
+  vioparameters.imu = simImuNoiseParams;
   simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
-  simSystem.run(testSetting, &vioparameters, FLAGS_log_dir);
+  simSystem.run(simParameters, &vioparameters);
 }
 
 void testMeasurementJacobian(int cameraObservationModelId, int landmarkModelId,
                              bool checkTriangulation, bool checkJacobian) {
-  double landmarkRadius = 5;
-  okvis::VioParameters vioparameters;
-  vioparameters.imu.model_name = "BG_BA_MG_TS_MA";
   std::vector<std::string> extrinsicRepNames = {"P_BC_Q_BC", "P_BC_Q_BC"};
+  okvis::VioParameters vioparameters = createVioParameters(extrinsicRepNames);
 
   // parameters for generating simulation data.
   okvis::ImuNoiseParameters simImuNoiseParams;
@@ -95,21 +114,19 @@ void testMeasurementJacobian(int cameraObservationModelId, int landmarkModelId,
   okvis::CameraNoiseParameters simCamNoiseParams;
   simul::initCameraNoiseParams(0.0, 0.0, &simCamNoiseParams);
 
-  simul::SimImuParameters imuParams(FLAGS_sim_trajectory_label, false,
-                                    FLAGS_sim_imu_noise_factor,
-                                    FLAGS_sim_imu_bias_noise_factor);
+  simul::SimImuParameters imuParams(false);
 
-  simul::SimVisionParameters visionParams(
+  double landmarkCylinderRadius = 5;
+  simul::SimCameraParameters cameraParams(
       false, true, simul::SimCameraModelType::EUROC,
-      simul::CameraOrientation::Forward, FLAGS_sim_distortion_type, "FXY_CXY",
-      extrinsicRepNames, FLAGS_sim_camera_time_offset_sec,
-      FLAGS_sim_frame_readout_time_sec, simul::LandmarkGridType::FourWalls,
-      landmarkRadius);
+      simul::CameraOrientation::Forward, simul::LandmarkGridType::FourWalls,
+      landmarkCylinderRadius);
 
-  simul::TestSetting testSetting(imuParams, visionParams, FLAGS_sim_sigma_speed,
-                                 simImuNoiseParams, simCamNoiseParams,
-                                 "SlidingWindowFilterMono", 1, "",
-                                 checkTriangulation, checkJacobian);
+  simul::SimParameters simParameters(
+      FLAGS_sim_trajectory_label, imuParams, cameraParams,
+      FLAGS_sim_sigma_speed, simImuNoiseParams, simCamNoiseParams,
+      "SlidingWindowFilterStereo", 1, "", FLAGS_log_dir, checkTriangulation,
+      checkJacobian); 
 
   okvis::EstimatorOptions estimatorOptions;
   estimatorOptions.algorithm =
@@ -118,19 +135,20 @@ void testMeasurementJacobian(int cameraObservationModelId, int landmarkModelId,
   estimatorOptions.computeOkvisNees = false;
   estimatorOptions.numKeyframes = 5;
   estimatorOptions.numImuFrames = 3;
-  estimatorOptions.useMahalanobisGating = FLAGS_sim_use_Mahalanobis;
+  estimatorOptions.useMahalanobisGating = false;
 
   swift_vio::PointLandmarkOptions plOptions;
-  plOptions.minTrackLengthForSlam = FLAGS_min_track_length_for_Slam;
-  plOptions.maxHibernationFrames = FLAGS_max_hibernation_frames;
+  plOptions.minTrackLengthForSlam = 6;
+  plOptions.maxHibernationFrames = 3;
   plOptions.maxInStateLandmarks = 80;
   plOptions.landmarkModelId = landmarkModelId;
 
   vioparameters.optimization = estimatorOptions;
   vioparameters.pointLandmarkOptions = plOptions;
+  vioparameters.imu = simImuNoiseParams;
 
   simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
-  simSystem.runNoiseFree(testSetting, &vioparameters, FLAGS_log_dir);
+  simSystem.runNoiseFree(simParameters, &vioparameters);
 }
 
 TEST(SlidingWindowFilterMono, TrajectoryLabel) { testEstimator({"P_BC_Q_BC"}); }

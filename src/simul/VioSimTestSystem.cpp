@@ -76,45 +76,45 @@ VioSimTestSystem::VioSimTestSystem(const CheckMseCallback &checkMseCallback,
       goodTriangulationLmks_(0), checkedJacobianLmks_(0),
       diffJacStatusLmks_(0), poorJacobianLmks_(0), goodJacobianLmks_(0) {}
 
-void VioSimTestSystem::createSensorSystem(const TestSetting &testSetting) {
-  if (testSetting.simDataPath.empty()) {
-    simul::CameraSystemCreator csc(testSetting.visionParams.cameraModelId,
-                                   testSetting.visionParams.cameraOrientationId,
-                                   testSetting.visionParams.projIntrinsicRepName,
-                                   testSetting.visionParams.timeOffset,
-                                   testSetting.visionParams.readoutTime);
+void VioSimTestSystem::createSensorSystem(const SimParameters &simParameters,
+                                          const okvis::cameras::NCameraSystem &vioCameraSystem) {
+  if (simParameters.simDataPath.empty()) {
+    simul::CameraSystemCreator csc(simParameters.cameraParams.cameraModelId,
+                                   simParameters.cameraParams.cameraOrientationId,
+                                   vioCameraSystem.projectionIntrinsicRep(0),
+                                   vioCameraSystem.cameraGeometry(0)->imageDelay(),
+                                   vioCameraSystem.cameraGeometry(0)->readoutTime());
+
     csc.createNominalCameraSystem(
-          &refCameraSystem_, swift_vio::DistortionNameToTypeId(testSetting.visionParams.distortionType),
-          testSetting.visionParams.extrinsicRepNames);
+          &refCameraSystem_, vioCameraSystem.distortionType(0),
+          vioCameraSystem.extrinsicRepNames());
   } else {
     std::string cameraImuYaml = FLAGS_sim_cam_imu_yaml;
     refCameraSystem_ = loadCameraSystemYaml(cameraImuYaml);
-    for (size_t camId = 0; camId < refCameraSystem_->numCameras(); ++camId) {
-      refCameraSystem_->setProjectionIntrinsicRepId(
-          camId, testSetting.visionParams.projIntrinsicRepName);
-      refCameraSystem_->setExtrinsicRepId(
-          camId, testSetting.visionParams.extrinsicRepNames[camId]);
-      refCameraSystem_->setImageDelay(camId, testSetting.visionParams.timeOffset);
-      refCameraSystem_->setReadoutTime(camId, testSetting.visionParams.readoutTime);
-    }
   }
-
-  refImuParameters_ = testSetting.imuNoiseParams;
+  refImuParameters_ = simParameters.imuNoiseParams;
 }
 
-void VioSimTestSystem::createEstimator(const TestSetting &testSetting,
+void VioSimTestSystem::createEstimator(const SimParameters &simParameters,
                                        okvis::VioParameters *vioParameters) {
-  simData_->navStateAtStart(&refNavState_, testSetting.sigma_initial_speed);
+  simData_->navStateAtStart(&refNavState_, simParameters.sigma_initial_speed);
   initialNavState_ = refNavState_;
   initialNavState_.v_WS = refNavState_.v_WS +
-        vio::Sample::gaussian(1, 3) * testSetting.sigma_initial_speed;
+        vio::Sample::gaussian(1, 3) * simParameters.sigma_initial_speed;
 
   initialCameraSystem_ = createNoisyCameraSystem(
-        refCameraSystem_, testSetting.camNoiseParams,
-          testSetting.visionParams.extrinsicRepNames);
+        refCameraSystem_, simParameters.camNoiseParams,
+        vioParameters->nCameraSystem.extrinsicRepNames());
 
   okvis::ImuParameters initialImuParameters = vioParameters->imu;
   {
+    initialImuParameters.rate = refImuParameters_.rate;
+    initialImuParameters.setInitialGyroBias(
+        refImuParameters_.initialGyroBias() +
+        vio::Sample::gaussian(refImuParameters_.sigma_bg, 3));
+    initialImuParameters.setInitialAccelBias(
+        refImuParameters_.initialAccelBias() +
+        vio::Sample::gaussian(refImuParameters_.sigma_ba, 3));
     initialImuParameters.setGyroCorrectionMatrix(
         refImuParameters_.gyroCorrectionMatrix() +
         vio::Sample::gaussian(refImuParameters_.sigma_Mg_element, 9));
@@ -127,7 +127,7 @@ void VioSimTestSystem::createEstimator(const TestSetting &testSetting,
 
     Eigen::Vector3d refUnitG = initialImuParameters.gravityDirection();
     swift_vio::NormalVectorElement nve(refUnitG), nvePlus;
-    nve.boxPlus(Eigen::Vector2d::Random() * refImuParameters_.sigma_gravity_direction, nvePlus);
+    nve.boxPlus(vio::Sample::gaussian(refImuParameters_.sigma_gravity_direction, 2), nvePlus);
     Eigen::Vector3d noisyUnitG = nvePlus.getVec();
     initialImuParameters.setGravityDirection(noisyUnitG);
   }
@@ -148,8 +148,8 @@ void VioSimTestSystem::createEstimator(const TestSetting &testSetting,
   estimatedCameraSystem_ = initialCameraSystem_->deepCopyPtr();
 }
 
-void VioSimTestSystem::run(const simul::TestSetting &testSetting,
-                           okvis::VioParameters *vioParams) {
+void VioSimTestSystem::run(const simul::SimParameters &simParameters,
+                           okvis::VioParameters *vioParameters) {
   swift_vio::StatAccumulator neesAccumulator;
   swift_vio::StatAccumulator rmseAccumulator;
 
@@ -159,12 +159,12 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
                                             boost::accumulators::tag::density>>
       frameFeatureTally(boost::accumulators::tag::density::num_bins = 20,
                         boost::accumulators::tag::density::cache_size = 40);
-  const std::string outputPath = testSetting.outputdir;
+  const std::string outputPath = simParameters.outputdir;
   std::string featureHistFile = outputPath + "/FeatureHist.txt";
 
   okvis::timing::Timer runTimer("Estimation run", true);
 
-  std::string testIdentifier = testSetting.estimatorLabel + "_" + testSetting.imuParams.trajLabel;
+  std::string testIdentifier = simParameters.estimatorLabel + "_" + simParameters.trajLabel;
 
   std::string pathEstimatorTrajectory = outputPath + "/" + testIdentifier;
   std::string neesFile = pathEstimatorTrajectory + "_NEES.txt";
@@ -175,59 +175,60 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
   std::ofstream metaStream;
   metaStream.open(metadataFile, std::ofstream::out);
 
-  createSensorSystem(testSetting);
+  createSensorSystem(simParameters, vioParameters->nCameraSystem);
 
-  if (testSetting.simDataPath.empty()) {
+  if (simParameters.simDataPath.empty()) {
     simData_ = std::shared_ptr<SimulatorBase>(
-        new CurveData(testSetting.imuParams.trajectoryId, refImuParameters_, FLAGS_sim_duration,
-                      testSetting.visionParams.addImageNoise, testSetting.imuParams.addImuNoise));
-  } else if (vio::endswith(testSetting.simDataPath, ".txt") || vio::endswith(testSetting.simDataPath, ".csv")) {
+        new CurveData(simParameters.trajectoryId, refImuParameters_, FLAGS_sim_duration,
+                      simParameters.cameraParams.addImageNoise, simParameters.imuParams.addImuNoise));
+  } else if (vio::endswith(simParameters.simDataPath, ".txt") || vio::endswith(simParameters.simDataPath, ".csv")) {
     std::string imuYaml = FLAGS_sim_imu_yaml;
     std::string landmarkCsv = FLAGS_sim_landmark_csv;
 #ifdef HAVE_BSPLINES
     simData_ = std::shared_ptr<SimulatorBase>(
-        new SimFromSplineData(testSetting.simDataPath, landmarkCsv, imuYaml, refImuParameters_,
-                            testSetting.visionParams.addImageNoise,
-                            testSetting.imuParams.addImuNoise));
+        new SimFromSplineData(simParameters.simDataPath, landmarkCsv, imuYaml, refImuParameters_,
+                            simParameters.cameraParams.addImageNoise,
+                            simParameters.imuParams.addImuNoise));
     // refImuParameters has been updated by loading data from imuYaml.
     refImuParameters_ = simData_->imuParameters();
 #endif
   } else {
     std::string imuYaml = FLAGS_sim_imu_yaml;
     simData_ = std::shared_ptr<SimulatorBase>(
-        new SimFromRealData(testSetting.simDataPath, imuYaml, refImuParameters_,
-                            testSetting.visionParams.addImageNoise,
-                            testSetting.imuParams.addImuNoise));
+        new SimFromRealData(simParameters.simDataPath, imuYaml, refImuParameters_,
+                            simParameters.cameraParams.addImageNoise,
+                            simParameters.imuParams.addImuNoise));
     // refImuParameters has been updated by loading data from imuYaml.
     refImuParameters_ = simData_->imuParameters();
   }
 
-  LOG(INFO) << testSetting.toString();
+  LOG(INFO) << simParameters.toString();
+  LOG(INFO) << "Using observations from #cameras: " << vioParameters->nCameraSystem.numCameras();
 
-  simData_->initializeLandmarkGrid(testSetting.visionParams.gridType,
-                                   testSetting.visionParams.landmarkRadius, 1.5,
+  simData_->initializeLandmarkGrid(simParameters.cameraParams.landmarkDistribution,
+                                   simParameters.cameraParams.landmarkCylinderRadius, 1.5,
                                    refCameraSystem_.get());
 
-  std::string pointFile = outputPath + "/" + testSetting.imuParams.trajLabel + "_Points.txt";
+  std::string pointFile = outputPath + "/" + simParameters.trajLabel + "_Points.txt";
   simData_->saveLandmarkGrid(pointFile);
 
-  std::string imuSampleFile = outputPath + "/" + testSetting.imuParams.trajLabel + "_IMU.txt";
-  simData_->resetImuBiases(refImuParameters_, testSetting.imuParams, imuSampleFile);
+  std::string imuSampleFile = outputPath + "/" + simParameters.trajLabel + "_IMU.txt";
+  simData_->resetImuBiases(refImuParameters_, simParameters.imuParams, imuSampleFile);
 
-  std::string truthFile = outputPath + "/" + testSetting.imuParams.trajLabel + ".txt";
+  std::string truthFile = outputPath + "/" + simParameters.trajLabel + ".txt";
   simData_->saveRefMotion(truthFile);
 
   std::string cameraFile = outputPath + "/cameraSystem.txt";
   saveCameraParameters(refCameraSystem_, cameraFile);
 
-  for (int run = 0; run < testSetting.numRuns; ++run) {
+  for (int run = 0; run < simParameters.numRuns; ++run) {
 //    bool verbose = neesAccumulator.succeededRuns() == 0;
     runTimer.start();
 
     srand((unsigned int)time(0)); // comment out to make tests deterministic.
 
     LOG(INFO) << "Run " << run << " " << testIdentifier << " "
-              << testSetting.toString();
+              << simParameters.toString();
 
     std::stringstream ss;
     ss << run;
@@ -235,12 +236,12 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
 
     SimFrontendOptions frontendOptions(60, FLAGS_max_match_keyframes);
     frontendOptions.useTrueLandmarkPosition_ =
-        testSetting.visionParams.useTrueLandmarkPosition;
+        simParameters.cameraParams.useTrueLandmarkPosition;
     frontend_.reset(new SimulationFrontend(
         simData_->homogeneousPoints(), simData_->landmarkIds(),
         refCameraSystem_->numCameras(), frontendOptions));
 
-    createEstimator(testSetting, vioParams);
+    createEstimator(simParameters, vioParameters);
 
     std::ofstream debugStream;
     debugStream.open(outputFile, std::ofstream::out);
@@ -256,7 +257,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
     int trackedFeatures = 0; // feature tracks observed in a frame
     bool runSuccessful = true;
 
-    simData_->resetImuBiases(refImuParameters_, testSetting.imuParams, "");
+    simData_->resetImuBiases(refImuParameters_, simParameters.imuParams, "");
     simData_->rewind();
 
     int expectedNumFrames = simData_->expectedNumNFrames();
@@ -279,7 +280,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
 
         // assemble a multi-frame
         uint64_t id = okvis::IdProvider::instance().newId();
-        okvis::Time frameStamp = refNFrameTime - okvis::Duration(testSetting.visionParams.timeOffset);
+        okvis::Time frameStamp = refNFrameTime - okvis::Duration(refCameraSystem_->cameraGeometry(0)->imageDelay());
         std::shared_ptr<swift_vio::MultiFrame> mf(new swift_vio::MultiFrame(refCameraSystem_->numCameras(), frameStamp, id));
 
         estimator_->getEstimatedCameraSystem(estimatedCameraSystem_.get());
@@ -303,7 +304,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
         mf->setKeyframe(asKeyframe);
         std::shared_ptr<swift_vio::VisualMatcherOutput> featureMatches(
             new swift_vio::VisualMatcherOutput(mf, imuSegment));
-        if (testSetting.visionParams.useImageObservs) {
+        if (simParameters.cameraParams.useImageObservations) {
           std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
           simData_->addFeaturesToNFrame(refCameraSystem_, mf, &keypointIndices);
           frontend_->dataAssociation(mf, T_WS_ref, keypointIndices,
@@ -395,7 +396,7 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
   int numSucceededRuns = neesAccumulator.succeededRuns();
   std::stringstream message;
   message << "#successful runs " << numSucceededRuns << " out of "
-          << testSetting.numRuns << " runs.";
+          << simParameters.numRuns << " runs.";
 
   std::string neesHeaderLine =
       "%state timestamp, NEES of p_WS, \\alpha_WS, T_WS, v_WS, b_g, b_a";
@@ -410,8 +411,8 @@ void VioSimTestSystem::run(const simul::TestSetting &testSetting,
   metaStream.close();
 }
 
-void VioSimTestSystem::runFromInitializer(const simul::TestSetting &testSetting,
-                                          okvis::VioParameters *vioparameters) {
+void VioSimTestSystem::runFromInitializer(const simul::SimParameters &simParameters,
+                                          okvis::VioParameters *vioParameters) {
   swift_vio::StatAccumulator neesAccumulator;
   swift_vio::StatAccumulator rmseAccumulator;
 
@@ -421,14 +422,14 @@ void VioSimTestSystem::runFromInitializer(const simul::TestSetting &testSetting,
                                             boost::accumulators::tag::density>>
       frameFeatureTally(boost::accumulators::tag::density::num_bins = 20,
                         boost::accumulators::tag::density::cache_size = 40);
-  const std::string outputPath = testSetting.outputdir;
+  const std::string outputPath = simParameters.outputdir;
   std::string featureHistFile = outputPath + "/FeatureHist.txt";
 
   okvis::timing::Timer runTimer("Estimation run", true);
   okvis::timing::Timer optimizationTimer("opt in initialization", true);
   okvis::timing::Timer convertEstimatorTimer("initializer to estimator", true);
 
-  std::string testIdentifier = testSetting.estimatorLabel + "_" + testSetting.imuParams.trajLabel;
+  std::string testIdentifier = simParameters.estimatorLabel + "_" + simParameters.trajLabel;
   std::string pathEstimatorTrajectory = outputPath + "/" + testIdentifier;
   std::string neesFile = pathEstimatorTrajectory + "_NEES.txt";
   std::string rmseFile = pathEstimatorTrajectory + "_RMSE.txt";
@@ -438,59 +439,59 @@ void VioSimTestSystem::runFromInitializer(const simul::TestSetting &testSetting,
   std::ofstream metaStream;
   metaStream.open(metadataFile, std::ofstream::out);
 
-  createSensorSystem(testSetting);
+  createSensorSystem(simParameters, vioParameters->nCameraSystem);
 
-  if (testSetting.simDataPath.empty()) {
+  if (simParameters.simDataPath.empty()) {
     simData_ = std::shared_ptr<SimulatorBase>(
-        new CurveData(testSetting.imuParams.trajectoryId, refImuParameters_, FLAGS_sim_duration,
-                      testSetting.visionParams.addImageNoise, testSetting.imuParams.addImuNoise));
-  } else if (vio::endswith(testSetting.simDataPath, ".txt") || vio::endswith(testSetting.simDataPath, ".csv")) {
+        new CurveData(simParameters.trajectoryId, refImuParameters_, FLAGS_sim_duration,
+                      simParameters.cameraParams.addImageNoise, simParameters.imuParams.addImuNoise));
+  } else if (vio::endswith(simParameters.simDataPath, ".txt") || vio::endswith(simParameters.simDataPath, ".csv")) {
     std::string imuYaml = FLAGS_sim_imu_yaml;
     std::string landmarkCsv = FLAGS_sim_landmark_csv;
 #ifdef HAVE_BSPLINES
     simData_ = std::shared_ptr<SimulatorBase>(
-        new SimFromSplineData(testSetting.simDataPath, landmarkCsv, imuYaml, refImuParameters_,
-                            testSetting.visionParams.addImageNoise,
-                            testSetting.imuParams.addImuNoise));
+        new SimFromSplineData(simParameters.simDataPath, landmarkCsv, imuYaml, refImuParameters_,
+                            simParameters.cameraParams.addImageNoise,
+                            simParameters.imuParams.addImuNoise));
     // refImuParameters has been updated by loading data from imuYaml.
     refImuParameters_ = simData_->imuParameters();
 #endif
   } else {
     std::string imuYaml = FLAGS_sim_imu_yaml;
     simData_ = std::shared_ptr<SimulatorBase>(
-        new SimFromRealData(testSetting.simDataPath, imuYaml, refImuParameters_,
-                            testSetting.visionParams.addImageNoise,
-                            testSetting.imuParams.addImuNoise));
+        new SimFromRealData(simParameters.simDataPath, imuYaml, refImuParameters_,
+                            simParameters.cameraParams.addImageNoise,
+                            simParameters.imuParams.addImuNoise));
     // refImuParameters has been updated by loading data from imuYaml.
     refImuParameters_ = simData_->imuParameters();
   }
 
-  LOG(INFO) << testSetting.toString();
+  LOG(INFO) << simParameters.toString();
 
-  simData_->initializeLandmarkGrid(testSetting.visionParams.gridType,
-                                   testSetting.visionParams.landmarkRadius, 1.5,
+  simData_->initializeLandmarkGrid(simParameters.cameraParams.landmarkDistribution,
+                                   simParameters.cameraParams.landmarkCylinderRadius, 1.5,
                                    refCameraSystem_.get());
 
-  std::string pointFile = outputPath + "/" + testSetting.imuParams.trajLabel + "_Points.txt";
+  std::string pointFile = outputPath + "/" + simParameters.trajLabel + "_Points.txt";
   simData_->saveLandmarkGrid(pointFile);
 
-  std::string imuSampleFile = outputPath + "/" + testSetting.imuParams.trajLabel + "_IMU.txt";
-  simData_->resetImuBiases(refImuParameters_, testSetting.imuParams, imuSampleFile);
+  std::string imuSampleFile = outputPath + "/" + simParameters.trajLabel + "_IMU.txt";
+  simData_->resetImuBiases(refImuParameters_, simParameters.imuParams, imuSampleFile);
 
-  std::string truthFile = outputPath + "/" + testSetting.imuParams.trajLabel + ".txt";
+  std::string truthFile = outputPath + "/" + simParameters.trajLabel + ".txt";
   simData_->saveRefMotion(truthFile);
 
   std::string cameraFile = outputPath + "/cameraSystem.txt";
   saveCameraParameters(refCameraSystem_, cameraFile);
 
-  for (int run = 0; run < testSetting.numRuns; ++run) {
+  for (int run = 0; run < simParameters.numRuns; ++run) {
 //    bool verbose = neesAccumulator.succeededRuns() == 0;
     runTimer.start();
 
     srand((unsigned int)time(0)); // comment out to make tests deterministic.
 
     LOG(INFO) << "Run " << run << " " << testIdentifier << " "
-              << testSetting.toString();
+              << simParameters.toString();
 
     std::stringstream ss;
     ss << run;
@@ -498,12 +499,12 @@ void VioSimTestSystem::runFromInitializer(const simul::TestSetting &testSetting,
 
     SimFrontendOptions frontendOptions(60, FLAGS_max_match_keyframes);
     frontendOptions.useTrueLandmarkPosition_ =
-        testSetting.visionParams.useTrueLandmarkPosition;
+        simParameters.cameraParams.useTrueLandmarkPosition;
     frontend_.reset(new SimulationFrontend(
         simData_->homogeneousPoints(), simData_->landmarkIds(),
         refCameraSystem_->numCameras(), frontendOptions));
 
-    createEstimator(testSetting, vioparameters);
+    createEstimator(simParameters, vioParameters);
 
     std::ofstream debugStream;
     debugStream.open(outputFile, std::ofstream::out);
@@ -516,7 +517,7 @@ void VioSimTestSystem::runFromInitializer(const simul::TestSetting &testSetting,
     int trackedFeatures = 0; // feature tracks observed in a frame
     bool runSuccessful = true;
 
-    simData_->resetImuBiases(refImuParameters_, testSetting.imuParams, "");
+    simData_->resetImuBiases(refImuParameters_, simParameters.imuParams, "");
     simData_->rewind();
 
     int expectedNumFrames = simData_->expectedNumNFrames();
@@ -544,7 +545,7 @@ void VioSimTestSystem::runFromInitializer(const simul::TestSetting &testSetting,
         uint64_t id = okvis::IdProvider::instance().newId();
         okvis::Time frameStamp =
             refNFrameTime -
-            okvis::Duration(testSetting.visionParams.timeOffset);
+            okvis::Duration(refCameraSystem_->cameraGeometry(0)->imageDelay());
         std::shared_ptr<swift_vio::MultiFrame> mf(new swift_vio::MultiFrame(
             refCameraSystem_->numCameras(), frameStamp, id));
 
@@ -566,7 +567,7 @@ void VioSimTestSystem::runFromInitializer(const simul::TestSetting &testSetting,
         mf->setKeyframe(asKeyframe);
         std::shared_ptr<swift_vio::VisualMatcherOutput> featureMatches(
             new swift_vio::VisualMatcherOutput(mf, imuSegment));
-        if (testSetting.visionParams.useImageObservs) {
+        if (simParameters.cameraParams.useImageObservations) {
           std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
           simData_->addFeaturesToNFrame(refCameraSystem_, mf, &keypointIndices);
           frontend_->dataAssociation(mf, T_WS_ref, keypointIndices,
@@ -577,6 +578,17 @@ void VioSimTestSystem::runFromInitializer(const simul::TestSetting &testSetting,
         if (!initializer_->wellInitialized()) {
           optimizationTimer.start();
           initializer_->estimate(featureMatches);
+          Eigen::MatrixXd fullCov;
+          bool res = initializer_->computeFullCovarianceCeres(&fullCov, ::ceres::CovarianceAlgorithmType::SPARSE_QR);
+          if (res) {
+            std::string outputcov;
+            std::stringstream ss;
+            ss << FLAGS_log_dir << "/cov_" << frameCount << ".txt";
+            std::ofstream fs(ss.str());
+            fs << "#rows " << fullCov.rows() << "\n";
+            fs << fullCov.format(swift_vio::kSpaceInitFmt);
+            fs.close();
+          }
           optimizationTimer.stop();
 
           if (initializer_->wellInitialized()) {
@@ -671,7 +683,7 @@ void VioSimTestSystem::runFromInitializer(const simul::TestSetting &testSetting,
   int numSucceededRuns = neesAccumulator.succeededRuns();
   std::stringstream message;
   message << "#successful runs " << numSucceededRuns << " out of "
-          << testSetting.numRuns << " runs.";
+          << simParameters.numRuns << " runs.";
 
   std::string neesHeaderLine =
       "%state timestamp, NEES of p_WS, \\alpha_WS, T_WS, v_WS, b_g, b_a";
@@ -864,47 +876,47 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
   }
 }
 
-void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
+void VioSimTestSystem::runNoiseFree(const simul::SimParameters &simParameters,
                                     okvis::VioParameters *vioParameters) {
     okvis::timing::Timer runTimer("Estimation run", true);
 
-    std::string testIdentifier = testSetting.estimatorLabel + "_" + testSetting.imuParams.trajLabel;
+    std::string testIdentifier = simParameters.estimatorLabel + "_" + simParameters.trajLabel;
 
-    const std::string outputPath = testSetting.outputdir;
+    const std::string outputPath = simParameters.outputdir;
     std::string pathEstimatorTrajectory = outputPath + "/" + testIdentifier;
     std::string headerLine;
 
-    createSensorSystem(testSetting);
+    createSensorSystem(simParameters, vioParameters->nCameraSystem);
 
     simData_ = std::shared_ptr<SimulatorBase>(
-        new CurveData(testSetting.imuParams.trajectoryId, refImuParameters_, FLAGS_sim_duration,
-                      testSetting.visionParams.addImageNoise, testSetting.imuParams.addImuNoise));
+        new CurveData(simParameters.trajectoryId, refImuParameters_, FLAGS_sim_duration,
+                      simParameters.cameraParams.addImageNoise, simParameters.imuParams.addImuNoise));
 
-    LOG(INFO) << testSetting.toString();
+    LOG(INFO) << simParameters.toString();
 
-    simData_->initializeLandmarkGrid(testSetting.visionParams.gridType,
-                                     testSetting.visionParams.landmarkRadius, 1.5,
+    simData_->initializeLandmarkGrid(simParameters.cameraParams.landmarkDistribution,
+                                     simParameters.cameraParams.landmarkCylinderRadius, 1.5,
                                      refCameraSystem_.get());
 
-    std::string pointFile = outputPath + "/" + testSetting.imuParams.trajLabel + "_Points.txt";
+    std::string pointFile = outputPath + "/" + simParameters.trajLabel + "_Points.txt";
     simData_->saveLandmarkGrid(pointFile);
 
-    std::string imuSampleFile = outputPath + "/" + testSetting.imuParams.trajLabel + "_IMU.txt";
-    simData_->resetImuBiases(refImuParameters_, testSetting.imuParams, imuSampleFile);
+    std::string imuSampleFile = outputPath + "/" + simParameters.trajLabel + "_IMU.txt";
+    simData_->resetImuBiases(refImuParameters_, simParameters.imuParams, imuSampleFile);
 
-    std::string truthFile = outputPath + "/" + testSetting.imuParams.trajLabel + ".txt";
+    std::string truthFile = outputPath + "/" + simParameters.trajLabel + ".txt";
     simData_->saveRefMotion(truthFile);
 
     std::string cameraFile = outputPath + "/cameraSystem.txt";
     saveCameraParameters(refCameraSystem_, cameraFile);
 
-    for (int run = 0; run < testSetting.numRuns; ++run) {
+    for (int run = 0; run < simParameters.numRuns; ++run) {
       runTimer.start();
 
       srand((unsigned int)time(0)); // comment out to make tests deterministic.
 
       LOG(INFO) << "Run " << run << " " << testIdentifier << " "
-                << testSetting.toString();
+                << simParameters.toString();
 
       std::stringstream ss;
       ss << run;
@@ -912,12 +924,12 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
 
       SimFrontendOptions frontendOptions(60, FLAGS_max_match_keyframes);
       frontendOptions.useTrueLandmarkPosition_ =
-          testSetting.visionParams.useTrueLandmarkPosition;
+          simParameters.cameraParams.useTrueLandmarkPosition;
       frontend_.reset(new SimulationFrontend(
           simData_->homogeneousPoints(), simData_->landmarkIds(),
           refCameraSystem_->numCameras(), frontendOptions));
 
-      createEstimator(testSetting, vioParameters);
+      createEstimator(simParameters, vioParameters);
 
       std::ofstream debugStream;
       debugStream.open(outputFile, std::ofstream::out);
@@ -931,7 +943,7 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
       int trackedFeatures = 0; // feature tracks observed in a frame
       bool runSuccessful = true;
 
-      simData_->resetImuBiases(refImuParameters_, testSetting.imuParams, "");
+      simData_->resetImuBiases(refImuParameters_, simParameters.imuParams, "");
       simData_->rewind();
 
   #ifndef DEBUG_EXCEPTION
@@ -950,7 +962,7 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
 
           // assemble a multi-frame
           uint64_t id = okvis::IdProvider::instance().newId();
-          okvis::Time frameStamp = refNFrameTime - okvis::Duration(testSetting.visionParams.timeOffset);
+          okvis::Time frameStamp = refNFrameTime - okvis::Duration(refCameraSystem_->cameraGeometry(0)->imageDelay());
           std::shared_ptr<swift_vio::MultiFrame> mf(new swift_vio::MultiFrame(refCameraSystem_->numCameras(), frameStamp, id));
           estimator_->getEstimatedCameraSystem(estimatedCameraSystem_.get());
           for (size_t j = 0u; j < refCameraSystem_->numCameras(); ++j) {
@@ -972,7 +984,7 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
           mf->setKeyframe(asKeyframe);
           std::shared_ptr<swift_vio::VisualMatcherOutput> featureMatches(
                 new swift_vio::VisualMatcherOutput(mf, imuSegment));
-          if (testSetting.visionParams.useImageObservs) {
+          if (simParameters.cameraParams.useImageObservations) {
             std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
             simData_->addFeaturesToNFrame(refCameraSystem_, mf,
                                           &keypointIndices);
@@ -989,10 +1001,10 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
             estimator_->applyMarginalizationStrategy(removedLandmarks);
           }
           if (frameCount > 3) {
-            if (testSetting.checkTriangulation) {
+            if (simParameters.checkTriangulation) {
               checkTriangulation(vioParameters->pointLandmarkOptions.landmarkModelId);
             }
-            if (testSetting.checkMeasurementJacobian) {
+            if (simParameters.checkMeasurementJacobian) {
               checkMeasurementJacobian(vioParameters->pointLandmarkOptions.landmarkModelId);
             }
           }
@@ -1021,10 +1033,10 @@ void VioSimTestSystem::runNoiseFree(const simul::TestSetting &testSetting,
           }
         } while (simData_->nextNFrame());
 
-        if (testSetting.checkTriangulation) {
+        if (simParameters.checkTriangulation) {
           printTriangulationSummary();
         }
-        if (testSetting.checkMeasurementJacobian) {
+        if (simParameters.checkMeasurementJacobian) {
           printJacobianSummary();
         }
 

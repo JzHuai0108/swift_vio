@@ -5,11 +5,18 @@
 #include <swift_vio/memory.h>
 
 namespace simul {
-enum class LandmarkGridType {
+int findId(const std::vector<std::string> &names, std::string q);
+
+enum LandmarkGridType {
   FourWalls = 0,
   FourWallsFloorCeiling,
   Cylinder,
+  SIZE_OF_LANDMARKGRIDTYPE
 };
+
+static const std::vector<std::string> LandmarkGridNames = {
+    "FOURWALLS", "FOURWALLSFLOORCEILING", "CYLINDER"};
+
 const double kRangeThreshold = 20;  // This value determines when far landmarks are used.
 
 void saveLandmarkGrid(

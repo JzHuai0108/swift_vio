@@ -29,8 +29,6 @@ void initImuNoiseParams(const std::string &imuModel, double sim_sigma_g_c,
 void addNoiseToImuReadings(const okvis::ImuParameters& imuParameters,
                            okvis::ImuMeasurementDeque* imuMeasurements,
                            okvis::ImuMeasurementDeque* trueBiases,
-                           double gyroAccelNoiseFactor,
-                           double gyroAccelBiasNoiseFactor,
                            std::ofstream* inertialStream);
 
 

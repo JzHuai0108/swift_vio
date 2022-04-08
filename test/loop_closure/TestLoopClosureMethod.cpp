@@ -313,8 +313,8 @@ class LCDFixture :public ::testing::Test {
                 -0.28368365, 0.07451284, -0.00010473, -3.55590700e-05),
             0.0, 0.0));
 
-    okvis::cameras::NCameraSystem::DistortionType distortionId =
-        okvis::cameras::NCameraSystem::DistortionType::RadialTangential;
+    okvis::cameras::DistortionType distortionId =
+        okvis::cameras::DistortionType::RadialTangential;
 
     bool computeExpensiveOverlaps = false;
     cameraSystem_->addCamera(T_BC0, cameraGeometry0, distortionId, "", "",

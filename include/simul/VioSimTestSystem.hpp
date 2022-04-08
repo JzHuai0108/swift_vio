@@ -29,26 +29,31 @@ public:
 
   virtual ~VioSimTestSystem() {}
 
-  void createSensorSystem(const TestSetting &testSetting);
+  void createSensorSystem(const SimParameters &simParameters, const okvis::cameras::NCameraSystem &cameraSystem);
 
-  void createEstimator(const TestSetting &testSetting, okvis::VioParameters *vioParameters);
+  /**
+   * @brief createEstimator
+   * @param simParameters
+   * @param[in, out] vioParameters the VioParameters used in estimation
+   */
+  void createEstimator(const SimParameters &simParameters, okvis::VioParameters *vioParameters);
 
-  void run(const simul::TestSetting &testSetting,
+  void run(const simul::SimParameters &simParameters,
            okvis::VioParameters *vioParams);
 
-  void runNoiseFree(const simul::TestSetting &testSetting,
+  void runNoiseFree(const simul::SimParameters &simParameters,
                     okvis::VioParameters *vioParams);
 
   /**
    * @brief run the estimation starting from VioInitializer
-   * @param testSetting determines noise added to the initial state variables and observations.
+   * @param simParameters determines noise added to the initial state variables and observations.
    * @param initial values and std devs for VIO parameters.
    * Their initial values may be reset by predefined values and corrupted by
    * noise in the simulation. Their std dev will remain intact and will be used
    * by the VIO estimator, determining whether a parameter is locked up or not.
    * @param outputPath
    */
-  void runFromInitializer(const simul::TestSetting &testSetting,
+  void runFromInitializer(const simul::SimParameters &simParameters,
                           okvis::VioParameters *vioParams);
 
   void checkMeasurementJacobian(int landmarkModelId);

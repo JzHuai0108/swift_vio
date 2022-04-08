@@ -14,13 +14,6 @@ DEFINE_double(sim_duration, 300, "Duration of internally generated simulation tr
 
 DEFINE_int32(num_runs, 2, "How many times to run one simulation?");
 
-DEFINE_double(
-    sim_camera_time_offset_sec, 0.0,
-    "image raw timestamp + camera time offset = image time in imu clock");
-
-DEFINE_double(sim_frame_readout_time_sec, 0.0,
-              "readout time for one frame in secs");
-
 DEFINE_double(sim_sigma_g_c, 1.2e-3, "simulated gyro noise density");
 
 DEFINE_double(sim_sigma_a_c, 8e-3, "simulated accelerometer noise density");
@@ -42,29 +35,18 @@ DEFINE_int32(sim_landmark_model, 1,
              "Landmark model 0 for global homogeneous point, 1 for anchored "
              "inverse depth point, 2 for parallax angle parameterization");
 
-
-DEFINE_int32(min_track_length_for_Slam, 6,
-             "A feature has to meet the min track length to be included in the "
-             "state vector.");
-
-DEFINE_int32(max_hibernation_frames, 3,
-             "A feature hibernate longer than or equal to this will be removed from the state vector.");
-
 DEFINE_int32(max_match_keyframes, 3, "Max number of keyframes to match the current frame bundle to.");
 
 DEFINE_bool(all_keyframe, false,
             "Treat all frames as keyframes. Paradoxically, this means using no "
             "keyframe scheme.");
 
-DEFINE_bool(sim_use_Mahalanobis, false,
-            "Use Mahalanobis gating test to remove outliers.");
-
 DEFINE_double(max_position_Rmse, 100, "If the final position RMSE is greater, then the run will be considered failed.");
 
 DEFINE_string(
     sim_distortion_type, "RadialTangentialDistortion",
     "Distortion type for the simulated camera model when external sim data are "
-    "not used. Candidate examples: RadialTangentialDistortion, EquidistantDistortion, FovDistortion, EUCM");
+    "not used. Available options: RadialTangentialDistortion, EquidistantDistortion, FovDistortion, EUCM");
 
 DEFINE_string(
     sim_imu_yaml, "imu.yaml",

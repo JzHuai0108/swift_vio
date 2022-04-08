@@ -16,18 +16,24 @@
 
 namespace simul {
 // Sideways orientation is geometrically favorable for motion estimation.
-enum class CameraOrientation {
+enum CameraOrientation {
   Forward = 0,
   Backward,
   Left,
   Right,
+  SIZE_OF_CAMERAORIENTATION
 };
 
-enum class SimCameraModelType {
+static const std::vector<std::string> CameraOrientationNames{"FORWARD", "BACKWARD", "LEFT", "RIGHT"};
+
+enum SimCameraModelType {
   EUROC = 0,
   EUROC88,
   TUMVI512,
+  SIZE_OF_SIMCAMERAMODELTYPE
 };
+
+static const std::vector<std::string> SimCameraModelNames{"EUROC", "EUROC88", "TUM512"};
 
 /**
  * @brief create_T_BC
@@ -131,27 +137,30 @@ class CameraSystemCreator {
    */
   void createNominalCameraSystem(
       std::shared_ptr<swift_vio::CameraRig> *cameraSystem,
-      okvis::cameras::NCameraSystem::DistortionType distortionType,
+      okvis::cameras::DistortionType distortionType,
       const std::vector<std::string>& extrinsicRepNames);
 
- private:
-   std::shared_ptr<okvis::cameras::CameraBase> createCameraGeometry(
-       SimCameraModelType cameraModelId,
-       okvis::cameras::NCameraSystem::DistortionType distortionType);
+  static std::shared_ptr<okvis::cameras::CameraBase>
+  createTestCameraGeometry(okvis::cameras::DistortionType distortionType);
 
-   static const std::map<SimCameraModelType, CameraProjectionIntrinsics>
-       cameraModels_;
+private:
+  std::shared_ptr<okvis::cameras::CameraBase>
+  createCameraGeometry(SimCameraModelType cameraModelId,
+                       okvis::cameras::DistortionType distortionType);
 
-   static std::map<SimCameraModelType, CameraProjectionIntrinsics>
-   initCameraModels() {
-     std::map<SimCameraModelType, CameraProjectionIntrinsics> models;
-     models[SimCameraModelType::TUMVI512] =
-         CameraProjectionIntrinsics(512, 512, 190, 190, 256, 256); // diagonal FOV 125 deg.
-     models[SimCameraModelType::EUROC88] =
-         CameraProjectionIntrinsics(752, 480, 460, 460, 376, 240); // diagonal FOV 88 deg.
-     models[SimCameraModelType::EUROC] =
-         CameraProjectionIntrinsics(752, 480, 350, 360, 378, 238); // diagonal FOV 103 deg.
-     return models;
+  static const std::map<SimCameraModelType, CameraProjectionIntrinsics>
+      cameraModels_;
+
+  static std::map<SimCameraModelType, CameraProjectionIntrinsics>
+  initCameraModels() {
+    std::map<SimCameraModelType, CameraProjectionIntrinsics> models;
+    models[SimCameraModelType::TUMVI512] = CameraProjectionIntrinsics(
+        512, 512, 190, 190, 256, 256); // diagonal FOV 125 deg.
+    models[SimCameraModelType::EUROC88] = CameraProjectionIntrinsics(
+        752, 480, 460, 460, 376, 240); // diagonal FOV 88 deg.
+    models[SimCameraModelType::EUROC] = CameraProjectionIntrinsics(
+        752, 480, 350, 360, 378, 238); // diagonal FOV 103 deg.
+    return models;
    }
 
    const SimCameraModelType cameraModelId_;

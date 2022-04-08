@@ -1141,7 +1141,7 @@ void EstimationHelper::addCameraObservations(
            riter != mp.observations.rend(); ++riter) {
         ::ceres::ResidualBlockId retVal = 0u;
         if (riter->second.residualId == 0u) {
-          okvis::cameras::NCameraSystem::DistortionType distortionType =
+          okvis::cameras::DistortionType distortionType =
               cameraRig.distortionType(riter->first.cameraIndex);
 
 #define DISTORTION_MODEL_CASE(camera_geometry_t)                               \

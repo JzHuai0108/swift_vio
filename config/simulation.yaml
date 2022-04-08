@@ -10,10 +10,9 @@ cameras:
         distortion_type: radialtangential,
         focal_length: [458.654880721, 457.296696463],
         principal_point: [367.215803962, 248.37534061],
-        projection_intrinsic_rep: FIXED,
-        extrinsic_rep: FIXED,
-        image_delay: 0.0,
-        image_readout_time: 0.00}
+        cam_overlaps: [1],
+        image_delay: 0.2,
+        image_readout_time: 0.03}
 
      - {T_SC:
         [ 0.0125552670891, -0.999755099723, 0.0182237714554, -0.0198435579556,
@@ -25,82 +24,96 @@ cameras:
         distortion_type: radialtangential,
         focal_length: [457.587426604, 456.13442556],
         principal_point: [379.99944652, 255.238185386],
-        projection_intrinsic_rep: FIXED,
-        extrinsic_rep: FIXED,
-        image_delay: 0.0,
-        image_readout_time: 0.00}
+        cam_overlaps: [0],
+        image_delay: 0.2,
+        image_readout_time: 0.03}
 
 monocular_input: false
 
 camera_params:
     camera_rate: 20 # just to manage the expectations of when there should be frames arriving
-    sigma_absolute_translation: 0.0 # The standard deviation of the camera extrinsics translation, e.g. 1.0e-10 for online-calib [m].
-    sigma_absolute_orientation: 0.0 # The standard deviation of the camera extrinsics orientation, e.g. 1.0e-3 for online-calib [rad].
-    sigma_c_relative_translation: 0.0 # The std. dev. of the cam. extr. transl. change between frames, e.g. 1.0e-6 for adaptive online calib (not less for numerics) [m].
-    sigma_c_relative_orientation: 0.0 # The std. dev. of the cam. extr. orient. change between frames, e.g. 1.0e-6 for adaptive online calib (not less for numerics) [rad].
+    sigma_absolute_translation: 2.0e-2 # The standard deviation of the camera extrinsics translation, e.g. 1.0e-10 for online-calib [m].
+    sigma_absolute_orientation: 1.0e-2 # The standard deviation of the camera extrinsics orientation, e.g. 1.0e-3 for online-calib [rad].
     timestamp_tolerance: 0.005 # [s] stereo frame out-of-sync tolerance
-    sigma_focal_length: 0.0
-    sigma_principal_point: 0.0
-    sigma_distortion: [0.0, 0.0, 0.0, 0.0, 0.0]
-    sigma_td: 0.0
-    sigma_tr: 0.0
+    sigma_focal_length: 2.0
+    sigma_principal_point: 2.0
+    sigma_distortion: [5.0e-2, 5.0e-2, 5.0e-2, 5.0e-2, 5.0e-2]
+    sigma_td: 1.0e-2
+    sigma_tr: 5.0e-3
 
-sim_cam_noise_params:
-    sigma_absolute_translation: 0.0 # The standard deviation of the camera extrinsics translation, e.g. 1.0e-10 for online-calib [m].
-    sigma_absolute_orientation: 0.0 # The standard deviation of the camera extrinsics orientation, e.g. 1.0e-3 for online-calib [rad].
-    sigma_c_relative_translation: 0.0 # The std. dev. of the cam. extr. transl. change between frames, e.g. 1.0e-6 for adaptive online calib (not less for numerics) [m].
-    sigma_c_relative_orientation: 0.0 # The std. dev. of the cam. extr. orient. change between frames, e.g. 1.0e-6 for adaptive online calib (not less for numerics) [rad].
+sim_camera_noise_params:
+    sigma_absolute_translation: 2.0e-2 # The standard deviation of the camera extrinsics translation, e.g. 1.0e-10 for online-calib [m].
+    sigma_absolute_orientation: 1.0e-2 # The standard deviation of the camera extrinsics orientation, e.g. 1.0e-3 for online-calib [rad].
     timestamp_tolerance: 0.005 # [s] stereo frame out-of-sync tolerance
-    sigma_focal_length: 0.0
-    sigma_principal_point: 0.0
-    sigma_distortion: [0.0, 0.0, 0.0, 0.0, 0.0]
-    sigma_td: 0.0
-    sigma_tr: 0.0
+    sigma_focal_length: 2.0
+    sigma_principal_point: 2.0
+    sigma_distortion: [5.0e-2, 5.0e-2, 5.0e-2, 5.0e-2, 5.0e-2]
+    sigma_td: 1.0e-2
+    sigma_tr: 5.0e-3
+
+sim_camera_params:
+    addImageNoise: true
+    useImageObservations: true
+
+    cameraModelId: EUROC
+    cameraOrientationId: Forward
+
+    landmarkDistribution: FourWalls
+    landmarkCylinderRadius: 5
+    useTrueLandmarkPosition: 0
 
 imu_params:
     a_max: 176.0 # acceleration saturation [m/s^2]
     g_max: 7.8 # gyro saturation [rad/s]
-    sigma_g_c: 12.0e-4 # gyro noise density [rad/s/sqrt(Hz)]
+    sigma_g_c: 1.2e-3 # gyro noise density [rad/s/sqrt(Hz)]
     sigma_a_c: 8.0e-3 # accelerometer noise density [m/s^2/sqrt(Hz)]
-    sigma_bg: 0.03 # gyro bias prior [rad/s]
-    sigma_ba: 0.1 # accelerometer bias prior [m/s^2]
-    sigma_gw_c: 4.0e-6 # gyro drift noise density [rad/s^s/sqrt(Hz)]
-    sigma_aw_c: 4.0e-5 # accelerometer drift noise density [m/s^2/sqrt(Hz)]
+    sigma_bg: 5.0e-3
+    sigma_ba: 2.0e-2
+    sigma_gw_c: 2.0e-5 # gyro drift noise density [rad/s^s/sqrt(Hz)]
+    sigma_aw_c: 5.5e-5 # accelerometer drift noise density [m/s^2/sqrt(Hz)]
     tau: 3600.0 # reversion time constant, currently not in use [s]
     g: 9.81007 # Earth's acceleration due to gravity [m/s^2]
     a0: [ 0.0, 0.0, 0.0 ] # Accelerometer bias [m/s^2]
-    imu_rate: 200
+    imu_rate: 100
     # tranform Body-Sensor (IMU)
     T_BS:
         [1.0000, 0.0000, 0.0000, 0.0000,
          0.0000, 1.0000, 0.0000, 0.0000,
          0.0000, 0.0000, 1.0000, 0.0000,
          0.0000, 0.0000, 0.0000, 1.0000]
-    sigma_Mg_element: 0.0
-    sigma_Ts_element: 0.0
-    sigma_Ma_element: 0.0
+    sigma_Mg_element: 5.0e-3
+    sigma_Ts_element: 1.0e-3
+    sigma_Ma_element: 5.0e-3
     sigma_gravity_direction: 0.0
-    model_name: BG_BA
-
+    model_name: BG_BA_MG_TS_MA
 
 sim_imu_noise_params:
-   sigma_g_c: 12.0e-4 # gyro noise density [rad/s/sqrt(Hz)]
+   sigma_g_c: 1.2e-3 # gyro noise density [rad/s/sqrt(Hz)]
    sigma_a_c: 8.0e-3 # accelerometer noise density [m/s^2/sqrt(Hz)]
-   sigma_bg: 0.03 # gyro bias prior [rad/s]
-   sigma_ba: 0.1 # accelerometer bias prior [m/s^2]
-   sigma_gw_c: 4.0e-6 # gyro drift noise density [rad/s^s/sqrt(Hz)]
-   sigma_aw_c: 4.0e-5 # accelerometer drift noise density [m/s^2/sqrt(Hz)]
-   sigma_Mg_element: 0.0
-   sigma_Ts_element: 0.0
-   sigma_Ma_element: 0.0
+   sigma_bg: 5.0e-3
+   sigma_ba: 2.0e-2
+   sigma_gw_c: 2.0e-5 # gyro drift noise density [rad/s^s/sqrt(Hz)]
+   sigma_aw_c: 5.5e-5 # accelerometer drift noise density [m/s^2/sqrt(Hz)]
+   sigma_Mg_element: 5.0e-3
+   sigma_Ts_element: 1.0e-3
+   sigma_Ma_element: 5.0e-3
    sigma_gravity_direction: 0.0
-   model_name: BG_BA
 
+sim_imu_params:
+    addImuNoise: 1
 
 initial_state:
     sigma_v_WS: [0.1, 0.1, 0.1]
     sigma_q_WS: [0.2, 0.2, 0.05]
     sigma_p_WS: [0.1, 0.1, 0.1]
+
+sim_global_params:
+    trajectory: WavyCircle
+    sigma_v_WB: 0.05
+    estimatorLabel: SlidingWindowFilter
+    numRuns: 2
+    checkTriangulation: false
+    checkMeasurementJacobian: false
 
 # Estimator parameters
 numKeyframes: 5 # number of keyframes in optimisation window
@@ -123,7 +136,7 @@ frontend:
 point_landmark:
     landmarkModelId: 1
     minTrackLength: 3
-    minTrackLengthForSlam: 7
+    minTrackLengthForSlam: 6
     maxHibernationFrames: 3
     maxInStateLandmarks: 50
     maxMarginalizedLandmarks: 50

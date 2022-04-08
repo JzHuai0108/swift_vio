@@ -5,6 +5,7 @@
 #include <okvis/cameras/FovDistortion.hpp>
 #include <okvis/cameras/NoDistortion.hpp>
 #include <okvis/cameras/RadialTangentialDistortion8.hpp>
+#include <okvis/CameraModelSwitch.hpp>
 #include <okvis/VioParametersReader.hpp>
 
 #include <glog/logging.h>
@@ -119,7 +120,7 @@ std::shared_ptr<swift_vio::CameraRig> createNoisyCameraSystem(
           vio::Sample::gaussian(1) * cameraNoiseParams.sigma_distortion[jack];
     }
     switch (cameraSystem->distortionType(camIdx)) {
-    case okvis::cameras::NCameraSystem::FOV:
+    case okvis::cameras::DistortionType::Fov:
       cameraGeometry.reset(
           new okvis::cameras::PinholeCamera<okvis::cameras::FovDistortion>(
               refCameraGeometry->imageWidth(), refCameraGeometry->imageHeight(),
@@ -135,7 +136,7 @@ std::shared_ptr<swift_vio::CameraRig> createNoisyCameraSystem(
                                         cameraNoiseParams.sigma_tr))));
       break;
 
-    case okvis::cameras::NCameraSystem::Equidistant:
+    case okvis::cameras::DistortionType::Equidistant:
       cameraGeometry.reset(new okvis::cameras::PinholeCamera<
                            okvis::cameras::EquidistantDistortion>(
           refCameraGeometry->imageWidth(), refCameraGeometry->imageHeight(),
@@ -153,7 +154,7 @@ std::shared_ptr<swift_vio::CameraRig> createNoisyCameraSystem(
           std::fabs(vio::gauss_rand(refCameraGeometry->readoutTime(),
                                     cameraNoiseParams.sigma_tr))));
       break;
-    case okvis::cameras::NCameraSystem::NoDistortion:
+    case okvis::cameras::DistortionType::No:
       cameraGeometry.reset(
           new okvis::cameras::PinholeCamera<okvis::cameras::NoDistortion>(
               refCameraGeometry->imageWidth(), refCameraGeometry->imageHeight(),
@@ -167,7 +168,7 @@ std::shared_ptr<swift_vio::CameraRig> createNoisyCameraSystem(
               std::fabs(vio::gauss_rand(refCameraGeometry->readoutTime(),
                                         cameraNoiseParams.sigma_tr))));
       break;
-    case okvis::cameras::NCameraSystem::EUCM:
+    case okvis::cameras::DistortionType::Eucm:
       cameraGeometry.reset(new okvis::cameras::EUCM(
           refCameraGeometry->imageWidth(), refCameraGeometry->imageHeight(),
           intrinsics[0] + fcNoise[0],
@@ -181,7 +182,7 @@ std::shared_ptr<swift_vio::CameraRig> createNoisyCameraSystem(
           std::fabs(vio::gauss_rand(refCameraGeometry->readoutTime(),
                                     cameraNoiseParams.sigma_tr))));
       break;
-    case okvis::cameras::NCameraSystem::RadialTangential:
+    case okvis::cameras::DistortionType::RadialTangential:
     default:
       cameraGeometry.reset(new okvis::cameras::PinholeCamera<
                            okvis::cameras::RadialTangentialDistortion>(
@@ -463,7 +464,7 @@ CameraSystemCreator::CameraSystemCreator(SimCameraModelType cameraModelId,
 
 void CameraSystemCreator::createNominalCameraSystem(
     std::shared_ptr<swift_vio::CameraRig> *cameraSystem,
-    okvis::cameras::NCameraSystem::DistortionType distortionType,
+    okvis::cameras::DistortionType distortionType,
     const std::vector<std::string>& extrinsicRepNames) {
   size_t numCameras = extrinsicRepNames.size();
   cameraSystem->reset(new swift_vio::CameraRig());
@@ -482,12 +483,24 @@ void CameraSystemCreator::createNominalCameraSystem(
 }
 
 std::shared_ptr<okvis::cameras::CameraBase>
+CameraSystemCreator::createTestCameraGeometry(
+    okvis::cameras::DistortionType distortionType) {
+
+#define DISTORTION_MODEL_CASE(camera_geometry_t)                               \
+  { return camera_geometry_t::createTestObject(); }
+
+  switch (distortionType) { DISTORTION_MODEL_SWITCH_CASES }
+
+#undef DISTORTION_MODEL_CASE
+}
+
+std::shared_ptr<okvis::cameras::CameraBase>
 CameraSystemCreator::createCameraGeometry(
     SimCameraModelType cameraModelId,
-    okvis::cameras::NCameraSystem::DistortionType distortionType) {
+    okvis::cameras::DistortionType distortionType) {
   std::shared_ptr<okvis::cameras::CameraBase> cameraGeometry;
   switch (distortionType) {
-  case okvis::cameras::NCameraSystem::RadialTangential: {
+  case okvis::cameras::DistortionType::RadialTangential: {
     cameraGeometry.reset(new okvis::cameras::PinholeCamera<
                          okvis::cameras::RadialTangentialDistortion>(
         cameraModels_.at(cameraModelId).imageWidth,
@@ -500,7 +513,7 @@ CameraSystemCreator::createCameraGeometry(
         timeOffset_, readoutTime_));
     break;
   }
-  case okvis::cameras::NCameraSystem::Equidistant: {
+  case okvis::cameras::DistortionType::Equidistant: {
     cameraGeometry.reset(new okvis::cameras::PinholeCamera<
                          okvis::cameras::EquidistantDistortion>(
         cameraModels_.at(cameraModelId).imageWidth,
@@ -513,7 +526,7 @@ CameraSystemCreator::createCameraGeometry(
         readoutTime_));
     break;
   }
-  case okvis::cameras::NCameraSystem::RadialTangential8: {
+  case okvis::cameras::DistortionType::RadialTangential8: {
     cameraGeometry.reset(new okvis::cameras::PinholeCamera<
                          okvis::cameras::RadialTangentialDistortion8>(
         cameraModels_.at(cameraModelId).imageWidth,
@@ -527,7 +540,7 @@ CameraSystemCreator::createCameraGeometry(
         timeOffset_, readoutTime_));
     break;
   }
-  case okvis::cameras::NCameraSystem::FOV: {
+  case okvis::cameras::DistortionType::Fov: {
     cameraGeometry.reset(
         new okvis::cameras::PinholeCamera<okvis::cameras::FovDistortion>(
             cameraModels_.at(cameraModelId).imageWidth,
@@ -539,7 +552,7 @@ CameraSystemCreator::createCameraGeometry(
             okvis::cameras::FovDistortion(0.0), timeOffset_, readoutTime_));
     break;
   }
-  case okvis::cameras::NCameraSystem::EUCM: {
+  case okvis::cameras::DistortionType::Eucm: {
     cameraGeometry.reset(
         new okvis::cameras::EUCM(cameraModels_.at(cameraModelId).imageWidth,
                                  cameraModels_.at(cameraModelId).imageHeight,

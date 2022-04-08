@@ -151,7 +151,7 @@ protected:
     cameraSystem.reset(new okvis::cameras::NCameraSystem);
     cameraSystem->addCamera(
         T_SC_0, cameraGeometry0,
-        okvis::cameras::NCameraSystem::DistortionType::Equidistant);
+        okvis::cameras::DistortionType::Equidistant);
     filter.setCameraSystem(cameraSystem);
   }
 

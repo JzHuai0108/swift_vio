@@ -3,6 +3,18 @@
 #include "vio/Sample.h"
 
 namespace simul {
+int findId(const std::vector<std::string> &names, std::string q) {
+  std::transform(q.begin(), q.end(), q.begin(), ::toupper);
+  int i = 0;
+  for (const auto &n : names) {
+    if (n.compare(q) == 0) {
+      return i;
+    }
+    ++i;
+  }
+  return i;
+}
+
 void saveLandmarkGrid(
     const std::vector<Eigen::Vector4d,
                       Eigen::aligned_allocator<Eigen::Vector4d>>

@@ -636,7 +636,7 @@ cam0:
                    stream, pad);
 
     stream << pad << "distortion_model: "
-           << okvis::cameras::NCameraSystem::DistortionTypeToKalibrModel(
+           << swift_vio::DistortionTypeToKalibrModel(
                   cameraSystem_->distortionType(i))
            << "\n";
     double imageNoiseStdDev = cameraNoiseParametersVec_.at(i).sigma_observation;

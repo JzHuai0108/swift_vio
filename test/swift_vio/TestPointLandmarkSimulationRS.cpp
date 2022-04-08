@@ -36,14 +36,14 @@ class PointLandmarkSimulationRSTest : public ::testing::Test {
       cameraNoiseParameters.updateParameterStatus();
       csc.createNominalCameraSystem(
           &cameraSystem,
-          okvis::cameras::NCameraSystem::DistortionType::RadialTangential,
+          okvis::cameras::DistortionType::RadialTangential,
           {"P_BC_Q_BC", "P_BC_Q_BC"});
       cameraSystem = simul::createNoisyCameraSystem(
           cameraSystem, cameraNoiseParameters, {"P_BC_Q_BC", "P_BC_Q_BC"});
     } else {
       csc.createNominalCameraSystem(
           &cameraSystem,
-          okvis::cameras::NCameraSystem::DistortionType::RadialTangential,
+          okvis::cameras::DistortionType::RadialTangential,
           {"P_BC_Q_BC", "P_BC_Q_BC"});
     }
 

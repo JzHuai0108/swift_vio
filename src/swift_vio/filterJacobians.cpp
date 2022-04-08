@@ -288,7 +288,7 @@ swift_vio::MeasurementJacobianStatus FilterJacobians::measurementJacobianAutoDif
   // subscript t for target, 0 for main camera, h for host.
   uint64_t poseId = pointData.frameId(observationIndex);
   size_t camIdx = pointData.cameraIndex(observationIndex);
-  okvis::cameras::NCameraSystem::DistortionType distortionType =
+  okvis::cameras::DistortionType distortionType =
       cameraRig.distortionType(camIdx);
   int projIntrinsicRepId = cameraRig.getProjectionIntrinsicRepId(camIdx);
   int extrinsicRepId = cameraRig.getExtrinsicRepId(camIdx);
