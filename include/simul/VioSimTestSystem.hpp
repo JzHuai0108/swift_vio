@@ -3,6 +3,7 @@
 
 #include <gtsam/VioBackEndParams.h>
 
+#include <io_wrap/Publisher.hpp>
 #include <okvis/Parameters.hpp>
 
 #include <simul/SimulationFrontend.hpp>
@@ -11,6 +12,7 @@
 
 #include <swift_vio/EstimatorBase.h>
 #include <swift_vio/VioInitializer.h>
+#include <swift_vio/VioSystemBase.h>
 
 namespace simul {
 typedef std::function<void(const Eigen::VectorXd &mse,
@@ -27,9 +29,12 @@ public:
   VioSimTestSystem(const CheckMseCallback &checkMseCallback,
                    const CheckNeesCallback &checkNeesCallback);
 
-  virtual ~VioSimTestSystem() {}
+  virtual ~VioSimTestSystem();
 
   void createSensorSystem(const SimParameters &simParameters, const okvis::cameras::NCameraSystem &cameraSystem);
+
+  void registerCallbacks(swift_vio::StreamPublisher *publisher);
+
 
   /**
    * @brief createEstimator
@@ -72,6 +77,14 @@ public:
 
   void printJacobianSummary() const;
 
+  void publish(std::shared_ptr<const swift_vio::EstimatorBase> estimator, const okvis::VioParameters &parameters);
+
+  void visualize(
+      std::shared_ptr<const swift_vio::EstimatorBase> estimator,
+      const okvis::VioParameters &parameters,
+      std::shared_ptr<const swift_vio::VisualMatcherOutput> matchedFrame);
+
+
 private:
   std::shared_ptr<SimulatorBase> simData_;
 
@@ -102,6 +115,12 @@ private:
   size_t diffJacStatusLmks_;
   size_t poorJacobianLmks_;
   size_t goodJacobianLmks_;
+
+  std::string viewerNamePrefix_;
+  swift_vio::VioVisualizer visualizer_;
+
+  swift_vio::VioSystemBase::FullStateCallback fullStateCallback_;
+  swift_vio::VioSystemBase::LandmarksCallback landmarksCallback_;
 };
 
 } // namespace simul

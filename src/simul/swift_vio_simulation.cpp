@@ -8,6 +8,8 @@
 #include <gtest/gtest.h>
 
 #include <io_wrap/CommonGflags.hpp>
+#include <io_wrap/Publisher.hpp>
+
 #include <simul/SimParametersReader.hpp>
 
 #include <simul/SimParameters.h>
@@ -50,6 +52,8 @@ int main(int argc, char **argv) {
   FLAGS_colorlogtostderr = 1;
 
   const std::string nodeName = "swift_vio_simulation";
+  ros::init(argc, argv, nodeName);
+  ros::NodeHandle nh(nodeName);
 
   std::string configFilename;
   if (argc >= 2) {
@@ -66,6 +70,9 @@ int main(int argc, char **argv) {
   simul::SimParameters simParameters;
   simParamsReader.getSimParameters(&simParameters);
 
+  swift_vio::Publisher publisher(nh);
+  publisher.setParameters(vioParameters);
+
   std::string imuModelType = "BG_BA_MG_TS_MA";
   std::vector<std::string> extrinsicRepNames{"P_BC_Q_BC"};
 
@@ -76,6 +83,7 @@ int main(int argc, char **argv) {
     CHECK_EQ(parameters.nCameraSystem.numCameras(), 1);
     configureIO(&simParameters, "mono_MG_TS_MA_initializer");
     simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
+    simSystem.registerCallbacks(&publisher);
     simSystem.runFromInitializer(simParameters, &parameters);
   }
 

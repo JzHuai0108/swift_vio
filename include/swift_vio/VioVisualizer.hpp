@@ -34,11 +34,13 @@ class VioVisualizer {
 
   OKVIS_DEFINE_EXCEPTION(Exception, std::runtime_error)
 
+  VioVisualizer();
+
   /**
    * @brief Constructor.
    * @param parameters Parameters and settings.
    */
-  VioVisualizer(okvis::VioParameters& parameters,
+  VioVisualizer(const okvis::VioParameters& parameters,
                 const std::string viewerNamePrefix="OKVIS camera");
   virtual ~VioVisualizer();
 
@@ -46,7 +48,7 @@ class VioVisualizer {
    * @brief Initialise parameters. Called in constructor.
    * @param parameters Parameters and settings.
    */
-  void init(okvis::VioParameters& parameters);
+  void init(const okvis::VioParameters& parameters);
   /**
    * @brief Show the current frames with the current keyframe and all its matches.
    * @param data Visualization data containing all the info.

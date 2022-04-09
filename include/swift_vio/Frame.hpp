@@ -150,6 +150,10 @@ class Frame
   inline std::vector<KeypointReduced, Eigen::aligned_allocator<KeypointReduced>>
   copyKeypoints() const;
 
+  void createTestImage(int rows, int cols, int type) {
+    image_ = cv::Mat(rows, cols, type, cv::Scalar(0));
+  }
+
  protected:
   cv::Mat image_;  ///< the image as OpenCV's matrix
   std::vector<cv::KeyPoint> keypoints_;  ///< we store keypoints using OpenCV's struct

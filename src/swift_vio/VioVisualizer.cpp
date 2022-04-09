@@ -22,8 +22,9 @@
 #include <okvis/cameras/FovDistortion.hpp>
 
 namespace swift_vio {
+VioVisualizer::VioVisualizer() {}
 
-VioVisualizer::VioVisualizer(okvis::VioParameters& parameters,
+VioVisualizer::VioVisualizer(const okvis::VioParameters& parameters,
                              const std::string viewerNamePrefix)
     : parameters_(parameters),
       viewerNamePrefix_(viewerNamePrefix) {
@@ -35,7 +36,7 @@ VioVisualizer::VioVisualizer(okvis::VioParameters& parameters,
 VioVisualizer::~VioVisualizer() {
 }
 
-void VioVisualizer::init(okvis::VioParameters& parameters) {
+void VioVisualizer::init(const okvis::VioParameters& parameters) {
   parameters_ = parameters;
 }
 

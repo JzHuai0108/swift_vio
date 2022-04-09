@@ -742,6 +742,8 @@ void CurveData::addFeaturesToNFrame(
     std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
     std::shared_ptr<swift_vio::MultiFrame> multiFrame,
     std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const {
+  multiFrame->createTestImages(refCameraSystem->cameraGeometry(0)->imageHeight(),
+                               refCameraSystem->cameraGeometry(0)->imageWidth());
   PointLandmarkSimulationRS::projectLandmarksToNFrame(
       homogeneousPoints_, trajectory_, currentTime(),
       refCameraSystem, multiFrame, nullptr, keypointIndexForLandmarks,

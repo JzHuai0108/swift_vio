@@ -299,21 +299,6 @@ class VioSystem : public VioSystemBase {
 
   bool publish();
 
-  void getEstimationResult(
-      std::shared_ptr<const EstimatorBase> estimator, uint64_t latestNFrameId,
-      OptimizationResults *result) const;
-
-  void getVisualizationData(
-      std::shared_ptr<const EstimatorBase> estimator,
-      ConstMultiFramePtr currentNFrame,
-      ConstMultiFramePtr closestKeyframe,
-      VioVisualizer::VisualizationData::Ptr visualizationDataPtr) const;
-
-  /// \brief copy calibration parameters from estimator to optimization result.
-  /// \warning thread unsafe. Use it only in the estimation thread.
-  void getCalibrationParameters(std::shared_ptr<const EstimatorBase> estimator, uint64_t latestNFrameId,
-                                 OptimizationResults* result) const;
-
   /// \brief get latest state from estimator
   /// \warning thread unsafe. Use it only in the estimation thread.
   void getLatestState(std::shared_ptr<const EstimatorBase> estimator);

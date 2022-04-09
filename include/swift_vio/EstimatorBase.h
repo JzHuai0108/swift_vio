@@ -14,12 +14,9 @@
 #include "swift_vio/messages.h"
 #include "swift_vio/MultiFrame.hpp"
 #include "swift_vio/imu/BoundedImuDeque.hpp"
+#include "swift_vio/VioVisualizer.hpp"
 
 namespace swift_vio {
-
-// TODO(jhuai):
-// add enums and definitions for state_info.
-// use ParameterBlocks that has linearization points for pose and velocity
 
 /// @brief Enum to define the status of initialization
 enum class InitializationStatus {
@@ -441,6 +438,21 @@ public:
 
 
 };
+
+/// \brief copy calibration parameters from estimator to optimization result.
+/// \warning thread unsafe. Use it only in the estimation thread.
+void getCalibrationParameters(std::shared_ptr<const EstimatorBase> estimator, uint64_t latestNFrameId,
+                               OptimizationResults* result, size_t numCameras);
+
+void getEstimationResult(
+    std::shared_ptr<const EstimatorBase> estimator, uint64_t latestNFrameId,
+    OptimizationResults *result, size_t numCameras, bool publishImuPropagatedState);
+
+void getVisualizationData(
+    std::shared_ptr<const EstimatorBase> estimator,
+    ConstMultiFramePtr currentNFrame, ConstMultiFramePtr closestKeyframe,
+    VioVisualizer::VisualizationData::Ptr visualizationDataPtr);
+
 }  // namespace swift_vio
 
 #endif // ESTIMATORBASE_H

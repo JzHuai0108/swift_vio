@@ -74,7 +74,21 @@ VioSimTestSystem::VioSimTestSystem(const CheckMseCallback &checkMseCallback,
       checkNeesCallback_(checkNeesCallback), checkedLmks_(0),
       failedTriangulationLmks_(0), poorTriangulationLmks_(0),
       goodTriangulationLmks_(0), checkedJacobianLmks_(0),
-      diffJacStatusLmks_(0), poorJacobianLmks_(0), goodJacobianLmks_(0) {}
+      diffJacStatusLmks_(0), poorJacobianLmks_(0), goodJacobianLmks_(0),
+      viewerNamePrefix_("Feature matches for camera") {}
+
+VioSimTestSystem::~VioSimTestSystem() {
+}
+
+void VioSimTestSystem::registerCallbacks(swift_vio::StreamPublisher* publisher) {
+  fullStateCallback_ =
+      std::bind(&swift_vio::StreamPublisher::publishFullStateAsCallback, publisher,
+                std::placeholders::_1, std::placeholders::_2,
+                std::placeholders::_3, std::placeholders::_4);
+  landmarksCallback_ = std::bind(
+      &swift_vio::StreamPublisher::publishLandmarksAsCallback, publisher,
+      std::placeholders::_1, std::placeholders::_2, std::placeholders::_3);
+}
 
 void VioSimTestSystem::createSensorSystem(const SimParameters &simParameters,
                                           const okvis::cameras::NCameraSystem &vioCameraSystem) {
@@ -148,11 +162,58 @@ void VioSimTestSystem::createEstimator(const SimParameters &simParameters,
   estimatedCameraSystem_ = initialCameraSystem_->deepCopyPtr();
 }
 
+void VioSimTestSystem::publish(std::shared_ptr<const swift_vio::EstimatorBase> estimator,
+                               const okvis::VioParameters &parameters) {
+  swift_vio::OptimizationResults result;
+  swift_vio::getEstimationResult(estimator, estimator->currentFrameId(),
+                      &result, parameters.nCameraSystem.numCameras(),
+                      parameters.publishing.publishImuPropagatedState);
+  if (fullStateCallback_)
+    fullStateCallback_(result.stamp, result.T_WS, result.speedAndBiases,
+                       result.omega_S, result.nframeId);
+  if (landmarksCallback_ && !result.landmarksVector.empty())
+    landmarksCallback_(
+        result.stamp, result.landmarksVector,
+        result.transferredLandmarks);
+}
+
+void VioSimTestSystem::visualize(
+    std::shared_ptr<const swift_vio::EstimatorBase> estimator,
+    const okvis::VioParameters &parameters,
+    std::shared_ptr<const swift_vio::VisualMatcherOutput> matchedFrame) {
+  swift_vio::VioVisualizer::VisualizationData::Ptr new_data;
+  if (parameters.visualization.displayImages) {
+    swift_vio::getVisualizationData(estimator, matchedFrame->currentNFrame,
+                         matchedFrame->closestKeyframe, new_data);
+  }
+
+  const bool drawMatches = true;
+  std::vector<cv::Mat> out_images(parameters.nCameraSystem.numCameras());
+  if (drawMatches) {
+    for (size_t i = 0; i < parameters.nCameraSystem.numCameras(); ++i) {
+      out_images[i] = visualizer_.drawMatches(new_data, i);
+    }
+  } else {
+    for (size_t i = 0; i < parameters.nCameraSystem.numCameras(); ++i) {
+      out_images[i] = visualizer_.drawColoredKeypoints(new_data, i);
+    }
+  }
+
+  // draw
+  for (size_t im = 0; im < parameters.nCameraSystem.numCameras(); im++) {
+    std::stringstream windowname;
+    windowname << viewerNamePrefix_ << im;
+    cv::imshow(windowname.str(), out_images[im]);
+  }
+  cv::waitKey(1);
+}
+
 void VioSimTestSystem::run(const simul::SimParameters &simParameters,
                            okvis::VioParameters *vioParameters) {
   swift_vio::StatAccumulator neesAccumulator;
   swift_vio::StatAccumulator rmseAccumulator;
 
+  visualizer_ = swift_vio::VioVisualizer(*vioParameters, viewerNamePrefix_);
   // number of features tracked in a frame.
   boost::accumulators::accumulator_set<
       double, boost::accumulators::features<boost::accumulators::tag::count,
@@ -324,6 +385,9 @@ void VioSimTestSystem::run(const simul::SimParameters &simParameters,
         }
 
         ++frameCount;
+
+        publish(estimator_, *vioParameters);
+        visualize(estimator_, *vioParameters, featureMatches);
 
         Eigen::MatrixXd covariance;
         estimator_->computeCovariance(&covariance);
