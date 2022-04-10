@@ -126,7 +126,7 @@ void testMeasurementJacobian(int cameraObservationModelId, int landmarkModelId,
       FLAGS_sim_trajectory_label, imuParams, cameraParams,
       FLAGS_sim_sigma_speed, simImuNoiseParams, simCamNoiseParams,
       "SlidingWindowFilterStereo", 1, "", FLAGS_log_dir, checkTriangulation,
-      checkJacobian); 
+      checkJacobian);
 
   okvis::EstimatorOptions estimatorOptions;
   estimatorOptions.algorithm =

@@ -315,8 +315,9 @@ int FeatureTrackingFrontend::matchToKeyframes(
       retCtr += numNewObservations;
     }
   }
-  // set closestKeyframe to keyframes.back() to see the feature matches to the
-  // oldest keyframe. You will see some outlier matches.
+  // Set closestKeyframe to keyframes.back() to see the feature matches to the
+  // oldest keyframe. As RANSAC is to no avail with few matches, you may
+  // see some outlier matches.
   output_->closestKeyframe = keyframes.front();
 
   output_->rotationOnly = rotationOnly_;

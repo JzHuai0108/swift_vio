@@ -495,6 +495,4 @@ void getVisualizationData(
 
   visualizationDataPtr->currentFrames = currentNFrame;
 }
-
-
 }  // namespace swift_vio
