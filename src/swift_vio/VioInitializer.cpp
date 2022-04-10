@@ -205,8 +205,7 @@ void VioInitializer::estimate(
   EstimationHelper::updateCameraRig(currentState, mapPtr_, cameraNoiseParametersVec_, &cameraRig_);
   EstimationHelper::updateImuRig(currentState, mapPtr_, &imuRig_);
 
-  MapPointVector removedPoints;
-  applyMarginalizationStrategy(removedPoints);
+  applyMarginalizationStrategy(marginalizedLandmarks_);
   ++numNFrames_;
   if ((int)numNFrames_ >= estimatorOptions_.numKeyframes) {
     initStatus_ = InitializationStatus::RunningNonlinEst;
@@ -258,6 +257,7 @@ void VioInitializer::correctPoseByCameraMotion(
 }
 
 bool VioInitializer::applyMarginalizationStrategy(MapPointVector &removedLandmarks) {
+  removedLandmarks.clear();
   if ((int)statesMap_.size() <= estimatorOptions_.numKeyframes) {
     return true;
   }

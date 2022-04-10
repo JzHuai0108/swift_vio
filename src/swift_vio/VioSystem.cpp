@@ -729,6 +729,8 @@ bool VioSystem::estimate(EstimationTimerRefs &timerRefs) {
   timerRefs.visualizationDataTimer.start();
   VioVisualizer::VisualizationData::Ptr visualizationDataPtr;
   if (parameters_.visualization.displayImages) {
+    visualizationDataPtr = VioVisualizer::VisualizationData::Ptr(
+        new VioVisualizer::VisualizationData());
     getVisualizationData(estimatorToPublish, matchedFrame->currentNFrame,
                          matchedFrame->closestKeyframe, visualizationDataPtr);
     visualizationData_.PushNonBlockingDroppingIfFull(visualizationDataPtr, 1);
@@ -790,7 +792,7 @@ bool VioSystem::publish() {
   if (landmarksCallback_ && !result.landmarksVector.empty())
     landmarksCallback_(
         result.stamp, result.landmarksVector,
-        result.transferredLandmarks); // TODO(gohlp): why two maps?
+        result.transferredLandmarks);
   return false;
 }
 

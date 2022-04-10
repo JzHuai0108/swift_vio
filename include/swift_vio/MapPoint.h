@@ -136,6 +136,8 @@ struct MapPoint
 
   void setInState(bool instate) {
     status.inState = instate;
+    if (instate)
+      quality = 1.0;
   }
 
   void setInitialized(bool inited) {

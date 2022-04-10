@@ -91,14 +91,6 @@ int SimulationFrontend::dataAssociation(
     }
   }
 
-  for (auto iter = nframeList_.rbegin(); iter != nframeList_.rend(); ++iter) {
-    if (iter->isKeyframe_) {
-      output->closestKeyframe = iter->nframe_;
-      break;
-    }
-  }
-  output->rotationOnly = false;
-
   bool asKeyframe = nframes->isKeyframe() || doWeNeedANewKeyframe(T_WB);
   nframes->setKeyframe(asKeyframe);
   ++numNFrames_;
@@ -108,6 +100,15 @@ int SimulationFrontend::dataAssociation(
   }
   nframeList_.emplace_back(nframes, T_WB, keypointIndices, asKeyframe);
 
+  for (auto iter = nframeList_.rbegin(); iter != nframeList_.rend(); ++iter) {
+    if (iter->isKeyframe_) {
+      output->closestKeyframe = iter->nframe_;
+      break;
+    }
+  }
+  output->rotationOnly = false;
+
+  // keep bounded size of records.
   size_t numKeyframes = 0;
   uint64_t oldestKeyframeId = 0;
   for (auto iter = nframeList_.rbegin(); iter != nframeList_.rend(); ++iter) {

@@ -447,7 +447,8 @@ void getEstimationResult(
   } else {
     result->onlyPublishLandmarks = true;
   }
-  estimator->getLandmarks(result->landmarksVector);
+  estimator->getCurrentlyObservedLandmarks(&(result->landmarksVector));
+  estimator->getMarginalizedLandmarks(&(result->transferredLandmarks));
   getCalibrationParameters(estimator, latestNFrameId, result, numCameras);
 }
 
@@ -455,8 +456,6 @@ void getVisualizationData(
     std::shared_ptr<const EstimatorBase> estimator,
     ConstMultiFramePtr currentNFrame, ConstMultiFramePtr closestKeyframe,
     VioVisualizer::VisualizationData::Ptr visualizationDataPtr) {
-  visualizationDataPtr = VioVisualizer::VisualizationData::Ptr(
-      new VioVisualizer::VisualizationData());
   visualizationDataPtr->observations.resize(currentNFrame->numKeypoints());
   MapPoint landmark;
   okvis::ObservationVector::iterator it =

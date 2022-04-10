@@ -145,12 +145,19 @@ void SlidingWindowFilter::initializeLandmarksInFilter() {
         pit->second.anchorCameraId = pointSharedData->anchorIds()[0].cameraIndex_;
         OKVIS_ASSERT_EQ(Exception, currFrameId, pointSharedData->anchorIds()[0].frameId_, "Jacobian is computed using different anchor nframe!");
         OKVIS_ASSERT_EQ(Exception, anchorCameraId, (int)(pointSharedData->anchorIds()[0].cameraIndex_), "Jacobian is computed using different anchor camera!");
+        // update pointHomog for visualization
+        pit->second.pointHomog = EstimationHelper::anchoredInverseDepthToWorldCoordinates(
+              mapPtr_, cameraRig_, pointLandmark.estimate(), pit->second.anchorCamera());
+      } else {
+        pit->second.pointHomog = pointLandmark.estimate();
       }
 
       pit->second.setInState(true);
       pit->second.setMeasurementFate(FeatureTrackStatus::kSuccessful);
       ++numQualified;
       landmarksToAdd.emplace_back(pointLandmark);
+
+      slamLandmarks_.emplace_back(pit->second);
 
       vz_1.push_back(Q1.transpose() * r_i);
       vz_o.push_back(z_o);
@@ -471,6 +478,7 @@ void SlidingWindowFilter::updateWithCameraObservations() {
               return a.second > b.second;
             });
 
+  marginalizedLandmarks_.clear();
   for (auto &idAndLength : msckfLandmarks) {
     MapPoint &mapPoint = landmarksMap_.at(idAndLength.first);
     if (numMsckfLandmarks >= pointLandmarkOptions_.maxMarginalizedLandmarks) {
@@ -501,6 +509,17 @@ void SlidingWindowFilter::updateWithCameraObservations() {
       continue;
     }
     mapPoint.setMeasurementFate(FeatureTrackStatus::kSuccessful);
+    // update point coordinates for visualization
+    if (landmark.modelId() ==
+        swift_vio::InverseDepthParameterization::kModelId) {
+      mapPoint.pointHomog =
+          EstimationHelper::anchoredInverseDepthToWorldCoordinates(
+              mapPtr_, cameraRig_, landmark.estimate(),
+              pointSharedData->anchorCameraId(0));
+    } else {
+      mapPoint.pointHomog = landmark.estimate();
+    }
+    marginalizedLandmarks_.emplace_back(mapPoint);
     vr_o.push_back(r_oi);
     vR_o.push_back(R_oi);
     vH_o.push_back(H_oi);
@@ -509,6 +528,7 @@ void SlidingWindowFilter::updateWithCameraObservations() {
     ++numMsckfLandmarks;
   }
 
+  slamLandmarks_.clear();
   for (auto &idAndLength : slamLandmarks) {
     MapPoint &mapPoint = landmarksMap_.at(idAndLength.first);
     // compute residual and Jacobian for an observed point in the state.
@@ -555,6 +575,7 @@ void SlidingWindowFilter::updateWithCameraObservations() {
       continue;
     }
     mapPoint.setMeasurementFate(FeatureTrackStatus::kSuccessful);
+    slamLandmarks_.emplace_back(mapPoint);
     vr_i.push_back(r_i);
     vH_x.push_back(H_x);
     vH_f.push_back(H_f);
@@ -585,14 +606,6 @@ void SlidingWindowFilter::updateWithCameraObservations() {
     updateStatesTimer.stop();
     updateCovarianceTimer.start();
     updater.updateCovariance(&covariance_);
-    // Ensure the duplicate rows for the same variable are the same.
-//    int latestVelocityIndex = startIndexOfClonedStatesFast() + 9 * statesMap_.size() - 3;
-//    int covDim = covariance_.rows();
-//    covariance_.block(6, 0, 3, covDim) = (covariance_.block(6, 0, 3, covDim) + covariance_.block(latestVelocityIndex, 0, 3, covDim)) * 0.5;
-//    covariance_.block(latestVelocityIndex, 0, 3, covDim) = covariance_.block(6, 0, 3, covDim);
-
-//    covariance_.block(0, 6, covDim, 3) = (covariance_.block(0, 6, covDim, 3) + covariance_.block(0, latestVelocityIndex, covDim, 3)) * 0.5;
-//    covariance_.block(0, latestVelocityIndex, covDim, 3) = covariance_.block(0, 6, covDim, 3);
     updateCovarianceTimer.stop();
   }
 
@@ -756,7 +769,8 @@ void SlidingWindowFilter::decimateCovarianceForLandmarks(const std::vector<uint6
 
 bool SlidingWindowFilter::applyMarginalizationStrategy(MapPointVector &removedLandmarks) {
   marginalizeRedundantFrames(estimatorOptions_.numKeyframes,
-                             estimatorOptions_.numImuFrames);
+                             estimatorOptions_.numImuFrames,
+                             &removedLandmarks);
 
   // remove features no longer tracked.
   std::vector<uint64_t> toRemoveLmIds;
@@ -884,7 +898,8 @@ void SlidingWindowFilter::updateStates(
   EstimationHelper::updateImuParametersVector(currentState, mapPtr_, &imuParametersVec_);
 }
 
-int SlidingWindowFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t numImuFrames) {
+int SlidingWindowFilter::marginalizeRedundantFrames(
+    size_t numKeyframes, size_t numImuFrames, MapPointVector *removedLandmarks) {
   if (statesMap_.size() < numKeyframes + numImuFrames) {
     return 0;
   }
@@ -1021,6 +1036,7 @@ int SlidingWindowFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t 
       if (hasLandmarkParameterBlock(landmarkId)) {
         decimateCovarianceForLandmarks({landmarkId});
       }
+      removedLandmarks->push_back(it->second);
       it = landmarksMap_.erase(it);
     } else {
       ++it;

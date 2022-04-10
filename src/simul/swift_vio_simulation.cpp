@@ -51,7 +51,7 @@ int main(int argc, char **argv) {
   FLAGS_stderrthreshold = 0; // INFO: 0, WARNING: 1, ERROR: 2, FATAL: 3
   FLAGS_colorlogtostderr = 1;
 
-  const std::string nodeName = "swift_vio_simulation";
+  const std::string nodeName = "swift_vio_sim";
   ros::init(argc, argv, nodeName);
   ros::NodeHandle nh(nodeName);
 
@@ -104,6 +104,7 @@ int main(int argc, char **argv) {
     CHECK_EQ(parameters.nCameraSystem.numCameras(), 1);
     configureIO(&simParameters, "mono_MG_TS_MA");
     simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
+    simSystem.registerCallbacks(&publisher);
     simSystem.run(simParameters, &parameters);
   }
 
@@ -113,6 +114,7 @@ int main(int argc, char **argv) {
     CHECK_EQ(parameters.nCameraSystem.numCameras(), 2);
     configureIO(&simParameters, "stereo_MG_TS_MA");
     simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
+    simSystem.registerCallbacks(&publisher);
     simSystem.run(simParameters, &parameters);
   }
 
@@ -123,6 +125,7 @@ int main(int argc, char **argv) {
     CHECK_EQ(parameters.nCameraSystem.numCameras(), 1);
     configureIO(&simParameters, "mono_BG_BA");
     simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
+    simSystem.registerCallbacks(&publisher);
     simSystem.run(simParameters, &parameters);
   }
 
@@ -132,6 +135,7 @@ int main(int argc, char **argv) {
     CHECK_EQ(parameters.nCameraSystem.numCameras(), 2);
     configureIO(&simParameters, "stereo_BG_BA");
     simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
+    simSystem.registerCallbacks(&publisher);
     simSystem.run(simParameters, &parameters);
   }
 

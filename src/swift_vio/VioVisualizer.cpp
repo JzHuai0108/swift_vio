@@ -29,15 +29,19 @@ VioVisualizer::VioVisualizer(const okvis::VioParameters& parameters,
     : parameters_(parameters),
       viewerNamePrefix_(viewerNamePrefix) {
   if (parameters.nCameraSystem.numCameras() > 0) {
-    init(parameters);
+    updateParameters(parameters);
   }
 }
 
 VioVisualizer::~VioVisualizer() {
 }
 
-void VioVisualizer::init(const okvis::VioParameters& parameters) {
+void VioVisualizer::updateParameters(const okvis::VioParameters &parameters) {
   parameters_ = parameters;
+}
+
+void VioVisualizer::updateCameraSystem(const swift_vio::CameraRig &cameraRig) {
+  cameraRig.initializeTo(&parameters_.nCameraSystem);
 }
 
 cv::Mat VioVisualizer::drawMatches(VisualizationData::Ptr& data,

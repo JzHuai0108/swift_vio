@@ -77,7 +77,8 @@ public:
 
   void printJacobianSummary() const;
 
-  void publish(std::shared_ptr<const swift_vio::EstimatorBase> estimator, const okvis::VioParameters &parameters);
+  void publish(std::shared_ptr<const swift_vio::EstimatorBase> estimator,
+               const okvis::VioParameters &parameters);
 
   void visualize(
       std::shared_ptr<const swift_vio::EstimatorBase> estimator,
@@ -119,6 +120,7 @@ private:
   std::string viewerNamePrefix_;
   swift_vio::VioVisualizer visualizer_;
 
+  swift_vio::StreamPublisher* publisher_;
   swift_vio::VioSystemBase::FullStateCallback fullStateCallback_;
   swift_vio::VioSystemBase::LandmarksCallback landmarksCallback_;
 };

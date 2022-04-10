@@ -69,6 +69,8 @@
 #include <okvis/Time.hpp>
 #include <io_wrap/StreamHelper.hpp>
 #include <io_wrap/CameraPoseVisualization.h>
+
+#include <swift_vio/CameraRig.hpp>
 #include <swift_vio/MapPoint.h>
 
 namespace swift_vio {
@@ -85,6 +87,10 @@ public:
   /// @param parameters The parameters.
   void setParameters(const okvis::VioParameters & parameters){
     parameters_ = parameters;
+  }
+
+  void updateCameraSystem(const swift_vio::CameraRig &cameraRig) {
+    cameraRig.initializeTo(&parameters_.nCameraSystem);
   }
 
   /// \brief Set an odometry output CSV file.

@@ -48,7 +48,10 @@ class VioVisualizer {
    * @brief Initialise parameters. Called in constructor.
    * @param parameters Parameters and settings.
    */
-  void init(const okvis::VioParameters& parameters);
+  void updateParameters(const okvis::VioParameters& parameters);
+
+  void updateCameraSystem(const swift_vio::CameraRig &cameraRig);
+
   /**
    * @brief Show the current frames with the current keyframe and all its matches.
    * @param data Visualization data containing all the info.

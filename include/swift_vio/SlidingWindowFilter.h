@@ -42,7 +42,13 @@ public:
 
   void updateStates(const Eigen::Matrix<double, Eigen::Dynamic, 1>& deltaX);
 
-  int marginalizeRedundantFrames(size_t numKeyframes, size_t numImuFrames);
+  int marginalizeRedundantFrames(size_t numKeyframes, size_t numImuFrames,
+                                 MapPointVector *removedLandmarks);
+
+  size_t getCurrentlyObservedLandmarks(MapPointVector *landmarks) const final {
+    *landmarks = slamLandmarks_;
+    return slamLandmarks_.size();
+  }
 
   void changeAnchors(const std::vector<uint64_t> &sortedRemovedStateIds);
 
@@ -295,6 +301,9 @@ protected:
   std::deque<PointLandmark> orderedLandmarks_;
 
   Eigen::MatrixXd  covariance_;
+
+  /// members for visualization
+  MapPointVector slamLandmarks_;
 };
 }  // namespace swift_vio
 

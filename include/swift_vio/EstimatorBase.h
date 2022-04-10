@@ -244,6 +244,15 @@ public:
     return landmarksMap_.size();
   }
 
+  virtual size_t getCurrentlyObservedLandmarks(MapPointVector *landmarks) const {
+    return getLandmarks(*landmarks);
+  }
+
+  size_t getMarginalizedLandmarks(MapPointVector *landmarks) const {
+    *landmarks = marginalizedLandmarks_;
+    return marginalizedLandmarks_.size();
+  }
+
   void frameLandmarkIds(uint64_t nframeId, size_t camId, std::vector<uint64_t> *landmarkIds) const {
     *landmarkIds = nframeToLandmarkIds_.at(nframeId).landmarkIds(camId);
   }
@@ -427,6 +436,8 @@ protected:
   PoseGraphOptions poseGraphOptions_;
 
   InitializationStatus initStatus_;
+
+  MapPointVector marginalizedLandmarks_;
 
 public:
   // Half length of the window centered at the epoch of a pose state variable.

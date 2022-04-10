@@ -81,6 +81,7 @@ VioSimTestSystem::~VioSimTestSystem() {
 }
 
 void VioSimTestSystem::registerCallbacks(swift_vio::StreamPublisher* publisher) {
+  publisher_ = publisher;
   fullStateCallback_ =
       std::bind(&swift_vio::StreamPublisher::publishFullStateAsCallback, publisher,
                 std::placeholders::_1, std::placeholders::_2,
@@ -182,10 +183,12 @@ void VioSimTestSystem::visualize(
     const okvis::VioParameters &parameters,
     std::shared_ptr<const swift_vio::VisualMatcherOutput> matchedFrame) {
   swift_vio::VioVisualizer::VisualizationData::Ptr new_data;
-  if (parameters.visualization.displayImages) {
-    swift_vio::getVisualizationData(estimator, matchedFrame->currentNFrame,
-                         matchedFrame->closestKeyframe, new_data);
-  }
+  if (!parameters.visualization.displayImages)
+      return;
+  new_data = swift_vio::VioVisualizer::VisualizationData::Ptr(
+      new swift_vio::VioVisualizer::VisualizationData());
+  swift_vio::getVisualizationData(estimator, matchedFrame->currentNFrame,
+                       matchedFrame->closestKeyframe, new_data);
 
   const bool drawMatches = true;
   std::vector<cv::Mat> out_images(parameters.nCameraSystem.numCameras());
@@ -213,7 +216,6 @@ void VioSimTestSystem::run(const simul::SimParameters &simParameters,
   swift_vio::StatAccumulator neesAccumulator;
   swift_vio::StatAccumulator rmseAccumulator;
 
-  visualizer_ = swift_vio::VioVisualizer(*vioParameters, viewerNamePrefix_);
   // number of features tracked in a frame.
   boost::accumulators::accumulator_set<
       double, boost::accumulators::features<boost::accumulators::tag::count,
@@ -237,6 +239,9 @@ void VioSimTestSystem::run(const simul::SimParameters &simParameters,
   metaStream.open(metadataFile, std::ofstream::out);
 
   createSensorSystem(simParameters, vioParameters->nCameraSystem);
+  visualizer_ = swift_vio::VioVisualizer(*vioParameters, viewerNamePrefix_);
+  visualizer_.updateCameraSystem(*refCameraSystem_);
+  publisher_->updateCameraSystem(*refCameraSystem_);
 
   if (simParameters.simDataPath.empty()) {
     simData_ = std::shared_ptr<SimulatorBase>(
@@ -504,6 +509,9 @@ void VioSimTestSystem::runFromInitializer(const simul::SimParameters &simParamet
   metaStream.open(metadataFile, std::ofstream::out);
 
   createSensorSystem(simParameters, vioParameters->nCameraSystem);
+  visualizer_ = swift_vio::VioVisualizer(*vioParameters, viewerNamePrefix_);
+  visualizer_.updateCameraSystem(*refCameraSystem_);
+  publisher_->updateCameraSystem(*refCameraSystem_);
 
   if (simParameters.simDataPath.empty()) {
     simData_ = std::shared_ptr<SimulatorBase>(
@@ -951,6 +959,9 @@ void VioSimTestSystem::runNoiseFree(const simul::SimParameters &simParameters,
     std::string headerLine;
 
     createSensorSystem(simParameters, vioParameters->nCameraSystem);
+    visualizer_ = swift_vio::VioVisualizer(*vioParameters, viewerNamePrefix_);
+    visualizer_.updateCameraSystem(*refCameraSystem_);
+    publisher_->updateCameraSystem(*refCameraSystem_);
 
     simData_ = std::shared_ptr<SimulatorBase>(
         new CurveData(simParameters.trajectoryId, refImuParameters_, FLAGS_sim_duration,

@@ -151,7 +151,7 @@ class Frame
   copyKeypoints() const;
 
   void createTestImage(int rows, int cols, int type) {
-    image_ = cv::Mat(rows, cols, type, cv::Scalar(0));
+    image_ = cv::Mat(rows, cols, type, cv::Scalar(168));
   }
 
  protected:
