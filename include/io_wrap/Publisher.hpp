@@ -93,6 +93,8 @@ public:
     cameraRig.initializeTo(&parameters_.nCameraSystem);
   }
 
+  virtual void rewind() {}
+
   /// \brief Set an odometry output CSV file.
   /// \param csvFile The file
   bool setCsvFile(std::fstream& csvFile, const std::string& headerLine);
@@ -247,6 +249,8 @@ class Publisher : public StreamPublisher
 
   /// \name Setters
   /// \{
+
+  void rewind() final;
 
   /**
    * @brief Set the node handle and advertise topics.
@@ -440,10 +444,7 @@ class Publisher : public StreamPublisher
   ros::Publisher pubTransform_; ///< The publisher for the transform.
   ros::Publisher pubPoseStd_;
   ros::Publisher pubMesh_; ///< The publisher for a robot / camera mesh.
-  std::vector<image_transport::Publisher> pubImagesVector_; ///< The publisher for the images.
-  std::vector<image_transport::ImageTransport> imageTransportVector_; ///< The image transporters.
   ros::Publisher pubCameraPoseVisual_; ///< The publisher for the camera frustum.
-
   /// @}
   /// @name To be published
   /// @{
@@ -463,7 +464,8 @@ class Publisher : public StreamPublisher
 #endif
   nav_msgs::Path path_; ///< The path message.
   visualization_msgs::Marker meshMsg_; ///< Mesh message.
-
+  std::vector<image_transport::Publisher> pubImagesVector_; ///< The publisher for the images.
+  std::vector<image_transport::ImageTransport> imageTransportVector_; ///< The image transporters.
   /// @}
 
   ros::Time lastOdometryTime_;  ///< Timestamp of the last broadcasted transform. (publishPose())

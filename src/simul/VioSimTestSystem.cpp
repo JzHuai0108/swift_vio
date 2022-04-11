@@ -323,8 +323,9 @@ void VioSimTestSystem::run(const simul::SimParameters &simParameters,
     int trackedFeatures = 0; // feature tracks observed in a frame
     bool runSuccessful = true;
 
-    simData_->resetImuBiases(refImuParameters_, simParameters.imuParams, "");
+    simData_->resetImuBiases(refImuParameters_, "");
     simData_->rewind();
+    publisher_->rewind();
 
     int expectedNumFrames = simData_->expectedNumNFrames();
     neesAccumulator.refreshBuffer(expectedNumFrames);
@@ -589,8 +590,9 @@ void VioSimTestSystem::runFromInitializer(const simul::SimParameters &simParamet
     int trackedFeatures = 0; // feature tracks observed in a frame
     bool runSuccessful = true;
 
-    simData_->resetImuBiases(refImuParameters_, simParameters.imuParams, "");
+    simData_->resetImuBiases(refImuParameters_, "");
     simData_->rewind();
+    publisher_->rewind();
 
     int expectedNumFrames = simData_->expectedNumNFrames();
     neesAccumulator.refreshBuffer(expectedNumFrames);
@@ -1018,8 +1020,9 @@ void VioSimTestSystem::runNoiseFree(const simul::SimParameters &simParameters,
       int trackedFeatures = 0; // feature tracks observed in a frame
       bool runSuccessful = true;
 
-      simData_->resetImuBiases(refImuParameters_, simParameters.imuParams, "");
+      simData_->resetImuBiases(refImuParameters_, "");
       simData_->rewind();
+      publisher_->rewind();
 
   #ifndef DEBUG_EXCEPTION
       try {

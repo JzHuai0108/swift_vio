@@ -99,7 +99,6 @@ public:
    * @brief reset and simulate IMU biases again.
    */
   virtual void resetImuBiases(const okvis::ImuParameters &imuParameters,
-                              const SimImuParameters &simParameters,
                               const std::string &imuLogFile);
 
   void saveRefMotion(const std::string &truthFile);

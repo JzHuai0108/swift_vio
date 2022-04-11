@@ -63,16 +63,6 @@
 DECLARE_string(datafile_separator);
 
 namespace swift_vio {
-Publisher::Publisher()
-    : nh_(nullptr),
-      ctr2_(0), cameraPoseVisual_(0, 1, 0, 1)
-{
-  cameraPoseVisual_.setScale(1);
-  cameraPoseVisual_.setLineWidth(0.05);
-}
-
-Publisher::~Publisher() {}
-
 StreamPublisher::StreamPublisher() {
 
 }
@@ -90,11 +80,127 @@ StreamPublisher::~StreamPublisher() {
     csvFile_->close();
 }
 
+// Write CSV header.
+bool StreamPublisher::writeCsvDescription(const std::string& headerLine) {
+  if (!csvFile_) return false;
+  if (!csvFile_->good()) return false;
+  *csvFile_ << headerLine << "\n";
+  return true;
+}
+
+// Write CSV header for landmarks file.
+bool StreamPublisher::writeLandmarksCsvDescription() {
+  if (!csvLandmarksFile_) return false;
+  if (!csvLandmarksFile_->good()) return false;
+  *csvLandmarksFile_ << FLAGS_datafile_separator << "id"
+                     << FLAGS_datafile_separator << "l_x"
+                     << FLAGS_datafile_separator << "l_y"
+                     << FLAGS_datafile_separator << "l_z"
+                     << FLAGS_datafile_separator << "l_w"
+                     << FLAGS_datafile_separator << "quality"
+                     << FLAGS_datafile_separator << "distance" << "\n";
+  return true;
+}
+
+// Set an odometry output CSV file.
+bool StreamPublisher::setCsvFile(std::fstream &csvFile, const std::string& headerLine) {
+  if (csvFile_) {
+    csvFile_->close();
+  }
+  csvFile_.reset(&csvFile);
+  writeCsvDescription(headerLine);
+  return csvFile_->good();
+}
+
+// Set an odometry output CSV file.
+bool StreamPublisher::setCsvFile(const std::string &csvFileName, const std::string& headerLine) {
+  csvFile_.reset(new std::fstream(csvFileName.c_str(), std::ios_base::out));
+  writeCsvDescription(headerLine);
+  return csvFile_->good();
+}
+
+// Set a CVS file where the landmarks will be saved to.
+bool StreamPublisher::setLandmarksCsvFile(std::fstream& csvFile)
+{
+  if (csvLandmarksFile_) {
+    csvLandmarksFile_->close();
+  }
+  csvLandmarksFile_.reset(&csvFile);
+  writeLandmarksCsvDescription();
+  return csvLandmarksFile_->good();
+}
+// Set a CVS file where the landmarks will be saved to.
+bool StreamPublisher::setLandmarksCsvFile(std::string& csvFileName)
+{
+  csvLandmarksFile_.reset(
+      new std::fstream(csvFileName.c_str(), std::ios_base::out));
+  writeLandmarksCsvDescription();
+  return csvLandmarksFile_->good();
+}
+// Set a CVS file where the landmarks will be saved to.
+bool StreamPublisher::setLandmarksCsvFile(std::string csvFileName)
+{
+  csvLandmarksFile_.reset(
+      new std::fstream(csvFileName.c_str(), std::ios_base::out));
+  writeLandmarksCsvDescription();
+  return csvLandmarksFile_->good();
+}
+
+// Set the images to be published next.
+void StreamPublisher::setImages(const std::vector<cv::Mat> & images)
+{
+  // copy over
+  images_.resize(images.size());
+  for (size_t i = 0; i < images.size(); ++i)
+    images_[i] = images[i];
+}
+
+void StreamPublisher::publishFullStateAsCallback(
+    const okvis::Time & /*t*/, const okvis::kinematics::Transformation & /*T_WS*/,
+    const Eigen::Matrix<double, 9, 1> & /*speedAndBiases*/,
+    const Eigen::Matrix<double, 3, 1> & /*omega_S*/) {
+
+}
+
+void StreamPublisher::publishStateAsCallback(
+    const okvis::Time& /*t*/, const okvis::kinematics::Transformation& /*T_WS*/) {
+
+}
+
+void StreamPublisher::publishLandmarksAsCallback(
+    const okvis::Time & /*t*/, const MapPointVector & /*actualLandmarks*/,
+    const MapPointVector & /*transferredLandmarks*/) {
+
+}
+
+Publisher::Publisher()
+    : nh_(nullptr),
+      ctr2_(0), cameraPoseVisual_(0, 1, 0, 1)
+{
+  cameraPoseVisual_.setScale(1);
+  cameraPoseVisual_.setLineWidth(0.05);
+}
+
+Publisher::~Publisher() {}
+
 // Constructor. Calls setNodeHandle().
 Publisher::Publisher(ros::NodeHandle& nh)
     : Publisher()
 {
   setNodeHandle(nh);
+}
+
+void Publisher::rewind() {
+  _t = ros::Time();
+  pubImagesVector_.clear();
+  imageTransportVector_.clear();
+  path_.poses.clear();
+  path_.poses.reserve(parameters_.publishing.maxPathLength);
+  lastOdometryTime_ = ros::Time();
+  lastOdometryTime2_ = ros::Time();
+  lastTransfromTime_ = ros::Time();
+  lastStdTime_ = ros::Time();
+  ctr2_ = 0;
 }
 
 // Set the node handle and advertise topics.
@@ -171,72 +277,6 @@ void Publisher::setNodeHandle(ros::NodeHandle& nh)
     meshMsg_.mesh_resource = "";
   }
   pubCameraPoseVisual_ = nh_->advertise<visualization_msgs::MarkerArray>("camera_pose_visual", 1000);
-}
-
-// Write CSV header.
-bool StreamPublisher::writeCsvDescription(const std::string& headerLine) {
-  if (!csvFile_) return false;
-  if (!csvFile_->good()) return false;
-  *csvFile_ << headerLine << "\n";
-  return true;
-}
-
-// Write CSV header for landmarks file.
-bool StreamPublisher::writeLandmarksCsvDescription() {
-  if (!csvLandmarksFile_) return false;
-  if (!csvLandmarksFile_->good()) return false;
-  *csvLandmarksFile_ << FLAGS_datafile_separator << "id"
-                     << FLAGS_datafile_separator << "l_x"
-                     << FLAGS_datafile_separator << "l_y"
-                     << FLAGS_datafile_separator << "l_z"
-                     << FLAGS_datafile_separator << "l_w"
-                     << FLAGS_datafile_separator << "quality"
-                     << FLAGS_datafile_separator << "distance" << "\n";
-  return true;
-}
-
-// Set an odometry output CSV file.
-bool StreamPublisher::setCsvFile(std::fstream &csvFile, const std::string& headerLine) {
-  if (csvFile_) {
-    csvFile_->close();
-  }
-  csvFile_.reset(&csvFile);
-  writeCsvDescription(headerLine);
-  return csvFile_->good();
-}
-
-// Set an odometry output CSV file.
-bool StreamPublisher::setCsvFile(const std::string &csvFileName, const std::string& headerLine) {
-  csvFile_.reset(new std::fstream(csvFileName.c_str(), std::ios_base::out));
-  writeCsvDescription(headerLine);
-  return csvFile_->good();
-}
-
-// Set a CVS file where the landmarks will be saved to.
-bool StreamPublisher::setLandmarksCsvFile(std::fstream& csvFile)
-{
-  if (csvLandmarksFile_) {
-    csvLandmarksFile_->close();
-  }
-  csvLandmarksFile_.reset(&csvFile);
-  writeLandmarksCsvDescription();
-  return csvLandmarksFile_->good();
-}
-// Set a CVS file where the landmarks will be saved to.
-bool StreamPublisher::setLandmarksCsvFile(std::string& csvFileName)
-{
-  csvLandmarksFile_.reset(
-      new std::fstream(csvFileName.c_str(), std::ios_base::out));
-  writeLandmarksCsvDescription();
-  return csvLandmarksFile_->good();
-}
-// Set a CVS file where the landmarks will be saved to.
-bool StreamPublisher::setLandmarksCsvFile(std::string csvFileName)
-{
-  csvLandmarksFile_.reset(
-      new std::fstream(csvFileName.c_str(), std::ios_base::out));
-  writeLandmarksCsvDescription();
-  return csvLandmarksFile_->good();
 }
 
 // Set the pose message that is published next.
@@ -881,33 +921,6 @@ void Publisher::publishPoints()
   pubPointsMatched_.publish(pointsMatched_);
   pubPointsUnmatched_.publish(pointsUnmatched_);
   pubPointsTransferred_.publish(pointsTransferred_);
-}
-
-// Set the images to be published next.
-void StreamPublisher::setImages(const std::vector<cv::Mat> & images)
-{
-  // copy over
-  images_.resize(images.size());
-  for (size_t i = 0; i < images.size(); ++i)
-    images_[i] = images[i];
-}
-
-void StreamPublisher::publishFullStateAsCallback(
-    const okvis::Time & /*t*/, const okvis::kinematics::Transformation & /*T_WS*/,
-    const Eigen::Matrix<double, 9, 1> & /*speedAndBiases*/,
-    const Eigen::Matrix<double, 3, 1> & /*omega_S*/) {
-
-}
-
-void StreamPublisher::publishStateAsCallback(
-    const okvis::Time& /*t*/, const okvis::kinematics::Transformation& /*T_WS*/) {
-
-}
-
-void StreamPublisher::publishLandmarksAsCallback(
-    const okvis::Time & /*t*/, const MapPointVector & /*actualLandmarks*/,
-    const MapPointVector & /*transferredLandmarks*/) {
-
 }
 
 // Add a pose to the path that is published next. The path contains a maximum of

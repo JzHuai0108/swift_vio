@@ -71,7 +71,6 @@ void loadImuYaml(const std::string &imuYaml,
 }
 
 void SimulatorBase::resetImuBiases(const okvis::ImuParameters &imuParameters,
-                                      const SimImuParameters &simParameters,
                                       const std::string &imuLogFile) {
   if (addImuNoise_) {
     std::shared_ptr<std::ofstream> inertialStream;
