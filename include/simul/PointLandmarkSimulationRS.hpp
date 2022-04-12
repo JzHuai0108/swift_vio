@@ -51,6 +51,8 @@ class PointLandmarkSimulationRS
    * @param[out] keypointIndices mapping from landmark index in the landmark grid to its keypoint index in a frame of nframes.
    * @param[in] imageNoiseMag
    */
+
+  template <typename MultiFrameT>
   static void projectLandmarksToNFrame(
       const std::vector<Eigen::Vector4d,
                         Eigen::aligned_allocator<Eigen::Vector4d>>&
@@ -58,10 +60,63 @@ class PointLandmarkSimulationRS
       std::shared_ptr<const simul::CircularSinusoidalTrajectory> simulatedTrajectory,
       okvis::Time trueCentralRowEpoch,
       std::shared_ptr<const swift_vio::CameraRig> cameraSystemRef,
-      std::shared_ptr<swift_vio::MultiFrame> nframes,
+      std::shared_ptr<MultiFrameT> nframes,
       std::vector<std::vector<size_t>>* frameLandmarkIndices,
       std::vector<std::unordered_map<size_t, size_t>>* keypointIndices,
-      const double* imageNoiseMag);
+      const double* imageNoiseMag) {
+    size_t numFrames = nframes->numFrames();
+    std::vector<std::vector<cv::KeyPoint>> frame_keypoints;
+
+    okvis::kinematics::Transformation T_WS_ref =
+        simulatedTrajectory->computeGlobalPose(trueCentralRowEpoch);
+    // project landmarks onto frames of nframes
+    for (size_t i = 0; i < numFrames; ++i) {
+      std::vector<size_t> landmarkIndices;
+      landmarkIndices.reserve(homogeneousPoints.size() / 2);
+
+      std::vector<cv::KeyPoint> keypoints;
+      keypoints.reserve(homogeneousPoints.size() / 2);
+
+      std::unordered_map<size_t, size_t> frameKeypointIndices;
+      for (size_t j = 0; j < homogeneousPoints.size(); ++j) {
+        Eigen::Vector2d projection;
+        double tr = cameraSystemRef->cameraGeometry(i)->readoutTime();
+        okvis::cameras::CameraBase::ProjectionStatus status;
+        if (tr > 1e-6) {
+          status = projectLandmark(
+                simulatedTrajectory, homogeneousPoints[j], cameraSystemRef->getCameraExtrinsic(i),
+                cameraSystemRef->cameraGeometry(i), trueCentralRowEpoch, &projection);
+        } else {
+          Eigen::Vector4d point_C = cameraSystemRef->getCameraExtrinsic(i).inverse() *
+                                    T_WS_ref.inverse() * homogeneousPoints[j];
+
+          status = cameraSystemRef->cameraGeometry(i)->projectHomogeneous(
+              point_C, &projection);
+        }
+        if (status == okvis::cameras::CameraBase::ProjectionStatus::Successful) {
+          Eigen::Vector2d measurement(projection);
+          if (imageNoiseMag) {
+            std::random_device rd{};
+            std::mt19937 gen{rd()};
+            std::normal_distribution<> d{0, *imageNoiseMag};
+            measurement[0] += d(gen);
+            measurement[1] += d(gen);
+          }
+          frameKeypointIndices[j] = keypoints.size();
+          keypoints.emplace_back(measurement[0], measurement[1], 8.0);
+          landmarkIndices.emplace_back(j);
+        }
+      }
+
+      frame_keypoints.emplace_back(keypoints);
+      nframes->resetKeypoints(i, keypoints);
+
+      if (frameLandmarkIndices)
+        frameLandmarkIndices->emplace_back(landmarkIndices);
+      if (keypointIndices)
+        keypointIndices->emplace_back(frameKeypointIndices);
+    }
+  }
 
 #ifdef HAVE_BSPLINES
   template <int N>
@@ -123,7 +178,7 @@ class PointLandmarkSimulationRS
     return status;
   }
 
-  template <int N>
+  template <typename MultiFrameT, int N>
   static void projectLandmarksToNFrame(
       const std::vector<Eigen::Vector4d,
                         Eigen::aligned_allocator<Eigen::Vector4d>>
@@ -132,7 +187,7 @@ class PointLandmarkSimulationRS
       std::shared_ptr<typename bsplines::SO3BSpline<N, bsplines::NsecTimePolicy>> rotTraj,
       okvis::Time trueCentralRowEpoch,
       const swift_vio::CameraRig *cameraSystemRef,
-      std::shared_ptr<swift_vio::MultiFrame> nframes,
+      std::shared_ptr<MultiFrameT> nframes,
       std::vector<std::vector<size_t>> *frameLandmarkIndices,
       std::vector<std::unordered_map<size_t, size_t>> *keypointIndices,
       const double *imageNoiseMag) {

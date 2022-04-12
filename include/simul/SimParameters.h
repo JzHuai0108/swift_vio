@@ -3,6 +3,8 @@
 
 #include <gtsam/VioBackEndParams.h>
 
+#include <okvis/FrameTypedefs.hpp>
+
 #include <simul/curves.h>
 #include <simul/CameraSystemCreator.hpp>
 #include <simul/LandmarkGrid.h>
@@ -117,6 +119,30 @@ struct SimParameters {
        << ", check measurement Jacobian? " << checkMeasurementJacobian << ".\n";
     return ss.str();
   }
+};
+
+struct SimFrontendOptions {
+  int maxTrackLength_; ///< Cap feature track length
+  int maxMatchKeyframes_;
+  double minKeyframeDistance_;
+  double minKeyframeAngle_;
+  bool useTrueLandmarkPosition_;
+
+  SimFrontendOptions(int maxTrackLength = 10, int maxMatchKeyframes = 3,
+                     double minKeyframeDistance = 0.4,
+                     double minKeyframeAngle = 10 * M_PI / 180,
+                     bool useTrueLandmarkPosition = false)
+      : maxTrackLength_(maxTrackLength), maxMatchKeyframes_(maxMatchKeyframes),
+        minKeyframeDistance_(minKeyframeDistance),
+        minKeyframeAngle_(minKeyframeAngle),
+        useTrueLandmarkPosition_(useTrueLandmarkPosition) {}
+};
+
+struct LandmarkKeypointMatch {
+  okvis::KeypointIdentifier currentKeypoint;
+  okvis::KeypointIdentifier previousKeypoint;
+  uint64_t landmarkId; // unique identifier
+  size_t landmarkIdInVector; // index in the scene grid
 };
 
 }  // namespace simul

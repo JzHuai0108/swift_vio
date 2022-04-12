@@ -7,6 +7,7 @@
 #include <io_wrap/CommonGflags.hpp>
 #include <io_wrap/StreamHelper.hpp>
 
+#include <okvis/Estimator.hpp>
 #include <okvis/Parameters.hpp>
 
 #include <loop_closure/LoopClosureDetector.h>
@@ -118,3 +119,20 @@ void registerCallbacks(
 }
 
 }  // namespace swift_vio
+
+namespace okvis {
+std::shared_ptr<EstimatorBase> createBackend(const EstimatorOptions &options) {
+  switch (options.algorithm) {
+  // we do not use make_shared because it may interfere with alignment, see
+  // http://eigen.tuxfamily.org/bz/show_bug.cgi?id=1049
+  case swift_vio::EstimatorAlgorithm::OkvisEstimator:
+    return std::shared_ptr<okvis::EstimatorBase>(new okvis::Estimator());
+
+  default:
+    LOG(ERROR) << "Unknown Estimator type!";
+    break;
+  }
+  return std::shared_ptr<okvis::Estimator>();
+}
+
+}  // namespace okvis

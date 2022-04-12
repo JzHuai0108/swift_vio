@@ -422,7 +422,7 @@ bool VioInitializer::applyMarginalizationStrategy(MapPointVector &removedLandmar
                                       oit.first.keypointIndex, 0);
           }
           mapPtr_->removeParameterBlock(pit->first);
-          removedLandmarks.push_back(pit->second);
+          removedLandmarks.emplace_back(pit->second);
           pit = landmarksMap_.erase(pit);
           continue;
         }
@@ -438,7 +438,7 @@ bool VioInitializer::applyMarginalizationStrategy(MapPointVector &removedLandmar
 
         paremeterBlocksToBeMarginalized.push_back(pit->first);
         keepParameterBlocks.push_back(false);
-        removedLandmarks.push_back(pit->second);
+        removedLandmarks.emplace_back(pit->second);
         pit = landmarksMap_.erase(pit);
       } else {
         // jhuai: Otherwise, erase observations from the removed frames of landmarks
@@ -451,7 +451,7 @@ bool VioInitializer::applyMarginalizationStrategy(MapPointVector &removedLandmar
 
         if (pit->second.observations.size() == 0u) {
           mapPtr_->removeParameterBlock(pit->first);
-          removedLandmarks.push_back(pit->second);
+          removedLandmarks.emplace_back(pit->second);
           pit = landmarksMap_.erase(pit);
         } else {
           ++pit;

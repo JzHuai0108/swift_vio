@@ -11,6 +11,8 @@
 #include <swift_vio/Frame.hpp>
 #include <swift_vio/CameraRig.hpp>
 
+#include <okvis/MultiFrame.hpp>  // backward compatibility
+
 namespace swift_vio {
 
 /// \class MultiFrame
@@ -323,6 +325,12 @@ private:
   std::vector<BareFrame> frames_;
 
 };
+
+std::shared_ptr<MultiFrame> adaptMultiFramePtr(std::shared_ptr<const okvis::MultiFrame> mf);
+
+inline std::shared_ptr<const MultiFrame> adaptMultiFramePtr(std::shared_ptr<const MultiFrame> mf) {
+  return mf;
+}
 
 typedef std::shared_ptr<MultiFrame> MultiFramePtr;  ///< For convenience.
 typedef std::shared_ptr<const MultiFrame> ConstMultiFramePtr;

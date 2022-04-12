@@ -15,43 +15,12 @@
 #include <okvis/timing/Timer.hpp>
 #include <okvis/triangulation/ProbabilisticStereoTriangulator.hpp>
 
+#include <simul/SimParameters.h>
 #include <swift_vio/CameraFrontendBase.h>
 #include <swift_vio/memory.h>
 
 /// \brief okvis Main namespace of this package.
 namespace simul {
-
-struct AssociatedFrame {
-  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-  std::shared_ptr<swift_vio::MultiFrame> nframe_;
-  okvis::kinematics::Transformation pose_; // pose of the body frame at the nframe epoch.
-  // mapping from the landmark index in the landmark grid to the keypoint index in a frame of the nframe.
-  std::vector<std::unordered_map<size_t, size_t>> keypointIndices_;
-  bool isKeyframe_;
-
-  AssociatedFrame(std::shared_ptr<swift_vio::MultiFrame> nframe, const okvis::kinematics::Transformation& pose,
-                  const std::vector<std::unordered_map<size_t, size_t>>& keypointIndices, bool isKeyframe) :
-    nframe_(nframe), pose_(pose), keypointIndices_(keypointIndices), isKeyframe_(isKeyframe) {
-
-  }
-};
-
-struct SimFrontendOptions {
-  int maxTrackLength_; ///< Cap feature track length
-  int maxMatchKeyframes_;
-  double minKeyframeDistance_;
-  double minKeyframeAngle_;
-  bool useTrueLandmarkPosition_;
-
-  SimFrontendOptions(int maxTrackLength = 10, int maxMatchKeyframes = 3,
-                     double minKeyframeDistance = 0.4,
-                     double minKeyframeAngle = 10 * M_PI / 180,
-                     bool useTrueLandmarkPosition = false)
-      : maxTrackLength_(maxTrackLength), maxMatchKeyframes_(maxMatchKeyframes),
-        minKeyframeDistance_(minKeyframeDistance),
-        minKeyframeAngle_(minKeyframeAngle),
-        useTrueLandmarkPosition_(useTrueLandmarkPosition) {}
-};
 
 /**
  * @brief A frontend for simulation with predefined landmarks.
@@ -62,6 +31,20 @@ class SimulationFrontend {
 
   OKVIS_DEFINE_EXCEPTION(Exception, std::runtime_error)
 
+  struct AssociatedFrame {
+    EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+    std::shared_ptr<swift_vio::MultiFrame> nframe_;
+    okvis::kinematics::Transformation pose_; // pose of the body frame at the nframe epoch.
+    // mapping from the landmark index in the landmark grid to the keypoint index in a frame of the nframe.
+    std::vector<std::unordered_map<size_t, size_t>> keypointIndices_;
+    bool isKeyframe_;
+
+    AssociatedFrame(std::shared_ptr<swift_vio::MultiFrame> nframe, const okvis::kinematics::Transformation& pose,
+                    const std::vector<std::unordered_map<size_t, size_t>>& keypointIndices, bool isKeyframe) :
+      nframe_(nframe), pose_(pose), keypointIndices_(keypointIndices), isKeyframe_(isKeyframe) {
+
+    }
+  };
 
   /**
    * @brief Constructor.
@@ -110,13 +93,6 @@ class SimulationFrontend {
   std::atomic_int numKeyframes_;  ///< Number processed keyframes
 
   const size_t numCameras_;   ///< Number of cameras in the configuration.
-
-  struct LandmarkKeypointMatch {
-    okvis::KeypointIdentifier currentKeypoint;
-    okvis::KeypointIdentifier previousKeypoint;
-    uint64_t landmarkId; // unique identifier
-    size_t landmarkIdInVector; // index in the scene grid
-  };
 
   /**
    * @brief Decision whether a new frame should be keyframe or not.

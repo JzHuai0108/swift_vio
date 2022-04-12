@@ -898,19 +898,4 @@ void configureCameraFrontend(const okvis::cameras::NCameraSystem &cameraSystem,
   frontend->setCameraSystem(cameraSystem);
 }
 
-void configureEstimator(okvis::VioParameters& parameters, std::shared_ptr<EstimatorBase> estimator) {
-  estimator->setInitialNavState(parameters.initialState);
-  estimator->setEstimatorOptions(parameters.optimization);
-  estimator->setPointLandmarkOptions(parameters.pointLandmarkOptions);
-  estimator->setPoseGraphOptions(parameters.poseGraphOptions);
-
-  estimator->addImu(parameters.imu);
-  estimator->addCameraSystem(parameters.nCameraSystem);
-  for (size_t i = 0; i < parameters.nCameraSystem.numCameras(); ++i) {
-    // parameters_.camera_noise is never set (default 0's)...
-    // do they ever change?
-    estimator->addCameraParameterStds(parameters.camera_noise);
-  }
-}
-
 }  // namespace swift_vio

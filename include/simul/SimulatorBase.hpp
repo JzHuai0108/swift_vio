@@ -5,6 +5,7 @@
 #include <simul/SimParameters.h>
 
 #include <simul/curves.h>
+#include <simul/PointLandmarkSimulationRS.hpp>
 
 #include <swift_vio/MultiFrame.hpp>
 #include <swift_vio/imu/BoundedImuDeque.hpp>
@@ -16,8 +17,9 @@
 #include <bsplines/NsecTimePolicy.hpp>
 #endif
 
-namespace simul {
+DECLARE_int32(sim_start_index);
 
+namespace simul {
 okvis::ImuSensorReadings interpolate(const okvis::ImuSensorReadings &left,
                                      const okvis::ImuSensorReadings &right,
                                      double ratio);
@@ -86,6 +88,11 @@ public:
   virtual void addFeaturesToNFrame(
       std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
       std::shared_ptr<swift_vio::MultiFrame> multiFrame,
+      std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const = 0;
+
+  virtual void addFeaturesToNFrame(
+      std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+      std::shared_ptr<okvis::MultiFrame> multiFrame,
       std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const = 0;
 
   virtual int expectedNumNFrames() const = 0;
@@ -190,6 +197,82 @@ public:
       std::shared_ptr<swift_vio::MultiFrame> multiFrame,
       std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const final;
 
+  void addFeaturesToNFrame(
+      std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+      std::shared_ptr<okvis::MultiFrame> multiFrame,
+      std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const final;
+
+  template <typename MultiFrameT>
+  void addFeaturesToNFrameImpl(
+      std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+      std::shared_ptr<MultiFrameT> multiFrame,
+      std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const {
+    int numCameras = multiFrame->numFrames();
+    keypointIndexForLandmarks->resize(numCameras);
+
+    std::random_device rd{};
+    std::mt19937 gen{rd()};
+    std::normal_distribution<> d{0, imageNoiseMag_};
+
+    const std::vector<vio::CornersInImage,
+                      Eigen::aligned_allocator<vio::CornersInImage>>
+        &keypointsInAllFrames = vimap_.validKeypoints();
+    for (size_t camId = 0u; camId < vimap_.numberCameras(); ++camId) {
+      const vio::CornersInImage &corners =
+          keypointsInAllFrames.at((refIndex_ + FLAGS_sim_start_index) * vimap_.numberCameras() + camId);
+      std::vector<cv::KeyPoint> keypoints;
+      keypoints.reserve(corners.corner_ids.size());
+      for (size_t i = 0u; i < corners.corner_ids.size(); ++i) {
+        const Eigen::Vector2d &uv = corners.corners.at(i);
+        int cornerid = corners.corner_ids.at(i);
+        const auto iter = keypointIndexForLandmarks->at(corners.cam_id).find(cornerid);
+        if (iter == keypointIndexForLandmarks->at(corners.cam_id).end()) {
+          keypointIndexForLandmarks->at(corners.cam_id)[cornerid] = i;
+        } else {
+          LOG(WARNING) << "Two keypoints " << iter->second << " and " << i
+                       << " for one corner " << cornerid << "!";
+        }
+
+        if (addImageNoise_) {
+          keypoints.emplace_back(uv[0] + d(gen), uv[1] + d(gen),
+                                 corners.radii[i]);
+        } else {
+          keypoints.emplace_back(uv[0], uv[1], corners.radii[i]);
+        }
+      }
+      multiFrame->resetKeypoints(camId, keypoints);
+    }
+
+    // check
+    for (size_t camId = 0u; camId < keypointIndexForLandmarks->size(); ++camId) {
+      const auto &keypointIndices = keypointIndexForLandmarks->at(camId);
+      for (auto l2k : keypointIndices) {
+        int landmarkId = (int)l2k.first;
+        size_t kpi = l2k.second;
+        OKVIS_ASSERT_EQ(std::runtime_error, landmarkId,
+                        keypointsInAllFrames[(refIndex_ + FLAGS_sim_start_index) *
+                                                 vimap_.numberCameras() +
+                                             camId]
+                            .corner_ids[kpi],
+                        "Wrong landmark ID association!");
+        Eigen::Vector2d keypoint;
+        multiFrame->getKeypoint(camId, kpi, keypoint);
+        Eigen::Vector2d projection(100, 100);
+        Eigen::Vector4d hpC =
+            (ref_T_WS_list_[refIndex_] * refCameraSystem->getCameraExtrinsic(camId))
+                .inverse() *
+            homogeneousPoints_[landmarkId];
+        auto status = refCameraSystem->cameraGeometry(camId)->projectHomogeneous(
+            hpC, &projection);
+        if (status != okvis::cameras::CameraBase::ProjectionStatus::Successful ||
+            (keypoint - projection).norm() > 30) {
+          VLOG(2) << "keypoint " << keypoint.transpose() << " reprojection "
+                  << projection.transpose() << " status " << (int)status;
+        }
+      }
+    }
+  }
+
   int expectedNumNFrames() const final;
 
   void navStateAtStart(swift_vio::InitialNavState* initialStateAndCov, double sigma_init_speed) const final;
@@ -230,6 +313,24 @@ public:
       std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
       std::shared_ptr<swift_vio::MultiFrame> multiFrame,
       std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const final;
+
+  void addFeaturesToNFrame(
+      std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+      std::shared_ptr<okvis::MultiFrame> multiFrame,
+      std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const final;
+
+  template<typename MultiFrameT>
+  void addFeaturesToNFrameImpl(
+      std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+      std::shared_ptr<MultiFrameT> multiFrame,
+      std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const {
+    multiFrame->createTestImages(refCameraSystem->cameraGeometry(0)->imageHeight(),
+                                 refCameraSystem->cameraGeometry(0)->imageWidth());
+    PointLandmarkSimulationRS::projectLandmarksToNFrame(
+        homogeneousPoints_, trajectory_, currentTime(),
+        refCameraSystem, multiFrame, nullptr, keypointIndexForLandmarks,
+        addImageNoise_ ? &imageNoiseMag_ : nullptr);
+  }
 
   int expectedNumNFrames() const final {
     return times_.size() / kCameraIntervalRatio + 1;
@@ -290,6 +391,30 @@ public:
       std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
       std::shared_ptr<swift_vio::MultiFrame> multiFrame,
       std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const final;
+
+  void addFeaturesToNFrame(
+      std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+      std::shared_ptr<okvis::MultiFrame> multiFrame,
+      std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const final;
+
+  template <typename MultiFrameT>
+  void addFeaturesToNFrameImpl(
+      std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+      std::shared_ptr<MultiFrameT> multiFrame,
+      std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const {
+    PointLandmarkSimulationRS::projectLandmarksToNFrame<MultiFrameT, kSplineOrder>(
+        homogeneousPoints_, translation_, rotation_, currentTime(),
+        refCameraSystem.get(), multiFrame, nullptr, keypointIndexForLandmarks,
+        addImageNoise_ ? &imageNoiseMag_ : nullptr);
+    size_t camId = 0;
+    for (const auto & pts : *keypointIndexForLandmarks) {
+      if (pts.size() < kNumPointInFrame) {
+        VLOG(0) << "Inadequate landmarks observed in camera " << camId << " of frame at "
+                << multiFrame->timestamp(camId) << ": " << pts.size() << " < " << kNumPointInFrame << "!";
+      }
+      ++camId;
+    }
+  }
 
   int expectedNumNFrames() const final;
 

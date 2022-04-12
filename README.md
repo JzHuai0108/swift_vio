@@ -223,6 +223,19 @@ For tests, download the EuRoC dataset.
 Then run swift_vio/evaluation/smoke_test.py which tests the estimators with one data session from the EuRoC dataset.
 Finally, run swift_vio/evaluation/main_evaluation.py which tests the program with multiple data sessions from the EuRoC dataset.
 
+## Simulation test
+
+```
+roscore  # terminal 1
+
+export SWIFT_VIO_WS=/path/to/swift_vio_ws  # terminal 2
+rosrun rviz rviz -d $SWIFT_VIO_WS/src/swift_vio/config/rviz.rviz
+
+export SWIFT_VIO_WS=/path/to/swift_vio_ws  # terminal 3
+source $SWIFT_VIO_WS/devel/setup.bash
+rosrun swift_vio swift_vio_simulation $SWIFT_VIO_WS/src/swift_vio/config/simulation.yaml --log_dir="~/Desktop/simulation/" --sim_landmark_model=1 -v=1
+```
+
 ## Process Datasets
 
 Download a [EuRoC dataset](http://projects.asl.ethz.ch/datasets/doku.php?id=kmavvisualinertialdatasets), for instance MH_01_easy. 

@@ -6,6 +6,7 @@
 #include <io_wrap/Publisher.hpp>
 #include <okvis/Parameters.hpp>
 
+#include <simul/CoupledSimulationFrontend.hpp>
 #include <simul/SimulationFrontend.hpp>
 #include <simul/SimulatorBase.hpp>
 #include <simul/SimParameters.h>
@@ -31,17 +32,20 @@ public:
 
   virtual ~VioSimTestSystem();
 
-  void createSensorSystem(const SimParameters &simParameters, const okvis::cameras::NCameraSystem &cameraSystem);
+  void createRefSensorSystem(const SimParameters &simParameters, const okvis::cameras::NCameraSystem &cameraSystem);
 
   void registerCallbacks(swift_vio::StreamPublisher *publisher);
 
-
   /**
-   * @brief createEstimator
+   * @brief createInitSensorSystem
    * @param simParameters
-   * @param[in, out] vioParameters the VioParameters used in estimation
+   * @param[in, out] vioParameters the VioParameters used in estimation.
    */
-  void createEstimator(const SimParameters &simParameters, okvis::VioParameters *vioParameters);
+  void createInitSensorSystem(const SimParameters &simParameters, okvis::VioParameters *vioParameters);
+
+  void createEstimator(const okvis::VioParameters &vioParameters);
+
+  void loadSimulatedData(const simul::SimParameters &simParameters);
 
   void run(const simul::SimParameters &simParameters,
            okvis::VioParameters *vioParams);
@@ -61,6 +65,9 @@ public:
   void runFromInitializer(const simul::SimParameters &simParameters,
                           okvis::VioParameters *vioParams);
 
+  void runOkvisEstimator(const simul::SimParameters &simParameters,
+                         okvis::VioParameters *vioParams);
+
   void checkMeasurementJacobian(int landmarkModelId);
 
   void checkTriangulation(int landmarkModelId);
@@ -77,14 +84,56 @@ public:
 
   void printJacobianSummary() const;
 
-  void publish(std::shared_ptr<const swift_vio::EstimatorBase> estimator,
-               const okvis::VioParameters &parameters);
+  template <typename EstimatorBaseT>
+  void publish(std::shared_ptr<const EstimatorBaseT> estimator,
+                                 const okvis::VioParameters &parameters) {
+    swift_vio::OptimizationResults result;
+    swift_vio::getEstimationResult(estimator, estimator->template currentFrameId(),
+                        &result, parameters.nCameraSystem.numCameras(),
+                        parameters.publishing.publishImuPropagatedState);
+    if (fullStateCallback_)
+      fullStateCallback_(result.stamp, result.T_WS, result.speedAndBiases,
+                         result.omega_S, result.nframeId);
+    if (landmarksCallback_ && !result.landmarksVector.empty())
+      landmarksCallback_(
+          result.stamp, result.landmarksVector,
+          result.transferredLandmarks);
+  }
 
+  template <typename EstimatorBaseT, typename MultiFrameT>
   void visualize(
-      std::shared_ptr<const swift_vio::EstimatorBase> estimator,
+      std::shared_ptr<const EstimatorBaseT> estimator,
       const okvis::VioParameters &parameters,
-      std::shared_ptr<const swift_vio::VisualMatcherOutput> matchedFrame);
+      std::shared_ptr<const MultiFrameT> currentNFrame,
+      std::shared_ptr<const MultiFrameT> closestKeyframe) {
+    swift_vio::VioVisualizer::VisualizationData::Ptr new_data;
+    if (!parameters.visualization.displayImages)
+        return;
+    new_data = swift_vio::VioVisualizer::VisualizationData::Ptr(
+        new swift_vio::VioVisualizer::VisualizationData());
+    swift_vio::getVisualizationData(estimator, currentNFrame,
+                         closestKeyframe, new_data);
 
+    const bool drawMatches = true;
+    std::vector<cv::Mat> out_images(parameters.nCameraSystem.numCameras());
+    if (drawMatches) {
+      for (size_t i = 0; i < parameters.nCameraSystem.numCameras(); ++i) {
+        out_images[i] = visualizer_.drawMatches(new_data, i);
+      }
+    } else {
+      for (size_t i = 0; i < parameters.nCameraSystem.numCameras(); ++i) {
+        out_images[i] = visualizer_.drawColoredKeypoints(new_data, i);
+      }
+    }
+
+    // draw
+    for (size_t im = 0; im < parameters.nCameraSystem.numCameras(); im++) {
+      std::stringstream windowname;
+      windowname << viewerNamePrefix_ << im;
+      cv::imshow(windowname.str(), out_images[im]);
+    }
+    cv::waitKey(1);
+  }
 
 private:
   std::shared_ptr<SimulatorBase> simData_;
@@ -99,6 +148,11 @@ private:
 
   std::shared_ptr<swift_vio::VioInitializer> initializer_;
   std::shared_ptr<swift_vio::EstimatorBase> estimator_;
+
+  std::shared_ptr<CoupledSimulationFrontend> coupledFrontend_;
+  std::shared_ptr<okvis::EstimatorBase> okvisEstimator_;
+  std::shared_ptr<okvis::cameras::NCameraSystem> estimatedOkvisCameraSystem_;
+
   swift_vio::InitialNavState refNavState_;                               // reference nav state at the start.
   swift_vio::InitialNavState initialNavState_;                           // nav state at the start to initialize the estimator.
   std::shared_ptr<SimulationFrontend> frontend_;

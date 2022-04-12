@@ -352,7 +352,7 @@ bool EstimatorBase::printStatesAndStdevs(std::ostream& stream, const Eigen::Matr
   } else {
     stateStd = cov->diagonal().cwiseSqrt();
   }
-  stream << " " << stateStd.transpose().format(swift_vio::kSpaceInitFmt);
+  stream << " " << stateStd.transpose().format(swift_vio::kSpaceInitFmt) << "\n";
   return true;
 }
 
@@ -393,105 +393,4 @@ okvis::Time EstimatorBase::removeState(uint64_t stateId) {
 
 const okvis::Duration EstimatorBase::half_window_(0.5);
 
-
-void getCalibrationParameters(
-    std::shared_ptr<const EstimatorBase> estimator, uint64_t latestNFrameId,
-    OptimizationResults *result, size_t numCameras) {
-  result->nframeId = latestNFrameId;
-  result->isKeyframe = estimator->isKeyframe(latestNFrameId);
-
-  result->vector_of_T_SCi.clear();
-  result->variableCameraParams_.resize(numCameras);
-  for (size_t i = 0u; i < numCameras; ++i) {
-    okvis::kinematics::Transformation T_SC;
-    estimator->getCameraSensorExtrinsics(i, T_SC);
-    result->vector_of_T_SCi.emplace_back(T_SC);
-
-    Eigen::VectorXd optimizedExtrinsicCoeffs;
-    estimator->getVariableCameraExtrinsics(latestNFrameId, i, &optimizedExtrinsicCoeffs);
-
-    Eigen::VectorXd optimizedIntrinsics;
-    estimator->getVariableCameraIntrinsics(latestNFrameId, i, &optimizedIntrinsics);
-
-    result->variableCameraParams_.at(i).resize(
-        optimizedExtrinsicCoeffs.size() + optimizedIntrinsics.size(), 1);
-    result->variableCameraParams_.at(i).head(optimizedExtrinsicCoeffs.size()) =
-        optimizedExtrinsicCoeffs;
-    result->variableCameraParams_.at(i).tail(optimizedIntrinsics.size()) =
-        optimizedIntrinsics;
-  }
-
-  estimator->getImuAugmentedStatesEstimate(latestNFrameId, 0u, &result->imuExtraParams_);
-  estimator->getStateStd(&result->stateStd_);
-}
-
-
-// saving optimized state and saving it in OptimizationResults struct
-void getEstimationResult(
-    std::shared_ptr<const EstimatorBase> estimator, uint64_t latestNFrameId,
-    OptimizationResults *result, size_t numCameras, bool publishImuPropagatedState) {
-  okvis::kinematics::Transformation latest_T_WS;
-  okvis::SpeedAndBias latestSpeedAndBias;
-  estimator->get_T_WS(latestNFrameId, latest_T_WS);
-  Eigen::Vector3d latest_v_WS;
-  estimator->getSpeed(latestNFrameId, latest_v_WS);
-  okvis::Time latestStateTime = estimator->currentFrameTimestamp();
-
-  // if we publish the state after each IMU propagation we do not need to
-  // publish it here.
-  if (!publishImuPropagatedState) {
-    result->T_WS = latest_T_WS;
-    result->speedAndBiases = latestSpeedAndBias;
-    result->stamp = latestStateTime;
-    result->onlyPublishLandmarks = false;
-  } else {
-    result->onlyPublishLandmarks = true;
-  }
-  estimator->getCurrentlyObservedLandmarks(&(result->landmarksVector));
-  estimator->getMarginalizedLandmarks(&(result->transferredLandmarks));
-  getCalibrationParameters(estimator, latestNFrameId, result, numCameras);
-}
-
-void getVisualizationData(
-    std::shared_ptr<const EstimatorBase> estimator,
-    ConstMultiFramePtr currentNFrame, ConstMultiFramePtr closestKeyframe,
-    VioVisualizer::VisualizationData::Ptr visualizationDataPtr) {
-  visualizationDataPtr->observations.resize(currentNFrame->numKeypoints());
-  MapPoint landmark;
-  okvis::ObservationVector::iterator it =
-      visualizationDataPtr->observations.begin();
-  for (size_t camIndex = 0; camIndex < currentNFrame->numFrames(); ++camIndex) {
-    std::vector<uint64_t> landmarkIds;
-    estimator->frameLandmarkIds(currentNFrame->id(), camIndex, &landmarkIds);
-    for (size_t k = 0; k < currentNFrame->numKeypoints(camIndex); ++k) {
-      CHECK(it != visualizationDataPtr->observations.end()) <<
-                            "Observation-vector not big enough";
-      it->keypointIdx = k;
-      currentNFrame->getKeypoint(camIndex, k, it->keypointMeasurement);
-      currentNFrame->getKeypointSize(camIndex, k, it->keypointSize);
-      it->cameraIdx = camIndex;
-      it->frameId = currentNFrame->id();
-      it->landmarkId = landmarkIds[k];
-      if (estimator->isLandmarkAdded(it->landmarkId)) {
-        estimator->getLandmark(it->landmarkId, landmark);
-        it->landmark_W = landmark.pointHomog;
-        it->numObservations = static_cast<int>(landmark.observations.size());
-        if (estimator->isLandmarkInitialized(it->landmarkId))
-          it->isInitialized = true;
-        else
-          it->isInitialized = false;
-      } else {
-        it->landmark_W = Eigen::Vector4d(
-            0, 0, 0,
-            0); // set to infinity to tell visualizer that landmark is not added
-      }
-      ++it;
-    }
-  }
-  visualizationDataPtr->keyFrames = closestKeyframe;
-  estimator->get_T_WS(closestKeyframe->id(),
-                      visualizationDataPtr->T_WS_keyFrame);
-
-  visualizationDataPtr->currentFrames = currentNFrame;
-}
 }  // namespace swift_vio

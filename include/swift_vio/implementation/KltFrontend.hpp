@@ -41,7 +41,7 @@ void configureFeatureTracker(const std::shared_ptr<okvis::MultiFrame> multiframe
 
   uint64_t fId = multiframe->id();
   okvis::kinematics::Transformation T_SC;
-  estimator.getCameraSensorExtrinsics(fId, camId, T_SC);
+  estimator.getCameraSensorExtrinsics(camId, T_SC);
   Eigen::Matrix3d R_SC = T_SC.C();
   Eigen::Vector3d t_SC = T_SC.r();
   cv::eigen2cv(R_SC, feature_tracker->R_cam0_imu);
@@ -76,7 +76,7 @@ void configureFeatureTracker(const std::shared_ptr<okvis::MultiFrame> multiframe
         intrinsics[numProjIntrinsics + 3];
 
     okvis::kinematics::Transformation T_SC;
-    estimator.getCameraSensorExtrinsics(fId, camId, T_SC);
+    estimator.getCameraSensorExtrinsics(camId, T_SC);
     Eigen::Matrix3d R_SC = T_SC.C();
     Eigen::Vector3d t_SC = T_SC.r();
     cv::eigen2cv(R_SC, feature_tracker->R_cam1_imu);
@@ -98,7 +98,7 @@ int addConstraintToEstimator(
   for (size_t im = 0; im < nframes->numFrames(); ++im) {
     int keypointIndex = 0;
     okvis::kinematics::Transformation T_SbCb;
-    estimator.getCameraSensorExtrinsics(fIdB, im, T_SbCb);
+    estimator.getCameraSensorExtrinsics(im, T_SbCb);
 
     for (auto lmId : curr_ids) {
       bool added = estimator.isLandmarkAdded(lmId);
@@ -114,7 +114,7 @@ int addConstraintToEstimator(
           estimator.get_T_WS(IdA.frameId, T_WSa);
 
           okvis::kinematics::Transformation T_SaCa;
-          estimator.getCameraSensorExtrinsics(IdA.frameId, IdA.cameraIndex, T_SaCa);
+          estimator.getCameraSensorExtrinsics(IdA.cameraIndex, T_SaCa);
           okvis::kinematics::Transformation T_WCa = T_WSa * T_SaCa;
           okvis::kinematics::Transformation T_CaCb = T_WCa.inverse() * (T_WSb * T_SbCb);
 

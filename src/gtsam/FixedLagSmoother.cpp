@@ -1989,7 +1989,7 @@ bool FixedLagSmoother::printStatesAndStdevs(std::ostream& stream, const Eigen::M
   } else {
     variances = covariance_.diagonal();
   }
-  stream << " " << variances.cwiseSqrt().transpose().format(kSpaceInitFmt);
+  stream << " " << variances.cwiseSqrt().transpose().format(kSpaceInitFmt) << "\n";
   return true;
 }
 

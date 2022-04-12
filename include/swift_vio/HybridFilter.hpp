@@ -405,12 +405,12 @@ class HybridFilter : public okvis::Estimator, public FilterBase {
           *cameraReadoutTimeParameterPtrs) const;
 
   std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
-      getImuAugmentedParameterPtrs() const;
+      getImuAugmentedParameterPtrs(uint64_t poseId, size_t imuIdx) const;
 
-  void getVariableCameraIntrinsics(size_t camIdx,
+  void getVariableCameraIntrinsics(uint64_t poseId, size_t camIdx,
       Eigen::Matrix<double, Eigen::Dynamic, 1>* intrinsicParams) const final;
 
-  void getImuAugmentedStatesEstimate(size_t imuId,
+  void getImuAugmentedStatesEstimate(uint64_t poseId, size_t imuId,
       Eigen::Matrix<double, Eigen::Dynamic, 1>* extraParams) const final;
 
   bool getStateStd(Eigen::Matrix<double, Eigen::Dynamic, 1>* stateStd) const final;
@@ -427,12 +427,12 @@ class HybridFilter : public okvis::Estimator, public FilterBase {
       const okvis::kinematics::Transformation &ref_T_WS,
       const Eigen::Vector3d &ref_v_WS, const Eigen::Matrix<double, 6, 1> &biases,
       const okvis::ImuParameters &refImuParams,
-      std::shared_ptr<const okvis::cameras::NCameraSystem> refCameraSystem,
+      std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
       Eigen::VectorXd *errors) const override;
 
   Eigen::VectorXd
   computeCameraParamsError(const States &currentState,
-                           std::shared_ptr<const okvis::cameras::NCameraSystem>
+                           std::shared_ptr<const CameraRig>
                                refCameraSystem) const;
 
   void initCovariance();

@@ -791,7 +791,7 @@ bool SlidingWindowFilter::applyMarginalizationStrategy(MapPointVector &removedLa
       }
 
       mapPtr_->removeParameterBlock(pit->first);
-      removedLandmarks.push_back(pit->second);
+      removedLandmarks.emplace_back(pit->second);
       pit = landmarksMap_.erase(pit);
     } else {
       ++pit;
@@ -1036,7 +1036,7 @@ int SlidingWindowFilter::marginalizeRedundantFrames(
       if (hasLandmarkParameterBlock(landmarkId)) {
         decimateCovarianceForLandmarks({landmarkId});
       }
-      removedLandmarks->push_back(it->second);
+      removedLandmarks->emplace_back(it->second);
       it = landmarksMap_.erase(it);
     } else {
       ++it;
@@ -1145,7 +1145,7 @@ bool SlidingWindowFilter::printStatesAndStdevs(std::ostream& stream, const Eigen
   } else {
     variances = covariance_.topLeftCorner(stateDim, stateDim).diagonal();
   }
-  stream << " " << variances.cwiseSqrt().transpose().format(kSpaceInitFmt);
+  stream << " " << variances.cwiseSqrt().transpose().format(kSpaceInitFmt) << "\n";
   return true;
 }
 

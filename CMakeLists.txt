@@ -218,10 +218,10 @@ list(APPEND SOURCEFILES
     src/swift_vio/FramewiseDescriptorFrontend.cpp
     src/swift_vio/HybridFilter.cpp
     src/swift_vio/KltFrontend.cpp
-    src/swift_vio/MapPoint.cpp
     src/swift_vio/messages.cpp
     src/swift_vio/MotionAndStructureStats.cpp
     src/swift_vio/MSCKF.cpp
+    src/swift_vio/MultiFrame.cpp
     src/swift_vio/PointLandmark.cpp
     src/swift_vio/SlidingWindowFilter.cpp
     src/swift_vio/SlidingWindowSmoother.cpp
@@ -240,6 +240,7 @@ list(APPEND SOURCEFILES
 
     include/simul/SimParameters.h
     src/simul/CameraSystemCreator.cpp
+    src/simul/CoupledSimulationFrontend.cpp
     src/simul/curves.cpp
     src/simul/gflags.cpp
     src/simul/ImuNoiseSimulator.cpp

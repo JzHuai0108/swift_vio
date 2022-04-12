@@ -45,4 +45,11 @@ void registerCallbacks(const std::string &output_dir,
                        StreamPublisher *publisher, PgoPublisher *pgoPublisher);
 
 }  // namespace swift_vio
+
+namespace okvis {
+  class EstimatorBase;
+  std::shared_ptr<EstimatorBase> createBackend(
+      const EstimatorOptions &backendParams);
+}  // namespace okvis
+
 #endif // INCLUDE_SWIFT_VIO_VIOFACTORY_METHODS_HPP_

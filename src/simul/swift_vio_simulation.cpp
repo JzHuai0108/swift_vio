@@ -94,6 +94,7 @@ int main(int argc, char **argv) {
 
     configureIO(&simParameters, "stereo_MG_TS_MA_initializer");
     simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
+    simSystem.registerCallbacks(&publisher);
     simSystem.runFromInitializer(simParameters, &parameters);
   }
 
@@ -139,5 +140,29 @@ int main(int argc, char **argv) {
     simSystem.run(simParameters, &parameters);
   }
 
-  // to estimate with BG_BA model, set the variance of Mg Ts Ma to zeros in config yaml.
+  { // mono okvis
+    okvis::VioParameters parameters = vioParameters;
+    parameters.optimization.algorithm = swift_vio::EstimatorAlgorithm::OkvisEstimator;
+    parameters.imu.model_name = "BG_BA";
+    parameters.nCameraSystem.removeCamera(1);
+    simParameters.imuNoiseParams.model_name = "BG_BA";
+    CHECK_EQ(parameters.nCameraSystem.numCameras(), 1);
+    configureIO(&simParameters, "mono_OKVIS_SWF");
+    simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
+    simSystem.registerCallbacks(&publisher);
+    simSystem.runOkvisEstimator(simParameters, &parameters);
+  }
+
+  { // stereo okvis
+    okvis::VioParameters parameters = vioParameters;
+    parameters.optimization.algorithm = swift_vio::EstimatorAlgorithm::OkvisEstimator;
+    parameters.imu.model_name = "BG_BA";
+    simParameters.imuNoiseParams.model_name = "BG_BA";
+    CHECK_EQ(parameters.nCameraSystem.numCameras(), 2);
+    configureIO(&simParameters, "stereo_OKVIS_SWF");
+    simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
+    simSystem.registerCallbacks(&publisher);
+    simSystem.runOkvisEstimator(simParameters, &parameters);
+  }
+
 }

@@ -114,7 +114,7 @@ int KltFrontend::matchToLastFrameKLT(
     std::vector<cv::Matx33f> R_CkCkm1_list;
     for (size_t camId = 0; camId < nframes->numFrames(); ++camId) {
       okvis::kinematics::Transformation T_SC;
-      estimator.getCameraSensorExtrinsics(fIdA, camId, T_SC);
+      estimator.getCameraSensorExtrinsics(camId, T_SC);
       Eigen::Quaterniond q_CkCkm1 =
           (T_WSb.q() * T_SC.q()).conjugate() * (T_WSa.q() * T_SC.q());
       Eigen::Matrix3f R_CkCkm1 = q_CkCkm1.toRotationMatrix().cast<float>();
@@ -208,8 +208,8 @@ int KltFrontend::checkMotionByRansac2d2d(okvis::EstimatorBase &estimator,
 
     // now the translation only one:
     okvis::kinematics::Transformation T_SaCa, T_SbCb;
-    estimator.getCameraSensorExtrinsics(olderFrameId, im, T_SaCa);
-    estimator.getCameraSensorExtrinsics(currentFrameId, im, T_SbCb);
+    estimator.getCameraSensorExtrinsics(im, T_SaCa);
+    estimator.getCameraSensorExtrinsics(im, T_SbCb);
     okvis::kinematics::Transformation T_WSa, T_WSb;
     estimator.get_T_WS(olderFrameId, T_WSa);
     estimator.get_T_WS(currentFrameId, T_WSb);

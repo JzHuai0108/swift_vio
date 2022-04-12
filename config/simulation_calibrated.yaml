@@ -11,8 +11,8 @@ cameras:
         focal_length: [458.654880721, 457.296696463],
         principal_point: [367.215803962, 248.37534061],
         cam_overlaps: [1],
-        image_delay: 0.2,
-        image_readout_time: 0.03}
+        image_delay: 0.0,
+        image_readout_time: 0.0}
 
      - {T_SC:
         [ 0.0125552670891, -0.999755099723, 0.0182237714554, -0.0198435579556,
@@ -25,8 +25,8 @@ cameras:
         focal_length: [457.587426604, 456.13442556],
         principal_point: [379.99944652, 255.238185386],
         cam_overlaps: [0],
-        image_delay: 0.2,
-        image_readout_time: 0.03}
+        image_delay: 0.0,
+        image_readout_time: 0.0}
 
 monocular_input: false
 
@@ -134,7 +134,7 @@ frontend:
     numThreads: 4
 
 point_landmark:
-    landmarkModelId: 1
+    landmarkModelId: 0
     minTrackLength: 3
     minTrackLengthForSlam: 6
     maxHibernationFrames: 3
