@@ -62,9 +62,12 @@ cv::Mat VioVisualizer::drawMatches(VisualizationData::Ptr& data,
   // copy current images Rect_(_Tp _x, _Tp _y, _Tp _width, _Tp _height);
   cv::Mat current = outimg(cv::Rect(0, rowJump, im_cols, im_rows));
   cv::Mat actKeyframe = outimg(cv::Rect(0, 0, im_cols, im_rows));
+  const size_t pad = 2;
+  cv::Mat border = outimg(cv::Rect(0, rowJump - pad, im_cols, pad * 2));
 
   cv::cvtColor(frame->image(image_number), current, CV_GRAY2BGR);
   cv::cvtColor(keyframe->image(image_number), actKeyframe, CV_GRAY2BGR);
+  border.setTo(cv::Scalar(0x9e, 0xff, 0x8c));
 
   // the keyframe trafo
   Eigen::Vector2d keypoint;
