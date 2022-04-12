@@ -227,10 +227,10 @@ void VioSimTestSystem::runOkvisEstimator(const simul::SimParameters &simParamete
 
     std::ofstream debugStream;
     debugStream.open(outputFile, std::ofstream::out);
-    headerLine =  okvisEstimator_->headerLine();
-    rmseHeaderLine =  okvisEstimator_->rmseHeaderLine();
+    headerLine = okvisEstimator_->headerLine();
+    rmseHeaderLine = okvisEstimator_->rmseHeaderLine();
 
-    std::vector<std::string> perturbationLabels =  okvisEstimator_->perturbationLabels();
+    std::vector<std::string> perturbationLabels = okvisEstimator_->perturbationLabels();
 
     debugStream << headerLine << std::endl;
 
@@ -253,9 +253,7 @@ void VioSimTestSystem::runOkvisEstimator(const simul::SimParameters &simParamete
         okvis::Time refNFrameTime = simData_->currentTime();
         okvis::kinematics::Transformation T_WS_ref = simData_->currentPose();
         Eigen::Vector3d v_WS_ref = simData_->currentVelocity();
-        const okvis::ImuSensorReadings imuBias = simData_->currentBiases();
-        Eigen::Matrix<double, 6, 1> biasRef;
-        biasRef << imuBias.gyroscopes, imuBias.accelerometers;
+        Eigen::Matrix<double, 6, 1> biasRef = simData_->currentBiases().toVector();
         const okvis::ImuParameters &refImuParams = simData_->imuParameters();
 
         okvis::ImuMeasurementDeque imuSegment =
@@ -276,13 +274,13 @@ void VioSimTestSystem::runOkvisEstimator(const simul::SimParameters &simParamete
         bool asKeyframe = false;
         if (!hasStarted) {
           hasStarted = true;
-           okvisEstimator_->setInitialNavState(initialNavState_);
-           okvisEstimator_->setInitializationStatus(okvis::EstimatorBase::InitializationStatus::RunningNonlinEst);
+          okvisEstimator_->setInitialNavState(initialNavState_);
+          okvisEstimator_->setInitializationStatus(okvis::EstimatorBase::InitializationStatus::RunningNonlinEst);
           asKeyframe = true;
-           okvisEstimator_->addStates(mf, imuSegment, asKeyframe);
+          okvisEstimator_->addStates(mf, imuSegment, asKeyframe);
         } else {
           asKeyframe = false;
-           okvisEstimator_->addStates(mf, imuSegment, asKeyframe);
+          okvisEstimator_->addStates(mf, imuSegment, asKeyframe);
         }
         ++frameCount;
         if (FLAGS_all_keyframe) {
@@ -291,12 +289,12 @@ void VioSimTestSystem::runOkvisEstimator(const simul::SimParameters &simParamete
 
         // add landmark observations
         trackedFeatures = 0;
-        if ( simParameters.cameraParams.useImageObservations) {
+        if (simParameters.cameraParams.useImageObservations) {
           std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
           simData_->addFeaturesToNFrame(refCameraSystem_, mf, &keypointIndices);
           trackedFeatures = coupledFrontend_->dataAssociationAndInitialization(
               *okvisEstimator_, keypointIndices, mf, &asKeyframe);
-           okvisEstimator_->setKeyframe(mf->id(), asKeyframe);
+          okvisEstimator_->setKeyframe(mf->id(), asKeyframe);
         }
 
         frameFeatureTally(trackedFeatures);
@@ -531,9 +529,7 @@ void VioSimTestSystem::run(const simul::SimParameters &simParameters,
         okvis::Time refNFrameTime = simData_->currentTime();
         okvis::kinematics::Transformation T_WS_ref = simData_->currentPose();
         Eigen::Vector3d v_WS_ref = simData_->currentVelocity();
-        const okvis::ImuSensorReadings imuBias = simData_->currentBiases();
-        Eigen::Matrix<double, 6, 1> biasRef;
-        biasRef << imuBias.gyroscopes, imuBias.accelerometers;
+        Eigen::Matrix<double, 6, 1> biasRef = simData_->currentBiases().toVector();
         const okvis::ImuParameters &refImuParams = simData_->imuParameters();
 
         okvis::ImuMeasurementDeque imuSegment =
@@ -759,9 +755,7 @@ void VioSimTestSystem::runFromInitializer(const simul::SimParameters &simParamet
         okvis::Time refNFrameTime = simData_->currentTime();
         okvis::kinematics::Transformation T_WS_ref = simData_->currentPose();
         Eigen::Vector3d v_WS_ref = simData_->currentVelocity();
-        const okvis::ImuSensorReadings imuBias = simData_->currentBiases();
-        Eigen::Matrix<double, 6, 1> biasRef;
-        biasRef << imuBias.gyroscopes, imuBias.accelerometers;
+        Eigen::Matrix<double, 6, 1> biasRef = simData_->currentBiases().toVector();
         const okvis::ImuParameters &refImuParams = simData_->imuParameters();
 
         okvis::ImuMeasurementDeque imuSegment =
@@ -1182,9 +1176,7 @@ void VioSimTestSystem::runNoiseFree(const simul::SimParameters &simParameters,
           okvis::Time refNFrameTime = simData_->currentTime();
           okvis::kinematics::Transformation T_WS_ref = simData_->currentPose();
           Eigen::Vector3d v_WS_ref = simData_->currentVelocity();
-          okvis::ImuSensorReadings imuBias = simData_->currentBiases();
-          Eigen::Matrix<double, 6, 1> biasRef;
-          biasRef << imuBias.gyroscopes, imuBias.accelerometers;
+          Eigen::Matrix<double, 6, 1> biasRef = simData_->currentBiases().toVector();
           const okvis::ImuParameters &refImuParams = simData_->imuParameters();
           okvis::ImuMeasurementDeque imuSegment =
               simData_->imuMeasurementsSinceLastNFrame();

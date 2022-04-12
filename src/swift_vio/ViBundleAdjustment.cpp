@@ -121,8 +121,7 @@ void ViBundleAdjustment::addStateVariables(const VisualInertialBAOptions& baOpti
     // add speed and IMU biases
     okvis::SpeedAndBiases speedAndBias;
     speedAndBias.head<3>() = v_WS_ref;
-    speedAndBias.segment<3>(3) = biasRef.gyroscopes;
-    speedAndBias.tail<3>() = biasRef.accelerometers;
+    speedAndBias.tail<6>() = biasRef.toVector();
 
     uint64_t sbId = okvis::IdProvider::instance().newId();
     std::shared_ptr<okvis::ceres::SpeedAndBiasParameterBlock>
