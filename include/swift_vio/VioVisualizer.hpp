@@ -41,7 +41,7 @@ class VioVisualizer {
    * @param parameters Parameters and settings.
    */
   VioVisualizer(const okvis::VioParameters& parameters,
-                const std::string viewerNamePrefix="OKVIS camera");
+                const std::string viewerNamePrefix="Feature matches for camera");
   virtual ~VioVisualizer();
 
   /**
@@ -51,6 +51,8 @@ class VioVisualizer {
   void updateParameters(const okvis::VioParameters& parameters);
 
   void updateCameraSystem(const swift_vio::CameraRig &cameraRig);
+
+  void setupDisplays();
 
   /**
    * @brief Show the current frames with the current keyframe and all its matches.

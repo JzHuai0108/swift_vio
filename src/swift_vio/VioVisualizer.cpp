@@ -34,14 +34,31 @@ VioVisualizer::VioVisualizer(const okvis::VioParameters& parameters,
 }
 
 VioVisualizer::~VioVisualizer() {
+
 }
 
 void VioVisualizer::updateParameters(const okvis::VioParameters &parameters) {
   parameters_ = parameters;
+  setupDisplays();
 }
 
 void VioVisualizer::updateCameraSystem(const swift_vio::CameraRig &cameraRig) {
   cameraRig.initializeTo(&parameters_.nCameraSystem);
+}
+
+void VioVisualizer::setupDisplays() {
+  for (size_t im = 0; im < 4; im++) {
+    std::stringstream windowname;
+    windowname << viewerNamePrefix_ << " " << im;
+    cv::destroyWindow(windowname.str());
+  }
+  if(parameters_.visualization.displayImages) {
+    for (size_t im = 0; im < parameters_.nCameraSystem.numCameras(); im++) {
+      std::stringstream windowname;
+      windowname << viewerNamePrefix_ << " " << im;
+      cv::namedWindow(windowname.str());
+    }
+  }
 }
 
 cv::Mat VioVisualizer::drawMatches(VisualizationData::Ptr& data,
@@ -214,18 +231,23 @@ cv::Mat VioVisualizer::drawKeypoints(VisualizationData::Ptr& data,
 }
 
 void VioVisualizer::showDebugImages(VisualizationData::Ptr& data) {
+  const bool showMatches = true;
   std::vector<cv::Mat> out_images(parameters_.nCameraSystem.numCameras());
-  for (size_t i = 0; i < parameters_.nCameraSystem.numCameras(); ++i) {
-    out_images[i] = drawMatches(data, i);
+  if (showMatches) {
+    for (size_t i = 0; i < parameters_.nCameraSystem.numCameras(); ++i) {
+      out_images[i] = drawMatches(data, i);
+    }
+  } else {
+    for (size_t i = 0; i < parameters_.nCameraSystem.numCameras(); ++i) {
+      out_images[i] = drawColoredKeypoints(data, i);
+    }
   }
-
   // draw
   for (size_t im = 0; im < parameters_.nCameraSystem.numCameras(); im++) {
     std::stringstream windowname;
     windowname << viewerNamePrefix_ << " " << im;
     cv::imshow(windowname.str(), out_images[im]);
-	cv::waitKey(1);
   }
+  cv::waitKey(1);
 }
-
 } /* namespace swift_vio */

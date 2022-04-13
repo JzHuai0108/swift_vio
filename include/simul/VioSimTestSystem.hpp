@@ -114,25 +114,7 @@ public:
     swift_vio::getVisualizationData(estimator, currentNFrame,
                          closestKeyframe, new_data);
 
-    const bool drawMatches = true;
-    std::vector<cv::Mat> out_images(parameters.nCameraSystem.numCameras());
-    if (drawMatches) {
-      for (size_t i = 0; i < parameters.nCameraSystem.numCameras(); ++i) {
-        out_images[i] = visualizer_.drawMatches(new_data, i);
-      }
-    } else {
-      for (size_t i = 0; i < parameters.nCameraSystem.numCameras(); ++i) {
-        out_images[i] = visualizer_.drawColoredKeypoints(new_data, i);
-      }
-    }
-
-    // draw
-    for (size_t im = 0; im < parameters.nCameraSystem.numCameras(); im++) {
-      std::stringstream windowname;
-      windowname << viewerNamePrefix_ << im;
-      cv::imshow(windowname.str(), out_images[im]);
-    }
-    cv::waitKey(1);
+    visualizer_.showDebugImages(new_data);
   }
 
 private:

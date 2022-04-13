@@ -202,14 +202,14 @@ void VioSimTestSystem::runOkvisEstimator(const simul::SimParameters &simParamete
   publisher_->updateCameraSystem(*refCameraSystem_);
 
   loadSimulatedData(simParameters);
+  LOG(INFO) << simParameters.toString();
 
   for (int run = 0; run <  simParameters.numRuns; ++run) {
 //    bool verbose = neesAccumulator.succeededRuns() == 0;
      runTimer.start();
 
     srand((unsigned int)time(0)); // comment out to make tests deterministic.
-    LOG(INFO) << "Run " << run << " " << testIdentifier << " "
-              <<  simParameters.toString();
+    LOG(INFO) << "Run " << run << " " << testIdentifier << ".";
 
     std::stringstream ss;
     ss << run;
@@ -425,8 +425,6 @@ void VioSimTestSystem::loadSimulatedData(const simul::SimParameters &simParamete
     refImuParameters_ = simData_->imuParameters();
   }
 
-  LOG(INFO) << simParameters.toString();
-
   simData_->initializeLandmarkGrid(
       simParameters.cameraParams.landmarkDistribution,
       simParameters.cameraParams.landmarkCylinderRadius, 1.5,
@@ -479,13 +477,12 @@ void VioSimTestSystem::run(const simul::SimParameters &simParameters,
   publisher_->updateCameraSystem(*refCameraSystem_);
 
   loadSimulatedData(simParameters);
-
+  LOG(INFO) << simParameters.toString();
   for (int run = 0; run < simParameters.numRuns; ++run) {
 //    bool verbose = neesAccumulator.succeededRuns() == 0;
     runTimer.start();
     srand((unsigned int)time(0)); // comment out to make tests deterministic.
-    LOG(INFO) << "Run " << run << " " << testIdentifier << " "
-              << simParameters.toString();
+    LOG(INFO) << "Run " << run << " " << testIdentifier << ".";
 
     std::stringstream ss;
     ss << run;
@@ -704,14 +701,13 @@ void VioSimTestSystem::runFromInitializer(const simul::SimParameters &simParamet
   publisher_->updateCameraSystem(*refCameraSystem_);
 
   loadSimulatedData(simParameters);
-
+  LOG(INFO) << simParameters.toString();
   for (int run = 0; run < simParameters.numRuns; ++run) {
 //    bool verbose = neesAccumulator.succeededRuns() == 0;
     runTimer.start();
     srand((unsigned int)time(0)); // comment out to make tests deterministic.
 
-    LOG(INFO) << "Run " << run << " " << testIdentifier << " "
-              << simParameters.toString();
+    LOG(INFO) << "Run " << run << " " << testIdentifier << ".";
 
     std::stringstream ss;
     ss << run;
@@ -830,6 +826,11 @@ void VioSimTestSystem::runFromInitializer(const simul::SimParameters &simParamet
         }
 
         ++frameCount;
+
+        publish<swift_vio::EstimatorBase>(estimatorToPublish, *vioParameters);
+        visualize<swift_vio::EstimatorBase>(estimatorToPublish, *vioParameters,
+                                            featureMatches->currentNFrame,
+                                            featureMatches->closestKeyframe);
 
         Eigen::MatrixXd covariance;
         estimatorToPublish->computeCovariance(&covariance);
@@ -1134,11 +1135,8 @@ void VioSimTestSystem::runNoiseFree(const simul::SimParameters &simParameters,
 
     for (int run = 0; run < simParameters.numRuns; ++run) {
       runTimer.start();
-
       srand((unsigned int)time(0)); // comment out to make tests deterministic.
-
-      LOG(INFO) << "Run " << run << " " << testIdentifier << " "
-                << simParameters.toString();
+      LOG(INFO) << "Run " << run << " " << testIdentifier << ".";
 
       std::stringstream ss;
       ss << run;
