@@ -791,9 +791,11 @@ void VioSimTestSystem::runFromInitializer(const simul::SimParameters &simParamet
           trackedFeatures = featureMatches->featureTracks.size();
         }
 
+        bool readyToShowMatches = true;
         if (!initializer_->wellInitialized()) {
           optimizationTimer.start();
           initializer_->estimate(featureMatches);
+          readyToShowMatches = featureMatches->currentNFrame->isKeyframe();
           Eigen::MatrixXd fullCov;
           bool res = initializer_->computeFullCovarianceCeres(&fullCov, ::ceres::CovarianceAlgorithmType::SPARSE_QR);
           if (res) {
@@ -828,9 +830,11 @@ void VioSimTestSystem::runFromInitializer(const simul::SimParameters &simParamet
         ++frameCount;
 
         publish<swift_vio::EstimatorBase>(estimatorToPublish, *vioParameters);
-        visualize<swift_vio::EstimatorBase>(estimatorToPublish, *vioParameters,
-                                            featureMatches->currentNFrame,
-                                            featureMatches->closestKeyframe);
+        if (readyToShowMatches) {
+          visualize<swift_vio::EstimatorBase>(
+              estimatorToPublish, *vioParameters, featureMatches->currentNFrame,
+              featureMatches->closestKeyframe);
+        }
 
         Eigen::MatrixXd covariance;
         estimatorToPublish->computeCovariance(&covariance);
