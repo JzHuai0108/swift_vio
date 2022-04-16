@@ -311,7 +311,7 @@ public:
       std::shared_ptr<okvis::ceres::Map> mapPtr,
       std::unordered_map<uint64_t, BareMultiFrame> *nframeToLandmarkIds);
 
-  // Redundant states are ordinary states except for the last one and
+  // Redundant states are ordinary states except for the last numImuFrames and
   // those key states more distant in time to the current state.
   template <typename StateMapT>
   static void findRedundantNavStates(const StateMapT &statesMap,

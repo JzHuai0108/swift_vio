@@ -1,9 +1,9 @@
 #include <iostream>
 #include "gtest/gtest.h"
 
-#include <swift_vio/ceres/EuclideanParamError.hpp>
+#include <swift_vio/ceres/EuclideanParamErrorSized.hpp>
 
-TEST(EuclideanParamError, Jacobian) {
+TEST(EuclideanParamErrorSized, Jacobian) {
   const int kVarDim = 4;
   const double eps = 1e-8;
   Eigen::Matrix<double, kVarDim, 1> meas =
@@ -11,7 +11,7 @@ TEST(EuclideanParamError, Jacobian) {
   Eigen::Matrix<double, kVarDim, 1> var =
       Eigen::Matrix<double, kVarDim, 1>::Ones();
   var = var.cwiseAbs();
-  okvis::ceres::EuclideanParamError<kVarDim> epe(meas, var);
+  okvis::ceres::EuclideanParamErrorSized<kVarDim> epe(meas, var);
   Eigen::Matrix<double, kVarDim, 1> state =
       Eigen::Matrix<double, kVarDim, 1>::Random();
   Eigen::Matrix<double, kVarDim, kVarDim, Eigen::RowMajor> jac, minimalJac;

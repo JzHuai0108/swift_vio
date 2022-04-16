@@ -39,7 +39,6 @@ void configureFeatureTracker(const std::shared_ptr<okvis::MultiFrame> multiframe
   feature_tracker->cam0_distortion_coeffs[3] =
       intrinsics[numProjIntrinsics + 3];
 
-  uint64_t fId = multiframe->id();
   okvis::kinematics::Transformation T_SC;
   estimator.getCameraSensorExtrinsics(camId, T_SC);
   Eigen::Matrix3d R_SC = T_SC.C();

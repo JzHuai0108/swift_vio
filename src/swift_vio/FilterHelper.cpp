@@ -385,8 +385,6 @@ void FilterHelper::initializeCameraStateCov(
     int distortionDim = cameraRig.getDistortionDim(camIdx);
 
     Eigen::MatrixXd covExtrinsic;
-    Eigen::MatrixXd covIntrinsics;
-    Eigen::Matrix2d covTDTR;
 
     SpecificSensorStatesContainer &cameraInfos =
         currentState->sensors.at(SensorStates::Camera).at(camIdx);

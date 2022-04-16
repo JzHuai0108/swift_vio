@@ -10,9 +10,11 @@
 #include <swift_vio/ceres/DynamicImuError.hpp>
 #include <swift_vio/ceres/EuclideanParamBlock.hpp>
 #include <swift_vio/ceres/EuclideanParamBlockSizedLin.hpp>
+#include <swift_vio/ceres/EuclideanParamErrorSized.hpp>
 #include <swift_vio/ceres/EuclideanParamError.hpp>
 #include <swift_vio/ceres/ImuErrorConstBias.hpp>
 #include <swift_vio/ceres/NormalVectorParameterBlock.hpp>
+#include <swift_vio/ceres/ScalarError.hpp>
 
 #include <swift_vio/FeatureTriangulation.hpp>
 #include <swift_vio/imu/ImuOdometry.h>
@@ -257,12 +259,15 @@ void EstimationHelper::addCameraParamPriorFactor(
     const CameraRig &cameraRig, States *latestState,
     std::shared_ptr<okvis::ceres::Map> mapPtr) {
   for (size_t i = 0; i < cameraNoiseParametersList.size(); ++i) {
+    const auto &noiseParams = cameraNoiseParametersList.at(i);
+    const auto &camInfo = latestState->sensors.at(SensorStates::Camera).at(i);
     double translationStdev =
-        cameraNoiseParametersList.at(i).sigma_absolute_translation;
+        noiseParams.sigma_absolute_translation;
     double translationVariance = translationStdev * translationStdev;
     double rotationStdev =
-        cameraNoiseParametersList.at(i).sigma_absolute_orientation;
+        noiseParams.sigma_absolute_orientation;
     double rotationVariance = rotationStdev * rotationStdev;
+
     if (translationVariance > 1.0e-16 && rotationVariance > 1.0e-16) {
       const okvis::kinematics::Transformation T_SC =
           cameraRig.getCameraExtrinsic(i);
@@ -270,9 +275,7 @@ void EstimationHelper::addCameraParamPriorFactor(
           new okvis::ceres::PoseError(T_SC, translationVariance, rotationVariance));
       mapPtr->addResidualBlock(cameraPoseError, NULL,
                                mapPtr->parameterBlockPtr(
-                                   latestState->sensors.at(SensorStates::Camera)
-                                       .at(i)
-                                       .at(CameraSensorStates::T_XCi)
+                                   camInfo.at(CameraSensorStates::T_XCi)
                                        .id));
 
     } else {
@@ -282,6 +285,49 @@ void EstimationHelper::addCameraParamPriorFactor(
               .at(CameraSensorStates::T_XCi)
               .id);
     }
+
+    if (!noiseParams.isIntrinsicsFixed()) {
+      Eigen::VectorXd intrinsics;
+      cameraRig.cameraGeometry(i)->getIntrinsics(intrinsics);
+      Eigen::MatrixXd covProjIntrinsics = ProjectionIntrinsicRepGetInitCov(
+          cameraRig.getProjectionIntrinsicRepId(i),
+          noiseParams.sigma_focal_length, noiseParams.sigma_principal_point);
+
+      int distortionDim = cameraRig.getDistortionDim(i);
+      Eigen::VectorXd varDistortion(distortionDim);
+      for (int jack = 0; jack < distortionDim; ++jack)
+        varDistortion[jack] = std::pow(noiseParams.sigma_distortion[jack], 2);
+      CHECK_EQ(distortionDim + covProjIntrinsics.rows(), intrinsics.size());
+      Eigen::VectorXd intrinsicVariance(intrinsics.size());
+      intrinsicVariance.head(covProjIntrinsics.rows()) =
+          covProjIntrinsics.diagonal();
+      intrinsicVariance.tail(distortionDim) = varDistortion;
+      std::shared_ptr<okvis::ceres::EuclideanParamError> intrinsicError(
+          new okvis::ceres::EuclideanParamError(intrinsics, intrinsicVariance));
+      intrinsicError->setParameterBlockAndResidualSizes();
+      mapPtr->addResidualBlock(
+          intrinsicError, NULL,
+          mapPtr->parameterBlockPtr(
+              camInfo.at(CameraSensorStates::Intrinsics).id));
+    }
+    if (!noiseParams.isTimeDelayFixed()) {
+      std::shared_ptr<okvis::ceres::ScalarError> timeError(
+          new okvis::ceres::ScalarError(cameraRig.getImageDelay(i),
+                                        noiseParams.sigma_td *
+                                            noiseParams.sigma_td));
+      mapPtr->addResidualBlock(
+          timeError, NULL,
+          mapPtr->parameterBlockPtr(camInfo.at(CameraSensorStates::TD).id));
+    }
+    if (!noiseParams.isReadoutTimeFixed()) {
+      std::shared_ptr<okvis::ceres::ScalarError> timeError(
+          new okvis::ceres::ScalarError(cameraRig.getReadoutTime(i),
+                                        noiseParams.sigma_tr *
+                                            noiseParams.sigma_tr));
+      mapPtr->addResidualBlock(
+          timeError, NULL,
+          mapPtr->parameterBlockPtr(camInfo.at(CameraSensorStates::TR).id));
+    }
   }
 }
 
@@ -290,14 +336,13 @@ void EstimationHelper::addImuPriorFactor(
         &imuParametersVec,
     States *latestState, std::shared_ptr<okvis::ceres::Map> mapPtr) {
   for (size_t i = 0; i < imuParametersVec.size(); ++i) {
+    const auto &noiseParams = imuParametersVec.at(i);
+    const auto &imuInfo = latestState->sensors.at(SensorStates::Imu).at(i);
     Eigen::Matrix<double, 6, 1> variances;
-    const double sigma_bg = imuParametersVec.at(i)->sigma_bg;
-    const double sigma_ba = imuParametersVec.at(i)->sigma_ba;
+    const double sigma_bg = noiseParams->sigma_bg;
+    const double sigma_ba = noiseParams->sigma_ba;
 
-    uint64_t bid = latestState->sensors.at(SensorStates::Imu)
-                       .at(i)
-                       .at(ImuSensorStates::Bias)
-                       .id;
+    uint64_t bid = imuInfo.at(ImuSensorStates::Bias).id;
     std::shared_ptr<okvis::ceres::BiasParameterBlock> biasParameterBlock =
         std::static_pointer_cast<okvis::ceres::BiasParameterBlock>(
             mapPtr->parameterBlockPtr(bid));
@@ -311,6 +356,43 @@ void EstimationHelper::addImuPriorFactor(
     std::shared_ptr<okvis::ceres::BiasParameterError> biasError(
         new okvis::ceres::BiasParameterError(bias, biasVariance));
     mapPtr->addResidualBlock(biasError, NULL, biasParameterBlock);
+
+    if (noiseParams->sigma_Mg_element > 0.0) {
+      auto blockPtr =
+          mapPtr->parameterBlockPtr(imuInfo.at(ImuSensorStates::MG).id);
+      std::shared_ptr<okvis::ceres::ShapeMatrixParamBlock> MgPtr =
+          std::static_pointer_cast<okvis::ceres::ShapeMatrixParamBlock>(
+              blockPtr);
+      std::shared_ptr<okvis::ceres::EuclideanParamErrorSized<9>> MgError(
+          new okvis::ceres::EuclideanParamErrorSized<9>(
+              MgPtr->estimate(),
+              noiseParams->sigma_Mg_element * noiseParams->sigma_Mg_element));
+      mapPtr->addResidualBlock(MgError, NULL, blockPtr);
+    }
+    if (noiseParams->sigma_Ts_element > 0.0) {
+      auto blockPtr =
+          mapPtr->parameterBlockPtr(imuInfo.at(ImuSensorStates::TS).id);
+      std::shared_ptr<okvis::ceres::ShapeMatrixParamBlock> TsPtr =
+          std::static_pointer_cast<okvis::ceres::ShapeMatrixParamBlock>(
+              blockPtr);
+      std::shared_ptr<okvis::ceres::EuclideanParamErrorSized<9>> TsError(
+          new okvis::ceres::EuclideanParamErrorSized<9>(
+              TsPtr->estimate(),
+              noiseParams->sigma_Ts_element * noiseParams->sigma_Ts_element));
+      mapPtr->addResidualBlock(TsError, NULL, blockPtr);
+    }
+    if (noiseParams->sigma_Ma_element > 0.0) {
+      auto blockPtr =
+          mapPtr->parameterBlockPtr(imuInfo.at(ImuSensorStates::MA).id);
+      std::shared_ptr<okvis::ceres::EuclideanParamBlockSized<6>> MaPtr =
+          std::static_pointer_cast<okvis::ceres::EuclideanParamBlockSized<6>>(
+              blockPtr);
+      std::shared_ptr<okvis::ceres::EuclideanParamErrorSized<6>> MaError(
+          new okvis::ceres::EuclideanParamErrorSized<6>(
+              MaPtr->estimate(),
+              noiseParams->sigma_Ma_element * noiseParams->sigma_Ma_element));
+      mapPtr->addResidualBlock(MaError, NULL, blockPtr);
+    }
   }
 }
 
@@ -637,6 +719,7 @@ void EstimationHelper::addCameraParameterConstraints(
     const States &lastState, const States &currentState,
     std::shared_ptr<okvis::ceres::Map> mapPtr) {
   for (size_t i = 0; i < cameraNoiseParametersList.size(); ++i) {
+    const auto & noiseParams = cameraNoiseParametersList.at(i);
     if (lastState.sensors.at(SensorStates::Camera)
             .at(i)
             .at(CameraSensorStates::T_XCi)
@@ -646,10 +729,10 @@ void EstimationHelper::addCameraParameterConstraints(
                        .id) {
       double dt = (currentState.timestamp - lastState.timestamp).toSec();
       double translationSigmaC =
-          cameraNoiseParametersList.at(i).sigma_c_relative_translation;
+          noiseParams.sigma_c_relative_translation;
       double translationVariance = translationSigmaC * translationSigmaC * dt;
       double rotationSigmaC =
-          cameraNoiseParametersList.at(i).sigma_c_relative_orientation;
+          noiseParams.sigma_c_relative_orientation;
       double rotationVariance = rotationSigmaC * rotationSigmaC * dt;
       std::shared_ptr<okvis::ceres::RelativePoseError> relativeExtrinsicsError(
           new okvis::ceres::RelativePoseError(translationVariance, rotationVariance));

@@ -326,8 +326,8 @@ target_link_libraries(swift_vio_node_synchronous ${PROJECT_NAME})
 add_executable(swift_vio_simulation src/simul/swift_vio_simulation.cpp)
 target_link_libraries(swift_vio_simulation ${PROJECT_NAME} gtest gflags)
 
-add_executable(test_feature_tracking_frontend src/simul/TestFeatureTrackingFrontend.cpp)
-target_link_libraries(test_feature_tracking_frontend ${PROJECT_NAME} gtest gflags)
+add_executable(feature_tracking_frontend_test src/simul/TestFeatureTrackingFrontend.cpp)
+target_link_libraries(feature_tracking_frontend_test ${PROJECT_NAME} gtest gflags)
 
 add_executable(time_rotation_calibrator src/apps/time_rotation_calibrator.cpp
     src/swift_vio/TimeAndRotationCalibrator.cpp)
@@ -362,7 +362,7 @@ list(APPEND TEST_SRC_FILES
     test/swift_vio/TestEkf.cpp
     test/swift_vio/TestEpipolarFactor.cpp
     test/swift_vio/TestEpipolarJacobian.cpp
-    test/swift_vio/TestEuclideanParamError.cpp
+    test/swift_vio/TestEuclideanParamErrorSized.cpp
     test/swift_vio/TestExtrinsicJacobian.cpp
     test/swift_vio/TestFeatureInitialization.cpp
     test/swift_vio/TestFilterHelper.cpp
