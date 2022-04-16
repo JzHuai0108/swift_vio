@@ -63,7 +63,6 @@ void Player::Run() {
       filtered = frame;
     }
     okvis::Time t(frameTime);
-    t -= okvis::Duration(vioParameters_.sensors_information.imageDelay);
     if (frameCounter % progressReportInterval == 0) {
       LOG(INFO) << "read in frame at " << t
                 << " id " << mFG->getCurrentId();
@@ -124,7 +123,6 @@ void Player::RunBlocking() {
       filtered = frame;
     }
     okvis::Time t(frameTime);
-    t -= okvis::Duration(vioParameters_.sensors_information.imageDelay);
     if (frameCounter % progressReportInterval == 0) {
       LOG(INFO) << "read in frame at " << t << " id " << mFG->getCurrentId();
     }

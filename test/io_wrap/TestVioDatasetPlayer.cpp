@@ -35,7 +35,6 @@ TEST(Player, VioDatasetPlayer) {
   frontendOptions.useMedianFilter = false;
 
   sensors_information.cameraRate = 20;
-  sensors_information.imageDelay = 10;
 
   parameters.input = input;
   parameters.initialState = initialState;

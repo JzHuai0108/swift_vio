@@ -1285,7 +1285,14 @@ void EstimationHelper::transferWorldFrame(
   okvis::kinematics::Transformation T_W1B0;
   get_T_WB(mapPtr, poseId, T_W1B0);
 
-  okvis::kinematics::Transformation T_W0W1 = T_W0B0 * T_W1B0.inverse();
+//  okvis::kinematics::Transformation T_W0W1 = T_W0B0 * T_W1B0.inverse();  // Gauge freedom 6
+  okvis::kinematics::Transformation T_W0W1;  // Gauge freedom 4
+  Eigen::Quaterniond q_W0W1 = T_W0B0.q() * T_W1B0.q().inverse();
+  Eigen::Vector3d eul_W0W1 = okvis::kinematics::R2ypr(q_W0W1.toRotationMatrix());
+  Eigen::Matrix3d R_W0W1 = okvis::kinematics::ypr2R(Eigen::Vector3d(eul_W0W1[0], 0, 0));
+  T_W0W1.setRotation(Eigen::Quaterniond(R_W0W1));
+  T_W0W1.setTranslation(T_W0B0.r() - R_W0W1 * T_W1B0.r());
+
   for (const auto & state : statesMap) {
       uint64_t sid = state.first;
       std::shared_ptr<okvis::ceres::ParameterBlock> parameterBlockPtr = mapPtr

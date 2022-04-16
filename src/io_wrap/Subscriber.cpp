@@ -132,8 +132,6 @@ void Subscriber::imageCallback(const sensor_msgs::ImageConstPtr& msg, /*
 
   // adapt timestamp
   okvis::Time t(msg->header.stamp.sec, msg->header.stamp.nsec);
-  t -= okvis::Duration(vioParameters_.sensors_information.imageDelay);
-
   if (!vioInterface_->addImage(t, cameraIndex, filtered))
     LOG(WARNING) << "Frame delayed at time " << t;
 

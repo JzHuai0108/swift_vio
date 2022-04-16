@@ -85,6 +85,11 @@ void VioInitializer::estimate(
                                        &currentState,
                                        mapPtr_);
 
+    EstimationHelper::addImuPriorFactor(imuParametersVec_, &currentState, mapPtr_);
+
+    EstimationHelper::addCameraParamPriorFactor(cameraNoiseParametersVec_, cameraRig_,
+                                                &currentState, mapPtr_);
+
     ++numNFrames_;
     return;
   } else if (!syncedData->currentNFrame->isKeyframe()) {
@@ -119,7 +124,11 @@ void VioInitializer::estimate(
 
   EstimationHelper::usePreviousGravity(previousState, &currentState);
 
-  EstimationHelper::usePreviousImuBias(previousState, &currentState);
+  if (estimatorOptions_.constantBias) {
+    EstimationHelper::usePreviousImuBias(previousState, &currentState);
+  } else {
+    EstimationHelper::addImuBiasParameters(imuRig_, &currentState, mapPtr_);
+  }
 
   EstimationHelper::usePreviousImuAugmentedParameters(previousState, &currentState);
 
@@ -128,9 +137,15 @@ void VioInitializer::estimate(
   size_t imuId = 0u;
   okvis::ImuMeasurementDeque imuMeas = inertialMeasForStates_.find(previousState.timestamp,
                                                                    currentState.timestamp, true);
-  EstimationHelper::addImuObservationsConstBias(
-      imuMeas, imuId, imuRig_.getModelId(imuId), *imuParametersVec_.at(imuId),
-      previousState, currentState, mapPtr_);
+  if (estimatorOptions_.constantBias) {
+    EstimationHelper::addImuObservationsConstBias(
+        imuMeas, imuId, imuRig_.getModelId(imuId), *imuParametersVec_.at(imuId),
+        previousState, currentState, mapPtr_);
+  } else {
+    EstimationHelper::addImuObservations(
+        imuMeas, imuId, imuRig_.getModelId(imuId), *imuParametersVec_.at(imuId),
+        previousState, currentState, mapPtr_);
+  }
 
   EstimationHelper::addCameraParameterConstraints(
       cameraNoiseParametersVec_, previousState,
