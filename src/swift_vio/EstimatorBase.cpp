@@ -7,12 +7,14 @@
 #include "swift_vio/ceres/EuclideanParamBlockSizedLin.hpp"
 
 namespace swift_vio {
-EstimatorBase::EstimatorBase() : mapPtr_(new okvis::ceres::Map()) {}
+EstimatorBase::EstimatorBase(const okvis::EstimatorOptions &estimatorOptions) :
+  mapPtr_(new okvis::ceres::Map()), estimatorOptions_(estimatorOptions) {}
 
 void EstimatorBase::initializeFrom(const InitialNavState &/*initialState*/,
                                    ConstMultiFramePtr /*currentNFrame*/) {}
 
-void EstimatorBase::initializeFrom(std::shared_ptr<EstimatorBase> other) {
+void EstimatorBase::initializeFrom(std::shared_ptr<EstimatorBase> other,
+                                   ConstMultiFramePtr /*nframe*/) {
   statesMap_ = other->statesMap_;
   mapPtr_ = other->mapPtr_;
   nframeToLandmarkIds_ = other->nframeToLandmarkIds_;

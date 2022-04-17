@@ -30,25 +30,23 @@ static const int max_camera_input_queue_size = 10;
 
 static const okvis::Duration temporal_imu_data_overlap(0.02);
 
-VioSystem::VioSystem(okvis::VioParameters& parameters,
-                             std::shared_ptr<EstimatorBase> estimator,
-                             std::shared_ptr<CameraFrontendBase> frontend,
-                             std::shared_ptr<swift_vio::LoopClosureMethod> loopClosureMethod)
+VioSystem::VioSystem(
+    okvis::VioParameters &parameters,
+    std::shared_ptr<EstimatorBase> initializer,
+    std::shared_ptr<EstimatorBase> estimator,
+    std::shared_ptr<CameraFrontendBase> frontend,
+    std::shared_ptr<swift_vio::LoopClosureMethod> loopClosureMethod)
     : speedAndBiases_propagated_(okvis::SpeedAndBias::Zero()),
-      imu_params_(parameters.imu),
-      repropagationNeeded_(false),
+      imu_params_(parameters.imu), repropagationNeeded_(false),
       frameSynchronizer_(parameters),
-      lastAddedImageTimestamp_(okvis::Time(0, 0)),
-      initializer_(new VioInitializer(estimator->estimatorOptions())),
-      estimator_(estimator),
-      frontend_(frontend),
-      loopClosureModule_(loopClosureMethod),
-      parameters_(parameters),
+      lastAddedImageTimestamp_(okvis::Time(0, 0)), initializer_(initializer),
+      estimator_(estimator), frontend_(frontend),
+      loopClosureModule_(loopClosureMethod), parameters_(parameters),
       viewerNamePrefix_("Feature matches for camera"),
       visualizer_(parameters_, viewerNamePrefix_),
-      maxImuInputQueueSize_(
-          2 * max_camera_input_queue_size * parameters.imu.rate
-              / parameters.sensors_information.cameraRate) {
+      maxImuInputQueueSize_(2 * max_camera_input_queue_size *
+                            parameters.imu.rate /
+                            parameters.sensors_information.cameraRate) {
   setBlocking(false);
   init();
   startThreads();
@@ -91,7 +89,6 @@ void VioSystem::init() {
                                     parameters_.optimization.algorithm);
 
   configureEstimator(parameters_, initializer_);
-  configureEstimator(parameters_, estimator_);
 
   loopClosureModule_.setOutputLoopFrameCallback(
       std::bind(&VioSystem::addLoopFrameAndMatches,
@@ -675,7 +672,7 @@ bool VioSystem::estimate(EstimationTimerRefs &timerRefs) {
 
     if (initializer_->wellInitialized()) {
       timerRefs.convertEstimatorTimer.start();
-      estimator_->initializeFrom(initializer_);
+      estimator_->initializeFrom(initializer_, matchedFrame->currentNFrame);
 //      initializer_.reset(); // TODO(jhuai): enable this.
       timerRefs.convertEstimatorTimer.stop();
 

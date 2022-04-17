@@ -31,13 +31,26 @@ public:
   OKVIS_DEFINE_EXCEPTION(Exception, std::runtime_error)
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
-  EstimatorBase();
+  EstimatorBase(const okvis::EstimatorOptions &estimatorOptions);
 
+  /**
+   * @brief initialize from another estimator.
+   * @param other
+   */
+  virtual void initializeFrom(std::shared_ptr<EstimatorBase> other, ConstMultiFramePtr currentNFrame);
+
+  /**
+   * @brief initialize from a given navigation state of pose and speed
+   * @param initialState
+   * @param currentNFrame
+   */
   virtual void initializeFrom(const InitialNavState &initialState, ConstMultiFramePtr currentNFrame);
 
-  virtual void initializeFrom(std::shared_ptr<EstimatorBase> other);
-
   virtual ~EstimatorBase();
+
+  virtual std::string typeInfo() const {
+    return "EstimatorBase";
+  }
 
   /// @name Sensor configuration related
   ///@{

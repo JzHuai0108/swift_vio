@@ -10,6 +10,10 @@ class VioInitializer : public EstimatorBase
 public:
   VioInitializer(const okvis::EstimatorOptions &options);
 
+  std::string typeInfo() const final {
+    return "VioInitializer";
+  }
+
   void setPointLandmarkOptions(const swift_vio::PointLandmarkOptions& plOptions) final;
 
   void estimate(std::shared_ptr<const VisualMatcherOutput> featureMatches) final;
@@ -46,14 +50,13 @@ public:
 
 
   bool computeFullCovarianceCeres(
-      Eigen::MatrixXd *cov, ::ceres::CovarianceAlgorithmType covAlgorithm) const;
+      Eigen::MatrixXd *cov, std::vector<uint64_t> *varIdList,
+      ::ceres::CovarianceAlgorithmType covAlgorithm) const;
 
 private:
   void correctPoseByCameraMotion(
       const RelativePoseMapType &relPoseToPriorFrames,
       okvis::kinematics::Transformation *T_WS, Eigen::Vector3d */*v_WS*/) const;
-
-  okvis::EstimatorOptions estimatorOptions_;
 
   std::shared_ptr<okvis::ceres::LocalParamizationAdditionalInterfaces> landmarkParamizationPtr_;
   std::shared_ptr< ::ceres::LossFunction> cauchyLossFunctionPtr_; ///< Cauchy loss.

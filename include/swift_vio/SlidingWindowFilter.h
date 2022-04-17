@@ -18,15 +18,26 @@ public:
 
   virtual ~SlidingWindowFilter();
 
+  std::string typeInfo() const final {
+    return "SlidingWindowFilter";
+  }
+
   void setPointLandmarkOptions(const swift_vio::PointLandmarkOptions& plOptions) final;
 
   void initializeLandmarksInFilter();
 
-  void addCameraSystem(const okvis::cameras::NCameraSystem &cameras);
+  void addCameraSystem(const okvis::cameras::NCameraSystem &cameras) override;
 
-  void initializeFrom(std::shared_ptr<EstimatorBase> other) override;
+  void initializeFrom(std::shared_ptr<EstimatorBase> other, ConstMultiFramePtr currentNFrame) override;
 
+  /**
+   * @brief initialize from a given navigation state of pose and speed
+   * @param initialState
+   * @param currentNFrame
+   */
   void initializeFrom(const InitialNavState &initialState, ConstMultiFramePtr currentNFrame) override;
+
+  void initializeFromHeuristicCov(std::shared_ptr<EstimatorBase> other, ConstMultiFramePtr currentNFrame);
 
   void estimate(std::shared_ptr<const VisualMatcherOutput> featureMatches) override;
 
@@ -294,8 +305,6 @@ protected:
   }
 
   void updateCovarianceIndex();
-
-  okvis::EstimatorOptions estimatorOptions_;
 
   // landmark parameters estimated by the filter, ordered according to the covariance matrix.
   std::deque<PointLandmark> orderedLandmarks_;

@@ -217,6 +217,7 @@ list(APPEND SOURCEFILES
     src/swift_vio/FilterJacobians.cpp
     src/swift_vio/FramewiseDescriptorFrontend.cpp
     src/swift_vio/HybridFilter.cpp
+    src/swift_vio/ImuInitializer.cpp
     src/swift_vio/KltFrontend.cpp
     src/swift_vio/messages.cpp
     src/swift_vio/MotionAndStructureStats.cpp

@@ -547,4 +547,221 @@ void FilterHelper::updateCameraSensorStates(const States& currentState,
   }
 }
 
+void FilterHelper::composeErrorStateMap(
+    const StateMap &statesMap, const ImuRig &imuRig,
+    const okvis::ImuParameters &imuParams, const CameraRig &cameraRig,
+    const okvis::CameraNoiseParametersVec &cameraNoiseParametersVec,
+    std::unordered_map<uint64_t, ErrorStateInfo> *errorStateMap) {
+  errorStateMap->clear();
+
+  const States &currentState = statesMap.rbegin()->second;
+  int startIndexInCov = 9;
+  // IMUs
+  int i = 0;
+  for (const auto &imuInfo : currentState.sensors.at(SensorStates::Imu)) {
+    int imuModelId = imuRig.getModelId(i);
+    int minDim = 6;
+    errorStateMap->emplace(
+        std::piecewise_construct,
+        std::forward_as_tuple(imuInfo[ImuSensorStates::Bias].id),
+        std::forward_as_tuple(imuInfo[ImuSensorStates::Bias].id,
+                              startIndexInCov, minDim));
+    startIndexInCov += minDim;
+    switch (imuModelId) {
+    case Imu_BG_BA_MG_TS_MA::kModelId: {
+      minDim = 9;
+      errorStateMap->emplace(
+          std::piecewise_construct,
+          std::forward_as_tuple(imuInfo[ImuSensorStates::MG].id),
+          std::forward_as_tuple(imuInfo[ImuSensorStates::MG].id,
+                                startIndexInCov, minDim));
+      startIndexInCov += minDim;
+      minDim = 9;
+      errorStateMap->emplace(
+          std::piecewise_construct,
+          std::forward_as_tuple(imuInfo[ImuSensorStates::TS].id),
+          std::forward_as_tuple(imuInfo[ImuSensorStates::TS].id,
+                                startIndexInCov, minDim));
+      startIndexInCov += minDim;
+      minDim = 6;
+      errorStateMap->emplace(
+          std::piecewise_construct,
+          std::forward_as_tuple(imuInfo[ImuSensorStates::MA].id),
+          std::forward_as_tuple(imuInfo[ImuSensorStates::MA].id,
+                                startIndexInCov, minDim));
+      startIndexInCov += minDim;
+    } break;
+    case Imu_BG_BA::kModelId:
+      break;
+    default:
+      LOG(ERROR) << "Unsupported IMU type " << imuModelId << ".";
+      break;
+    }
+    ++i;
+  }
+
+  // gravity
+  if (imuParams.isGravityDirectionVariable()) {
+    int minDim = 2;
+    errorStateMap->emplace(
+        std::piecewise_construct,
+        std::forward_as_tuple(
+            currentState.global.at(GlobalStates::GravityDirection).id),
+        std::forward_as_tuple(
+            currentState.global.at(GlobalStates::GravityDirection).id,
+            startIndexInCov, minDim));
+    startIndexInCov += minDim;
+  }
+
+  // cameras
+  for (size_t camIdx = 0u;
+       camIdx < currentState.sensors.at(SensorStates::Camera).size();
+       ++camIdx) {
+    int minExtrinsicDim = cameraRig.getMinimalExtrinsicDim(camIdx);
+    int intrinsicDim = cameraRig.getIntrinsicDim(camIdx);
+
+    const SpecificSensorStatesContainer &cameraInfos =
+        currentState.sensors.at(SensorStates::Camera).at(camIdx);
+    const okvis::CameraNoiseParameters &noiseParams =
+        cameraNoiseParametersVec.at(camIdx);
+    if (!noiseParams.isExtrinsicsFixed()) {
+      int minDim = minExtrinsicDim;
+      errorStateMap->emplace(
+          std::piecewise_construct,
+          std::forward_as_tuple(cameraInfos.at(CameraSensorStates::T_XCi).id),
+          std::forward_as_tuple(cameraInfos.at(CameraSensorStates::T_XCi).id,
+                                startIndexInCov, minDim));
+      startIndexInCov += minDim;
+    }
+    if (!noiseParams.isIntrinsicsFixed()) {
+      int minDim = intrinsicDim;
+      errorStateMap->emplace(
+          std::piecewise_construct,
+          std::forward_as_tuple(
+              cameraInfos.at(CameraSensorStates::Intrinsics).id),
+          std::forward_as_tuple(
+              cameraInfos.at(CameraSensorStates::Intrinsics).id,
+              startIndexInCov, minDim));
+      startIndexInCov += minDim;
+    }
+    if (!noiseParams.isTimeDelayFixed()) {
+      int minDim = 1;
+      errorStateMap->emplace(
+          std::piecewise_construct,
+          std::forward_as_tuple(cameraInfos.at(CameraSensorStates::TD).id),
+          std::forward_as_tuple(cameraInfos.at(CameraSensorStates::TD).id,
+                                startIndexInCov, minDim));
+      startIndexInCov += minDim;
+    }
+
+    if (!noiseParams.isReadoutTimeFixed()) {
+      int minDim = 1;
+      errorStateMap->emplace(
+          std::piecewise_construct,
+          std::forward_as_tuple(cameraInfos.at(CameraSensorStates::TR).id),
+          std::forward_as_tuple(cameraInfos.at(CameraSensorStates::TR).id,
+                                startIndexInCov, minDim));
+      startIndexInCov += minDim;
+    }
+  }
+
+  // nav states
+  int j = 0;
+  for (auto it = statesMap.begin(); it != statesMap.end(); ++it) {
+    const auto &stateInfo = it->second.global;
+    int minDim = 6;
+    errorStateMap->emplace(
+        std::piecewise_construct,
+        std::forward_as_tuple(stateInfo.at(GlobalStates::T_WS).id),
+        std::forward_as_tuple(stateInfo.at(GlobalStates::T_WS).id,
+                              startIndexInCov, minDim));
+    startIndexInCov += minDim;
+    minDim = 3;
+    errorStateMap->emplace(
+        std::piecewise_construct,
+        std::forward_as_tuple(stateInfo.at(GlobalStates::v_WS).id),
+        std::forward_as_tuple(stateInfo.at(GlobalStates::v_WS).id,
+                              startIndexInCov, minDim));
+    startIndexInCov += minDim;
+    ++j;
+  }
+}
+
+void FilterHelper::setOldErrorStateIndices(
+    const std::vector<uint64_t> &oldVarIdList,
+    std::unordered_map<uint64_t, ErrorStateInfo> *errorStateMap,
+    size_t totalDim) {
+  size_t oldStartIndexInCov = 0;
+  for (auto varId : oldVarIdList) {
+    auto &errorState = errorStateMap->at(varId);
+    errorState.oldStartIndexInCov = oldStartIndexInCov;
+    oldStartIndexInCov += errorState.minimalDim;
+  }
+  CHECK_EQ(oldStartIndexInCov, totalDim);
+}
+
+void FilterHelper::assignCovarianceIndices(
+    const std::unordered_map<uint64_t, ErrorStateInfo> &errorStateMap,
+    StateMap *stateMap) {
+  States &currentState = stateMap->rbegin()->second;
+  // sensor states: IMUs
+  size_t nextVarStartIndexInCov = 0;
+  for (SpecificSensorStatesContainer &sensorInfos :
+       currentState.sensors.at(SensorStates::Imu)) {
+    for (StateInfo &sinfo : sensorInfos) {
+      if (sinfo.exists) {
+        auto it = errorStateMap.find(sinfo.id);
+        if (it != errorStateMap.end()) {
+          sinfo.startIndexInCov = it->second.startIndexInCov;
+          nextVarStartIndexInCov =
+              sinfo.startIndexInCov + it->second.minimalDim;
+        } else {
+          sinfo.startIndexInCov = nextVarStartIndexInCov;
+        }
+      } else {
+        sinfo.startIndexInCov = nextVarStartIndexInCov;
+      }
+    }
+  }
+  // gravity
+  size_t gravityIndexInCov = 0;
+  uint64_t gravityBlockId =
+      currentState.global.at(GlobalStates::GravityDirection).id;
+  auto it = errorStateMap.find(gravityBlockId);
+  if (it != errorStateMap.end()) {
+    gravityIndexInCov = it->second.startIndexInCov;
+    nextVarStartIndexInCov = gravityIndexInCov + it->second.minimalDim;
+  } else {
+    gravityIndexInCov = nextVarStartIndexInCov;
+  }
+  // cameras
+  for (SpecificSensorStatesContainer &sensorInfos :
+       currentState.sensors.at(SensorStates::Camera)) {
+    for (StateInfo &sinfo : sensorInfos) {
+      if (sinfo.exists) {
+        auto it = errorStateMap.find(sinfo.id);
+        if (it != errorStateMap.end()) {
+          sinfo.startIndexInCov = it->second.startIndexInCov;
+          nextVarStartIndexInCov =
+              sinfo.startIndexInCov + it->second.minimalDim;
+        } else {
+          sinfo.startIndexInCov = nextVarStartIndexInCov;
+        }
+      } else {
+        sinfo.startIndexInCov = nextVarStartIndexInCov;
+      }
+    }
+  }
+  // nav states
+  for (StateMap::iterator it = stateMap->begin(); it != stateMap->end(); ++it) {
+    GlobalStatesContainer &globals = it->second.global;
+    globals.at(GlobalStates::T_WS).startIndexInCov =
+        errorStateMap.at(globals.at(GlobalStates::T_WS).id).startIndexInCov;
+    globals.at(GlobalStates::v_WS).startIndexInCov =
+        errorStateMap.at(globals.at(GlobalStates::v_WS).id).startIndexInCov;
+    globals.at(GlobalStates::GravityDirection).startIndexInCov =
+        gravityIndexInCov;
+  }
+}
+
 }  // namespace swift_vio

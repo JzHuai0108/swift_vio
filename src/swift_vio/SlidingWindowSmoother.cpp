@@ -6,7 +6,7 @@
 namespace swift_vio {
 SlidingWindowSmoother::SlidingWindowSmoother(
     const okvis::EstimatorOptions &options)
-    : EstimatorBase(), estimatorOptions_(options) {}
+    : EstimatorBase(options) {}
 
 void SlidingWindowSmoother::estimate(std::shared_ptr<const VisualMatcherOutput> featureMatches) {
 //  int maxIterations = estimatorOptions_.max_iterations;

@@ -89,10 +89,11 @@ class VioSystem : public VioSystemBase {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   OKVIS_DEFINE_EXCEPTION(Exception, std::runtime_error)
 
-  VioSystem(okvis::VioParameters& parameters,
-                std::shared_ptr<EstimatorBase> estimator,
-                std::shared_ptr<CameraFrontendBase> frontend,
-                std::shared_ptr<LoopClosureMethod> loopClosureMethod);
+  VioSystem(okvis::VioParameters &parameters,
+            std::shared_ptr<EstimatorBase> initializer,
+            std::shared_ptr<EstimatorBase> estimator,
+            std::shared_ptr<CameraFrontendBase> frontend,
+            std::shared_ptr<LoopClosureMethod> loopClosureMethod);
 
   /// \brief Destructor. This calls Shutdown() for all threadsafe queues and joins all threads.
   virtual ~VioSystem();
@@ -437,7 +438,7 @@ class VioSystem : public VioSystemBase {
   /// @name Algorithm objects.
   /// @{
 
-  std::shared_ptr<VioInitializer> initializer_;
+  std::shared_ptr<EstimatorBase> initializer_;
   std::shared_ptr<EstimatorBase> estimator_;    ///< The backend estimator.
   std::shared_ptr<CameraFrontendBase> frontend_;      ///< The frontend.
 

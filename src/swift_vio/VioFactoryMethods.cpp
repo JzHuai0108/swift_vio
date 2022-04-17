@@ -1,8 +1,10 @@
 #include <swift_vio/VioFactoryMethods.hpp>
 
 #include <swift_vio/FeatureTrackingFrontend.hpp>
+#include <swift_vio/ImuInitializer.h>
 #include <swift_vio/SlidingWindowFilter.h>
 #include <swift_vio/SlidingWindowSmoother.h>
+#include <swift_vio/VioInitializer.h>
 
 #include <io_wrap/CommonGflags.hpp>
 #include <io_wrap/StreamHelper.hpp>
@@ -20,6 +22,24 @@ std::shared_ptr<CameraFrontendBase> createFrontend(
       return std::shared_ptr<CameraFrontendBase>(
             new swift_vio::FeatureTrackingFrontend(numCameras, frontendOptions));
   }
+}
+
+std::shared_ptr<EstimatorBase> createInitializer(
+    const okvis::EstimatorOptions &options) {
+  switch (options.initializer) {
+    // we do not use make_shared because it may interfere with alignment, see
+    // http://eigen.tuxfamily.org/bz/show_bug.cgi?id=1049
+    case EstimatorAlgorithm::ImuInitializer:
+      return std::shared_ptr<EstimatorBase>(new ImuInitializer(options));
+
+    case EstimatorAlgorithm::VioInitializer:
+      return std::shared_ptr<EstimatorBase>(new VioInitializer(options));
+
+    default:
+      LOG(ERROR) << "Unknown Initializer type!";
+      break;
+  }
+  return std::shared_ptr<EstimatorBase>();
 }
 
 std::shared_ptr<EstimatorBase> createBackend(

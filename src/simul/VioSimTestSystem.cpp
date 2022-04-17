@@ -797,7 +797,10 @@ void VioSimTestSystem::runFromInitializer(const simul::SimParameters &simParamet
           initializer_->estimate(featureMatches);
           readyToShowMatches = featureMatches->currentNFrame->isKeyframe();
           Eigen::MatrixXd fullCov;
-          bool res = initializer_->computeFullCovarianceCeres(&fullCov, ::ceres::CovarianceAlgorithmType::SPARSE_QR);
+          std::vector<uint64_t> varIdList;
+          bool res = initializer_->computeFullCovarianceCeres(
+              &fullCov, &varIdList,
+              ::ceres::CovarianceAlgorithmType::SPARSE_QR);
           if (res) {
             std::string outputcov;
             std::stringstream ss;
@@ -811,7 +814,7 @@ void VioSimTestSystem::runFromInitializer(const simul::SimParameters &simParamet
 
           if (initializer_->wellInitialized()) {
             convertEstimatorTimer.start();
-            estimator_->initializeFrom(initializer_);
+            estimator_->initializeFrom(initializer_, featureMatches->currentNFrame);
             //      initializer_.reset();
             convertEstimatorTimer.stop();
             estimatorToPublish = estimator_;

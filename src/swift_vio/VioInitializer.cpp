@@ -15,7 +15,7 @@
 
 namespace swift_vio {
 VioInitializer::VioInitializer(const okvis::EstimatorOptions &options) :
-  EstimatorBase(), estimatorOptions_(options), cauchyLossFunctionPtr_(new ::ceres::CauchyLoss(1)),
+  EstimatorBase(options), cauchyLossFunctionPtr_(new ::ceres::CauchyLoss(1)),
   huberLossFunctionPtr_(new ::ceres::HuberLoss(1)), marginalizationResidualId_(0), numNFrames_(0u) {
   initStatus_ = InitializationStatus::Ongoing;
 }
@@ -684,37 +684,52 @@ bool VioInitializer::computeCovarianceCeres(
 }
 
 bool VioInitializer::computeFullCovarianceCeres(
-    Eigen::MatrixXd *cov, ::ceres::CovarianceAlgorithmType covAlgorithm) const {
-  std::vector<uint64_t> varIdList;
-  varIdList.reserve(20);
+    Eigen::MatrixXd *cov, std::vector<uint64_t> *varIdList,
+    ::ceres::CovarianceAlgorithmType covAlgorithm) const {
+  varIdList->clear();
+  varIdList->reserve(20);
   const States &currentState = statesMap_.rbegin()->second;
 
   for (const SpecificSensorStatesContainer &sensor :
        currentState.sensors.at(SensorStates::Imu)) {
     for (const auto &varinfo : sensor) {
       if (varinfo.exists) {
-        varIdList.emplace_back(varinfo.id);
+        varIdList->emplace_back(varinfo.id);
       }
     }
   }
 
   const auto &varinfo = currentState.global.at(GlobalStates::GravityDirection);
-  if (varinfo.exists) {
-    varIdList.emplace_back(varinfo.id);
+  if (varinfo.exists && imuParametersVec_.at(0)->isGravityDirectionVariable()) {
+    varIdList->emplace_back(varinfo.id);
   }
 
+  int i = 0;
   for (const SpecificSensorStatesContainer &sensor :
        currentState.sensors.at(SensorStates::Camera)) {
-    for (const auto &varinfo : sensor) {
-      if (varinfo.exists) {
-        varIdList.emplace_back(varinfo.id);
-      }
+    const auto &noiseParam = cameraNoiseParametersVec_.at(i);
+    if (sensor.at(CameraSensorStates::T_XCi).exists &&
+        !noiseParam.isExtrinsicsFixed()) {
+      varIdList->emplace_back(sensor.at(CameraSensorStates::T_XCi).id);
     }
+    if (sensor.at(CameraSensorStates::Intrinsics).exists &&
+        !noiseParam.isIntrinsicsFixed()) {
+      varIdList->emplace_back(sensor.at(CameraSensorStates::Intrinsics).id);
+    }
+    if (sensor.at(CameraSensorStates::TD).exists &&
+        !noiseParam.isTimeDelayFixed()) {
+      varIdList->emplace_back(sensor.at(CameraSensorStates::TD).id);
+    }
+    if (sensor.at(CameraSensorStates::TR).exists &&
+        !noiseParam.isReadoutTimeFixed()) {
+      varIdList->emplace_back(sensor.at(CameraSensorStates::TR).id);
+    }
+    ++i;
   }
 
   for (const auto &state : statesMap_) {
-    varIdList.emplace_back(state.second.global.at(GlobalStates::T_WS).id);
-    varIdList.emplace_back(state.second.global.at(GlobalStates::v_WS).id);
+    varIdList->emplace_back(state.second.global.at(GlobalStates::T_WS).id);
+    varIdList->emplace_back(state.second.global.at(GlobalStates::v_WS).id);
     // The biases in VioInitializer is assumed random constant.
   }
 
@@ -723,7 +738,7 @@ bool VioInitializer::computeFullCovarianceCeres(
       Eigen::aligned_allocator<Eigen::Matrix<double, -1, -1, Eigen::RowMajor>>>
       covarianceBlockList;
   bool status = mapPtr_->getParameterBlockMinimalCovariance(
-      varIdList, mapPtr_->problemUnsafe(), &covarianceBlockList,
+      *varIdList, mapPtr_->problemUnsafe(), &covarianceBlockList,
       covAlgorithm);
   if (status) {
     swift_vio::upperTriangularBlocksToSymmMatrix(covarianceBlockList, cov);

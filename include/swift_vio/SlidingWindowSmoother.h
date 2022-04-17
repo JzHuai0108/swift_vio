@@ -14,6 +14,10 @@ public:
 
   SlidingWindowSmoother(const okvis::EstimatorOptions &options);
 
+  std::string typeInfo() const final {
+    return "SlidingWindowSmoother";
+  }
+
   bool setOptimizationTimeLimit(double timeLimit);
 
   void estimate(std::shared_ptr<const VisualMatcherOutput> featureMatches) final;
@@ -21,7 +25,6 @@ public:
   bool applyMarginalizationStrategy(MapPointVector &) final;
 
 private:
-  okvis::EstimatorOptions estimatorOptions_;
 
   // loss function for reprojection errors
   std::shared_ptr<::ceres::LossFunction> cauchyLossFunctionPtr_; ///< Cauchy loss.

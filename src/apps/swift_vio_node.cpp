@@ -57,6 +57,9 @@ int main(int argc, char **argv) {
   publisher.setParameters(parameters);
   swift_vio::PgoPublisher pgoPublisher;
 
+  std::shared_ptr<swift_vio::EstimatorBase> initializer =
+      swift_vio::createInitializer(parameters.optimization);
+
   std::shared_ptr<swift_vio::EstimatorBase> estimator = swift_vio::createBackend(
       parameters.optimization);
   std::shared_ptr<swift_vio::CameraFrontendBase> frontend = swift_vio::createFrontend(
@@ -82,8 +85,9 @@ int main(int argc, char **argv) {
   }
   std::shared_ptr<swift_vio::LoopClosureMethod> loopClosureMethod =
       swift_vio::createLoopClosureMethod(lcParams);
+
   std::shared_ptr<swift_vio::VioSystemBase> vioSystem(new swift_vio::VioSystem(
-      parameters, estimator, frontend, loopClosureMethod));
+      parameters, initializer, estimator, frontend, loopClosureMethod));
 
   swift_vio::registerCallbacks(
       FLAGS_output_dir, parameters, vioSystem, &publisher, &pgoPublisher);

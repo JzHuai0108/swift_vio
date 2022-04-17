@@ -9,6 +9,7 @@
 
 #include <swift_vio/ceres/NormalVectorParameterBlock.hpp>
 #include <swift_vio/ceres/EuclideanParamBlock.hpp>
+#include <swift_vio/VioInitializer.h>
 
 #include <okvis/IdProvider.hpp>
 
@@ -25,7 +26,7 @@ DEFINE_bool(use_first_estimate, true,
 
 namespace swift_vio {
 SlidingWindowFilter::SlidingWindowFilter(const okvis::EstimatorOptions &options)
-    : EstimatorBase(), triangulateTimer("3.1.1.1 triangulateMapPoint", true),
+    : EstimatorBase(options), triangulateTimer("3.1.1.1 triangulateMapPoint", true),
       computeHTimer("3.1.1 featureJacobian", true),
       updateLandmarksTimer("3.1.5 updateLandmarks", true),
       optimizerCovarianceTimer("1.1 optimizerCovariance", true),
@@ -33,8 +34,7 @@ SlidingWindowFilter::SlidingWindowFilter(const okvis::EstimatorOptions &options)
       computeKalmanGainTimer("3.1.2 computeKalmanGain", true),
       updateStatesTimer("3.1.3 updateStates", true),
       updateCovarianceTimer("3.1.4 updateCovariance", true),
-      trackLengthAccumulator(100, 0u), minCulledFrames_(3u),
-      estimatorOptions_(options) {}
+      trackLengthAccumulator(100, 0u), minCulledFrames_(3u) {}
 
 SlidingWindowFilter::~SlidingWindowFilter() {
   LOG(INFO) << "Destructing SlidingWindowFilter.";
@@ -304,8 +304,111 @@ void SlidingWindowFilter::initializeFrom(const InitialNavState &initialState, Co
   initStatus_ = swift_vio::InitializationStatus::RunningNonlinEst;
 }
 
-void SlidingWindowFilter::initializeFrom(std::shared_ptr<EstimatorBase> other) {
-  EstimatorBase::initializeFrom(other);
+void SlidingWindowFilter::initializeFrom(std::shared_ptr<EstimatorBase> other,
+                                         ConstMultiFramePtr currentNFrame) {
+  EstimatorBase::initializeFrom(other, currentNFrame);
+  if (other->typeInfo() == "ImuInitializer") {
+    initializeFrom(initialNavState_, currentNFrame); // initial nav state was just copied from the initializer.
+  } else if (other->typeInfo() == "VioInitializer") {
+    std::shared_ptr<const VioInitializer> initializer =
+        std::static_pointer_cast<VioInitializer>(other);
+
+    std::vector<uint64_t> oldVarIdList;
+    Eigen::MatrixXd oldCov;
+    initializer->computeFullCovarianceCeres(
+        &oldCov, &oldVarIdList, ::ceres::CovarianceAlgorithmType::SPARSE_QR);
+
+    std::unordered_map<uint64_t, ErrorStateInfo> errorStateMap;
+    FilterHelper::composeErrorStateMap(
+        statesMap_, imuRig_, *imuParametersVec_.at(0), cameraRig_,
+        cameraNoiseParametersVec_, &errorStateMap);
+
+    FilterHelper::setOldErrorStateIndices(oldVarIdList, &errorStateMap,
+                                          oldCov.rows());
+
+    int clonedStateIdx = startIndexOfClonedStates();
+    int covDim = clonedStateIdx + 9 * statesMap_.size();
+    covariance_.resize(covDim, covDim);
+    int area = 0;
+    for (auto it = errorStateMap.begin(); it != errorStateMap.end(); ++it) {
+      for (auto jt = errorStateMap.begin(); jt != errorStateMap.end(); ++jt) {
+        const ErrorStateInfo &si = it->second;
+        const ErrorStateInfo &sj = jt->second;
+        covariance_.block(si.startIndexInCov, sj.startIndexInCov, si.minimalDim,
+                          sj.minimalDim) =
+            oldCov.block(si.oldStartIndexInCov, sj.oldStartIndexInCov,
+                         si.minimalDim, sj.minimalDim);
+        area += si.minimalDim * sj.minimalDim;
+      }
+    }
+
+    // initialize off diagonal blocks for the first nav state
+    covariance_.block(0, 0, 9, covDim) =
+        covariance_.block(covDim - 9, 0, 9, covDim);
+    covariance_.block(0, 0, covDim, 9) =
+        covariance_.block(0, covDim - 9, covDim, 9);
+    area += covDim * 9 * 2 - 9 * 9;
+
+    CHECK_EQ(area, covDim * covDim)
+        << "Inconsistent covariance from two Estimators!";
+
+    FilterHelper::assignCovarianceIndices(errorStateMap, &statesMap_);
+
+    FilterHelper::saveCovariance(covariance_, FLAGS_log_dir); // check
+
+    // remove residual blocks which are not needed by the filter.
+    for (PointMap::iterator it = landmarksMap_.begin();
+         it != landmarksMap_.end(); ++it) {
+      for (auto observationIter = it->second.observations.rbegin();
+           observationIter != it->second.observations.rend();
+           ++observationIter) {
+        if (observationIter->second.residualId) {
+          mapPtr_->removeResidualBlock(
+              reinterpret_cast<::ceres::ResidualBlockId>(
+                  observationIter->second.residualId));
+          observationIter->second.residualId = 0;
+        }
+      }
+    }
+    mapPtr_->removeAllResidualBlocks();
+
+    // initialize landmarks into the landmarkVector and covariance
+    uint64_t currFrameId = currentFrameId();
+    for (PointMap::iterator it = landmarksMap_.begin();
+         it != landmarksMap_.end(); ++it) {
+      if (it->second.inState()) {
+        int anchorCameraId = -1;
+        for (auto observationIter = it->second.observations.rbegin();
+             observationIter != it->second.observations.rend();
+             ++observationIter) {
+          if (observationIter->first.frameId == currFrameId) {
+            anchorCameraId = observationIter->first.cameraIndex;
+          } else {
+            break;
+          }
+        }
+        if (anchorCameraId >= 0) {
+          // By default, the anchor frame for an AIDP point is the current
+          // Nframe. So we make sure a landmark is observed in the anchor NFrame
+          // before initializing it.
+          it->second.setMeasurementType(
+              FeatureTrackStatus::MeasurementType::kSlamInitialization);
+        } else {
+          // This landmark will not be added to the filter,
+          // so we discard its initial position.
+          mapPtr_->removeParameterBlock(it->second.id);
+        }
+        it->second.setInState(false);
+      }
+    }
+    initializeLandmarksInFilter();
+  }
+}
+
+void SlidingWindowFilter::initializeFromHeuristicCov(
+    std::shared_ptr<EstimatorBase> other, ConstMultiFramePtr currentNFrame) {
+  EstimatorBase::initializeFrom(other, currentNFrame);
+
   // initialize covariance for global states and sensor parameters
   int covDim = startIndexOfClonedStates();
   covariance_ = Eigen::MatrixXd::Zero(covDim, covDim);

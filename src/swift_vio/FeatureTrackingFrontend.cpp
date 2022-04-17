@@ -303,14 +303,16 @@ int FeatureTrackingFrontend::matchToKeyframes(
                                 existingMatches, &resultF);
         runRansacRotationOnly(currentNFrame, keyframes[kfcounter], im,
                               existingMatches, &resultH);
-        rotationOnly_ = decideOnRotationOnly(resultF, resultH);
         keepResult = resultF.inliers.size() > resultH.inliers.size() ? &resultF
                                                                      : &resultH;
+        // Use relative pose for constraining IMU prediction in the estimator at the beginning.
+        output_->addRelativePoseInfo(*keepResult);
+        rotationOnly_ = decideOnRotationOnly(resultF, resultH);
       } else {
         runRansacFundamentalMat(currentNFrame, keyframes[kfcounter], im, existingMatches, &resultF);
         keepResult = &resultF;
       }
-      output_->addRelativePoseInfo(*keepResult);
+
       int numNewObservations = updateFeatureTracks(existingMatches, *keepResult, (int)(existingMatches.size() - numMatches));
       retCtr += numNewObservations;
     }

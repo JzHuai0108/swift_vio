@@ -86,6 +86,39 @@ public:
       std::shared_ptr<okvis::ceres::Map> mapPtr);
 
   /**
+   * @brief fill the error state map given states map, mainly set the indices of
+   * variables in the covariance of the filters.
+   * @param statesMap
+   * @param errorStateMap
+   */
+  static void composeErrorStateMap(
+      const StateMap &statesMap, const ImuRig &imuRig,
+      const okvis::ImuParameters &imuParams, const CameraRig &cameraRig,
+      const okvis::CameraNoiseParametersVec &cameraNoiseParametersVec,
+      std::unordered_map<uint64_t, ErrorStateInfo> *errorStateMap);
+
+  /**
+   * @brief setOldErrorStateIndices
+   * @param oldVarIdList the list of variables whose covariance has been computed by a smoother.
+   * These variables are: IMU parameters, gravity parameters, camera parameters, nav states.
+   * @param errorStateMap: the oldStartIndexInCov member in each element will be updated.
+   * @param totalDim: total minimal dimension of variables in the list, for sanity check
+   */
+  static void setOldErrorStateIndices(
+      const std::vector<uint64_t> &oldVarIdList,
+      std::unordered_map<uint64_t, ErrorStateInfo> *errorStateMap,
+      size_t totalDim);
+
+  /**
+   * @brief assign indices of variables in the covariance matrix to stateMap.
+   * Note that for the sensor variables, we only update sensor info in the latest state for efficiency.
+   * @param errorStateMap contains indices of variables in the cov matrix.
+   * @param stateMap
+   */
+  static void assignCovarianceIndices(
+      const std::unordered_map<uint64_t, ErrorStateInfo> &errorStateMap,
+      StateMap *stateMap);
+  /**
    * Chi-square thresholds based on the DOF of state (chi2(0.95,DOF))
    * degrees from 0, 1, 2, ...
    */

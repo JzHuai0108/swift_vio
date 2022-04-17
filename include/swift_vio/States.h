@@ -59,6 +59,18 @@ struct StateInfo
   size_t startIndexInCov; ///< start index in the covariance matrix.
 };
 
+struct ErrorStateInfo {
+  uint64_t id;
+  size_t startIndexInCov;
+  size_t minimalDim;
+  size_t oldStartIndexInCov;
+
+  ErrorStateInfo(uint64_t sid = 0, size_t startIndex = 0, size_t minDim = 0,
+                 size_t oldStartIndex = 0)
+      : id(sid), startIndexInCov(startIndex), minimalDim(minDim),
+        oldStartIndexInCov(oldStartIndex) {}
+};
+
 /// \brief GlobalStates The global states enumerated
 enum GlobalStates
 {
