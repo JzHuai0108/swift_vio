@@ -150,6 +150,25 @@ public:
       std::shared_ptr<const okvis::ImuParameters> &imuParams,
       swift_vio::PointSharedData* pointDataPtr);
 
+  /**
+   * @brief triangulateMapPoint considering the rolling shutter effect
+   * @param mp
+   * @param statesMap
+   * @param mapPtr
+   * @param frameTimeMap
+   * @param cameraRig
+   * @param imuParams
+   * @param landmark
+   * @param obsList
+   * @param obsStdList
+   * @param pointDataPtr
+   * @param orderedFrameIdsToUse
+   * @param minTrackLength
+   * @param minCulledFrames
+   * @param checkDisparity
+   * @param anchorInKeyframe is the anchor of the point required to be a keyframe?
+   * @return
+   */
   static TriangulationStatus triangulateMapPointRs(
       const MapPoint &mp, const StateMap &statesMap,
       std::shared_ptr<const okvis::ceres::Map> mapPtr,
@@ -160,8 +179,22 @@ public:
       Eigen::AlignedVector<Eigen::Vector2d> *obsStdList,
       swift_vio::PointSharedData *pointDataPtr,
       std::vector<uint64_t> *orderedFrameIdsToUse, size_t minTrackLength,
-      size_t minCulledFrames, bool checkDisparity = false);
+      size_t minCulledFrames, bool checkDisparity = false,
+      bool anchorInKeyframe = false);
 
+  /**
+   * @brief triangulateMapPoint
+   * @param mp
+   * @param mapPtr
+   * @param cameraRig
+   * @param landmark
+   * @param obsList
+   * @param obsStdList
+   * @param pointDataPtr
+   * @param minTrackLength
+   * @param checkDisparity
+   * @return
+   */
   static TriangulationStatus triangulateMapPoint(
       const MapPoint &mp,
       std::shared_ptr<const okvis::ceres::Map> mapPtr,
@@ -421,6 +454,47 @@ public:
     }
     sort(toRemoveStateIds->begin(), toRemoveStateIds->end());
   }
+
+  /**
+   * find the keyframe outside the IMU window and most distant to the latest frame.
+   */
+  template <typename StateMapT>
+  static uint64_t
+  findDistantKeyframe(const StateMapT &statesMap,
+                         std::shared_ptr<const okvis::ceres::Map> mapPtr,
+                         size_t numImuFrames) {
+    okvis::kinematics::Transformation T_WBc =
+        std::static_pointer_cast<const okvis::ceres::PoseParameterBlock>(
+            mapPtr->parameterBlockPtr(statesMap.rbegin()->first))
+            ->estimate();
+    std::vector<std::pair<uint64_t, double>> keyframeIdToDistances;
+    keyframeIdToDistances.reserve(4);
+    auto rend = statesMap.end();
+    for (size_t j = 0; j < numImuFrames; ++j) {
+      --rend;
+    }
+    for (auto it = statesMap.begin(); it != rend; ++it) {
+      if (it->second.isKeyframe) {
+        okvis::kinematics::Transformation T_WBk =
+            std::static_pointer_cast<const okvis::ceres::PoseParameterBlock>(
+                mapPtr->parameterBlockPtr(it->first))
+                ->estimate();
+        double dist = (T_WBc.r() - T_WBk.r()).norm();
+        keyframeIdToDistances.emplace_back(it->first, dist);
+      }
+    }
+    std::sort(keyframeIdToDistances.begin(), keyframeIdToDistances.end(),
+              [](const std::pair<uint64_t, double> &a,
+                 const std::pair<uint64_t, double> &b) -> bool {
+                return a.second > b.second;
+              });
+    return keyframeIdToDistances.front().first;
+  }
+
+  static uint64_t shouldMarginalizeSensorParamBlock(
+      int sensorType, int sensorId, int sensorParamType,
+      std::map<uint64_t, States>::const_iterator it,
+      std::shared_ptr<const okvis::ceres::Map> mapPtr);
 };
 }  // namespace swift_vio
 #endif // ESTIMATIONHELPER_H

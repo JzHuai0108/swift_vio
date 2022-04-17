@@ -2967,8 +2967,9 @@ void HybridFilter::propagatePoseAndVelocityForMapPoint(
   for (const std::pair<uint64_t, size_t>& frameAndCameraIndex : frameIds) {
     uint64_t frameId = frameAndCameraIndex.first;
     auto statesIter = statesMap_.find(frameId);
-    pointDataPtr->setImuInfo(observationIndex, statesIter->second.timestamp,
-                             statesIter->second.imuReadingWindow);
+    pointDataPtr->setMotionInfo(observationIndex, statesIter->second.timestamp,
+                                statesIter->second.imuReadingWindow,
+                                statesIter->second.isKeyframe);
 
     std::shared_ptr<okvis::ceres::ParameterBlock> parameterBlockPtr;
     const int imuIdx = 0;
@@ -3044,9 +3045,6 @@ swift_vio::TriangulationStatus HybridFilter::triangulateMapPoint(
     }
   }
 
-  std::vector<std::pair<uint64_t, size_t>> frameIds = pointDataPtr->frameIds();
-  std::vector<AnchorFrameIdentifier> anchorIds;
-
   if (orderedCulledFrameIds) {
     swift_vio::eraseBadObservations(badObservationIdentifiers, orderedCulledFrameIds);
     if (orderedCulledFrameIds->size() < minCulledFrames_) {
@@ -3054,28 +3052,19 @@ swift_vio::TriangulationStatus HybridFilter::triangulateMapPoint(
       status.lackObservations = true;
       return status;
     }
-    swift_vio::decideAnchors(frameIds, *orderedCulledFrameIds, pointLandmark.modelId(),
-                         &anchorIds);
+    pointDataPtr->decideAnchors(*orderedCulledFrameIds, pointLandmark.modelId(), false);
   } else {
-    swift_vio::decideAnchors(frameIds, pointLandmark.modelId(), &anchorIds);
+    pointDataPtr->decideAnchors(pointLandmark.modelId(), false);
   }
-  pointDataPtr->setAnchors(anchorIds);
-  std::vector<size_t> anchorSeqIds;
-  anchorSeqIds.reserve(anchorIds.size());
-
-  for (auto anchorId : anchorIds) {
-    size_t anchorObsIndex = anchorId.observationIndex_;
-    anchorSeqIds.push_back(anchorObsIndex);
-  }
+  std::vector<size_t> anchorSeqIds = pointDataPtr->anchorObservationIds();
 
   std::vector<
       okvis::kinematics::Transformation,
       Eigen::aligned_allocator<okvis::kinematics::Transformation>> T_WCa_list;
-  T_WCa_list.reserve(anchorIds.size());
+  T_WCa_list.reserve(anchorSeqIds.size());
 
   // anchor body frame is at the state epoch, so its pose does not depend on td and tr any more.
-  for (auto anchorId : anchorIds) {
-    size_t anchorObsIndex = anchorId.observationIndex_;
+  for (auto anchorObsIndex : anchorSeqIds) {
     okvis::kinematics::Transformation T_WB =
         pointDataPtr->poseParameterBlockPtr(anchorObsIndex)->estimate();
     T_WCa_list.push_back(T_WB * T_BCs[camIndices[anchorObsIndex]]);

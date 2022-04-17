@@ -783,7 +783,7 @@ swift_vio::MeasurementJacobianStatus FilterJacobians::measurementJacobianAutoDif
         std::runtime_error, false,
         "ChordalDistance Jacobian computation is not maintained!");
 
-    std::vector<int> anchorObservationIndices =
+    std::vector<size_t> anchorObservationIndices =
         pointData.anchorObservationIds();
     std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
         anchorPoseBlockPtrs;
@@ -944,7 +944,7 @@ swift_vio::MeasurementJacobianStatus FilterJacobians::measurementJacobianAutoDif
         std::runtime_error, false,
         "RsReprojectionErrorPap Jacobian computation is not maintained!");
 
-    std::vector<int> anchorObservationIndices =
+    std::vector<size_t> anchorObservationIndices =
         pointData.anchorObservationIds();
     std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
         anchorPoseBlockPtrs;
@@ -1117,7 +1117,7 @@ FeatureJacobianStatus FilterJacobians::featureJacobian(
   jacobianStatus.triangulationStatus = EstimationHelper::triangulateMapPointRs(
       mp, statesMap, mapPtr, frameTimeMap, cameraRig, imuParams, pointLandmark,
       &obsList, &obsStdList, pointDataPtr, orderedCulledFrameIds,
-      minTrackLength, minCulledFrames, false);
+      minTrackLength, minCulledFrames, false, false);
 
   if (!jacobianStatus.triangulationStatus.triangulationOk) {
     return jacobianStatus;

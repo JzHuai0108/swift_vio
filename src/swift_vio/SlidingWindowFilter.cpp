@@ -1093,7 +1093,7 @@ swift_vio::TriangulationStatus SlidingWindowFilter::triangulateMapPoint(
       imuParametersVec_.at(0), pointLandmark, obsList, obsStdList,
       pointDataPtr, orderedCulledFrameIds,
       pointLandmarkOptions_.minTrackLengthForMsckf, minCulledFrames_,
-      checkDisparity);
+      checkDisparity, false);
   triangulateTimer.stop();
   return status;
 }

@@ -8,69 +8,6 @@
 #include <swift_vio/FrameTypedefs.hpp>
 
 namespace swift_vio {
-/**
- * @brief decideAnchors
- * @param mp
- * @param orderedFrameIdsToUse
- * @param landmarkModelId
- * @param anchorIds
- * @param anchorSeqIds id of anchors relative to mappoint observations
- */
-void decideAnchors(const std::vector<std::pair<uint64_t, size_t>>& frameIds,
-                   const std::vector<uint64_t>& orderedFrameIdsToUse,
-                   int landmarkModelId, std::vector<AnchorFrameIdentifier>* anchorIds) {
-  std::vector<uint64_t> anchorFrameIds;
-  anchorFrameIds.reserve(2);
-  uint64_t anchorId;
-  switch (landmarkModelId) {
-    case swift_vio::ParallaxAngleParameterization::kModelId:
-      // greedily choose the head and tail observation
-      anchorId = orderedFrameIdsToUse.front();
-      anchorFrameIds.push_back(anchorId);
-      [[fallthrough]];
-    case swift_vio::InverseDepthParameterization::kModelId:
-      anchorId = orderedFrameIdsToUse.back();
-      anchorFrameIds.push_back(anchorId);
-      break;
-    case okvis::ceres::HomogeneousPointLocalParameterization::kModelId:
-    default:
-      break;
-  }
-  anchorIds->reserve(anchorFrameIds.size());
-  for (auto aid : anchorFrameIds) {
-    std::vector<std::pair<uint64_t, size_t>>::const_iterator anchorIter =
-        std::find_if(frameIds.begin(), frameIds.end(),
-                     [aid](const std::pair<uint64_t, size_t>& s) {
-                       return s.first == aid;
-                     });
-    size_t anchorSeqId = std::distance(frameIds.begin(), anchorIter);
-    anchorIds->emplace_back(anchorIter->first, anchorIter->second, anchorSeqId);
-  }
-}
-
-void decideAnchors(const std::vector<std::pair<uint64_t, size_t>>& frameIds,
-                   int landmarkModelId, std::vector<AnchorFrameIdentifier>* anchorIds) {
-  switch (landmarkModelId) {
-    case swift_vio::ParallaxAngleParameterization::kModelId:
-      // greedily choose the head and tail observation.
-      anchorIds->emplace_back(frameIds.front().first, frameIds.front().second,
-                              0u);
-      [[fallthrough]];
-    case swift_vio::InverseDepthParameterization::kModelId: {
-      int rit = frameIds.size() - 1;
-      uint64_t frameId = frameIds[rit].first;
-      do {
-        --rit;
-      } while (frameIds[rit].first == frameId);
-      ++rit;
-      anchorIds->emplace_back(frameIds[rit].first, frameIds[rit].second, rit);
-    } break;
-    case okvis::ceres::HomogeneousPointLocalParameterization::kModelId:
-    default:
-      break;
-  }
-}
-
 
 TriangulationStatus PointLandmark::initialize(
     const std::vector<

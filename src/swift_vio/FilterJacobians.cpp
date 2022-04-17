@@ -761,7 +761,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
         Exception, false,
         "ChordalDistance Jacobian computation is not maintained!");
 
-    std::vector<int> anchorObservationIndices =
+    std::vector<size_t> anchorObservationIndices =
         pointData.anchorObservationIds();
     std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
         anchorPoseBlockPtrs;
@@ -923,7 +923,7 @@ swift_vio::MeasurementJacobianStatus HybridFilter::measurementJacobianAutoDiff(
         Exception, false,
         "RsReprojectionErrorPap Jacobian computation is not maintained!");
 
-    std::vector<int> anchorObservationIndices =
+    std::vector<size_t> anchorObservationIndices =
         pointData.anchorObservationIds();
     std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
         anchorPoseBlockPtrs;

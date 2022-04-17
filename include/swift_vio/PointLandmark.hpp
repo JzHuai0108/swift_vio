@@ -14,9 +14,10 @@ struct TriangulationStatus {
   bool flipped;      // True if the landmark is flipped to be in front of every
                      // camera.
   bool lackObservations; // True if #obs is too few.
+  bool noKeyframeHost; // If a landmark is not observed in any keyframe, it cannot be hosted by a keyframe.
   TriangulationStatus()
       : triangulationOk(false), chi2Small(true), raysParallel(false),
-        flipped(false), lackObservations(false) {}
+        flipped(false), lackObservations(false), noKeyframeHost(false) {}
 };
 
 enum class MeasurementJacobianStatus {
@@ -32,15 +33,6 @@ struct FeatureJacobianStatus {
 
   FeatureJacobianStatus() : successful(false) {}
 };
-
-void decideAnchors(
-    const std::vector<std::pair<uint64_t, size_t>> &frameIdentifiers,
-    const std::vector<uint64_t> &orderedCulledFrameIds, int landmarkModelId,
-    std::vector<AnchorFrameIdentifier> *anchorIds);
-
-void decideAnchors(
-    const std::vector<std::pair<uint64_t, size_t>> &frameIdentifiers,
-    int landmarkModelId, std::vector<AnchorFrameIdentifier> *anchorIds);
 
 inline int
 eraseBadObservations(const std::vector<std::pair<uint64_t, int>> &dudIds,

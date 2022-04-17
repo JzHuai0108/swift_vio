@@ -283,8 +283,9 @@ void CameraObservationJacobianTest::propagatePoseAndVelocityForMapPoint(
   std::vector<std::pair<uint64_t, size_t>> frameIds = pointDataPtr->frameIds();
   CHECK(frameIds[0].first == frameIds_[0] && frameIds[2].first == frameIds_[2]);
   for (int observationIndex = 0; observationIndex < 3; ++observationIndex) {
-    pointDataPtr->setImuInfo(observationIndex, stateEpochs_[observationIndex],
-                             imuWindowList_[observationIndex]);
+    pointDataPtr->setMotionInfo(observationIndex,
+                                stateEpochs_[observationIndex],
+                                imuWindowList_[observationIndex], true);
     std::shared_ptr<const okvis::ceres::SpeedParameterBlock>
         speedBlockPtr(speedBlocks_[observationIndex]);
     std::shared_ptr<const okvis::ceres::BiasParameterBlock>

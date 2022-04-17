@@ -102,8 +102,11 @@ void VioInitializer::estimate(
   // The factor graph has only navigation states for keyframes and the latest frame, and other parameters.
   okvis::kinematics::Transformation T_WS;
   Eigen::Vector3d v_WS;
-  EstimationHelper::predictNavState(syncedData->imuMeasurements, statesMap_.rbegin()->second,
-                                        mapPtr_, *imuParametersVec_.at(0), stateTime, &T_WS, &v_WS);
+  okvis::ImuMeasurementDeque imuMeas = inertialMeasForStates_.find(
+      statesMap_.rbegin()->second.timestamp, stateTime, true);
+  EstimationHelper::predictNavState(imuMeas, statesMap_.rbegin()->second,
+                                    mapPtr_, *imuParametersVec_.at(0),
+                                    stateTime, &T_WS, &v_WS);
   correctPoseByCameraMotion(syncedData->relPoseToPriorFrames, &T_WS, &v_WS);
 
   EstimationHelper::setImuWindow(inertialMeasForStates_, &statesMap_.rbegin()->second, half_window_);
@@ -135,8 +138,6 @@ void VioInitializer::estimate(
   EstimationHelper::usePreviousCameraParameters(previousState, &currentState);
 
   size_t imuId = 0u;
-  okvis::ImuMeasurementDeque imuMeas = inertialMeasForStates_.find(previousState.timestamp,
-                                                                   currentState.timestamp, true);
   if (estimatorOptions_.constantBias) {
     EstimationHelper::addImuObservationsConstBias(
         imuMeas, imuId, imuRig_.getModelId(imuId), *imuParametersVec_.at(imuId),
@@ -172,7 +173,7 @@ void VioInitializer::estimate(
         imuParametersVec_.at(0), &landmark, &obsList, &obsStdList,
         pointDataPtr.get(), nullptr,
         pointLandmarkOptions_.minTrackLengthForMsckf,
-        minCulledFramesPlaceHolder, false);
+        minCulledFramesPlaceHolder, false, true);
     triangulateTimer.stop();
     if (status.triangulationOk) {
       pit->second.setInitialized(true);
@@ -271,47 +272,71 @@ void VioInitializer::correctPoseByCameraMotion(
   }
 }
 
-bool VioInitializer::applyMarginalizationStrategy(MapPointVector &removedLandmarks) {
+bool VioInitializer::applyMarginalizationStrategy(
+    MapPointVector &removedLandmarks) {
+  // Assumption: Landmarks are anchored in keyframes.
   removedLandmarks.clear();
-  if ((int)statesMap_.size() <= estimatorOptions_.numKeyframes) {
-    return true;
-  }
 
-  std::vector<uint64_t> removeFrames;  // ordered keyframes to remove
-  EstimationHelper::findRedundantNavStates(statesMap_, mapPtr_, &removeFrames, 1, 1);
-  LOG(INFO) << "Marginalizing frame " << removeFrames.size() << " id " << removeFrames[0] << ".";
-  std::vector<uint64_t> nonlinKeyframes;  // ordered keyframes to keep.
-  // Note every frame used for estimation in VioInitializer is a keyframe.
-  nonlinKeyframes.reserve(2);
-  nonlinKeyframes.push_back((++statesMap_.rbegin())->first);
-  nonlinKeyframes.push_back(statesMap_.rbegin()->first);
+  size_t numKeyframes = estimatorOptions_.numKeyframes;
+  size_t numImuFrames = estimatorOptions_.numImuFrames;
+  // the ordinary frames to remove, does not include removeKeyframes.
+  std::vector<uint64_t> removeFrames;
+  std::vector<uint64_t> removeKeyframes; // the keyframes to remove.
+  // frames and keyframes in the IMU window.
+  std::vector<uint64_t> nonlinearFrames;
+  nonlinearFrames.reserve(numImuFrames);
 
-  for (auto it = nonlinKeyframes.begin(); it != nonlinKeyframes.end();) {
-    if (vectorContains(removeFrames, *it)) {
-      LOG(WARNING) << "Removing a recent keyframe " << *it << ".";
-      it = nonlinKeyframes.erase(it);
-    } else {
-      ++it;
+  size_t countedKeyframes = 0;
+  // iterate the statesMap from its back, keep numImuFrames in the IMU window,
+  // Those ordinary frames outside the IMU window will be removed.
+  // If the number of keyframes outside the IMU window is more than
+  // numKeyframes, among them, choose the keyframe most distant from the current
+  // frame to remove.
+  // Different from okvis::Estimator, the velocity and biases
+  // are marginalized together with pose, because velocity and biases are also
+  // used in RsReprojectionFactors.
+
+  std::map<uint64_t, States>::reverse_iterator rit = statesMap_.rbegin();
+  for (size_t k = 0; k < numImuFrames; k++) {
+    nonlinearFrames.push_back(rit->first);
+    rit++;
+    if (rit == statesMap_.rend()) {
+      return true;
     }
   }
 
-//  size_t numKeyframes = estimatorOptions_.numKeyframes;
-//  size_t numImuFrames = estimatorOptions_.numImuFrames;
-  // keep the newest numImuFrames
-//  std::map<uint64_t, States>::reverse_iterator rit = statesMap_.rbegin();
-//  for(size_t k=0; k<numImuFrames; k++){
-//    rit++;
-//    if(rit==statesMap_.rend()){
-//      // nothing to do.
-//      return true;
-//    }
-//  }
+  // all frames and keyframes outside the IMU window.
+  std::vector<uint64_t> allLinearizedFrames;
+  allLinearizedFrames.reserve(statesMap_.size() - numImuFrames);
+  while (rit != statesMap_.rend()) {
+    if (!rit->second.isKeyframe) {
+      removeFrames.push_back(rit->second.id);
+    } else {
+      countedKeyframes++;
+    }
+    allLinearizedFrames.push_back(rit->second.id);
+    ++rit; // check the next frame
+  }
 
-  // remove linear marginalizationError, if existing
+  if (countedKeyframes >= numKeyframes) {
+    removeKeyframes.resize(1);
+    removeKeyframes[0] = EstimationHelper::findDistantKeyframe(
+        statesMap_, mapPtr_, numImuFrames);
+  }
+
+  size_t numAllFramesToRemove = removeKeyframes.size() + removeFrames.size();
+  if (numAllFramesToRemove == 0) {
+    return true;
+  }
+  CHECK_EQ(numAllFramesToRemove, 1u)
+      << "We expect to remove a frame or a keyframe in a marginalization step!";
+
+  // remove linear marginalizationError, if existing.
+  // Note that the marg factor info is intact in marginalizationErrorPtr_.
   if (marginalizationErrorPtr_ && marginalizationResidualId_) {
     bool success = mapPtr_->removeResidualBlock(marginalizationResidualId_);
     OKVIS_ASSERT_TRUE_DBG(Exception, success,
-                       "could not remove marginalization error");
+                          "could not remove marginalization error");
     marginalizationResidualId_ = 0;
     if (!success)
       return false;
@@ -326,187 +351,274 @@ bool VioInitializer::applyMarginalizationStrategy(MapPointVector &removedLandmar
         new okvis::ceres::MarginalizationError(*mapPtr_.get()));
   }
 
-  // distinguish if we marginalize everything or everything but pose
-//  std::vector<uint64_t> removeFrames;
-//  std::vector<uint64_t> removeAllButPose;
-//  std::vector<uint64_t> allLinearizedFrames;
-//  size_t countedKeyframes = 0;
-//  while (rit != statesMap_.rend()) {
-//    if (!rit->second.isKeyframe || countedKeyframes >= numKeyframes) {
-//      removeFrames.push_back(rit->second.id);
-//    } else {
-//      countedKeyframes++;
-//    }
-//    removeAllButPose.push_back(rit->second.id);
-//    allLinearizedFrames.push_back(rit->second.id);
-//    ++rit;// check the next frame
-//  }
+  // for all removeFrames {
+  // (1) mark the pose, velocity; mark the IMU factors;
+  // (2) if the IMU biases is not random constant, mark the biases;
+  // (3) if the camera extrinsic block is not random constant, mark the camera
+  // extrinsic block; mark the extrinsic relative constraint
+  // }
+  // (4) drop all camera observations in removedFrames.
+  for (uint64_t frameId : removeFrames) {
+    VLOG(1) << "Marginalize frame " << frameId << ".";
+    std::map<uint64_t, States>::iterator it = statesMap_.find(frameId);
+    paremeterBlocksToBeMarginalized.push_back(
+        it->second.global[GlobalStates::T_WS].id);
+    keepParameterBlocks.push_back(false);
+    it->second.global[GlobalStates::T_WS].exists = false;
 
-  // marginalize nav states and sensor parameters.
-  for(size_t k = 0; k<removeFrames.size(); ++k){
-    std::map<uint64_t, States>::iterator it = statesMap_.find(removeFrames[k]);
-    for (size_t i = 0; i < it->second.global.size(); ++i) {
-//      if (i == GlobalStates::T_WS) {
-//        continue; // we do not remove the pose here.
-//      }
-      if (!it->second.global[i].exists) {
-        continue; // if it doesn't exist, we don't do anything.
+    uint64_t vblockId = it->second.global[GlobalStates::v_WS].id;
+    paremeterBlocksToBeMarginalized.push_back(vblockId);
+    keepParameterBlocks.push_back(false);
+    it->second.global[GlobalStates::v_WS].exists = false;
+
+    okvis::ceres::Map::ResidualBlockCollection residuals =
+        mapPtr_->residuals(vblockId);
+    for (size_t r = 0; r < residuals.size(); ++r) {
+      if (residuals[r].errorInterfacePtr->typeInfo().find("ImuError") !=
+          std::string::npos) {
+        marginalizationErrorPtr_->addResidualBlock(
+            residuals[r].residualBlockId);
       }
-      if (mapPtr_->parameterBlockPtr(it->second.global[i].id)->fixed()) {
-        continue;  // we never eliminate fixed blocks.
+    }
+
+    for (size_t j = 0; j < it->second.sensors[SensorStates::Imu].size(); ++j) {
+      uint64_t blockId = EstimationHelper::shouldMarginalizeSensorParamBlock(
+          SensorStates::Imu, j, ImuSensorStates::Bias, it, mapPtr_);
+      if (blockId) {
+        paremeterBlocksToBeMarginalized.push_back(blockId);
+        keepParameterBlocks.push_back(false);
+        it->second.sensors[SensorStates::Imu][j][ImuSensorStates::Bias].exists =
+            false;
       }
-      std::map<uint64_t, States>::iterator checkit = it;
-      checkit++;
-      // only get rid of it, if it's different
-      if(checkit->second.global[i].exists &&
-          checkit->second.global[i].id == it->second.global[i].id){
+    }
+
+    for (size_t j = 0; j < it->second.sensors[SensorStates::Camera].size();
+         ++j) {
+      uint64_t blockId = EstimationHelper::shouldMarginalizeSensorParamBlock(
+          SensorStates::Camera, j, CameraSensorStates::T_XCi, it, mapPtr_);
+      if (blockId) {
+        paremeterBlocksToBeMarginalized.push_back(blockId);
+        keepParameterBlocks.push_back(false);
+        it->second.sensors[SensorStates::Camera][j][CameraSensorStates::T_XCi]
+            .exists = false;
+        okvis::ceres::Map::ResidualBlockCollection residuals =
+            mapPtr_->residuals(blockId);
+        for (size_t r = 0; r < residuals.size(); ++r) {
+          if (residuals[r].errorInterfacePtr->typeInfo() ==
+              "RelativePoseError") {
+            marginalizationErrorPtr_->addResidualBlock(
+                residuals[r].residualBlockId);
+          }
+        }
+      }
+    }
+  } // every removed frame
+
+  for (PointMap::iterator pit = landmarksMap_.begin();
+       pit != landmarksMap_.end();) {
+    CHECK(!vectorContains(removeFrames, pit->second.anchorStateId))
+        << "A landmark is anchored in an ordinary frame!";
+    // erase observations from the removed frames of landmarks.
+    EstimationHelper::removeObservationInFrames(
+        removeFrames, &pit->second.observations, mapPtr_, nullptr);
+    // Unmarking observations in landmark Ids is unnecessary because
+    // the nframe and landmark Ids will be removed altogether later on.
+    if (pit->second.observations.size() == 0u) {
+      mapPtr_->removeParameterBlock(pit->first);
+      removedLandmarks.emplace_back(pit->second);
+      pit = landmarksMap_.erase(pit);
+    } else {
+      ++pit;
+    }
+  } // every mappoint
+
+  // for all removedKeyframes {
+  // (1) mark the pose, velocity, mark the prior pose factor, prior velocity
+  // factor, IMU factor;
+  // (2) if the IMU biases is not random constant, mark the
+  // biases, mark the bias prior;
+  // (3) if the camera extrinsic block is not random constant,
+  // mark the camera extrinsic block, mark the extrinsic prior
+  // factor and relative constraint.
+  // }
+  for (auto keyframeId : removeKeyframes) {
+    VLOG(1) << "Marginalize keyframe " << keyframeId << ".";
+    std::map<uint64_t, States>::iterator it = statesMap_.find(keyframeId);
+    uint64_t pblockId = it->second.global[GlobalStates::T_WS].id;
+    paremeterBlocksToBeMarginalized.push_back(pblockId);
+    keepParameterBlocks.push_back(false);
+    it->second.global[GlobalStates::T_WS].exists = false;
+
+    okvis::ceres::Map::ResidualBlockCollection presiduals =
+        mapPtr_->residuals(pblockId);
+    for (size_t r = 0; r < presiduals.size(); ++r) {
+      if (presiduals[r].errorInterfacePtr->typeInfo() == "PoseError") {
+        marginalizationErrorPtr_->addResidualBlock(
+            presiduals[r].residualBlockId);
+      }
+    }
+
+    uint64_t vblockId = it->second.global[GlobalStates::v_WS].id;
+    paremeterBlocksToBeMarginalized.push_back(vblockId);
+    keepParameterBlocks.push_back(false);
+    it->second.global[GlobalStates::v_WS].exists = false;
+    okvis::ceres::Map::ResidualBlockCollection vresiduals =
+        mapPtr_->residuals(vblockId);
+    for (size_t r = 0; r < vresiduals.size(); ++r) {
+      if (vresiduals[r].errorInterfacePtr->typeInfo().find("ImuError") !=
+              std::string::npos ||
+          vresiduals[r].errorInterfacePtr->typeInfo() ==
+              "EuclideanParamErrorSized") {
+        marginalizationErrorPtr_->addResidualBlock(
+            vresiduals[r].residualBlockId);
+      }
+    }
+
+    for (size_t j = 0; j < it->second.sensors[SensorStates::Imu].size(); ++j) {
+      uint64_t blockId = EstimationHelper::shouldMarginalizeSensorParamBlock(
+          SensorStates::Imu, j, ImuSensorStates::Bias, it, mapPtr_);
+      if (blockId) {
+        paremeterBlocksToBeMarginalized.push_back(blockId);
+        keepParameterBlocks.push_back(false);
+        it->second.sensors[SensorStates::Imu][j][ImuSensorStates::Bias].exists =
+            false;
+
+        okvis::ceres::Map::ResidualBlockCollection residuals =
+            mapPtr_->residuals(vblockId);
+        for (size_t r = 0; r < residuals.size(); ++r) {
+          if (residuals[r].errorInterfacePtr->typeInfo() ==
+              "EuclideanParamErrorSized") {
+            marginalizationErrorPtr_->addResidualBlock(
+                residuals[r].residualBlockId);
+          }
+        }
+      }
+    }
+
+    for (size_t j = 0; j < it->second.sensors[SensorStates::Camera].size();
+         ++j) {
+      uint64_t blockId = EstimationHelper::shouldMarginalizeSensorParamBlock(
+          SensorStates::Camera, j, CameraSensorStates::T_XCi, it, mapPtr_);
+      if (blockId) {
+        paremeterBlocksToBeMarginalized.push_back(blockId);
+        keepParameterBlocks.push_back(false);
+        it->second.sensors[SensorStates::Camera][j][CameraSensorStates::T_XCi]
+            .exists = false;
+        okvis::ceres::Map::ResidualBlockCollection residuals =
+            mapPtr_->residuals(blockId);
+        for (size_t r = 0; r < residuals.size(); ++r) {
+          if (residuals[r].errorInterfacePtr->typeInfo() ==
+                  "RelativePoseError" ||
+              residuals[r].errorInterfacePtr->typeInfo() == "PoseError") {
+            marginalizationErrorPtr_->addResidualBlock(
+                residuals[r].residualBlockId);
+          }
+        }
+      }
+    }
+  } // every keyframe
+
+  // (4) mark the landmarks anchored in any removed keyframe,
+  // mark observations of those landmarks in the linearized frames,
+  // drop their observations in the IMU window,
+  // For other landmarks not anchored in the keyframes to remove,
+  // drop their observations from those keyframes.
+  for (PointMap::iterator pit = landmarksMap_.begin();
+       pit != landmarksMap_.end();) {
+    if (vectorContains(removeKeyframes, pit->second.anchorStateId)) {
+      // Find landmarks hosted in the removed frames,
+      // (this implies that they had been triangulated successfully),
+      // erase their observation in the latest frames,
+      // then remember to marginalize these landmarks and their observations.
+      EstimationHelper::removeObservationInFrames(
+          nonlinearFrames, &pit->second.observations, mapPtr_,
+          &nframeToLandmarkIds_);
+
+      if (pit->second.observations.size() < 2u) {
+        // Unmarking observations in landmark Ids is generally unnecessary.
+        //            for (auto oit : pit->second.observations) {
+        //              auto mfp = nframeToLandmarkIds_.find(oit.first.frameId);
+        //              mfp->second.setLandmarkId(oit.first.cameraIndex,
+        //                                        oit.first.keypointIndex, 0);
+        //            }
+        mapPtr_->removeParameterBlock(pit->first);
+        removedLandmarks.emplace_back(pit->second);
+        pit = landmarksMap_.erase(pit);
         continue;
       }
-      it->second.global[i].exists = false; // remember we removed
-      paremeterBlocksToBeMarginalized.push_back(it->second.global[i].id);
+
+      for (auto oit = pit->second.observations.begin();
+           oit != pit->second.observations.end(); ++oit) {
+        CHECK(oit->second.residualId)
+            << "An observation has no residual block?";
+        CHECK(statesMap_.find(oit->first.frameId) != statesMap_.end())
+            << "The nav state for an observation has been removed before?";
+        marginalizationErrorPtr_->addResidualBlock(
+            reinterpret_cast<::ceres::ResidualBlockId>(oit->second.residualId),
+            false);
+        // Unmarking observations in landmark Ids is unnecessary because
+        // the nframe and landmark Ids will be removed altogether later on.
+      }
+
+      paremeterBlocksToBeMarginalized.push_back(pit->first);
       keepParameterBlocks.push_back(false);
-      okvis::ceres::Map::ResidualBlockCollection residuals = mapPtr_->residuals(
-          it->second.global[i].id);
-      for (size_t r = 0; r < residuals.size(); ++r) {
-        std::shared_ptr<okvis::ceres::RsReprojectionErrorAidpBase> reprojectionError =
-            std::dynamic_pointer_cast<okvis::ceres::RsReprojectionErrorAidpBase>(
-            residuals[r].errorInterfacePtr);
-        if(!reprojectionError){   // we make sure no reprojection errors are yet included.
-          marginalizationErrorPtr_->addResidualBlock(residuals[r].residualBlockId);
-        }
-      }
-    }
-    // add all error terms of the sensor states.
-    for (size_t i = 0; i < it->second.sensors.size(); ++i) {
-      for (size_t j = 0; j < it->second.sensors[i].size(); ++j) {
-        for (size_t k = 0; k < it->second.sensors[i][j].size(); ++k) {
-//          if (i == SensorStates::Camera && k == CameraSensorStates::T_XCi) {
-//            continue; // we do not remove the extrinsics pose here.
-//          }
-          if (!it->second.sensors[i][j][k].exists) {
-            continue;
-          }
-          if (mapPtr_->parameterBlockPtr(it->second.sensors[i][j][k].id)
-              ->fixed()) {
-            continue;  // we never eliminate fixed blocks.
-          }
-          std::map<uint64_t, States>::iterator checkit = it;
-          checkit++;
-          // only get rid of it, if it's different
-          if(checkit->second.sensors[i][j][k].exists &&
-              checkit->second.sensors[i][j][k].id == it->second.sensors[i][j][k].id){
-            continue;
-          }
-          it->second.sensors[i][j][k].exists = false; // remember we removed
-          paremeterBlocksToBeMarginalized.push_back(it->second.sensors[i][j][k].id);
-          keepParameterBlocks.push_back(false);
-          okvis::ceres::Map::ResidualBlockCollection residuals = mapPtr_->residuals(
-              it->second.sensors[i][j][k].id);
-          for (size_t r = 0; r < residuals.size(); ++r) {
-            std::shared_ptr<okvis::ceres::RsReprojectionErrorAidpBase> reprojectionError =
-                std::dynamic_pointer_cast<okvis::ceres::RsReprojectionErrorAidpBase>(
-                residuals[r].errorInterfacePtr);
-            if(!reprojectionError){   // we make sure no reprojection errors are yet included.
-              marginalizationErrorPtr_->addResidualBlock(residuals[r].residualBlockId);
-            }
-          }
-        }
-      }
-    }
-  }
+      removedLandmarks.emplace_back(pit->second);
+      pit = landmarksMap_.erase(pit);
+    } else {
+      // Otherwise, erase observations from the removed frames of
+      // landmarks not hosted in the removed frames.
+      EstimationHelper::removeObservationInFrames(
+          removeKeyframes, &pit->second.observations, mapPtr_, nullptr);
+      // Unmarking observations in landmark Ids is unnecessary because
+      // the nframe and landmark Ids will be removed altogether later on.
 
-  // now finally we treat all the observations.
-//    OKVIS_ASSERT_TRUE_DBG(Exception, allLinearizedFrames.size()>0, "bug");
-//    uint64_t currentKfId = allLinearizedFrames.at(0);
-
-  {  // record landmarks to marginalize.
-    for(PointMap::iterator pit = landmarksMap_.begin(); pit != landmarksMap_.end(); ) {
-      if (vectorContains(removeFrames, pit->second.anchorStateId)) {
-        // jhuai: Find landmarks hosted in the removed frames,
-        // erase their observation in the latest keyframes,
-        // then remember to marginalize these landmarks and their observations.
-        EstimationHelper::removeObservationInFrames(
-            nonlinKeyframes, &pit->second.observations, mapPtr_,
-            &nframeToLandmarkIds_);
-
-        if (pit->second.observations.size() < 2u) {
-          // Unmarking observations in landmark Ids is generally unnecessary.
-          for (auto oit : pit->second.observations) {
-            auto mfp = nframeToLandmarkIds_.find(oit.first.frameId);
-            mfp->second.setLandmarkId(oit.first.cameraIndex,
-                                      oit.first.keypointIndex, 0);
-          }
-          mapPtr_->removeParameterBlock(pit->first);
-          removedLandmarks.emplace_back(pit->second);
-          pit = landmarksMap_.erase(pit);
-          continue;
-        }
-
-        for (auto oit = pit->second.observations.begin(); oit != pit->second.observations.end(); ++oit) {
-          CHECK(oit->second.residualId) << "An observation has no residual block?";
-          CHECK(statesMap_.find(oit->first.frameId) != statesMap_.end()) << "The nav state for an observation has been removed before?";
-          marginalizationErrorPtr_->addResidualBlock(
-              reinterpret_cast<::ceres::ResidualBlockId>(oit->second.residualId), false);
-          // Unmarking observations in landmark Ids is unnecessary because
-          // the nframe and landmark Ids will be removed altogether.
-        }
-
-        paremeterBlocksToBeMarginalized.push_back(pit->first);
-        keepParameterBlocks.push_back(false);
+      if (pit->second.observations.size() == 0u) {
+        mapPtr_->removeParameterBlock(pit->first);
         removedLandmarks.emplace_back(pit->second);
         pit = landmarksMap_.erase(pit);
       } else {
-        // jhuai: Otherwise, erase observations from the removed frames of landmarks
-        // not hosted in the removed frames.
-        EstimationHelper::removeObservationInFrames(
-            removeFrames,
-            &pit->second.observations, mapPtr_, nullptr);
-        // Unmarking observations in landmark Ids is unnecessary because
-        // the nframe and landmark Ids will be removed altogether.
-
-        if (pit->second.observations.size() == 0u) {
-          mapPtr_->removeParameterBlock(pit->first);
-          removedLandmarks.emplace_back(pit->second);
-          pit = landmarksMap_.erase(pit);
-        } else {
-          ++pit;
-        }
+        ++pit;
       }
-    } // every mappoint
-  }
+    }
+  } // every mappoint
 
   // remove states
+  // slightly abuse removeFrames for indiscriminate state removal.
+  removeFrames.insert(removeFrames.end(), removeKeyframes.begin(), removeKeyframes.end());
   for (auto it = removeFrames.begin(); it != removeFrames.end(); ++it) {
     auto sit = statesMap_.find(*it);
-    CHECK(sit != statesMap_.end()) << "The redundant frame has been removed before?";
+    CHECK(sit != statesMap_.end())
+        << "The redundant frame has been removed before?";
     nframeToLandmarkIds_.erase(*it);
     statesMap_.erase(sit);
   }
 
   // now apply the actual marginalization
-  if(paremeterBlocksToBeMarginalized.size()>0){
-    std::vector< ::ceres::ResidualBlockId> addedPriors;
-    marginalizationErrorPtr_->marginalizeOut(paremeterBlocksToBeMarginalized, keepParameterBlocks);
+  if (paremeterBlocksToBeMarginalized.size() > 0) {
+    std::vector<::ceres::ResidualBlockId> addedPriors;
+    marginalizationErrorPtr_->marginalizeOut(paremeterBlocksToBeMarginalized,
+                                             keepParameterBlocks);
   }
 
   // update error computation
-  if(paremeterBlocksToBeMarginalized.size()>0){
+  if (paremeterBlocksToBeMarginalized.size() > 0) {
     marginalizationErrorPtr_->updateErrorComputation();
   }
 
   // add the marginalization term again
-  if(marginalizationErrorPtr_->num_residuals()==0){
+  if (marginalizationErrorPtr_->num_residuals() == 0) {
     marginalizationErrorPtr_.reset();
   }
   if (marginalizationErrorPtr_) {
-  std::vector<std::shared_ptr<okvis::ceres::ParameterBlock> > parameterBlockPtrs;
-  marginalizationErrorPtr_->getParameterBlockPtrs(parameterBlockPtrs);
-  marginalizationResidualId_ = mapPtr_->addResidualBlock(
-      marginalizationErrorPtr_, NULL, parameterBlockPtrs);
-  OKVIS_ASSERT_TRUE_DBG(Exception, marginalizationResidualId_,
-                     "could not add marginalization error");
-  if (!marginalizationResidualId_)
-    return false;
+    std::vector<std::shared_ptr<okvis::ceres::ParameterBlock>>
+        parameterBlockPtrs;
+    marginalizationErrorPtr_->getParameterBlockPtrs(parameterBlockPtrs);
+    marginalizationResidualId_ = mapPtr_->addResidualBlock(
+        marginalizationErrorPtr_, NULL, parameterBlockPtrs);
+    OKVIS_ASSERT_TRUE_DBG(Exception, marginalizationResidualId_,
+                          "could not add marginalization error");
+    if (!marginalizationResidualId_)
+      return false;
   }
 
   return true;
