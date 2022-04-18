@@ -262,7 +262,9 @@ public:
                 targetState.imuReadingWindow, imuParameters,
                 targetState.timestamp, targetImageTime));
     reprojectionError->setParameterBlockAndResidualSizes();
-    size_t imuIdx = 0u;
+    size_t imuIdx = imuParameters->imuIdx;
+    const SpecificSensorStatesContainer &imuInfos =
+        targetState.sensors.at(SensorStates::Imu).at(imuIdx);
     std::vector<std::shared_ptr<okvis::ceres::ParameterBlock>>
         parameterBlockPtrs{
             mapPtr->parameterBlockPtr(targetState.id),
@@ -294,22 +296,16 @@ public:
                     .id),
             mapPtr->parameterBlockPtr(
                 targetState.global.at(GlobalStates::v_WS).id),
-            mapPtr->parameterBlockPtr(targetState.sensors.at(SensorStates::Imu)
-                                          .at(imuIdx)
-                                          .at(ImuSensorStates::Bias)
-                                          .id),
-            mapPtr->parameterBlockPtr(targetState.sensors.at(SensorStates::Imu)
-                                          .at(imuIdx)
-                                          .at(ImuSensorStates::MG)
-                                          .id),
-            mapPtr->parameterBlockPtr(targetState.sensors.at(SensorStates::Imu)
-                                          .at(imuIdx)
-                                          .at(ImuSensorStates::TS)
-                                          .id),
-            mapPtr->parameterBlockPtr(targetState.sensors.at(SensorStates::Imu)
-                                          .at(imuIdx)
-                                          .at(ImuSensorStates::MA)
-                                          .id)};
+            mapPtr->parameterBlockPtr(imuInfos.at(ImuSensorStates::Bias).id)};
+
+    if (imuInfos.at(ImuSensorStates::MG).exists) {
+      parameterBlockPtrs.emplace_back(
+          mapPtr->parameterBlockPtr(imuInfos.at(ImuSensorStates::MG).id));
+      parameterBlockPtrs.emplace_back(
+          mapPtr->parameterBlockPtr(imuInfos.at(ImuSensorStates::TS).id));
+      parameterBlockPtrs.emplace_back(
+          mapPtr->parameterBlockPtr(imuInfos.at(ImuSensorStates::MA).id));
+    }
     reprojectionError->uniqueBlocks(&parameterBlockPtrs);
     ::ceres::ResidualBlockId retVal = mapPtr->addResidualBlock(
         reprojectionError, lossFunctionPtr, parameterBlockPtrs);

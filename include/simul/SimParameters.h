@@ -110,7 +110,7 @@ struct SimParameters {
        << ", numRuns " << numRuns << ".\n"
        << imuParams.toString() << cameraParams.toString()
        << "sigma_initial_speed " << sigma_initial_speed << "\n"
-       << imuNoiseParams.toString() << camNoiseParams.toString();
+       << imuNoiseParams.toString("IMU parameters: ") << camNoiseParams.toString();
     if (!simDataPath.empty()) {
       ss << "External input dir " << simDataPath << ".\n";
     }

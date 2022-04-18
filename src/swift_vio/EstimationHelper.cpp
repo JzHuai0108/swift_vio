@@ -780,9 +780,11 @@ void EstimationHelper::updateFeatureTracks(const FeatureTrackMap &newObservation
                 std::piecewise_construct, std::forward_as_tuple(obs.first),
                 std::forward_as_tuple(obs.second));
       } else {
-        LOG(WARNING) << "Discard a keypoint from an old frame " << obs.first.frameId
-                     << ". You may want to reduce the number of keyframes for "
-                        "matching in the frontend!";
+        // There are two causes:
+        // 1. The estimator only uses observations from a subset of frames as
+        // recorded in nframe2LandmarkIds.
+        // 2. The frontend matches the current frame to many earlier keyframes.
+        VLOG(1) << "Discard a keypoint in frame " << obs.first.frameId << ".";
       }
     }
   }

@@ -51,9 +51,7 @@ void VioInitializer::estimate(
       T_WS.set(initialNavState_.p_WS, initialNavState_.q_WS);
     } else {
       bool success = swift_vio::initPoseFromImu(syncedData->imuMeasurements, stateTime, T_WS);
-      OKVIS_ASSERT_TRUE_DBG(
-          Exception, success,
-          "Pose could not be initialized from imu measurements.");
+      LOG_IF(WARNING, !success) << "Pose could not be initialized from imu measurements.";
       initialNavState_.updatePose(T_WS, stateTime);
     }
     statesMap_.emplace(
