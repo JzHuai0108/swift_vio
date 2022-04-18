@@ -42,6 +42,7 @@
 #include <glog/logging.h>
 #include <functional>
 #include <io_wrap/Subscriber.hpp>
+#include <swift_vio/MultiFrame.hpp>
 
 #define THRESHOLD_DATA_DELAY_WARNING 0.1  // in seconds
 
@@ -123,12 +124,9 @@ void Subscriber::imageCallback(const sensor_msgs::ImageConstPtr& msg, /*
   //  const cv::Mat raw(msg->height, msg->width, CV_8UC1,
   //                    const_cast<uint8_t*>(&msg->data[0]), msg->step);
   cv::Mat raw = convertImageMsgToMat(msg);
-  cv::Mat filtered;
-  if (vioParameters_.frontendOptions.useMedianFilter) {
-    cv::medianBlur(raw, filtered, 3);
-  } else {
-    filtered = raw.clone();
-  }
+  cv::Mat filtered =
+      enhanceImage(raw, vioParameters_.frontendOptions.useMedianFilter,
+                   vioParameters_.frontendOptions.histogramMethod, true);
 
   // adapt timestamp
   okvis::Time t(msg->header.stamp.sec, msg->header.stamp.nsec);
@@ -272,12 +270,9 @@ void Subscriber::directFrameCallback(visensor::ViFrame::Ptr frame_ptr,
     return;
   }
 
-  cv::Mat filtered;
-  if (vioParameters_.frontendOptions.useMedianFilter) {
-    cv::medianBlur(raw, filtered, 3);
-  } else {
-    filtered = raw.clone();
-  }
+  cv::Mat filtered =
+      enhanceImage(raw, vioParameters_.frontendOptions.useMedianFilter,
+                   vioParameters_.frontendOptions.histogramMethod, true);
 
   // adapt timestamp
   timestamp -= okvis::Duration(vioParameters_.sensors_information.imageDelay);

@@ -78,7 +78,8 @@ initial_state:
 numKeyframes: 5 # number of keyframes in optimisation window
 numImuFrames: 3 # number of frames linked by most recent nonlinear IMU error terms
 optimization:
-    algorithm: "HybridFilter"
+    algorithm: "SlidingWindowFilter"
+    initializer: "VioInitializer"
     useEpipolarConstraint: false
     cameraObservationModelId: 0
     computeOkvisNees: 0
@@ -87,7 +88,11 @@ optimization:
     delayFilterInitByFrames: 3
 
 frontend:
+    useMedianFilter: false
+    histogramMethod: histogram
     stereoMatchWithEpipolarCheck: true
+    numKeyframesToMatch: 2
+    numOldKeyframesToMatch: 0
     epipolarDistanceThreshold: 2.5
     featureTrackingMethod: 0
     numThreads: 4

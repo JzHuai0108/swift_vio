@@ -332,6 +332,9 @@ inline std::shared_ptr<const MultiFrame> adaptMultiFramePtr(std::shared_ptr<cons
   return mf;
 }
 
+cv::Mat enhanceImage(cv::Mat frame, bool useMedianFilter,
+                     HistogramMethod histogramMethod, bool clone);
+
 typedef std::shared_ptr<MultiFrame> MultiFramePtr;  ///< For convenience.
 typedef std::shared_ptr<const MultiFrame> ConstMultiFramePtr;
 typedef std::unordered_map<uint64_t, BareMultiFrame> BareMultiFrameMap;

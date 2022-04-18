@@ -11,6 +11,7 @@
 
 #include <glog/logging.h>
 #include <io_wrap/Player.hpp>
+#include <swift_vio/MultiFrame.hpp>
 
 #define THRESHOLD_DATA_DELAY_WARNING 0.1  // in seconds
 
@@ -56,12 +57,8 @@ void Player::Run() {
     return;
   }
   while (mFG->grabFrame(frame, frameTime) && frameTime > 0) {
-    cv::Mat filtered;
-    if (vioParameters_.frontendOptions.useMedianFilter) {
-      cv::medianBlur(frame, filtered, 3);
-    } else {
-      filtered = frame;
-    }
+    cv::Mat filtered = enhanceImage(frame, vioParameters_.frontendOptions.useMedianFilter,
+                                    vioParameters_.frontendOptions.histogramMethod, false);
     okvis::Time t(frameTime);
     if (frameCounter % progressReportInterval == 0) {
       LOG(INFO) << "read in frame at " << t
@@ -116,12 +113,9 @@ void Player::RunBlocking() {
   }
   while (mFG->grabFrame(frame, frameTime) && frameTime > 0) {
     vioInterface_->display();
-    cv::Mat filtered;
-    if (vioParameters_.frontendOptions.useMedianFilter) {
-      cv::medianBlur(frame, filtered, 3);
-    } else {
-      filtered = frame;
-    }
+    cv::Mat filtered =
+        enhanceImage(frame, vioParameters_.frontendOptions.useMedianFilter,
+                     vioParameters_.frontendOptions.histogramMethod, false);
     okvis::Time t(frameTime);
     if (frameCounter % progressReportInterval == 0) {
       LOG(INFO) << "read in frame at " << t << " id " << mFG->getCurrentId();
