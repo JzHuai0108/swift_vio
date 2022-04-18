@@ -308,15 +308,22 @@ void SlidingWindowFilter::initializeFrom(std::shared_ptr<EstimatorBase> other,
                                          ConstMultiFramePtr currentNFrame) {
   EstimatorBase::initializeFrom(other, currentNFrame);
   if (other->typeInfo() == "ImuInitializer") {
+    LOG(INFO) << "Initializing the SlidingWindowFilter from an ImuInitializer.";
     initializeFrom(initialNavState_, currentNFrame); // initial nav state was just copied from the initializer.
   } else if (other->typeInfo() == "VioInitializer") {
+    LOG(INFO) << "Initializing the SlidingWindowFilter from a VioInitializer.";
     std::shared_ptr<const VioInitializer> initializer =
         std::static_pointer_cast<VioInitializer>(other);
 
     std::vector<uint64_t> oldVarIdList;
     Eigen::MatrixXd oldCov;
-    initializer->computeFullCovarianceCeres(
+    bool covStatus = initializer->computeFullCovarianceCeres(
         &oldCov, &oldVarIdList, ::ceres::CovarianceAlgorithmType::SPARSE_QR);
+    if (!covStatus) {
+      LOG(WARNING) << "Resort to dense SVD to compute nav state covariances!";
+      covStatus = initializer->computeFullCovarianceCeres(
+          &oldCov, &oldVarIdList, ::ceres::CovarianceAlgorithmType::DENSE_SVD);
+    }
 
     std::unordered_map<uint64_t, ErrorStateInfo> errorStateMap;
     FilterHelper::composeErrorStateMap(

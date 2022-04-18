@@ -555,9 +555,8 @@ void getVisualizationData(
         else
           it->isInitialized = false;
       } else {
-        it->landmark_W = Eigen::Vector4d(
-            0, 0, 0,
-            0); // set to infinity to tell visualizer that landmark is not added
+        // set to infinity to tell visualizer that landmark is not added.
+        it->landmark_W = Eigen::Vector4d(0, 0, 0, 0);
       }
       ++it;
     }

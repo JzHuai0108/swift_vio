@@ -624,6 +624,13 @@ bool VioInitializer::applyMarginalizationStrategy(
   return true;
 }
 
+bool VioInitializer::getStateStd(
+    Eigen::Matrix<double, Eigen::Dynamic, 1>* stateStd) const {
+  // skip computing covariance in processing real world data.
+  *stateStd = Eigen::MatrixXd::Constant(15, 1, 1.0);
+  return true;
+}
+
 bool VioInitializer::computeCovariance(Eigen::MatrixXd* cov) const {
 //  auto start1 = std::chrono::high_resolution_clock::now();
 //  bool resQR = computeCovarianceCeres(cov, ::ceres::CovarianceAlgorithmType::SPARSE_QR);

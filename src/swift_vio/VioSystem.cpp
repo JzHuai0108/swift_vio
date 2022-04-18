@@ -89,6 +89,9 @@ void VioSystem::init() {
                                     parameters_.optimization.algorithm);
 
   configureEstimator(parameters_, initializer_);
+  // This is necessary because the publishing callback requires a header row
+  // which in turn requires the IMU parameters.
+  configureEstimator(parameters_, estimator_);
 
   loopClosureModule_.setOutputLoopFrameCallback(
       std::bind(&VioSystem::addLoopFrameAndMatches,
@@ -710,7 +713,7 @@ bool VioSystem::estimate(EstimationTimerRefs &timerRefs) {
 
   // saving optimized state and saving it in OptimizationResults struct
   timerRefs.estimationResultTimer.start();
-  getEstimationResult(estimatorToPublish, matchedFrame->currentNFrame->id(),
+  getEstimationResult(estimatorToPublish, estimatorToPublish->currentFrameId(),
                       &result, parameters_.nCameraSystem.numCameras(),
                       parameters_.publishing.publishImuPropagatedState);
   timerRefs.estimationResultTimer.stop();
@@ -725,7 +728,9 @@ bool VioSystem::estimate(EstimationTimerRefs &timerRefs) {
 
   timerRefs.visualizationDataTimer.start();
   VioVisualizer::VisualizationData::Ptr visualizationDataPtr;
-  if (parameters_.visualization.displayImages) {
+  if (parameters_.visualization.displayImages &&
+      matchedFrame->currentNFrame->id() == estimatorToPublish->currentFrameId()) {
+    // only visualize frames whose observations are used by the estimator.
     visualizationDataPtr = VioVisualizer::VisualizationData::Ptr(
         new VioVisualizer::VisualizationData());
     getVisualizationData(estimatorToPublish, matchedFrame->currentNFrame,
@@ -740,7 +745,7 @@ void VioSystem::getLatestState(std::shared_ptr<const EstimatorBase> estimator) {
   okvis::kinematics::Transformation latest_T_WS;
   okvis::SpeedAndBias latestSpeedAndBias;
   uint64_t latestNFrameId = estimator->currentFrameId();
-  estimator_->get_T_WS(latestNFrameId, latest_T_WS);
+  estimator->get_T_WS(latestNFrameId, latest_T_WS);
   Eigen::Vector3d latest_v_WS;
   estimator->getSpeed(latestNFrameId, latest_v_WS);
   okvis::Time latestStateTime = estimator->currentFrameTimestamp();

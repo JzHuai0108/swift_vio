@@ -148,20 +148,6 @@ bool FeatureTrackingFrontend::detectAndDescribe(size_t cameraIndex,
   descriptorExtractors_[cameraIndex]->compute(frameOut->image(cameraIndex),
                                               frameOut->keypoints(cameraIndex),
                                               frameOut->descriptors(cameraIndex));
-
-  multiFramePtrMap_.emplace(frameOut->id(), frameOut);
-  auto nframePtr = multiFrame2LandmarkIdMap_.find(frameOut->id());
-  if (nframePtr == multiFrame2LandmarkIdMap_.end()) {
-    auto result = multiFrame2LandmarkIdMap_.emplace(
-        std::piecewise_construct, std::forward_as_tuple(frameOut->id()),
-        std::forward_as_tuple(frameOut->timestamp(), frameOut->id(),
-                              numCameras_));
-    nframePtr = result.first;
-  }
-  nframePtr->second.setTimestamp(cameraIndex,
-      frameOut->timestamp(cameraIndex));
-  nframePtr->second.landmarkIdsMutable(cameraIndex)
-      .resize(frameOut->keypoints(cameraIndex).size(), 0u);
   return true;
 }
 
@@ -194,6 +180,24 @@ bool FeatureTrackingFrontend::dataAssociation(
     MultiFramePtr currentNFrame,
     std::shared_ptr<const VisualSubmap> submap,
     VisualMatcherOutput *output) {
+  // Prepare data structures for this new NFrame.
+  multiFramePtrMap_.emplace(currentNFrame->id(), currentNFrame);
+  auto nframePtr = multiFrame2LandmarkIdMap_.find(currentNFrame->id());
+  CHECK(nframePtr == multiFrame2LandmarkIdMap_.end());
+
+  auto result = multiFrame2LandmarkIdMap_.emplace(
+      std::piecewise_construct, std::forward_as_tuple(currentNFrame->id()),
+      std::forward_as_tuple(currentNFrame->timestamp(), currentNFrame->id(),
+                            numCameras_));
+  nframePtr = result.first;
+  for (size_t cameraIndex = 0; cameraIndex < currentNFrame->numFrames();
+       ++cameraIndex) {
+    nframePtr->second.setTimestamp(cameraIndex,
+                                   currentNFrame->timestamp(cameraIndex));
+    nframePtr->second.landmarkIdsMutable(cameraIndex)
+        .resize(currentNFrame->keypoints(cameraIndex).size(), 0u);
+  }
+
   // select keyframes and frames for feature matching
   std::vector<ConstMultiFramePtr> dbKeyframes;
   selectKeyframesWith3dPointsForMatching(submap, &dbKeyframes);
@@ -263,11 +267,13 @@ bool decideOnRotationOnly(const FrameRansacResult &relativePoseResult, const Fra
 int FeatureTrackingFrontend::matchToKeyframes(
     const std::vector<ConstMultiFramePtr> &keyframes,
     ConstMultiFramePtr currentNFrame) {
-  okvis::TimerSwitchable matchKeyframesTimer("2.4.2 matchToKeyframes");
   if (numNFrames_ == 0) { // This is the first frame.
+    output_->closestKeyframe = currentNFrame; // This frame will be a keyframe anyway.
+    output_->rotationOnly = true;
     return 0;
   }
   CHECK_GE(keyframes.size(), 1u);
+  okvis::TimerSwitchable matchKeyframesTimer("2.4.2 matchToKeyframes");
   int retCtr = 0;
   for (size_t kfcounter = 0; kfcounter < keyframes.size(); ++kfcounter) {
     // How about RANSAC with NoncentralRelativePoseSacProblem for all frames of a NFrame? see

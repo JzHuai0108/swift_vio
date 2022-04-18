@@ -27,6 +27,14 @@ public:
   bool applyMarginalizationStrategy(MapPointVector &removedPoints) final;
 
   /**
+   * @brief get std. dev. of state for nav state (p,q,v), imu(bg ba), and optionally
+   * imu augmented intrinsic parameters, camera extrinsic, intrinsic, td, tr.
+   * @param stateStd
+   * @return true if std. dev. of states are computed successfully.
+   */
+  bool getStateStd(Eigen::Matrix<double, Eigen::Dynamic, 1>* stateStd) const final;
+
+  /**
    * @brief computeCovariance compute covariance by okvis marginalization module
    * which handles rank deficiency caused by low-disparity landmarks.
    * @param cov covariance of p_WS, q_WS, v_WS, b_g, b_a.
