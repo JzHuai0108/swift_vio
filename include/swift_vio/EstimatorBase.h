@@ -335,6 +335,16 @@ public:
     return rit->first;
   }
 
+  size_t numKeyframesInState() const {
+    int num = 0;
+    for (auto it = statesMap_.begin(); it != statesMap_.end(); ++it) {
+      if (it->second.isKeyframe) {
+        ++num;
+      }
+    }
+    return num;
+  }
+
   uint64_t currentFrameId() const {
     OKVIS_ASSERT_TRUE_DBG(Exception, statesMap_.size()>0, "no frames added yet.")
     return statesMap_.rbegin()->first;

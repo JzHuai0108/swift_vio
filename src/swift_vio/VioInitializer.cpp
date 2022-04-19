@@ -223,7 +223,7 @@ void VioInitializer::estimate(
 
   applyMarginalizationStrategy(marginalizedLandmarks_);
   ++numNFrames_;
-  if ((int)numNFrames_ >= estimatorOptions_.numKeyframes) {
+  if ((int)numKeyframesInState() >= estimatorOptions_.numKeyframes) {
     initStatus_ = InitializationStatus::RunningNonlinEst;
   }
 }
