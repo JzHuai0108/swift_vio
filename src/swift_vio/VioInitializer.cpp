@@ -482,7 +482,7 @@ bool VioInitializer::applyMarginalizationStrategy(
             false;
 
         okvis::ceres::Map::ResidualBlockCollection residuals =
-            mapPtr_->residuals(vblockId);
+            mapPtr_->residuals(blockId);
         for (size_t r = 0; r < residuals.size(); ++r) {
           if (residuals[r].errorInterfacePtr->typeInfo() ==
               "EuclideanParamErrorSized") {
