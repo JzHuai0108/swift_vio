@@ -1,5 +1,5 @@
 
-# algo_code options: OKVIS, HybridFilter, MSCKF, OpenVINS, VINSMono, MSCKFMono, ROVIO, VINSFusion
+# algo_code options: OKVIS, SlidingWindowFilter, MSCKF, OpenVINS, VINSMono, MSCKFMono, ROVIO, VINSFusion
 def sample_swiftvio_options():
     # python3.7 will remember insertion order of items, see
     # https://stackoverflow.com/questions/39980323/are-dictionaries-ordered-in-python-3-6
@@ -13,7 +13,7 @@ def sample_swiftvio_options():
 
     config_name_to_diffs = {
         ('KSWF', 'OKVIS'): {
-            "algo_code": 'HybridFilter',
+            "algo_code": 'SlidingWindowFilter',
             "numImuFrames": 5,
             "sigma_absolute_translation": 0.02,
             "sigma_absolute_orientation": 0.01,
@@ -23,7 +23,7 @@ def sample_swiftvio_options():
             "extrinsic_rep_other_camera": "P_BC_Q_BC",
         },
         ('KSWF_n', 'OKVIS'): {
-            "algo_code": 'HybridFilter',
+            "algo_code": 'SlidingWindowFilter',
             "numImuFrames": 5,
             "monocular_input": 0,
             "sigma_absolute_translation": 0.02,

@@ -8,7 +8,7 @@ def tumrs_calibrated_swiftvio_options():
     Self-calibration should be disabled by default according to the passed configuration yaml.
     """
     algo_option_templates = {
-        'KSWF': {"algo_code": "HybridFilter",
+        'KSWF': {"algo_code": "SlidingWindowFilter",
                  "extra_gflags": "--publish_via_ros=false",
                  "displayImages": "false",
                  "monocular_input": 0,

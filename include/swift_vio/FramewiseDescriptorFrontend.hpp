@@ -75,7 +75,7 @@ class FramewiseDescriptorFrontend : public okvis::Frontend {
    * @tparam MATCHING_ALGORITHM Algorithm to match new keypoints to existing
    * landmarks
    * @warning As this function uses the estimator it is not threadsafe.
-   * @param estimator           HybridFilter.
+   * @param estimator           SlidingWindowFilter.
    * @param params              Parameter struct.
    * @param currentFrameId      ID of the current frame that should be matched
    * against the last one.

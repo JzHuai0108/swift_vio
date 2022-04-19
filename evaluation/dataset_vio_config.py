@@ -334,7 +334,7 @@ def create_config_yaml(config_template, calib_format,
                 template_data[group][key] = swapped_parameters[group][key]
         template_data["displayImages"] = ADVIO_PARAMETERS["displayImages"]
 
-        if algo_code == "MSCKF" or algo_code == "HybridFilter":
+        if algo_code == "MSCKF" or algo_code == "SlidingWindowFilter":
             for key in MSCKF_ADVIO_IMU_PARAMETERS.keys():
                 template_data["imu_params"][key] = MSCKF_ADVIO_IMU_PARAMETERS[key]
         elif algo_code == "OKVIS":

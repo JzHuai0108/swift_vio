@@ -1,7 +1,7 @@
 
 def honorv10_1280_options():
     algo_option_templates = {
-        'KSWF': {"algo_code": "HybridFilter",
+        'KSWF': {"algo_code": "SlidingWindowFilter",
                  "extra_gflags": "--publish_via_ros=false",
                  "displayImages": "false",
                  "monocular_input": 1,

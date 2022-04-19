@@ -4,8 +4,7 @@ README
 Welcome to SWIFT VIO, short for Sliding WIndow FilTers for Visual Inertial Odometry.
 There are several sliding window filters and smoothers within swift_vio for visual inertial odometry.
 
-* HybridFilter implements a keyframe-based sliding window filter, which can be viewed as a hybrid of MSCKF and EKF-SLAM enhanced by the keyframe scheme.
-* MSCKF implements a keyframe-based multi-state constraint Kalman filter.
+* SlidingWindowFilter implements a keyframe-based sliding window filter, which can be viewed as a hybrid of MSCKF and EKF-SLAM enhanced by the keyframe scheme.
 * FixedLagSmoother implements a fixed-lag smoother based on gtsam. Being fixed-lag, it does not use keyframes.
 * RiFixedLagSmoother is a fixed-lag smoother that uses the right invariant errors.
 * Estimator is basically the original sliding window smoother in OKVIS. Slight changes have been made to decouple the estimation backend and feature association frontend.
@@ -18,6 +17,7 @@ Table of Contents
     - [Dependencies](#dependencies)
     - [Build swift_vio](#build-swift_vio)
     - [Run Tests](#run-tests)
+  - [Simulation test](#simulation-test)
   - [Process Datasets](#process-datasets)
     - [Process Data from ROS Topics](#process-data-from-ros-topics)
     - [Process a ROS Bag Synchronously](#process-a-ros-bag-synchronously)

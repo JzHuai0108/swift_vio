@@ -21,13 +21,8 @@ The IMU specs has a important role in convergence, esp sigma_g_c, you may want t
 ## referring to msckf_mono implemented by daniliidis group, 
 use all feature tracks to update states at the last frame
 
-## Use the IMU model defined in Rheder ICRA 2016 extending Kalibr
-### A. In HybridFilter
-w_m = T_g * w_b + T_s * a_b + b_g + n_g
-a_m = T_a * a_b + b_a + n_a
-where body frame {b} is aligned with the camera frame by a nominal R_SC in orientation,
-but its origin is at the accelerometer triad intersection,
-T_g, T_s, and T_a are fully populated.
+## Compare IMU models
+### A. MG_TS_MA model
 
 ### B. The simplified model is used in Jung et al. Observability Analysis of IMU Intrinsic Parameters,
 w_m = N_g * w_b + b_g + n_g
@@ -62,8 +57,6 @@ This model is used for observability analysis and degenerate motion identificati
 
 
 ## Design the coding structure for the swift_vio methods adaptive to different camera and IMU models,
-minor thing: absorb the camera model parameters like T_SC0, tdLatestEstimate, etc, of the HybridFilter to the cameraRig_,
-
 Foundation level: IMU camera landmark speedBias parameter blocks, expressed essentially by Eigen::Vectors
 used by Optimizer and Filter
 
@@ -97,34 +90,8 @@ A better approach is to separate adding observations to feature tracks and addin
 
 ## ThreadedKFVio mock test failed in MockVioBackendInterface even with the github okvis master branch.
 
-## The deadreckoning in okvis and that in swift_vio give different results, see testHybridFilter DeadreckoningM and DeadreckoningO.
+## The deadreckoning in okvis and that in swift_vio give different results, see DeadreckoningM and DeadreckoningO.
 Answer: Disabling marginalization in OKVIS deadreckoning makes its result similar to swift_vio deadreckoning.
-
-## Vector access over the boundary when running command:
-/media/Seagate/swift_vio_ws/devel/lib/swift_vio/swift_vio_node_synchronous
-/home/Desktop/swift_vio/vio/laptop/MSCKF_aidp/laptop_MSCKF_aidp_MH_01/config_fpga_p2_euroc.yaml
---output_dir=/home/Desktop/swift_vio/vio/laptop/MSCKF_aidp/laptop_MSCKF_aidp_MH_01/MSCKF4
---skip_first_seconds=0 --max_inc_tol=10.0 --dump_output_option=3
---bagname=/media/OldWin8OS/data/euroc/ijrr_euroc_mav_dataset/machine_hall/MH_01_easy/MH_01_easy.bag
---vocabulary_path=/media/docker/swift_vio_ws/src/swift_vio/evaluation/../vocabulary/ORBvoc.yml
---camera_topics="/cam0/image_raw,/cam1/image_raw" --imu_topic=/imu0 
-
-The below are the logs:
-I0506 00:09:33.438650 13717 LoopClosureDetector.cpp:520] P3P inliers 11 out of 16 ransac iteration 23 max iterations 100
-I0506 00:09:33.438757 13717 LoopClosureDetector.cpp:441] LoopClosureDetector: LOOP CLOSURE detected between loop keyframe 5326 with dbow id 21 and query keyframe 73619 with dbow id 131
-I0506 00:09:33.446796 13715 MSCKF.cpp:1184] MSCKF receives #loop frames 1 but has not implemented relocalization yet!
-I0506 00:09:33.473873 13695 swift_vio_node_synchronous.cpp:311] Progress: 25%  
-I0506 00:09:33.513044 13717 LoopClosureDetector.cpp:493] knnmatch 3d landmarks 31 to 2d keypoints 149 correspondences 16
-I0506 00:09:33.513265 13717 LoopClosureDetector.cpp:520] P3P inliers 13 out of 16 ransac iteration 9 max iterations 100
-I0506 00:09:33.513334 13717 LoopClosureDetector.cpp:441] LoopClosureDetector: LOOP CLOSURE detected between loop keyframe 6967 with dbow id 24 and query keyframe 74336 with dbow id 132
-I0506 00:09:33.521447 13715 MSCKF.cpp:1184] MSCKF receives #loop frames 1 but has not implemented relocalization yet!
-I0506 00:09:33.704480 13717 LoopClosureDetector.cpp:493] knnmatch 3d landmarks 32 to 2d keypoints 159 correspondences 10
-terminate called after throwing an instance of 'std::out_of_range'
-  what():  vector::_M_range_check: __n (which is 5) >= this->size() (which is 5)
-Aborted (core dumped)
-
-I believe this issue has been resolved but not rememebering what is the exact solution.
-
 
 ## The progress percentage in building swift_vio jumps back and forth with catkin build.
 This effect is not observed with OKVIS_ROS.
@@ -134,8 +101,7 @@ An comparison of the CMakeLists.txt between swift_vio and okvis_ros does not rev
 
 ## Will marginalization cause the observable parameters, e.g., calibration parameters, to have wrongly optimistic covariance? 
 I believe that marginalization will not cause overconfident covariance for these parameters.
-To test, run HybridFilter or MSCKF in simulation to estimate camera extrinsic parameters, and compute their NEES.
-
+To test, run SlidingWindowFilter in simulation to estimate camera extrinsic parameters, and compute their NEES.
 
 ## Develop a keyframe-based frontend independent of the estimator, based on say FREAK descriptors
 ## Simulation directly with ThreadedKFVio

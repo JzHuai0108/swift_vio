@@ -45,7 +45,7 @@ def tumvi_calibrated_swiftvio_options():
     Self-calibration should be disabled by default according to the passed configuration file.
     """
     algo_option_templates = {
-        'KSWF': {"algo_code": "HybridFilter",
+        'KSWF': {"algo_code": "SlidingWindowFilter",
                  "extra_gflags": "--publish_via_ros=false",
                  "displayImages": "false",
                  "monocular_input": 0,
@@ -109,7 +109,7 @@ def tumvi_raw_swiftvio_options():
     Full self-calibration should be enabled by default according to the passed configuration file.
     """
     algo_option_templates = {
-        'KSWF': {"algo_code": "HybridFilter",
+        'KSWF': {"algo_code": "SlidingWindowFilter",
                  "extra_gflags": "--publish_via_ros=false --skip_first_seconds=0.0",
                  "displayImages": "false",
                  "monocular_input": 0,

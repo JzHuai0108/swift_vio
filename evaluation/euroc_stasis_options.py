@@ -13,7 +13,7 @@ def euroc_stasis_swiftvio_options():
     # case 4. SL-SWF (framewise feature tracking, landmark not in state)
     # case 5. OKVIS (keyframe-based feature tracking, landmark in state)
     algo_option_templates = {
-        'KSWF': {"algo_code": "HybridFilter",
+        'KSWF': {"algo_code": "SlidingWindowFilter",
                  "extra_gflags": "--publish_via_ros=false",
                  "displayImages": "false",
                  "monocular_input": 1,

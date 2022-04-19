@@ -31,7 +31,7 @@ if __name__ == '__main__':
     # python3.7 will remember insertion order of items, see
     # https://stackoverflow.com/questions/39980323/are-dictionaries-ordered-in-python-3-6
     algoname_to_options = {
-        'HybridFilter': {"algo_code": "HybridFilter",
+        'SlidingWindowFilter': {"algo_code": "SlidingWindowFilter",
                          "extra_gflags": "--publish_via_ros=false",
                          "numKeyframes": 5,
                          "numImuFrames": 5,
@@ -43,7 +43,7 @@ if __name__ == '__main__':
                          "sigma_absolute_orientation": "0.01",
                          "featureTrackingMethod": 0,
                          "numThreads": 1},
-        'HybridFilter_nframe': {"algo_code": "HybridFilter",
+        'SlidingWindowFilter_nframe': {"algo_code": "SlidingWindowFilter",
                                 "extra_gflags": "--publish_via_ros=false",
                                 "numKeyframes": 5,
                                 "numImuFrames": 5,
