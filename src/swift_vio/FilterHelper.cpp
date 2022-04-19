@@ -259,38 +259,50 @@ void FilterHelper::initializeClonedNavStateCov(StateMap *stateMap, Eigen::Matrix
   covariance->block(0, oldCovSize, oldCovSize, deltaRows).setZero();
 
   int counter = 0;
-  for (StateMap::iterator iter = stateMap->begin(); iter != stateMap->end(); ++iter) {
-    covariance->block<6, 6>(clonedStateStartIdx, clonedStateStartIdx) = covariance->topLeftCorner<6, 6>();
-    covariance->block<6, 6>(clonedStateStartIdx, clonedStateStartIdx) += (0.004 * counter * Eigen::Matrix<double, 6, 1>::Ones()).asDiagonal();
-    covariance->block<3, 3>(clonedStateStartIdx + 6, clonedStateStartIdx + 6) = covariance->block<3, 3>(6, 6);
-    covariance->block<3, 3>(clonedStateStartIdx + 6, clonedStateStartIdx + 6) += (0.004 * counter * Eigen::Matrix<double, 3, 1>::Ones()).asDiagonal();
+  double poseCovDelta = 4e-4;
+  double velCovDelta = 1e-4;
+  for (StateMap::iterator iter = stateMap->begin(); iter != stateMap->end();
+       ++iter) {
+    covariance->block<6, 6>(clonedStateStartIdx, clonedStateStartIdx) =
+        covariance->topLeftCorner<6, 6>();
+    covariance->block<6, 6>(clonedStateStartIdx, clonedStateStartIdx) +=
+        (poseCovDelta * counter * Eigen::Matrix<double, 6, 1>::Ones())
+            .asDiagonal();
+    covariance->block<3, 3>(clonedStateStartIdx + 6, clonedStateStartIdx + 6) =
+        covariance->block<3, 3>(6, 6);
+    covariance->block<3, 3>(clonedStateStartIdx + 6, clonedStateStartIdx + 6) +=
+        (velCovDelta * counter * Eigen::Matrix<double, 3, 1>::Ones())
+            .asDiagonal();
 
-    iter->second.global.at(GlobalStates::T_WS).startIndexInCov = clonedStateStartIdx;
-    iter->second.global.at(GlobalStates::v_WS).startIndexInCov = clonedStateStartIdx + 6;
-    iter->second.global.at(GlobalStates::GravityDirection).startIndexInCov = gravityIdx;
+    iter->second.global.at(GlobalStates::T_WS).startIndexInCov =
+        clonedStateStartIdx;
+    iter->second.global.at(GlobalStates::v_WS).startIndexInCov =
+        clonedStateStartIdx + 6;
+    iter->second.global.at(GlobalStates::GravityDirection).startIndexInCov =
+        gravityIdx;
     clonedStateStartIdx += 9;
     ++counter;
   }
 
   // initialize off diagonal blocks for the cloned nav states
-  for (size_t i = 0; i < stateMap->size(); ++i) {
-    for (size_t j = i + 1; j < stateMap->size(); ++j) {
-      size_t counter = j - i;
-      covariance->block(i * 9 + clonedStateIdx, j * 9 + clonedStateIdx, 6, 6) =
-          covariance->topLeftCorner<6, 6>();
-      covariance->block(i * 9 + clonedStateIdx, j * 9 + clonedStateIdx, 6, 6) +=
-          (0.002 * counter * Eigen::Matrix<double, 6, 1>::Ones()).asDiagonal();
-      covariance->block(i * 9 + clonedStateIdx + 6, j * 9 + clonedStateIdx + 6,
-                        3, 3) = covariance->block<3, 3>(6, 6);
-      covariance->block(i * 9 + clonedStateIdx + 6, j * 9 + clonedStateIdx + 6,
-                        3, 3) +=
-          (0.002 * counter * Eigen::Matrix<double, 3, 1>::Ones()).asDiagonal();
+//  for (size_t i = 0; i < stateMap->size(); ++i) {
+//    for (size_t j = i + 1; j < stateMap->size(); ++j) {
+//      size_t counter = j - i;
+//      covariance->block(i * 9 + clonedStateIdx, j * 9 + clonedStateIdx, 6, 6) =
+//          covariance->topLeftCorner<6, 6>();
+//      covariance->block(i * 9 + clonedStateIdx, j * 9 + clonedStateIdx, 6, 6) +=
+//          (0.5 * poseCovDelta * counter * Eigen::Matrix<double, 6, 1>::Ones()).asDiagonal();
+//      covariance->block(i * 9 + clonedStateIdx + 6, j * 9 + clonedStateIdx + 6,
+//                        3, 3) = covariance->block<3, 3>(6, 6);
+//      covariance->block(i * 9 + clonedStateIdx + 6, j * 9 + clonedStateIdx + 6,
+//                        3, 3) +=
+//          (0.5 * velCovDelta * counter * Eigen::Matrix<double, 3, 1>::Ones()).asDiagonal();
 
-      covariance->block(j * 9 + clonedStateIdx, i * 9 + clonedStateIdx, 9, 9) =
-          covariance->block(i * 9 + clonedStateIdx, j * 9 + clonedStateIdx, 9,
-                            9).transpose();
-    }
-  }
+//      covariance->block(j * 9 + clonedStateIdx, i * 9 + clonedStateIdx, 9, 9) =
+//          covariance->block(i * 9 + clonedStateIdx, j * 9 + clonedStateIdx, 9,
+//                            9).transpose();
+//    }
+//  }
 
   // initialize off diagonal blocks for the first nav state
   for (size_t i = 0; i < stateMap->size(); ++i) {

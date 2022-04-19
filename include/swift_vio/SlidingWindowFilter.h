@@ -7,6 +7,7 @@
 #include <swift_vio/PointLandmark.hpp>
 #include <swift_vio/PointSharedData.hpp>
 #include <swift_vio/memory.h>
+#include <swift_vio/VioInitializer.h>
 
 namespace swift_vio {
 class SlidingWindowFilter : public EstimatorBase
@@ -37,7 +38,9 @@ public:
    */
   void initializeFrom(const InitialNavState &initialState, ConstMultiFramePtr currentNFrame) override;
 
-  void initializeFromHeuristicCov(std::shared_ptr<EstimatorBase> other, ConstMultiFramePtr currentNFrame);
+  bool initializeCovByFisherInfo(const VioInitializer &initializer, bool trySvd);
+
+  bool initializeCovByHeuristics();
 
   void estimate(std::shared_ptr<const VisualMatcherOutput> featureMatches) override;
 

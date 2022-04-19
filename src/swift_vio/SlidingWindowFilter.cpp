@@ -288,16 +288,8 @@ void SlidingWindowFilter::initializeFrom(const InitialNavState &initialState, Co
   EstimationHelper::addImuParameters(imuRig_, imuParametersVec_, &statesMap_.rbegin()->second, mapPtr_);
   EstimationHelper::addCameraParameters(cameraRig_, cameraNoiseParametersVec_, &statesMap_.rbegin()->second, mapPtr_);
 
-  // initialize covariance for global states and sensor parameters
-  int covDim = startIndexOfClonedStates();
-  covariance_ = Eigen::MatrixXd::Zero(covDim, covDim);
-  size_t gWStartIndex = startIndexOfGravity();
-  FilterHelper::initializeNavStateCov(initialNavState_, *(imuParametersVec_.at(0)), &covariance_, gWStartIndex);
-  FilterHelper::initializeImuStateCov(imuParametersVec_, imuRig_, &covariance_, &statesMap_.rbegin()->second, startIndexOfImuBias());
-  FilterHelper::initializeCameraStateCov(cameraNoiseParametersVec_, cameraRig_, &covariance_, &statesMap_.rbegin()->second, startIndexOfCameraParams());
+  initializeCovByHeuristics();
 
-  // initialize cov for cloned nav state variables.
-  FilterHelper::initializeClonedNavStateCov(&statesMap_, &covariance_, covDim, gWStartIndex);
   // check
   FilterHelper::saveCovariance(covariance_, FLAGS_log_dir);
 
@@ -314,52 +306,12 @@ void SlidingWindowFilter::initializeFrom(std::shared_ptr<EstimatorBase> other,
     LOG(INFO) << "Initializing the SlidingWindowFilter from a VioInitializer.";
     std::shared_ptr<const VioInitializer> initializer =
         std::static_pointer_cast<VioInitializer>(other);
+    bool status = initializeCovByFisherInfo(*initializer, true);
 
-    std::vector<uint64_t> oldVarIdList;
-    Eigen::MatrixXd oldCov;
-    bool covStatus = initializer->computeFullCovarianceCeres(
-        &oldCov, &oldVarIdList, ::ceres::CovarianceAlgorithmType::SPARSE_QR);
-    if (!covStatus) {
-      LOG(WARNING) << "Resort to dense SVD to compute nav state covariances!";
-      covStatus = initializer->computeFullCovarianceCeres(
-          &oldCov, &oldVarIdList, ::ceres::CovarianceAlgorithmType::DENSE_SVD);
+    if (!status) {
+      LOG(WARNING) << "Resort to heuristics to compute nav state covariances!";
+      initializeCovByHeuristics();
     }
-
-    std::unordered_map<uint64_t, ErrorStateInfo> errorStateMap;
-    FilterHelper::composeErrorStateMap(
-        statesMap_, imuRig_, *imuParametersVec_.at(0), cameraRig_,
-        cameraNoiseParametersVec_, &errorStateMap);
-
-    FilterHelper::setOldErrorStateIndices(oldVarIdList, &errorStateMap,
-                                          oldCov.rows());
-
-    int clonedStateIdx = startIndexOfClonedStates();
-    int covDim = clonedStateIdx + 9 * statesMap_.size();
-    covariance_.resize(covDim, covDim);
-    int area = 0;
-    for (auto it = errorStateMap.begin(); it != errorStateMap.end(); ++it) {
-      for (auto jt = errorStateMap.begin(); jt != errorStateMap.end(); ++jt) {
-        const ErrorStateInfo &si = it->second;
-        const ErrorStateInfo &sj = jt->second;
-        covariance_.block(si.startIndexInCov, sj.startIndexInCov, si.minimalDim,
-                          sj.minimalDim) =
-            oldCov.block(si.oldStartIndexInCov, sj.oldStartIndexInCov,
-                         si.minimalDim, sj.minimalDim);
-        area += si.minimalDim * sj.minimalDim;
-      }
-    }
-
-    // initialize off diagonal blocks for the first nav state
-    covariance_.block(0, 0, 9, covDim) =
-        covariance_.block(covDim - 9, 0, 9, covDim);
-    covariance_.block(0, 0, covDim, 9) =
-        covariance_.block(0, covDim - 9, covDim, 9);
-    area += covDim * 9 * 2 - 9 * 9;
-
-    CHECK_EQ(area, covDim * covDim)
-        << "Inconsistent covariance from two Estimators!";
-
-    FilterHelper::assignCovarianceIndices(errorStateMap, &statesMap_);
 
     FilterHelper::saveCovariance(covariance_, FLAGS_log_dir); // check
 
@@ -412,10 +364,59 @@ void SlidingWindowFilter::initializeFrom(std::shared_ptr<EstimatorBase> other,
   }
 }
 
-void SlidingWindowFilter::initializeFromHeuristicCov(
-    std::shared_ptr<EstimatorBase> other, ConstMultiFramePtr currentNFrame) {
-  EstimatorBase::initializeFrom(other, currentNFrame);
+bool SlidingWindowFilter::initializeCovByFisherInfo(const VioInitializer &initializer, bool trySvd) {
+  std::vector<uint64_t> oldVarIdList;
+  Eigen::MatrixXd oldCov;
+  bool covStatus = initializer.computeFullCovarianceCeres(
+      &oldCov, &oldVarIdList, ::ceres::CovarianceAlgorithmType::SPARSE_QR);
+  if (!covStatus) {
+    if (trySvd) {
+      LOG(WARNING) << "Resort to dense SVD to compute nav state covariances!";
+      covStatus = initializer.computeFullCovarianceCeres(
+          &oldCov, &oldVarIdList, ::ceres::CovarianceAlgorithmType::DENSE_SVD);
+    } else {
+      return false;
+    }
+  }
+  std::unordered_map<uint64_t, ErrorStateInfo> errorStateMap;
+  FilterHelper::composeErrorStateMap(statesMap_, imuRig_,
+                                     *imuParametersVec_.at(0), cameraRig_,
+                                     cameraNoiseParametersVec_, &errorStateMap);
 
+  FilterHelper::setOldErrorStateIndices(oldVarIdList, &errorStateMap,
+                                        oldCov.rows());
+
+  int clonedStateIdx = startIndexOfClonedStates();
+  int covDim = clonedStateIdx + 9 * statesMap_.size();
+  covariance_.resize(covDim, covDim);
+  int area = 0;
+  for (auto it = errorStateMap.begin(); it != errorStateMap.end(); ++it) {
+    for (auto jt = errorStateMap.begin(); jt != errorStateMap.end(); ++jt) {
+      const ErrorStateInfo &si = it->second;
+      const ErrorStateInfo &sj = jt->second;
+      covariance_.block(si.startIndexInCov, sj.startIndexInCov, si.minimalDim,
+                        sj.minimalDim) =
+          oldCov.block(si.oldStartIndexInCov, sj.oldStartIndexInCov,
+                       si.minimalDim, sj.minimalDim);
+      area += si.minimalDim * sj.minimalDim;
+    }
+  }
+
+  // initialize off diagonal blocks for the first nav state
+  covariance_.block(0, 0, 9, covDim) =
+      covariance_.block(covDim - 9, 0, 9, covDim);
+  covariance_.block(0, 0, covDim, 9) =
+      covariance_.block(0, covDim - 9, covDim, 9);
+  area += covDim * 9 * 2 - 9 * 9;
+
+  CHECK_EQ(area, covDim * covDim)
+      << "Inconsistent covariance from two Estimators!";
+
+  FilterHelper::assignCovarianceIndices(errorStateMap, &statesMap_);
+  return covStatus;
+}
+
+bool SlidingWindowFilter::initializeCovByHeuristics() {
   // initialize covariance for global states and sensor parameters
   int covDim = startIndexOfClonedStates();
   covariance_ = Eigen::MatrixXd::Zero(covDim, covDim);
@@ -426,54 +427,7 @@ void SlidingWindowFilter::initializeFromHeuristicCov(
 
   // initialize cov for cloned nav state variables.
   FilterHelper::initializeClonedNavStateCov(&statesMap_, &covariance_, covDim, gWStartIndex);
-
-  // check
-  FilterHelper::saveCovariance(covariance_, FLAGS_log_dir);
-
-  // remove residual blocks which are not needed by the filter.
-  for (PointMap::iterator it = landmarksMap_.begin(); it != landmarksMap_.end(); ++it) {
-    for (auto observationIter = it->second.observations.rbegin();
-         observationIter != it->second.observations.rend();
-         ++observationIter) {
-      if (observationIter->second.residualId) {
-        mapPtr_->removeResidualBlock(
-            reinterpret_cast<::ceres::ResidualBlockId>(
-                observationIter->second.residualId));
-        observationIter->second.residualId = 0;
-      }
-    }
-  }
-  mapPtr_->removeAllResidualBlocks();
-
-  // initialize landmarks into the landmarkVector and covariance
-  uint64_t currFrameId = currentFrameId();
-  for (PointMap::iterator it = landmarksMap_.begin(); it != landmarksMap_.end(); ++it) {
-    if (it->second.inState()) {
-      int anchorCameraId = -1;
-      for (auto observationIter = it->second.observations.rbegin();
-           observationIter != it->second.observations.rend();
-           ++observationIter) {
-        if (observationIter->first.frameId == currFrameId) {
-          anchorCameraId = observationIter->first.cameraIndex;
-        } else {
-          break;
-        }
-      }
-      if (anchorCameraId >= 0) {
-        // By default, the anchor frame for an AIDP point is the current
-        // Nframe. So we make sure a landmark is observed in the anchor NFrame
-        // before initializing it.
-        it->second.setMeasurementType(
-            FeatureTrackStatus::MeasurementType::kSlamInitialization);
-      } else {
-        // This landmark will not be added to the filter,
-        // so we discard its initial position.
-        mapPtr_->removeParameterBlock(it->second.id);
-      }
-      it->second.setInState(false);
-    }
-  }
-  initializeLandmarksInFilter();
+  return true;
 }
 
 void SlidingWindowFilter::estimate(std::shared_ptr<const VisualMatcherOutput> syncedData) {
