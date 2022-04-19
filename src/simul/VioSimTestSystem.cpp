@@ -17,8 +17,6 @@
 #include <simul/gflags.hpp>
 #include <simul/numeric_ceres_residual_Jacobian.hpp>
 
-#undef DEBUG_EXCEPTION  // debug exception with customized_terminate().
-
 namespace simul {
 typedef boost::iterator_range<std::vector<std::pair<double, double>>::iterator>
     HistogramType;
@@ -246,9 +244,7 @@ void VioSimTestSystem::runOkvisEstimator(const simul::SimParameters &simParamete
     int expectedNumFrames = simData_->expectedNumNFrames();
     neesAccumulator.refreshBuffer(expectedNumFrames);
     rmseAccumulator.refreshBuffer(expectedNumFrames);
-#ifndef DEBUG_EXCEPTION
     try {
-#endif
       do {
         okvis::Time refNFrameTime = simData_->currentTime();
         okvis::kinematics::Transformation T_WS_ref = simData_->currentPose();
@@ -355,7 +351,6 @@ void VioSimTestSystem::runOkvisEstimator(const simul::SimParameters &simParamete
       std::ofstream trackStatStream(trackStatFile, std::ios_base::out);
       okvisEstimator_->printTrackLengthHistogram(trackStatStream);
       trackStatStream.close();
-#ifndef DEBUG_EXCEPTION
     } catch (std::exception &e) {
       std::stringstream messageStream;
       messageStream << "Run " << run << " aborts with #processed frames "
@@ -368,7 +363,6 @@ void VioSimTestSystem::runOkvisEstimator(const simul::SimParameters &simParamete
         debugStream.close();
       }
     }
-#endif
     double elapsedTime =  runTimer.stop();
     std::stringstream sstream;
     sstream << "Run " << run << " used " << elapsedTime << " seconds.";
@@ -519,9 +513,8 @@ void VioSimTestSystem::run(const simul::SimParameters &simParameters,
     int expectedNumFrames = simData_->expectedNumNFrames();
     neesAccumulator.refreshBuffer(expectedNumFrames);
     rmseAccumulator.refreshBuffer(expectedNumFrames);
-#ifndef DEBUG_EXCEPTION
+
     try {
-#endif
       do {
         okvis::Time refNFrameTime = simData_->currentTime();
         okvis::kinematics::Transformation T_WS_ref = simData_->currentPose();
@@ -626,7 +619,7 @@ void VioSimTestSystem::run(const simul::SimParameters &simParameters,
       std::ofstream trackStatStream(trackStatFile, std::ios_base::out);
       estimator_->printTrackLengthHistogram(trackStatStream);
       trackStatStream.close();
-#ifndef DEBUG_EXCEPTION
+
     } catch (std::exception &e) {
       std::stringstream messageStream;
       messageStream << "Run " << run << " aborts with #processed frames "
@@ -639,7 +632,7 @@ void VioSimTestSystem::run(const simul::SimParameters &simParameters,
         debugStream.close();
       }
     }
-#endif
+
     double elapsedTime = runTimer.stop();
     std::stringstream sstream;
     sstream << "Run " << run << " used " << elapsedTime << " seconds.";
@@ -744,9 +737,7 @@ void VioSimTestSystem::runFromInitializer(const simul::SimParameters &simParamet
 
     std::shared_ptr<const swift_vio::EstimatorBase> estimatorToPublish;
 
-#ifndef DEBUG_EXCEPTION
     try {
-#endif
       do {
         okvis::Time refNFrameTime = simData_->currentTime();
         okvis::kinematics::Transformation T_WS_ref = simData_->currentPose();
@@ -796,20 +787,20 @@ void VioSimTestSystem::runFromInitializer(const simul::SimParameters &simParamet
           optimizationTimer.start();
           initializer_->estimate(featureMatches);
           readyToShowMatches = featureMatches->currentNFrame->isKeyframe();
-          Eigen::MatrixXd fullCov;
-          std::vector<uint64_t> varIdList;
-          bool res = initializer_->computeFullCovarianceCeres(
-              &fullCov, &varIdList,
-              ::ceres::CovarianceAlgorithmType::SPARSE_QR);
-          if (res) {
-            std::string outputcov;
-            std::stringstream ss;
-            ss << FLAGS_log_dir << "/cov_" << frameCount << ".txt";
-            std::ofstream fs(ss.str());
-            fs << "#rows " << fullCov.rows() << "\n";
-            fs << fullCov.format(swift_vio::kSpaceInitFmt);
-            fs.close();
-          }
+//          Eigen::MatrixXd fullCov;
+//          std::vector<uint64_t> varIdList;
+//          bool res = initializer_->computeFullCovarianceCeres(
+//              &fullCov, &varIdList,
+//              ::ceres::CovarianceAlgorithmType::SPARSE_QR);
+//          if (res) {
+//            std::string outputcov;
+//            std::stringstream ss;
+//            ss << FLAGS_log_dir << "/cov_" << frameCount << ".txt";
+//            std::ofstream fs(ss.str());
+//            fs << "#rows " << fullCov.rows() << "\n";
+//            fs << fullCov.format(swift_vio::kSpaceInitFmt);
+//            fs.close();
+//          }
           optimizationTimer.stop();
 
           if (initializer_->wellInitialized()) {
@@ -883,7 +874,6 @@ void VioSimTestSystem::runFromInitializer(const simul::SimParameters &simParamet
       std::ofstream trackStatStream(trackStatFile, std::ios_base::out);
       estimatorToPublish->printTrackLengthHistogram(trackStatStream);
       trackStatStream.close();
-#ifndef DEBUG_EXCEPTION
     } catch (std::exception &e) {
       std::stringstream messageStream;
       messageStream << "Run " << run << " aborts with #processed frames "
@@ -896,7 +886,7 @@ void VioSimTestSystem::runFromInitializer(const simul::SimParameters &simParamet
         debugStream.close();
       }
     }
-#endif
+
     double elapsedTime = runTimer.stop();
     std::stringstream sstream;
     sstream << "Run " << run << " used " << elapsedTime << " seconds.";
@@ -1174,9 +1164,7 @@ void VioSimTestSystem::runNoiseFree(const simul::SimParameters &simParameters,
       simData_->rewind();
       publisher_->rewind();
 
-  #ifndef DEBUG_EXCEPTION
       try {
-  #endif
         do {
           okvis::Time refNFrameTime = simData_->currentTime();
           okvis::kinematics::Transformation T_WS_ref = simData_->currentPose();
@@ -1280,7 +1268,6 @@ void VioSimTestSystem::runNoiseFree(const simul::SimParameters &simParameters,
         std::ofstream trackStatStream(trackStatFile, std::ios_base::out);
         estimator_->printTrackLengthHistogram(trackStatStream);
         trackStatStream.close();
-  #ifndef DEBUG_EXCEPTION
       } catch (std::exception &e) {
         std::stringstream messageStream;
         messageStream << "Run " << run << " aborts with #processed frames "
@@ -1292,7 +1279,6 @@ void VioSimTestSystem::runNoiseFree(const simul::SimParameters &simParameters,
           debugStream.close();
         }
       }
-  #endif
       double elapsedTime = runTimer.stop();
       std::stringstream sstream;
       sstream << "Run " << run << " used " << elapsedTime << " seconds.";
