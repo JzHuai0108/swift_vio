@@ -16,9 +16,9 @@ struct SimImuParameters {
   SimImuParameters(bool _addImuNoise = true)
       : addImuNoise(_addImuNoise) {}
 
-  std::string toString() const {
+  std::string toString(const std::string &hint) const {
     std::stringstream ss;
-    ss << "addImuNoise " << addImuNoise << ".\n";
+    ss << hint << "addImuNoise " << addImuNoise << ".\n";
     return ss.str();
   }
 };
@@ -50,9 +50,9 @@ struct SimCameraParameters {
         useTrueLandmarkPosition(_useTrueLandmarkPosition) {
   }
 
-  std::string toString() const {
+  std::string toString(const std::string &hint) const {
     std::stringstream ss;
-    ss << "addImageNoise " << addImageNoise << ", useImageObservations? "
+    ss << hint << "addImageNoise " << addImageNoise << ", useImageObservations? "
        << useImageObservations
        << ", camera geometry type "  << SimCameraModelNames[cameraModelId]
        << ", camera orientation type "  << CameraOrientationNames[cameraOrientationId]
@@ -108,9 +108,11 @@ struct SimParameters {
     std::stringstream ss;
     ss << "Trajectory " << trajLabel << ", estimator " << estimatorLabel
        << ", numRuns " << numRuns << ".\n"
-       << imuParams.toString() << cameraParams.toString()
+       << imuParams.toString("IMU parameters for generating sim data: ")
+       << cameraParams.toString("Camera parameters for generating sim data: ")
        << "sigma_initial_speed " << sigma_initial_speed << "\n"
-       << imuNoiseParams.toString("IMU parameters: ") << camNoiseParams.toString();
+       << imuNoiseParams.toString("IMU noise parameters for generating sim data: ")
+       << camNoiseParams.toString("Camera noise parameters for generating sim data: ");
     if (!simDataPath.empty()) {
       ss << "External input dir " << simDataPath << ".\n";
     }

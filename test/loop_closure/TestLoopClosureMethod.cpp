@@ -50,12 +50,9 @@ class LCDFixture :public ::testing::Test {
   LCDFixture()
       : lcd_test_data_path_(FLAGS_test_data_path +
                             std::string("/ForLoopClosureDetector")),
-        frontendParams_(
-            swift_vio::FeatureTrackingScheme::KeyframeDescriptorMatching, false,
-            0, 30),
         equalize_image_(false), epipolarThreshold_(3.0f),
         cameraSystem_(new okvis::cameras::NCameraSystem),
-        frontend_(new okvis::Frontend(2, swift_vio::FrontendOptions())),
+        frontend_(new okvis::Frontend(2, frontendParams_)),
         cut_matches_lowe_(true),
         lcd_params_(new swift_vio::LoopClosureDetectorParams()),
         ref1_to_cur1_pose_(), ref2_to_cur2_pose_(), id_ref1_(0), id_cur1_(1),
