@@ -505,13 +505,15 @@ void SlidingWindowFilter::updateWithCameraObservations() {
 
   const uint64_t currFrameId = currentFrameId();
   size_t navAndImuParamsDim = startIndexOfGravity();
+  // covariance block for camera and pose state copies except for the current pose state is used for MSCKF features.
   Eigen::MatrixXd variableCov = covariance_.block(
       navAndImuParamsDim, navAndImuParamsDim,
       dimH_o[1],
-      dimH_o[1]); // covariance block for camera and pose state copies except for the current pose state is used for MSCKF features.
+      dimH_o[1]);
+  // covariance block for camera and pose state copies including the current pose state is used for SLAM features.
   Eigen::MatrixXd variableCov2 = covariance_.block(
       navAndImuParamsDim, navAndImuParamsDim,
-      numCamPosePointStates, numCamPosePointStates);  // covariance block for camera and pose state copies including the current pose state is used for SLAM features.
+      numCamPosePointStates, numCamPosePointStates);
 
   std::vector<std::pair<uint64_t, int>> msckfLandmarks;
   msckfLandmarks.reserve(pointLandmarkOptions_.maxMarginalizedLandmarks);
@@ -573,7 +575,7 @@ void SlidingWindowFilter::updateWithCameraObservations() {
       continue;
     }
     mapPoint.setMeasurementFate(FeatureTrackStatus::kSuccessful);
-    // update point coordinates for visualization
+    // update point coordinates for visualization.
     if (landmark.modelId() ==
         swift_vio::InverseDepthParameterization::kModelId) {
       mapPoint.pointHomog =

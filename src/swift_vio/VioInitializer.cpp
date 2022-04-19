@@ -39,14 +39,15 @@ void VioInitializer::estimate(
 
   inertialMeasForStates_.push_back(syncedData->imuMeasurements);
 
-  if (syncedData->currentNFrame->isKeyframe()) {
-    EstimationHelper::updateFeatureTracks(
-        syncedData->featureTracks, syncedData->currentNFrame, &landmarksMap_,
-        &nframeToLandmarkIds_);
-  } else {
-    LOG(INFO) << "Skip non-keyframe " << syncedData->currentNFrame->id();
-    return;
-  }
+  // Only using keyframes seems unstable at initialization.
+//  if (syncedData->currentNFrame->isKeyframe()) {
+  EstimationHelper::updateFeatureTracks(syncedData->featureTracks,
+                                        syncedData->currentNFrame,
+                                        &landmarksMap_, &nframeToLandmarkIds_);
+  //  } else {
+  //    LOG(INFO) << "Skip non-keyframe " << syncedData->currentNFrame->id();
+  //    return;
+  //  }
 
   if (numNFrames_ == 0) {
     OKVIS_ASSERT_TRUE(Exception, syncedData->currentNFrame->isKeyframe(), "First NFrame should be a keyframe!");
