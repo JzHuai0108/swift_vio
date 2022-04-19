@@ -89,7 +89,6 @@ void SimParametersReader::readSimParameters(const std::string &filename) {
   parseSimGlobalParams(file["sim_global_params"], &simParameters_);
   parseSimCameraParams(file["sim_camera_params"], &simParameters_.cameraParams);
   parseSimImuParams(file["sim_imu_params"], &simParameters_.imuParams);
-
 }
 
 }  // namespace simul
