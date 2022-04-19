@@ -84,7 +84,6 @@ optimization:
     computeOkvisNees: 0
     useMahalanobisGating: 1
     maxProjectionErrorTol: 7
-    delayFilterInitByFrames: 3
 
 frontend:
     stereoMatchWithEpipolarCheck: true

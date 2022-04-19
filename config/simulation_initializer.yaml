@@ -120,13 +120,12 @@ numKeyframes: 5 # number of keyframes in optimisation window
 numImuFrames: 3 # number of frames linked by most recent nonlinear IMU error terms
 optimization:
     algorithm: "SlidingWindowFilter"
-    constantBias: true
+    constantBias: false
     useEpipolarConstraint: false
     cameraObservationModelId: 0
     computeOkvisNees: 0
     useMahalanobisGating: 0
     maxProjectionErrorTol: 7
-    delayFilterInitByFrames: 3
 
 frontend:
     stereoMatchWithEpipolarCheck: true
