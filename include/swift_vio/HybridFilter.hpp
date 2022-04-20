@@ -71,8 +71,6 @@ class HybridFilter : public okvis::Estimator, public FilterBase {
 
   virtual ~HybridFilter();
 
-  void addCameraSystem(const okvis::cameras::NCameraSystem& cameras) final;
-
   /**
    * @brief add a state to the state map
    * @param multiFrame Matched multiFrame.
@@ -768,13 +766,6 @@ class HybridFilter : public okvis::Estimator, public FilterBase {
                                 // 0,1,2, to a fixed number
   swift_vio::MotionAndStructureStats slamStats_;
   double trackingRate_;
-
-  // minimum number of culled frames in each prune frame state
-  // step if cloned states size hit maxClonedStates_
-  // should be at least 3 for the monocular case so that
-  // the marginalized observations can contribute innovation to the states,
-  // see Sun 2017 Robust stereo appendix D
-  size_t minCulledFrames_;
 
   std::shared_ptr<okvis::ceres::LocalParamizationAdditionalInterfaces> landmarkParamizationPtr_;
 

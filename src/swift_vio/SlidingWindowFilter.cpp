@@ -34,7 +34,7 @@ SlidingWindowFilter::SlidingWindowFilter(const okvis::EstimatorOptions &options)
       computeKalmanGainTimer("3.1.2 computeKalmanGain", true),
       updateStatesTimer("3.1.3 updateStates", true),
       updateCovarianceTimer("3.1.4 updateCovariance", true),
-      trackLengthAccumulator(100, 0u), minCulledFrames_(3u) {}
+      trackLengthAccumulator(100, 0u) {}
 
 SlidingWindowFilter::~SlidingWindowFilter() {
   LOG(INFO) << "Destructing SlidingWindowFilter.";
@@ -45,11 +45,6 @@ void SlidingWindowFilter::setPointLandmarkOptions(const swift_vio::PointLandmark
   swift_vio::Feature::optimization_config.max_depth =
       plOptions.triangulationMaxDepth;
   landmarkParamizationPtr_ = createLandmarkLocalParameterization(pointLandmarkOptions_.landmarkModelId);
-}
-
-void SlidingWindowFilter::addCameraSystem(const okvis::cameras::NCameraSystem &cameras) {
-  EstimatorBase::addCameraSystem(cameras);
-  minCulledFrames_ = 4u > cameraRig_.numCameras() ? 4u - cameraRig_.numCameras() : 1u;
 }
 
 void SlidingWindowFilter::initializeLandmarksInFilter() {
@@ -106,7 +101,7 @@ void SlidingWindowFilter::initializeLandmarksInFilter() {
           cameraNoiseParametersVec_,
           imuParametersVec_.at(0), estimatorOptions_, &pointLandmark,
           pointSharedData.get(), H_i, r_i, R_i, &H_fi, nullptr,
-          pointLandmarkOptions_.minTrackLengthForMsckf, minCulledFrames_);
+          pointLandmarkOptions_.minTrackLengthForMsckf, estimatorOptions_.minMarginalizedFrames);
       computeHTimer.stop();
       if (!jacStatus.successful || jacStatus.triangulationStatus.raysParallel) {
         // We do not initialize points at infinity to the state vector which causes numerical problems.
@@ -285,6 +280,8 @@ void SlidingWindowFilter::initializeFrom(const InitialNavState &initialState, Co
         imuParametersVec_.at(0)->gravityDirection(),
         &statesMap_.rbegin()->second, mapPtr_,
         imuParametersVec_.at(0)->isGravityDirectionVariable());
+  LOG(INFO) << "Gyro bias initialized to " << imuRig_.at(0).getGyroBias()
+            << ", accel bias " << imuRig_.at(0).getAccelBias();
   EstimationHelper::addImuParameters(imuRig_, imuParametersVec_, &statesMap_.rbegin()->second, mapPtr_);
   EstimationHelper::addCameraParameters(cameraRig_, cameraNoiseParametersVec_, &statesMap_.rbegin()->second, mapPtr_);
 
@@ -564,7 +561,7 @@ void SlidingWindowFilter::updateWithCameraObservations() {
           cameraNoiseParametersVec_,
         imuParametersVec_.at(0), estimatorOptions_, &landmark, pointSharedData.get(),
         H_oi, r_oi, R_oi, nullptr, nullptr,
-        pointLandmarkOptions_.minTrackLengthForMsckf, minCulledFrames_);
+        pointLandmarkOptions_.minTrackLengthForMsckf, estimatorOptions_.minMarginalizedFrames);
     computeHTimer.stop();
     if (!jacStatus.successful) {
       mapPoint.setMeasurementFate(FeatureTrackStatus::kComputingJacobiansFailed);
@@ -972,7 +969,7 @@ int SlidingWindowFilter::marginalizeRedundantFrames(
   std::vector<uint64_t> toRemoveStateIds;
   // jhuai: I think removing one frame or several frames at once does not make much difference.
   EstimationHelper::findRedundantNavStates(statesMap_, mapPtr_, &toRemoveStateIds,
-                                       numImuFrames, minCulledFrames_);
+                                       numImuFrames, estimatorOptions_.minMarginalizedFrames);
 
   size_t numMsckfLandmarks = 0u;
   const size_t gravityDimInCov = imuParametersVec_.at(0)->isGravityDirectionVariable() ? 2u : 0u;
@@ -992,7 +989,7 @@ int SlidingWindowFilter::marginalizeRedundantFrames(
   // see if the landmark is observed in the redundant frames
   for (PointMap::iterator it = landmarksMap_.begin();
        it != landmarksMap_.end(); ++it) {
-    if (!it->second.goodForMarginalization(minCulledFrames_)) {
+    if (!it->second.goodForMarginalization(estimatorOptions_.minMarginalizedFrames)) {
       continue;
     }
 
@@ -1008,7 +1005,7 @@ int SlidingWindowFilter::marginalizeRedundantFrames(
         ++obsSearchStart;
       }
     }
-    if (involved_cam_state_ids.size() < minCulledFrames_) {
+    if (involved_cam_state_ids.size() < estimatorOptions_.minMarginalizedFrames) {
       continue;
     }
 
@@ -1024,7 +1021,7 @@ int SlidingWindowFilter::marginalizeRedundantFrames(
         FilterJacobians::featureJacobian(it->second, statesMap_, mapPtr_, nframeToLandmarkIds_,
                                          cameraRig_, cameraNoiseParametersVec_, imuParametersVec_.at(0), estimatorOptions_,
                                          &landmark, pointSharedData.get(), H_oi, r_oi, R_oi, nullptr, &involved_cam_state_ids,
-                                         pointLandmarkOptions_.minTrackLengthForMsckf, minCulledFrames_);
+                                         pointLandmarkOptions_.minTrackLengthForMsckf, estimatorOptions_.minMarginalizedFrames);
     computeHTimer.stop();
     if (!status.successful) {
       continue;
@@ -1042,7 +1039,7 @@ int SlidingWindowFilter::marginalizeRedundantFrames(
   }
 
   if (numMsckfLandmarks > 0u) {
-    VLOG(1) << "Used " << numMsckfLandmarks << " MSCKF landmarks for update in marginalization!";
+    LOG(INFO) << "Used " << numMsckfLandmarks << " MSCKF landmarks for update in marginalization!";
     Eigen::MatrixXd H_o =
         Eigen::MatrixXd::Zero(dimH_o[0], featureVariableDim);
     Eigen::Matrix<double, -1, 1> r_o(dimH_o[0], 1);
@@ -1158,7 +1155,8 @@ swift_vio::TriangulationStatus SlidingWindowFilter::triangulateMapPoint(
       mp, statesMap_, mapPtr_, nframeToLandmarkIds_, cameraRig_,
       imuParametersVec_.at(0), pointLandmark, obsList, obsStdList,
       pointDataPtr, orderedCulledFrameIds,
-      pointLandmarkOptions_.minTrackLengthForMsckf, minCulledFrames_,
+      pointLandmarkOptions_.minTrackLengthForMsckf,
+      estimatorOptions_.minMarginalizedFrames,
       checkDisparity, false);
   triangulateTimer.stop();
   return status;

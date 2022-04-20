@@ -75,9 +75,9 @@ initial_state:
     sigma_p_WS: [0.1, 0.1, 0.1]
 
 # Estimator parameters
-numKeyframes: 5 # number of keyframes in optimisation window
-numImuFrames: 3 # number of frames linked by most recent nonlinear IMU error terms
 optimization:
+    numKeyframes: 5 # number of keyframes in optimisation window
+    numImuFrames: 3 # number of frames linked by most recent nonlinear IMU error terms
     algorithm: "SlidingWindowFilter"
     useEpipolarConstraint: false
     cameraObservationModelId: 0

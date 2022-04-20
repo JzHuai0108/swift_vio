@@ -116,9 +116,9 @@ sim_global_params:
     checkMeasurementJacobian: false
 
 # Estimator parameters
-numKeyframes: 5 # number of keyframes in optimisation window
-numImuFrames: 3 # number of frames linked by most recent nonlinear IMU error terms
 optimization:
+    numKeyframes: 5 # number of keyframes in optimisation window
+    numImuFrames: 3 # number of frames linked by most recent nonlinear IMU error terms
     algorithm: "SlidingWindowFilter"
     useEpipolarConstraint: false
     cameraObservationModelId: 0

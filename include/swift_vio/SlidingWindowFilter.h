@@ -27,8 +27,6 @@ public:
 
   void initializeLandmarksInFilter();
 
-  void addCameraSystem(const okvis::cameras::NCameraSystem &cameras) override;
-
   void initializeFrom(std::shared_ptr<EstimatorBase> other, ConstMultiFramePtr currentNFrame) override;
 
   /**
@@ -187,13 +185,6 @@ public:
   std::vector<size_t>
       trackLengthAccumulator;  // histogram of the track lengths, start from
                                 // 0,1,2, to a fixed number
-
-  // minimum number of culled frames in each prune frame state
-  // step if cloned states size hit maxClonedStates_
-  // should be at least 3 for the monocular case so that
-  // the marginalized observations can contribute innovation to the states,
-  // see Sun 2017 Robust stereo appendix D
-  size_t minCulledFrames_;
 
   std::shared_ptr<okvis::ceres::LocalParamizationAdditionalInterfaces> landmarkParamizationPtr_;
   okvis::ceres::HomogeneousPointLocalParameterization homogeneousLandmarkParamization_;

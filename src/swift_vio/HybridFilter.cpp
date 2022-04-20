@@ -54,7 +54,7 @@ HybridFilter::HybridFilter(std::shared_ptr<okvis::ceres::Map> mapPtr)
       updateLandmarksTimer("3.1.5 updateLandmarks", true),
       optimizerCovarianceTimer("1.1 optimizerCovariance", true),
       zeroVelocityUpdateTimer("1.2 zeroVelocityUpdateAtStart", true),
-      mTrackLengthAccumulator(100, 0u), minCulledFrames_(3u),
+      mTrackLengthAccumulator(100, 0u),
       delayInitFrames_(0),
       cameraExtrinsicAdaptedToOptimizer_(false) {}
 
@@ -65,7 +65,7 @@ HybridFilter::HybridFilter()
       updateLandmarksTimer("3.1.5 updateLandmarks", true),
       optimizerCovarianceTimer("1.1 optimizerCovariance", true),
       zeroVelocityUpdateTimer("1.2 zeroVelocityUpdateAtStart", true),
-      mTrackLengthAccumulator(100, 0u), minCulledFrames_(3u),
+      mTrackLengthAccumulator(100, 0u),
       delayInitFrames_(0),
       cameraExtrinsicAdaptedToOptimizer_(false) {}
 
@@ -269,11 +269,6 @@ void HybridFilter::initializeCameraParamBlocks(
                              okvis::ceres::Map::Parameterization::Trivial);
   cameraInfos->at(okvis::EstimatorBase::CameraSensorStates::TR).id = id;
   // The startIndex in covariance will be initialized along with covariance.
-}
-
-void HybridFilter::addCameraSystem(const okvis::cameras::NCameraSystem &cameras) {
-  EstimatorBase::addCameraSystem(cameras);
-  minCulledFrames_ = 4u > cameraRig_.numCameras() ? 4u - cameraRig_.numCameras() : 1u;
 }
 
 bool HybridFilter::addStates(okvis::MultiFramePtr multiFrame,
@@ -691,7 +686,9 @@ int HybridFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t numImuF
     return 0;
   }
   std::vector<uint64_t> toRemoveStateIds;
-  EstimationHelper::findRedundantNavStates(statesMap_, &toRemoveStateIds, numImuFrames, minCulledFrames_);
+  EstimationHelper::findRedundantNavStates(
+      statesMap_, &toRemoveStateIds, numImuFrames,
+      estimatorOptions_.minMarginalizedFrames);
 
   size_t numMsckfLandmarks = 0u;
   const size_t gravityDimInCov = imuParametersVec_.at(0)->isGravityDirectionVariable() ? 2u: 0u;
@@ -711,7 +708,7 @@ int HybridFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t numImuF
   // see if the landmark is observed in the redundant frames
   for (okvis::PointMap::iterator it = landmarksMap_.begin();
        it != landmarksMap_.end(); ++it) {
-    if (!it->second.goodForMarginalization(minCulledFrames_)) {
+    if (!it->second.goodForMarginalization(estimatorOptions_.minMarginalizedFrames)) {
       continue;
     }
 
@@ -727,7 +724,7 @@ int HybridFilter::marginalizeRedundantFrames(size_t numKeyframes, size_t numImuF
         ++obsSearchStart;
       }
     }
-    if (involved_cam_state_ids.size() < minCulledFrames_) {
+    if (involved_cam_state_ids.size() < estimatorOptions_.minMarginalizedFrames) {
       continue;
     }
 
@@ -3047,7 +3044,7 @@ swift_vio::TriangulationStatus HybridFilter::triangulateMapPoint(
 
   if (orderedCulledFrameIds) {
     swift_vio::eraseBadObservations(badObservationIdentifiers, orderedCulledFrameIds);
-    if (orderedCulledFrameIds->size() < minCulledFrames_) {
+    if (orderedCulledFrameIds->size() < estimatorOptions_.minMarginalizedFrames) {
       triangulateTimer.stop();
       status.lackObservations = true;
       return status;
