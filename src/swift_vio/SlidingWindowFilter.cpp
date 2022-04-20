@@ -280,8 +280,8 @@ void SlidingWindowFilter::initializeFrom(const InitialNavState &initialState, Co
         imuParametersVec_.at(0)->gravityDirection(),
         &statesMap_.rbegin()->second, mapPtr_,
         imuParametersVec_.at(0)->isGravityDirectionVariable());
-  LOG(INFO) << "Gyro bias initialized to " << imuRig_.at(0).getGyroBias()
-            << ", accel bias " << imuRig_.at(0).getAccelBias();
+  LOG(INFO) << "Gyro bias initialized to " << imuRig_.at(0).getGyroBias().transpose()
+            << ", accel bias " << imuRig_.at(0).getAccelBias().transpose();
   EstimationHelper::addImuParameters(imuRig_, imuParametersVec_, &statesMap_.rbegin()->second, mapPtr_);
   EstimationHelper::addCameraParameters(cameraRig_, cameraNoiseParametersVec_, &statesMap_.rbegin()->second, mapPtr_);
 

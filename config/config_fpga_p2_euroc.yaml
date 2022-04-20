@@ -75,11 +75,12 @@ initial_state:
     sigma_p_WS: [0.1, 0.1, 0.1]
 
 # Estimator parameters
-numKeyframes: 5 # number of keyframes in optimisation window
-numImuFrames: 3 # number of frames linked by most recent nonlinear IMU error terms
 optimization:
+    numKeyframes: 5 # number of keyframes in optimisation window
+    numImuFrames: 3 # number of frames linked by most recent nonlinear IMU error terms
+    minMarginalizedFrames: 2 # min number of marginalization frames in each marginalization step aplies to filters.
     algorithm: "SlidingWindowFilter"
-    initializer: "VioInitializer"
+    initializer: "ImuInitializer"
     useEpipolarConstraint: false
     cameraObservationModelId: 0
     computeOkvisNees: 0
@@ -95,6 +96,7 @@ frontend:
     epipolarDistanceThreshold: 2.5
     featureTrackingMethod: 0
     numThreads: 4
+    allAreKeyframes: false
 
 point_landmark:
     landmarkModelId: 1

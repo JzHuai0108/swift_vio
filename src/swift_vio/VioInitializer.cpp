@@ -593,6 +593,8 @@ bool VioInitializer::applyMarginalizationStrategy(
     statesMap_.erase(sit);
   }
 
+  inertialMeasForStates_.pop_front(statesMap_.begin()->second.timestamp - half_window_);
+
   // now apply the actual marginalization
   if (paremeterBlocksToBeMarginalized.size() > 0) {
     std::vector<::ceres::ResidualBlockId> addedPriors;

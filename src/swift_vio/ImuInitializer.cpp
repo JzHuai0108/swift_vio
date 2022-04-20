@@ -21,18 +21,37 @@ ImuInitializer::ImuInitializer(const okvis::EstimatorOptions &options) :
 
 void ImuInitializer::estimate(
     std::shared_ptr<const VisualMatcherOutput> syncedData) {
+  okvis::Time stateTime = TimingUtilities::computeStateTimestamp(cameraRig_, syncedData->currentNFrame);
+
+  inertialMeasForStates_.push_back(syncedData->imuMeasurements);
+
   if (!initialNavState_.initializeToCustomPose) {
     okvis::kinematics::Transformation T_WS;
     bool success0 = swift_vio::initPoseFromImu(
-        syncedData->imuMeasurements, syncedData->currentNFrame->timestamp(),
+        syncedData->imuMeasurements, stateTime,
         T_WS);
     OKVIS_ASSERT_TRUE_DBG(
         Exception, success0,
         "pose could not be initialized from imu measurements.");
     if (!success0)
       return;
-    initialNavState_.updatePose(T_WS, syncedData->currentNFrame->timestamp());
+    initialNavState_.updatePose(T_WS, stateTime);
   }
+
+  // TODO(jhuai): initialize the biases depending on the optic flow of the first few frames,
+  // then copy the states to the SWF.
+  // The below assumes that the system starts from standstill.
+//  Eigen::Vector3d gravityB =
+//      initialNavState_.q_WS.conjugate() * imuParametersVec_.at(0)->gravity();
+//  okvis::ImuMeasurement biases;
+//  okvis::Duration radius(0.05);
+//  okvis::ImuMeasurementDeque imuMeas =
+//      inertialMeasForStates_.find(stateTime - radius, stateTime + radius, false);
+//  swift_vio::initBiasesFromStaticImu(imuMeas, gravityB, &biases);
+
+//  size_t imuIdx = 0u;
+//  imuRig_.at(imuIdx).setGyroBias(biases.measurement.gyroscopes);
+//  imuRig_.at(imuIdx).setAccelBias(biases.measurement.accelerometers);
   initStatus_ = InitializationStatus::RunningNonlinEst;
 }
 
