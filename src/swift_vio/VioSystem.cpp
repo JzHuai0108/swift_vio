@@ -729,8 +729,15 @@ bool VioSystem::estimate(EstimationTimerRefs &timerRefs) {
   timerRefs.visualizationDataTimer.start();
   VioVisualizer::VisualizationData::Ptr visualizationDataPtr;
   if (parameters_.visualization.displayImages &&
-      matchedFrame->currentNFrame->id() == estimatorToPublish->currentFrameId()) {
-    // only visualize frames whose observations are used by the estimator.
+      matchedFrame->currentNFrame->id() == estimatorToPublish->currentFrameId() &&
+      estimatorToPublish->isFrameInStateMap(matchedFrame->closestKeyframe->id())) {
+    // Visualize when three conditions are met.
+    // 1. display images
+    // 2. only visualize frames whose observations are used by the estimator.
+    // Some estimator may only use keyframe observations.
+    // 3. The closest keyframe chosen by the frontend is in the state map so
+    // its pose is available through get_T_WS.
+    // Some estimator may marginalizes the keyframe earlier.
     visualizationDataPtr = VioVisualizer::VisualizationData::Ptr(
         new VioVisualizer::VisualizationData());
     getVisualizationData(estimatorToPublish, matchedFrame->currentNFrame,

@@ -53,7 +53,7 @@ public:
   }
 
   /// @name Sensor configuration related
-  ///@{
+  /// @{
   /**
    * @brief Add a camera to the configuration. Sensors can only be added and never removed.
    * @param cameraNoiseParameters The parameters that tell how to estimate extrinsics.
@@ -79,6 +79,8 @@ public:
 
   /// @}
 
+  /// @name Setters
+  /// @{
   /**
    * @brief Set a time limit for the optimization process.
    * @param[in] timeLimit Time limit in seconds. If timeLimit < 0 the time limit is removed.
@@ -88,10 +90,6 @@ public:
    */
   bool setOptimizationTimeLimit(double /*timeLimit*/) {
     return true;
-  }
-
-  const okvis::EstimatorOptions& estimatorOptions() const {
-    return estimatorOptions_;
   }
 
   void setEstimatorOptions(const okvis::EstimatorOptions& estimatorOptions) {
@@ -112,10 +110,6 @@ public:
 
   void setPoseGraphOptions(const swift_vio::PoseGraphOptions& pgp) {
     poseGraphOptions_ = pgp;
-  }
-
-  bool wellInitialized() const {
-    return initStatus_ == InitializationStatus::RunningNonlinEst;
   }
 
   /**
@@ -154,6 +148,8 @@ public:
 //    return true;
 //  }
 
+  /// @}
+
   /**
    * @brief add landmarks from the database to the estimator.
    * @param databaseLandmarks with positions and variances.
@@ -191,7 +187,7 @@ public:
   }
 
   /// @name Getters for landmarks.
-  /// \{
+  /// @{
   /**
    * @brief Checks whether the landmark is added to the estimator.
    * @warning Thread Unsafe.
@@ -270,7 +266,17 @@ public:
     *landmarkIds = nframeToLandmarkIds_.at(nframeId).landmarkIds(camId);
   }
 
-  /// \}
+  /// @}
+
+  /// @name Getters for estimation status.
+  /// @{
+  const okvis::EstimatorOptions& estimatorOptions() const {
+    return estimatorOptions_;
+  }
+
+  bool wellInitialized() const {
+    return initStatus_ == InitializationStatus::RunningNonlinEst;
+  }
 
   bool get_T_WS(uint64_t poseId, okvis::kinematics::Transformation &T_WS) const;
 
@@ -314,6 +320,21 @@ public:
       size_t imuId,
       Eigen::Matrix<double, Eigen::Dynamic, 1>* extraParams) const;
 
+  virtual bool getDesiredStdevs(Eigen::VectorXd *desiredStdevs) const;
+
+  /**
+   * @brief get std. dev. of state for nav state (p,q,v), imu(bg ba), and optionally
+   * imu augmented intrinsic parameters, camera extrinsic, intrinsic, td, tr.
+   * @param stateStd
+   * @return true if std. dev. of states are computed successfully.
+   */
+  virtual bool getStateStd(Eigen::Matrix<double, Eigen::Dynamic, 1> */*stateStd*/) const {
+    return true;
+  }
+  /// @}
+
+  /// @name Getters for state map.
+  /// @{
   uint64_t currentKeyframeId() const {
     for (std::map<uint64_t, States>::const_reverse_iterator rit = statesMap_.rbegin();
         rit != statesMap_.rend(); ++rit) {
@@ -379,18 +400,14 @@ public:
     return statesMap_.at(frameId).isKeyframe;
   }
 
-  virtual bool getDesiredStdevs(Eigen::VectorXd *desiredStdevs) const;
-
-  /**
-   * @brief get std. dev. of state for nav state (p,q,v), imu(bg ba), and optionally
-   * imu augmented intrinsic parameters, camera extrinsic, intrinsic, td, tr.
-   * @param stateStd
-   * @return true if std. dev. of states are computed successfully.
-   */
-  virtual bool getStateStd(Eigen::Matrix<double, Eigen::Dynamic, 1> */*stateStd*/) const {
-    return true;
+  bool isFrameInStateMap(uint64_t frameId) const {
+    return statesMap_.find(frameId) != statesMap_.end();
   }
 
+  /// @}
+
+  /// @name printing methods.
+  /// @{
   virtual bool printStatesAndStdevs(std::ostream& stream, const Eigen::MatrixXd *covariance) const;
 
   void printNavState(std::ostream& stream, uint64_t poseId) const;
@@ -420,10 +437,11 @@ public:
    * @return header line for the RMSE of the state variables.
    */
   virtual std::string rmseHeaderLine(const std::string delimiter=" ") const;
-
-  okvis::Time removeState(uint64_t stateId);
+  /// @}
 
 protected:
+  okvis::Time removeState(uint64_t stateId);
+
   // the following keeps track of all the states at different time instances (key=poseId)
   StateMap statesMap_; ///< Buffer for currently considered states.
 

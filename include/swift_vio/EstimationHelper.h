@@ -389,7 +389,7 @@ public:
 
   /**
    * @brief Find redundant nav states using a distance heuristic.
-   *   Redundant states are ordinary states except for the last one and
+   *   Redundant states are ordinary states except for the last numImuFrames and
    *   those key states more distant in position to the current state.
    * @param[out] toRemoveStateIds sorted in ascending order.
    */
