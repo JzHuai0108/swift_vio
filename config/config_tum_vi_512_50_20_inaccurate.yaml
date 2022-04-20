@@ -1,5 +1,5 @@
 %YAML:1.0
-# This file is provided with the TUM VI dataset at
+# This file is modified from the one provided with the TUM VI dataset at
 # https://vision.in.tum.de/_media/data/datasets/visual-inertial-dataset/config_okvis_50_20.yaml.tar.gz
 cameras:
      - {T_SC:
@@ -12,7 +12,7 @@ cameras:
         distortion_type: equidistant,
         focal_length: [190.0, 190.0],
         principal_point: [256.0, 256.0],
-        projection_intrinsic_rep: FX_CXY,
+        projection_intrinsic_rep: FXY_CXY,
         extrinsic_rep: P_BC_Q_BC,
         image_delay: 0.0,
         image_readout_time: 0.02}
@@ -27,7 +27,7 @@ cameras:
         distortion_type: equidistant,
         focal_length: [190.0, 190.0],
         principal_point: [256.0, 256.0],
-        projection_intrinsic_rep: FX_CXY,
+        projection_intrinsic_rep: FXY_CXY,
         extrinsic_rep: P_BC_Q_BC,
         image_delay: 0.0,
         image_readout_time: 0.02}
@@ -43,7 +43,7 @@ camera_params:
     timestamp_tolerance: 0.005 # [s] stereo frame out-of-sync tolerance
     sigma_focal_length: 2.0
     sigma_principal_point: 2.0
-    sigma_distortion: [0.02, 0.02, 0.0, 0.0, 0.0]
+    sigma_distortion: [0.02, 0.02, 0.01, 0.01]
     sigma_td: 0.02
     sigma_tr: 0.02
 
@@ -78,10 +78,12 @@ initial_state:
     sigma_p_WS: [0.1, 0.1, 0.1]
 
 # Estimator parameters
-numKeyframes: 5 # number of keyframes in optimisation window
-numImuFrames: 3 # number of frames linked by most recent nonlinear IMU error terms
 optimization:
+    numKeyframes: 5 # number of keyframes in optimisation window
+    numImuFrames: 3 # number of frames linked by most recent nonlinear IMU error terms
+    minMarginalizedFrames: 2
     algorithm: "SlidingWindowFilter"
+    initializer: "ImuInitializer"
     useEpipolarConstraint: false
     cameraObservationModelId: 0
     computeOkvisNees: 0
@@ -89,11 +91,16 @@ optimization:
     maxProjectionErrorTol: 7
 
 frontend:
+    useMedianFilter: false
+    histogramMethod: histogram
     keyframeInsertionMatchingRatioThreshold: 0.2
     keyframeInsertionOverlapThreshold: 0.6
     stereoMatchWithEpipolarCheck: true
+    numKeyframesToMatch: 2
+    numOldKeyframesToMatch: 0
     epipolarDistanceThreshold: 2.5
     featureTrackingMethod: 0
+    numThreads: 4
 
 point_landmark:
     landmarkModelId: 1
