@@ -10,6 +10,7 @@
 #include <io_wrap/CommonGflags.hpp>
 #include <io_wrap/Publisher.hpp>
 
+#include <simul/simGflags.hpp>
 #include <simul/SimParametersReader.hpp>
 
 #include <simul/SimParameters.h>
@@ -36,6 +37,7 @@ namespace bfs = boost::filesystem;
 void configureIO(
    simul::SimParameters *simParameters,
     const std::string &methodcodename) {
+  simParameters->simDataPath = FLAGS_sim_data_path;
   bfs::path dir(FLAGS_log_dir);
   bfs::path basename(methodcodename);
   bfs::path fullpath = dir / basename;

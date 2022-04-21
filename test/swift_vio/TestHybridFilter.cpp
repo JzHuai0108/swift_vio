@@ -2,7 +2,7 @@
 
 #include <simul/CameraSystemCreator.hpp>
 #include <simul/VioSimTestSystem.hpp>
-#include <simul/gflags.hpp>
+#include <simul/simGflags.hpp>
 #include <swift_vio/ceres/RsReprojectionError.hpp>
 #include <swift_vio/ceres/RsReprojectionErrorAidp.hpp>
 
@@ -92,7 +92,7 @@ void testEstimator(const std::vector<std::string> &extrinsicRepNames) {
 
   simul::SimParameters simParameters(FLAGS_sim_trajectory_label, imuParams, cameraParams, FLAGS_sim_sigma_speed,
                                  simImuNoiseParams, simCamNoiseParams,
-                                 "SlidingWindowFilterMono", FLAGS_num_runs,
+                                 "SlidingWindowFilterMono", FLAGS_sim_num_runs,
                                  FLAGS_sim_data_path, FLAGS_log_dir);
 
   vioparameters.imu = simImuNoiseParams;

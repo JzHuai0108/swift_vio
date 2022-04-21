@@ -6,8 +6,6 @@
 
 #include <Eigen/QR>
 
-#include <gflags/gflags.h>
-
 namespace swift_vio {
 void FilterHelper::stackJacobianAndResidual(
     const std::vector<Eigen::MatrixXd,

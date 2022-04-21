@@ -216,7 +216,7 @@ bool FeatureTrackingFrontend::dataAssociation(
   matchToKeyframes(keyframes, currentNFrame);
 
   // keyframe decision, at the moment only landmarks that match with keyframe or submap are recorded.
-  bool asKeyframe = doWeNeedANewKeyframe(currentNFrame);
+  bool asKeyframe = frontendOptions_.allAreKeyframes || doWeNeedANewKeyframe(currentNFrame);
   currentNFrame->setKeyframe(asKeyframe);
   multiFramePtrMap_.at(currentNFrame->id())->setKeyframe(asKeyframe);
 

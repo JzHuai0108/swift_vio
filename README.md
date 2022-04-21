@@ -194,7 +194,7 @@ rosrun swift_vio okvis_ceres_test --gtest_filter="*Imu_BG_BA_MG_TS_MA*"
 
 # test SlidingWindowFilter
 rosrun swift_vio swift_vio_test --log_dir="/swift_vio_sim/hf_calib_all" \
-  --gtest_filter="*SlidingWindowFilter.TrajectoryLabel*" --num_runs=10 \
+  --gtest_filter="*SlidingWindowFilter.TrajectoryLabel*" --sim_num_runs=10 \
  --sim_trajectory_label=WavyCircle -v=-1
 
 ```

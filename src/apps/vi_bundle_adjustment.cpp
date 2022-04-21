@@ -7,7 +7,6 @@
 
 #include <gtest/gtest.h>
 
-#include <simul/gflags.hpp>
 #include <simul/SimulatorBase.hpp>
 
 #include <swift_vio/ViBundleAdjustment.h>

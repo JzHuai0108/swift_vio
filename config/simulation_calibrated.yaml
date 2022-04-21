@@ -131,6 +131,8 @@ frontend:
     epipolarDistanceThreshold: 2.5
     featureTrackingMethod: 0
     numThreads: 4
+    allAreKeyframes: false
+    numKeyframesToMatch: 2
 
 point_landmark:
     landmarkModelId: 0

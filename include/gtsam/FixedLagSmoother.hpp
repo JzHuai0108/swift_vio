@@ -9,8 +9,6 @@
 
 #include <memory>
 
-#include <gflags/gflags.h>
-
 #include <okvis/EstimatorBase.hpp>
 #include <okvis/timing/Timer.hpp>
 #include <swift_vio/memory.h>
