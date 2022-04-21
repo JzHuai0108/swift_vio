@@ -24,7 +24,11 @@ enum CameraOrientation {
   SIZE_OF_CAMERAORIENTATION
 };
 
-static const std::vector<std::string> CameraOrientationNames{"FORWARD", "BACKWARD", "LEFT", "RIGHT"};
+bool EnumFromString(std::string description, CameraOrientation *e);
+std::string EnumToString(CameraOrientation e);
+inline std::ostream &operator<<(std::ostream &s, CameraOrientation e) {
+  return s << EnumToString(e);
+}
 
 enum SimCameraModelType {
   EUROC = 0,
@@ -33,7 +37,11 @@ enum SimCameraModelType {
   SIZE_OF_SIMCAMERAMODELTYPE
 };
 
-static const std::vector<std::string> SimCameraModelNames{"EUROC", "EUROC88", "TUM512"};
+bool EnumFromString(std::string description, SimCameraModelType *e);
+std::string EnumToString(SimCameraModelType e);
+inline std::ostream &operator<<(std::ostream &s, SimCameraModelType e) {
+  return s << EnumToString(e);
+}
 
 /**
  * @brief create_T_BC

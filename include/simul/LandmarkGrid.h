@@ -5,7 +5,6 @@
 #include <swift_vio/memory.h>
 
 namespace simul {
-int findId(const std::vector<std::string> &names, std::string q);
 
 enum LandmarkGridType {
   FourWalls = 0,
@@ -14,8 +13,11 @@ enum LandmarkGridType {
   SIZE_OF_LANDMARKGRIDTYPE
 };
 
-static const std::vector<std::string> LandmarkGridNames = {
-    "FOURWALLS", "FOURWALLSFLOORCEILING", "CYLINDER"};
+bool EnumFromString(std::string description, LandmarkGridType *g);
+std::string EnumToString(LandmarkGridType g);
+inline std::ostream &operator<<(std::ostream &s, LandmarkGridType g) {
+  return s << EnumToString(g);
+}
 
 const double kRangeThreshold = 20;  // This value determines when far landmarks are used.
 

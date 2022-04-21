@@ -51,22 +51,11 @@ void parseSimCameraParams(cv::FileNode simCameraParamNode,
                       simCameraParams->addImageNoise);
   okvis::parseBoolean(simCameraParamNode["useImageObservations"],
                       simCameraParams->useImageObservations);
-  if (simCameraParamNode["cameraModelId"].isString()) {
-    int id = findId(SimCameraModelNames, simCameraParamNode["cameraModelId"]);
-    simCameraParams->cameraModelId = static_cast<SimCameraModelType>(id);
-  }
+  okvis::parseEnum(simCameraParamNode["cameraModelId"], &simCameraParams->cameraModelId);
 
-  if (simCameraParamNode["cameraOrientationId"].isString()) {
-    int id = findId(CameraOrientationNames,
-                    simCameraParamNode["cameraOrientationId"]);
-    simCameraParams->cameraOrientationId = static_cast<CameraOrientation>(id);
-  }
+  okvis::parseEnum(simCameraParamNode["cameraOrientationId"], &simCameraParams->cameraOrientationId);
 
-  if (simCameraParamNode["landmarkDistribution"].isString()) {
-    int id =
-        findId(LandmarkGridNames, simCameraParamNode["landmarkDistribution"]);
-    simCameraParams->landmarkDistribution = static_cast<LandmarkGridType>(id);
-  }
+  okvis::parseEnum(simCameraParamNode["landmarkDistribution"], &simCameraParams->landmarkDistribution);
 
   if (simCameraParamNode["landmarkCylinderRadius"].isReal()) {
     simCameraParamNode["landmarkCylinderRadius"] >>

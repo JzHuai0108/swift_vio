@@ -3,16 +3,26 @@
 #include "vio/Sample.h"
 
 namespace simul {
-int findId(const std::vector<std::string> &names, std::string q) {
-  std::transform(q.begin(), q.end(), q.begin(), ::toupper);
-  int i = 0;
-  for (const auto &n : names) {
-    if (n.compare(q) == 0) {
-      return i;
-    }
-    ++i;
+bool EnumFromString(std::string description, LandmarkGridType *g) {
+  std::transform(description.begin(), description.end(), description.begin(), ::toupper);
+  std::unordered_map<std::string, LandmarkGridType> descriptionToId{
+      {"FOURWALLS", LandmarkGridType::FourWalls},
+      {"FOURWALLSFLOORCEILING", LandmarkGridType::FourWallsFloorCeiling},
+      {"CYLINDER", LandmarkGridType::Cylinder}};
+  auto iter = descriptionToId.find(description);
+  if (iter == descriptionToId.end()) {
+    *g = LandmarkGridType::FourWalls;
+    return false;
+  } else {
+    *g = iter->second;
   }
-  return i;
+  return true;
+}
+
+std::string EnumToString(LandmarkGridType g) {
+  const std::string names[] = {"FourWalls", "FourWallsFloorCeiling",
+                               "Cylinder"};
+  return names[static_cast<int>(g)];
 }
 
 void saveLandmarkGrid(

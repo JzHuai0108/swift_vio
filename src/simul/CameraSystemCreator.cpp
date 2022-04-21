@@ -13,10 +13,56 @@
 #include <swift_vio/memory.h>
 
 namespace simul {
-
 const std::map<SimCameraModelType, CameraProjectionIntrinsics>
     CameraSystemCreator::cameraModels_ =
         CameraSystemCreator::initCameraModels();
+
+bool EnumFromString(std::string description, CameraOrientation *e) {
+  std::transform(description.begin(), description.end(), description.begin(),
+                 ::toupper);
+  std::unordered_map<std::string, CameraOrientation> descriptionToId{
+      {"FORWARD", CameraOrientation::Forward},
+      {"BACKWARD", CameraOrientation::Backward},
+      {"LEFT", CameraOrientation::Left},
+      {"RIGHT", CameraOrientation::Right}};
+  auto iter = descriptionToId.find(description);
+  if (iter == descriptionToId.end()) {
+    *e = CameraOrientation::Forward;
+    return false;
+  } else {
+    *e = iter->second;
+  }
+  return true;
+}
+
+std::string EnumToString(CameraOrientation e) {
+  const std::string names[] = {"Forward", "Backward",
+                               "Left", "Right"};
+  return names[static_cast<int>(e)];
+}
+
+bool EnumFromString(std::string description, SimCameraModelType *e) {
+  std::transform(description.begin(), description.end(), description.begin(),
+                 ::toupper);
+  std::unordered_map<std::string, SimCameraModelType> descriptionToId{
+      {"EUROC", SimCameraModelType::EUROC},
+      {"EUROC88", SimCameraModelType::EUROC88},
+      {"TUM512", SimCameraModelType::TUMVI512}};
+  auto iter = descriptionToId.find(description);
+  if (iter == descriptionToId.end()) {
+    *e = SimCameraModelType::EUROC;
+    return false;
+  } else {
+    *e = iter->second;
+  }
+  return true;
+}
+
+std::string EnumToString(SimCameraModelType e) {
+  const std::string names[] = {"EUROC", "EUROC88",
+                               "TUMVI512"};
+  return names[static_cast<int>(e)];
+}
 
 okvis::kinematics::Transformation create_T_BC(CameraOrientation orientationId, int camIdx) {
   Eigen::Matrix4d matT_SC0;

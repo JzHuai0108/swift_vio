@@ -54,10 +54,10 @@ struct SimCameraParameters {
     std::stringstream ss;
     ss << hint << "addImageNoise " << addImageNoise << ", useImageObservations? "
        << useImageObservations
-       << ", camera geometry type "  << SimCameraModelNames[cameraModelId]
-       << ", camera orientation type "  << CameraOrientationNames[cameraOrientationId]
+       << ", camera geometry type "  << cameraModelId
+       << ", camera orientation type "  << cameraOrientationId
        << ".\n";
-    ss << "landmark grid type " << LandmarkGridNames[landmarkDistribution]
+    ss << "landmark grid type " << landmarkDistribution
        << ", landmark radius " << landmarkCylinderRadius << ".\n";
     return ss.str();
   }
