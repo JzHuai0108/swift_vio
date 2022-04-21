@@ -39,6 +39,9 @@ void parseSimGlobalParams(cv::FileNode simGlobalParamNode,
   if (simGlobalParamNode["numRuns"].isInt()) {
     simGlobalParamNode["numRuns"] >> simParams->numRuns;
   }
+  if (simGlobalParamNode["duration"].isReal()) {
+    simGlobalParamNode["duration"] >> simParams->duration;
+  }
   okvis::parseBoolean(simGlobalParamNode["checkTriangulation"],
                       simParams->checkTriangulation);
   okvis::parseBoolean(simGlobalParamNode["checkMeasurementJacobian"],
@@ -47,6 +50,9 @@ void parseSimGlobalParams(cv::FileNode simGlobalParamNode,
 
 void parseSimCameraParams(cv::FileNode simCameraParamNode,
                           SimCameraParameters *simCameraParams) {
+  okvis::parseBoolean(simCameraParamNode["addExtraLandmarks"],
+                      simCameraParams->addExtraLandmarks);
+
   okvis::parseBoolean(simCameraParamNode["addImageNoise"],
                       simCameraParams->addImageNoise);
   okvis::parseBoolean(simCameraParamNode["useImageObservations"],

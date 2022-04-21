@@ -49,7 +49,7 @@ int main(int argc, char **argv) {
   okvis::ImuParameters imuParameters;
   std::string imuyaml = FLAGS_imu_yaml;
   std::shared_ptr<simul::SimulatorBase> data(new simul::SimFromRealData(
-      csvdir, imuyaml, imuParameters, false, false));
+      csvdir, imuyaml, imuParameters, false, false, false));
   imuParameters = data->imuParameters();
 
   data->initializeLandmarkGrid(simul::LandmarkGridType(), 1.0);

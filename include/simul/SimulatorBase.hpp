@@ -28,10 +28,11 @@ class SimulatorBase {
  protected:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
-  bool addImageNoise_;                ///< Add noise to image observations
   static const double imageNoiseMag_; // pixel unit
   static const okvis::Duration halfImuBuffer_;
 
+  bool addLandmarksForEnoughObservations_; ///< Generate additional landmarks to ensure enough observations in frames.
+  bool addImageNoise_;                ///< Add noise to image observations
   bool addImuNoise_;
 
   okvis::Time startTime_;
@@ -66,8 +67,11 @@ class SimulatorBase {
   okvis::Time lastRefNFrameTime_;
 
 public:
-  SimulatorBase(const okvis::ImuParameters& imuParams, bool addImageNoise, bool addImuNoise) :
-    addImageNoise_(addImageNoise), addImuNoise_(addImuNoise), imuParameters_(imuParams) {}
+  SimulatorBase(const okvis::ImuParameters &imuParams, bool addExtraLandmarks,
+                bool addImageNoise, bool addImuNoise)
+      : addLandmarksForEnoughObservations_(addExtraLandmarks),
+        addImageNoise_(addImageNoise), addImuNoise_(addImuNoise),
+        imuParameters_(imuParams) {}
 
   virtual ~SimulatorBase() {}
 
@@ -107,6 +111,10 @@ public:
    */
   virtual void resetImuBiases(const okvis::ImuParameters &imuParameters,
                               const std::string &imuLogFile);
+
+  size_t generatePoints(const swift_vio::CameraRig *refCameraSystem,
+                        size_t camId, size_t numNewPoints, double maxDepth,
+                        double minDepth);
 
   void saveRefMotion(const std::string &truthFile);
 
@@ -176,12 +184,13 @@ public:
    * @param imuYaml parameters in imuYaml will be used to update internal
    * imuParameters which is initialized from imuParameters.
    * @param imuParameters to initialize the internal imuParameters.
+   * @param addExtraLandmarks add extra random landmarks to ensure enough observations.
    * @param addImageNoise
    * @param addImuNoise
    */
   SimFromRealData(const std::string &dataDir, const std::string &imuYaml,
-                  const okvis::ImuParameters &imuParameters, bool addImageNoise,
-                  bool addImuNoise);
+                  const okvis::ImuParameters &imuParameters,
+                  bool addExtraLandmarks, bool addImageNoise, bool addImuNoise);
 
   virtual ~SimFromRealData() {}
 
@@ -296,9 +305,19 @@ private:
 
 public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+  /**
+   * @brief CurveData
+   * @param trajectoryType
+   * @param imuParameters
+   * @param duration
+   * @param addExtraLandmarks add extra random landmarks to ensure enough observations.
+   * @param addImageNoise
+   * @param addImuNoise
+   */
   CurveData(SimulatedTrajectoryType trajectoryType,
             const okvis::ImuParameters &imuParameters,
-            double duration, bool addImageNoise, bool addImuNoise);
+            double duration, bool addExtraLandmarks,
+            bool addImageNoise, bool addImuNoise);
 
   virtual ~CurveData() {}
 
@@ -369,6 +388,7 @@ public:
    * The coordinate frame for x,y,z is the same as the world frame of the trajectory.
    * @param imuYaml
    * @param imuParameters
+   * @param addExtraLandmarks add extra random landmarks to ensure enough observations.
    * @param addImageNoise
    * @param addImuNoise
    */
@@ -376,6 +396,7 @@ public:
                     const std::string &landmarkCsv,
                     const std::string &imuYaml,
                     const okvis::ImuParameters &imuParameters,
+                    bool addExtraLandmarks,
                     bool addImageNoise, bool addImuNoise);
 
   virtual ~SimFromSplineData() {}
@@ -420,10 +441,6 @@ public:
 
   void navStateAtStart(swift_vio::InitialNavState* initialStateAndCov, double sigma_init_speed) const final;
 
-  void generatePoints(
-      const swift_vio::CameraRig *refCameraSystem,
-      size_t camId, size_t numNewPoints, double maxDepth, double minDepth);
-
   /**
    * @brief load landmarks.
    * The landmark ids are regenerated from IdProvider to avoid conflicts to Ids in estimators.
@@ -442,9 +459,8 @@ void saveCameraParameters(
  * @brief loadImuYaml
  * @param[in] imuYaml imu yaml in the format of the Kalibr output.
  * @param[out] imuParams. If imuYaml has the gravity_in_target field, then it will override the gravity in imuParams.
- * @param[out] g_W gravity vector in the external world frame, usually the calibration target frame.
  */
-void loadImuYaml(const std::string& imuYaml, okvis::ImuParameters* imuParams, Eigen::Vector3d *g_W);
+void loadImuYaml(const std::string& imuYaml, okvis::ImuParameters* imuParams);
 
 } // namespace simul
 #endif // INCLUDE_SWIFT_VIO_SIM_DATA_INTERFACE_HPP_

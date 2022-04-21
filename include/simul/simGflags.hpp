@@ -30,8 +30,6 @@ DECLARE_string(sim_trajectory_csv);
 
 DECLARE_string(sim_cam_imu_yaml);
 
-DECLARE_double(sim_duration);
-
 DECLARE_double(sim_max_position_Rmse);
 
 #endif // SIMUL_GFLAGS_HPP

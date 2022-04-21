@@ -52,6 +52,7 @@ sim_camera_noise_params:
     sigma_tr: 0.0
 
 sim_camera_params:
+    addExtraLandmarks: false
     addImageNoise: true
     useImageObservations: true
 
@@ -112,6 +113,7 @@ sim_global_params:
     sigma_v_WB: 0.05
     estimatorLabel: SlidingWindowFilter
     numRuns: 2
+    duration: 300.0
     checkTriangulation: false
     checkMeasurementJacobian: false
 

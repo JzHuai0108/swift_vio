@@ -52,12 +52,12 @@ sim_camera_noise_params:
     sigma_tr: 5.0e-3
 
 sim_camera_params:
+    addExtraLandmarks: false
     addImageNoise: true
     useImageObservations: true
 
     cameraModelId: EUROC
     cameraOrientationId: Forward
-
     landmarkDistribution: FourWalls
     landmarkCylinderRadius: 5
     useTrueLandmarkPosition: 0
@@ -112,6 +112,7 @@ sim_global_params:
     sigma_v_WB: 0.05
     estimatorLabel: SlidingWindowFilter
     numRuns: 2
+    duration: 300.0
     checkTriangulation: false
     checkMeasurementJacobian: false
 

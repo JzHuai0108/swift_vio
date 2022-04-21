@@ -91,7 +91,8 @@ void VioSimTestSystem::registerCallbacks(swift_vio::StreamPublisher* publisher) 
 
 void VioSimTestSystem::createRefSensorSystem(const SimParameters &simParameters,
                                           const okvis::cameras::NCameraSystem &vioCameraSystem) {
-  if (simParameters.simDataPath.empty()) {
+  std::string cameraImuYaml = FLAGS_sim_cam_imu_yaml;
+  if (cameraImuYaml.empty()) {
     simul::CameraSystemCreator csc(simParameters.cameraParams.cameraModelId,
                                    simParameters.cameraParams.cameraOrientationId,
                                    vioCameraSystem.projectionIntrinsicRep(0),
@@ -102,7 +103,6 @@ void VioSimTestSystem::createRefSensorSystem(const SimParameters &simParameters,
           &refCameraSystem_, vioCameraSystem.distortionType(0),
           vioCameraSystem.extrinsicRepNames());
   } else {
-    std::string cameraImuYaml = FLAGS_sim_cam_imu_yaml;
     refCameraSystem_ = loadCameraSystemYaml(cameraImuYaml);
   }
   refImuParameters_ = simParameters.imuNoiseParams;
@@ -392,31 +392,35 @@ void VioSimTestSystem::runOkvisEstimator(const simul::SimParameters &simParamete
 }
 
 void VioSimTestSystem::loadSimulatedData(const simul::SimParameters &simParameters) {
-  if (simParameters.simDataPath.empty()) {
-    simData_ = std::shared_ptr<SimulatorBase>(new CurveData(
-        simParameters.trajectoryId, refImuParameters_, FLAGS_sim_duration,
-        simParameters.cameraParams.addImageNoise,
-        simParameters.imuParams.addImuNoise));
-  } else if (vio::endswith(simParameters.simDataPath, ".txt") ||
-             vio::endswith(simParameters.simDataPath, ".csv")) {
-    std::string imuYaml = FLAGS_sim_imu_yaml;
-    std::string landmarkCsv = FLAGS_sim_landmark_csv;
-#ifdef HAVE_BSPLINES
-    simData_ = std::shared_ptr<SimulatorBase>(new SimFromSplineData(
-        simParameters.simDataPath, landmarkCsv, imuYaml, refImuParameters_,
-        simParameters.cameraParams.addImageNoise,
-        simParameters.imuParams.addImuNoise));
-    // refImuParameters has been updated by loading data from imuYaml.
-    refImuParameters_ = simData_->imuParameters();
-#endif
-  } else {
-    std::string imuYaml = FLAGS_sim_imu_yaml;
+  std::string imuYaml = FLAGS_sim_imu_yaml;
+  if (!simParameters.simDataPath.empty()) {
     simData_ = std::shared_ptr<SimulatorBase>(new SimFromRealData(
         simParameters.simDataPath, imuYaml, refImuParameters_,
+        simParameters.cameraParams.addExtraLandmarks,
         simParameters.cameraParams.addImageNoise,
         simParameters.imuParams.addImuNoise));
-    // refImuParameters has been updated by loading data from imuYaml.
+    // Note refImuParameters has just been updated by loading data from imuYaml.
     refImuParameters_ = simData_->imuParameters();
+  } else {
+    std::string landmarkCsv = FLAGS_sim_landmark_csv;
+    std::string trajectoryCsv = FLAGS_sim_trajectory_csv;
+    if (!trajectoryCsv.empty()) {
+#ifdef HAVE_BSPLINES
+      simData_ = std::shared_ptr<SimulatorBase>(new SimFromSplineData(
+          trajectoryCsv, landmarkCsv, imuYaml, refImuParameters_,
+          simParameters.cameraParams.addExtraLandmarks,
+          simParameters.cameraParams.addImageNoise,
+          simParameters.imuParams.addImuNoise));
+      // Note refImuParameters has been updated by loading data from imuYaml.
+      refImuParameters_ = simData_->imuParameters();
+#endif
+    } else {
+      simData_ = std::shared_ptr<SimulatorBase>(new CurveData(
+          simParameters.trajectoryId, refImuParameters_, simParameters.duration,
+          simParameters.cameraParams.addExtraLandmarks,
+          simParameters.cameraParams.addImageNoise,
+          simParameters.imuParams.addImuNoise));
+    }
   }
 
   simData_->initializeLandmarkGrid(
@@ -1109,8 +1113,11 @@ void VioSimTestSystem::runNoiseFree(const simul::SimParameters &simParameters,
     publisher_->updateCameraSystem(*refCameraSystem_);
 
     simData_ = std::shared_ptr<SimulatorBase>(
-        new CurveData(simParameters.trajectoryId, refImuParameters_, FLAGS_sim_duration,
-                      simParameters.cameraParams.addImageNoise, simParameters.imuParams.addImuNoise));
+        new CurveData(simParameters.trajectoryId, refImuParameters_,
+                      simParameters.duration,
+                      simParameters.cameraParams.addExtraLandmarks,
+                      simParameters.cameraParams.addImageNoise,
+                      simParameters.imuParams.addImuNoise));
 
     LOG(INFO) << simParameters.toString();
 

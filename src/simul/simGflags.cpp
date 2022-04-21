@@ -7,8 +7,6 @@ DEFINE_string(sim_data_path, "",
 DEFINE_double(sim_sigma_speed, 0.05,
     "add noise to the initial value of velocity which is used to initialize an estimator.");
 
-DEFINE_double(sim_duration, 300, "Duration of internally generated simulation trajectory in seconds.");
-
 DEFINE_int32(sim_num_runs, 2, "How many times to run one simulation?");
 
 DEFINE_double(sim_sigma_g_c, 1.2e-3, "simulated gyro noise density");

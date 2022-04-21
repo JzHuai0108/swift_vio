@@ -24,6 +24,7 @@ struct SimImuParameters {
 };
 
 struct SimCameraParameters {
+  bool addExtraLandmarks; ///< add extra landmarks to ensure enough observations in frame?
   bool addImageNoise;   ///< add noise to image measurements in pixels?
   bool useImageObservations; ///< use image observations in an estimator?
 
@@ -36,6 +37,7 @@ struct SimCameraParameters {
   bool useTrueLandmarkPosition;
 
   SimCameraParameters(
+      bool _addExtraLandmarks = false,
       bool _addImageNoise = true, bool _useImageObservations = true,
       simul::SimCameraModelType _cameraModelId =
           simul::SimCameraModelType::EUROC,
@@ -43,18 +45,21 @@ struct SimCameraParameters {
           simul::CameraOrientation::Forward,
       LandmarkGridType _landmarkDistribution = LandmarkGridType::FourWalls,
       double _landmarkCylinderRadius = 5, bool _useTrueLandmarkPosition = false)
-      : addImageNoise(_addImageNoise), useImageObservations(_useImageObservations),
+      : addExtraLandmarks(_addExtraLandmarks),
+        addImageNoise(_addImageNoise), useImageObservations(_useImageObservations),
         cameraModelId(_cameraModelId),
         cameraOrientationId(_cameraOrientationId),
-        landmarkDistribution(_landmarkDistribution), landmarkCylinderRadius(_landmarkCylinderRadius),
+        landmarkDistribution(_landmarkDistribution),
+        landmarkCylinderRadius(_landmarkCylinderRadius),
         useTrueLandmarkPosition(_useTrueLandmarkPosition) {
   }
 
   std::string toString(const std::string &hint) const {
     std::stringstream ss;
-    ss << hint << "addImageNoise " << addImageNoise << ", useImageObservations? "
+    ss << hint << "addExtraLandmarks " << addExtraLandmarks
+       << ", addImageNoise " << addImageNoise << ", useImageObservations? "
        << useImageObservations
-       << ", camera geometry type "  << cameraModelId
+       << ".\ncamera geometry type "  << cameraModelId
        << ", camera orientation type "  << cameraOrientationId
        << ".\n";
     ss << "landmark grid type " << landmarkDistribution
@@ -76,6 +81,8 @@ struct SimParameters {
 
   std::string estimatorLabel;
   int numRuns;
+  double duration; // Duration of generated data, applies only to CurveData.
+
   std::string simDataPath; // external input in maplab csv format.
   std::string outputdir;
   bool checkTriangulation;
@@ -90,6 +97,7 @@ struct SimParameters {
                 const okvis::ImuNoiseParameters &_imuNoiseParams,
                 const okvis::CameraNoiseParameters &_camNoiseParams,
                 const std::string _estimatorLabel, int _numRuns,
+                double _duration,
                 const std::string _simDataPath = "",
                 const std::string _outputdir = "",
                 bool _checkTriangulation = false,
@@ -100,6 +108,7 @@ struct SimParameters {
         sigma_initial_speed(_sigma_initial_speed),
         imuNoiseParams(_imuNoiseParams), camNoiseParams(_camNoiseParams),
         estimatorLabel(_estimatorLabel), numRuns(_numRuns),
+        duration(_duration),
         simDataPath(_simDataPath), outputdir(_outputdir),
         checkTriangulation(_checkTriangulation),
         checkMeasurementJacobian(_checkMeasurementJacobian) {}
@@ -107,7 +116,7 @@ struct SimParameters {
   std::string toString() const {
     std::stringstream ss;
     ss << "Trajectory " << trajLabel << ", estimator " << estimatorLabel
-       << ", numRuns " << numRuns << ".\n"
+       << ", numRuns " << numRuns << ", duration " << duration << ".\n"
        << imuParams.toString("IMU parameters for generating sim data: ")
        << cameraParams.toString("Camera parameters for generating sim data: ")
        << "sigma_initial_speed " << sigma_initial_speed << "\n"

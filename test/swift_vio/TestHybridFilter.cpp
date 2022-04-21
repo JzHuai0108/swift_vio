@@ -85,15 +85,16 @@ void testEstimator(const std::vector<std::string> &extrinsicRepNames) {
   simul::SimImuParameters imuParams(true);
 
   simul::SimCameraParameters cameraParams(
-      true, true, simul::SimCameraModelType::EUROC,
+      false, true, true, simul::SimCameraModelType::EUROC,
       simul::CameraOrientation::Forward,
       simul::LandmarkGridType::FourWalls,
       landmarkCylinderRadius);
 
-  simul::SimParameters simParameters(FLAGS_sim_trajectory_label, imuParams, cameraParams, FLAGS_sim_sigma_speed,
-                                 simImuNoiseParams, simCamNoiseParams,
-                                 "SlidingWindowFilterMono", FLAGS_sim_num_runs,
-                                 FLAGS_sim_data_path, FLAGS_log_dir);
+  simul::SimParameters simParameters(
+      FLAGS_sim_trajectory_label, imuParams, cameraParams,
+      FLAGS_sim_sigma_speed, simImuNoiseParams, simCamNoiseParams,
+      "SlidingWindowFilterMono", FLAGS_sim_num_runs, 300.0, FLAGS_sim_data_path,
+      FLAGS_log_dir);
 
   vioparameters.imu = simImuNoiseParams;
   simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
@@ -112,20 +113,20 @@ void testMeasurementJacobian(int cameraObservationModelId, int landmarkModelId,
                             FLAGS_sim_sigma_aw_c, &simImuNoiseParams);
 
   okvis::CameraNoiseParameters simCamNoiseParams;
-  simul::initCameraNoiseParams(0.0, 0.0, &simCamNoiseParams);
+//  simul::initCameraNoiseParams(0.0, 0.0, &simCamNoiseParams);
 
-  simul::SimImuParameters imuParams(false);
+  simul::SimImuParameters imuParams;
 
   double landmarkCylinderRadius = 5;
   simul::SimCameraParameters cameraParams(
-      false, true, simul::SimCameraModelType::EUROC,
+      false, false, true, simul::SimCameraModelType::EUROC,
       simul::CameraOrientation::Forward, simul::LandmarkGridType::FourWalls,
       landmarkCylinderRadius);
 
   simul::SimParameters simParameters(
       FLAGS_sim_trajectory_label, imuParams, cameraParams,
-      FLAGS_sim_sigma_speed, simImuNoiseParams, simCamNoiseParams,
-      "SlidingWindowFilterStereo", 1, "", FLAGS_log_dir, checkTriangulation,
+      0.0, simImuNoiseParams, simCamNoiseParams,
+      "SlidingWindowFilterStereo", 1, 300.0, "", FLAGS_log_dir, checkTriangulation,
       checkJacobian);
 
   okvis::EstimatorOptions estimatorOptions;
