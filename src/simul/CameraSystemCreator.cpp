@@ -47,7 +47,8 @@ bool EnumFromString(std::string description, SimCameraModelType *e) {
   std::unordered_map<std::string, SimCameraModelType> descriptionToId{
       {"EUROC", SimCameraModelType::EUROC},
       {"EUROC88", SimCameraModelType::EUROC88},
-      {"TUM512", SimCameraModelType::TUMVI512}};
+      {"TUM512", SimCameraModelType::TUMVI512},
+      {"FROMCONFIGYAML", SimCameraModelType::FromConfigYaml}};
   auto iter = descriptionToId.find(description);
   if (iter == descriptionToId.end()) {
     *e = SimCameraModelType::EUROC;
@@ -60,7 +61,7 @@ bool EnumFromString(std::string description, SimCameraModelType *e) {
 
 std::string EnumToString(SimCameraModelType e) {
   const std::string names[] = {"EUROC", "EUROC88",
-                               "TUMVI512"};
+                               "TUMVI512", "FromConfigYaml"};
   return names[static_cast<int>(e)];
 }
 

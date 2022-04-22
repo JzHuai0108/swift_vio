@@ -204,11 +204,11 @@ void saveCameraParameters(
   stream.close();
 }
 
-SimFromRealData::SimFromRealData(const std::string &dataDir, const std::string& imuYaml,
+SimFromRealData::SimFromRealData(const std::string &dataDir,
                                  const okvis::ImuParameters& imuParameters,
                                  bool addExtraLandmarks,
                                  bool addImageNoise, bool addImuNoise)
-    : SimulatorBase(imuParameters, addExtraLandmarks, addImageNoise, addImuNoise) {
+    : SimulatorBase(addExtraLandmarks, addImageNoise, addImuNoise) {
   vimap_.loadVimapFromFolder(dataDir);
   const auto& imuData = vimap_.imuData();
 
@@ -216,15 +216,6 @@ SimFromRealData::SimFromRealData(const std::string &dataDir, const std::string& 
     okvis::Time time(entry.sec_, entry.nsec_);
     okvis::ImuSensorReadings measurement(entry.w_, entry.a_);
     imuMeasurements_.emplace_back(time, measurement);
-  }
-
-  loadImuYaml(imuYaml, &imuParameters_);
-
-  // gravity in the world frame of the real data.
-  Eigen::Vector3d g_oldW = imuParameters_.gravity();
-  if ((g_oldW - Eigen::Vector3d(0, 0, -9.80665)).norm() > 1.0) {
-    if (imuParameters_.isGravityDirectionFixed())
-      LOG(WARNING) << "Gravity direction is unconventional and is locked up as " << g_oldW.transpose() << ".";
   }
 
   const int64_t secToNanos = 1000000000;
@@ -380,11 +371,10 @@ void SimFromRealData::navStateAtStart(swift_vio::InitialNavState* initialStateAn
 #ifdef HAVE_BSPLINES
 SimFromSplineData::SimFromSplineData(const std::string &tumTrajFile,
                                      const std::string &lmkCsv,
-                                     const std::string &imuYaml,
                                      const okvis::ImuParameters &imuParameters,
                                      bool addExtraLandmarks,
                                      bool addImageNoise, bool addImuNoise) :
-  SimulatorBase(imuParameters, addExtraLandmarks, addImageNoise, addImuNoise),
+  SimulatorBase(addExtraLandmarks, addImageNoise, addImuNoise),
   translation_(new bsplines::EuclideanBSpline<kSplineOrder, 3, bsplines::NsecTimePolicy>()),
   rotation_(new bsplines::SO3BSpline<kSplineOrder, bsplines::NsecTimePolicy>()),
   dtCamera(1.0 / kCameraRate),
@@ -394,9 +384,6 @@ SimFromSplineData::SimFromSplineData(const std::string &tumTrajFile,
     if (homogeneousPoints_.size() == 0u)
       LOG(WARNING) << "Failed to load any landmark from '" << landmarkCsv << "'!";
   }
-  loadImuYaml(imuYaml, &imuParameters_);
-  imuParameters_.g = 9.80665;
-  imuParameters_.setGravityDirection(Eigen::Vector3d(0, 0, -1));
 
 //  Eigen::AlignedVector<vio::TumTrajPattern> traj;
   Eigen::AlignedVector<vio::MaplabVertexPattern> traj;
@@ -456,7 +443,7 @@ SimFromSplineData::SimFromSplineData(const std::string &tumTrajFile,
         translation_->getEvaluatorAt<2>(t.toNSec());
     Eigen::Vector3d ddotp = eval2.evalD(2);
     Eigen::Vector3d accelerometers =
-        q_WB.conjugate() * (ddotp - imuParameters_.gravity());
+        q_WB.conjugate() * (ddotp - imuParameters.gravity());
     okvis::ImuSensorReadings reading(gyroscopes, accelerometers);
     okvis::ImuMeasurement meas(t, reading);
     imuMeasurements_.push_back(meas);
@@ -613,7 +600,7 @@ CurveData::CurveData(SimulatedTrajectoryType trajectoryType,
                      const okvis::ImuParameters& imuParameters,
                      double duration, bool addExtraLandmarks,
                      bool addImageNoise, bool addImuNoise) :
-  SimulatorBase(imuParameters, addExtraLandmarks, addImageNoise, addImuNoise) {
+  SimulatorBase(addExtraLandmarks, addImageNoise, addImuNoise) {
   startTime_ = okvis::Time(100);
   finishTime_ =  startTime_ + okvis::Duration(duration);
 

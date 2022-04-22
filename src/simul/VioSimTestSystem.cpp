@@ -91,21 +91,29 @@ void VioSimTestSystem::registerCallbacks(swift_vio::StreamPublisher* publisher) 
 
 void VioSimTestSystem::createRefSensorSystem(const SimParameters &simParameters,
                                           const okvis::cameras::NCameraSystem &vioCameraSystem) {
-  std::string cameraImuYaml = FLAGS_sim_cam_imu_yaml;
-  if (cameraImuYaml.empty()) {
-    simul::CameraSystemCreator csc(simParameters.cameraParams.cameraModelId,
-                                   simParameters.cameraParams.cameraOrientationId,
-                                   vioCameraSystem.projectionIntrinsicRep(0),
-                                   vioCameraSystem.cameraGeometry(0)->imageDelay(),
-                                   vioCameraSystem.cameraGeometry(0)->readoutTime());
-
-    csc.createNominalCameraSystem(
-          &refCameraSystem_, vioCameraSystem.distortionType(0),
-          vioCameraSystem.extrinsicRepNames());
+  if (simParameters.cameraParams.cameraModelId ==
+      simul::SimCameraModelType::FromConfigYaml) {
+    refCameraSystem_ = swift_vio::CameraRig::deepCopyPtr(vioCameraSystem);
   } else {
-    refCameraSystem_ = loadCameraSystemYaml(cameraImuYaml);
+    simul::CameraSystemCreator csc(
+        simParameters.cameraParams.cameraModelId,
+        simParameters.cameraParams.cameraOrientationId,
+        vioCameraSystem.projectionIntrinsicRep(0),
+        vioCameraSystem.cameraGeometry(0)->imageDelay(),
+        vioCameraSystem.cameraGeometry(0)->readoutTime());
+
+    csc.createNominalCameraSystem(&refCameraSystem_,
+                                  vioCameraSystem.distortionType(0),
+                                  vioCameraSystem.extrinsicRepNames());
   }
+
   refImuParameters_ = simParameters.imuNoiseParams;
+  // gravity in the world frame of the real data.
+  Eigen::Vector3d gW = refImuParameters_.gravity();
+  if ((gW - Eigen::Vector3d(0, 0, -9.80665)).norm() > 1.0) {
+    if (refImuParameters_.isGravityDirectionFixed())
+      LOG(WARNING) << "Gravity direction is unconventional and is locked up as " << gW.transpose() << ".";
+  }
 }
 
 void VioSimTestSystem::createInitSensorSystem(const SimParameters &simParameters,
@@ -250,7 +258,7 @@ void VioSimTestSystem::runOkvisEstimator(const simul::SimParameters &simParamete
         okvis::kinematics::Transformation T_WS_ref = simData_->currentPose();
         Eigen::Vector3d v_WS_ref = simData_->currentVelocity();
         Eigen::Matrix<double, 6, 1> biasRef = simData_->currentBiases().toVector();
-        const okvis::ImuParameters &refImuParams = simData_->imuParameters();
+        const okvis::ImuParameters &refImuParams = refImuParameters_;
 
         okvis::ImuMeasurementDeque imuSegment =
             simData_->imuMeasurementsSinceLastNFrame();
@@ -392,27 +400,22 @@ void VioSimTestSystem::runOkvisEstimator(const simul::SimParameters &simParamete
 }
 
 void VioSimTestSystem::loadSimulatedData(const simul::SimParameters &simParameters) {
-  std::string imuYaml = FLAGS_sim_imu_yaml;
   if (!simParameters.simDataPath.empty()) {
     simData_ = std::shared_ptr<SimulatorBase>(new SimFromRealData(
-        simParameters.simDataPath, imuYaml, refImuParameters_,
+        simParameters.simDataPath, refImuParameters_,
         simParameters.cameraParams.addExtraLandmarks,
         simParameters.cameraParams.addImageNoise,
         simParameters.imuParams.addImuNoise));
-    // Note refImuParameters has just been updated by loading data from imuYaml.
-    refImuParameters_ = simData_->imuParameters();
   } else {
     std::string landmarkCsv = FLAGS_sim_landmark_csv;
     std::string trajectoryCsv = FLAGS_sim_trajectory_csv;
     if (!trajectoryCsv.empty()) {
 #ifdef HAVE_BSPLINES
       simData_ = std::shared_ptr<SimulatorBase>(new SimFromSplineData(
-          trajectoryCsv, landmarkCsv, imuYaml, refImuParameters_,
+          trajectoryCsv, landmarkCsv, refImuParameters_,
           simParameters.cameraParams.addExtraLandmarks,
           simParameters.cameraParams.addImageNoise,
           simParameters.imuParams.addImuNoise));
-      // Note refImuParameters has been updated by loading data from imuYaml.
-      refImuParameters_ = simData_->imuParameters();
 #endif
     } else {
       simData_ = std::shared_ptr<SimulatorBase>(new CurveData(
@@ -524,7 +527,7 @@ void VioSimTestSystem::run(const simul::SimParameters &simParameters,
         okvis::kinematics::Transformation T_WS_ref = simData_->currentPose();
         Eigen::Vector3d v_WS_ref = simData_->currentVelocity();
         Eigen::Matrix<double, 6, 1> biasRef = simData_->currentBiases().toVector();
-        const okvis::ImuParameters &refImuParams = simData_->imuParameters();
+        const okvis::ImuParameters &refImuParams = refImuParameters_;
 
         okvis::ImuMeasurementDeque imuSegment =
             simData_->imuMeasurementsSinceLastNFrame();
@@ -747,7 +750,7 @@ void VioSimTestSystem::runFromInitializer(const simul::SimParameters &simParamet
         okvis::kinematics::Transformation T_WS_ref = simData_->currentPose();
         Eigen::Vector3d v_WS_ref = simData_->currentVelocity();
         Eigen::Matrix<double, 6, 1> biasRef = simData_->currentBiases().toVector();
-        const okvis::ImuParameters &refImuParams = simData_->imuParameters();
+        const okvis::ImuParameters &refImuParams = refImuParameters_;
 
         okvis::ImuMeasurementDeque imuSegment =
             simData_->imuMeasurementsSinceLastNFrame();
@@ -1177,7 +1180,7 @@ void VioSimTestSystem::runNoiseFree(const simul::SimParameters &simParameters,
           okvis::kinematics::Transformation T_WS_ref = simData_->currentPose();
           Eigen::Vector3d v_WS_ref = simData_->currentVelocity();
           Eigen::Matrix<double, 6, 1> biasRef = simData_->currentBiases().toVector();
-          const okvis::ImuParameters &refImuParams = simData_->imuParameters();
+          const okvis::ImuParameters &refImuParams = refImuParameters_;
           okvis::ImuMeasurementDeque imuSegment =
               simData_->imuMeasurementsSinceLastNFrame();
 

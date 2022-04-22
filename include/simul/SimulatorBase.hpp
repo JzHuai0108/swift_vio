@@ -49,7 +49,6 @@ class SimulatorBase {
 
   // imu meas. covering at least [start, finish].
   okvis::ImuMeasurementDeque imuMeasurements_;
-  okvis::ImuParameters imuParameters_;
 
   // landmarks of coordinates in a world frame.
   std::vector<Eigen::Vector4d, Eigen::aligned_allocator<Eigen::Vector4d>>
@@ -67,11 +66,10 @@ class SimulatorBase {
   okvis::Time lastRefNFrameTime_;
 
 public:
-  SimulatorBase(const okvis::ImuParameters &imuParams, bool addExtraLandmarks,
+  SimulatorBase(bool addExtraLandmarks,
                 bool addImageNoise, bool addImuNoise)
       : addLandmarksForEnoughObservations_(addExtraLandmarks),
-        addImageNoise_(addImageNoise), addImuNoise_(addImuNoise),
-        imuParameters_(imuParams) {}
+        addImageNoise_(addImageNoise), addImuNoise_(addImuNoise) {}
 
   virtual ~SimulatorBase() {}
 
@@ -164,10 +162,6 @@ public:
       return homogeneousPoints_[std::distance(lmIds_.begin(), it)];
     }
   }
-
-  const okvis::ImuParameters& imuParameters() const {
-    return imuParameters_;
-  }
 };
 
 /**
@@ -181,14 +175,12 @@ public:
   /**
    * @brief SimFromRealData
    * @param dataDir
-   * @param imuYaml parameters in imuYaml will be used to update internal
-   * imuParameters which is initialized from imuParameters.
-   * @param imuParameters to initialize the internal imuParameters.
+   * @param imuParameters
    * @param addExtraLandmarks add extra random landmarks to ensure enough observations.
    * @param addImageNoise
    * @param addImuNoise
    */
-  SimFromRealData(const std::string &dataDir, const std::string &imuYaml,
+  SimFromRealData(const std::string &dataDir,
                   const okvis::ImuParameters &imuParameters,
                   bool addExtraLandmarks, bool addImageNoise, bool addImuNoise);
 
@@ -216,6 +208,8 @@ public:
       std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
       std::shared_ptr<MultiFrameT> multiFrame,
       std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const {
+    multiFrame->createTestImages(refCameraSystem->cameraGeometry(0)->imageHeight(),
+                                 refCameraSystem->cameraGeometry(0)->imageWidth());
     int numCameras = multiFrame->numFrames();
     keypointIndexForLandmarks->resize(numCameras);
 
@@ -386,7 +380,6 @@ public:
    * @param tumTrajFile traj file in TUM format.
    * @param landmarkCsv landmark file has a header as the first line. Following lines have the format [id,x,y,z].
    * The coordinate frame for x,y,z is the same as the world frame of the trajectory.
-   * @param imuYaml
    * @param imuParameters
    * @param addExtraLandmarks add extra random landmarks to ensure enough observations.
    * @param addImageNoise
@@ -394,7 +387,6 @@ public:
    */
   SimFromSplineData(const std::string &tumTrajFile,
                     const std::string &landmarkCsv,
-                    const std::string &imuYaml,
                     const okvis::ImuParameters &imuParameters,
                     bool addExtraLandmarks,
                     bool addImageNoise, bool addImuNoise);
@@ -423,6 +415,8 @@ public:
       std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
       std::shared_ptr<MultiFrameT> multiFrame,
       std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const {
+    multiFrame->createTestImages(refCameraSystem->cameraGeometry(0)->imageHeight(),
+                                 refCameraSystem->cameraGeometry(0)->imageWidth());
     PointLandmarkSimulationRS::projectLandmarksToNFrame<MultiFrameT, kSplineOrder>(
         homogeneousPoints_, translation_, rotation_, currentTime(),
         refCameraSystem.get(), multiFrame, nullptr, keypointIndexForLandmarks,

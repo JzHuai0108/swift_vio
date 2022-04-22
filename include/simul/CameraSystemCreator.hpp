@@ -34,6 +34,7 @@ enum SimCameraModelType {
   EUROC = 0,
   EUROC88,
   TUMVI512,
+  FromConfigYaml,
   SIZE_OF_SIMCAMERAMODELTYPE
 };
 

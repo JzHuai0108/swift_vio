@@ -22,13 +22,9 @@ DECLARE_int32(sim_landmark_model);
 
 DECLARE_string(sim_distortion_type);
 
-DECLARE_string(sim_imu_yaml);
-
 DECLARE_string(sim_landmark_csv);
 
 DECLARE_string(sim_trajectory_csv);
-
-DECLARE_string(sim_cam_imu_yaml);
 
 DECLARE_double(sim_max_position_Rmse);
 

@@ -99,6 +99,7 @@ sim_imu_noise_params:
    sigma_Ts_element: 0.0
    sigma_Ma_element: 0.0
    sigma_gravity_direction: 0.0
+   gravity_in_target: [0, 0, -9.80665]
 
 sim_imu_params:
     addImuNoise: 1

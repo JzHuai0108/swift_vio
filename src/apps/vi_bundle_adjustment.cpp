@@ -46,11 +46,12 @@ int main(int argc, char **argv) {
   std::string csvdir = argv[1];
   std::string outputdir = argv[2];
 
+  // TODO(jhuai): load the IMU parameters from a config yaml.
   okvis::ImuParameters imuParameters;
-  std::string imuyaml = FLAGS_imu_yaml;
+  std::string imuYaml;
+  simul::loadImuYaml(imuYaml, &imuParameters);
   std::shared_ptr<simul::SimulatorBase> data(new simul::SimFromRealData(
-      csvdir, imuyaml, imuParameters, false, false, false));
-  imuParameters = data->imuParameters();
+      csvdir, imuParameters, false, false, false));
 
   data->initializeLandmarkGrid(simul::LandmarkGridType(), 1.0);
 
