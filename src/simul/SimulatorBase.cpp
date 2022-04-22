@@ -424,7 +424,7 @@ SimFromSplineData::SimFromSplineData(const std::string &tumTrajFile,
     times_.push_back(t);
     bsplines::SO3BSpline<kSplineOrder, bsplines::NsecTimePolicy>::Evaluator<0> eval =
         rotation_->getEvaluatorAt<0>(t.toNSec());
-    Eigen::Map<const Eigen::Quaterniond> q_WB(eval.eval().data());
+    Eigen::Quaterniond q_WB(eval.eval().data());
     bsplines::EuclideanBSpline<kSplineOrder, 3, bsplines::NsecTimePolicy>::Evaluator<1> eval2 =
         translation_->getEvaluatorAt<1>(t.toNSec());
     Eigen::Vector3d dotp = eval2.evalD(1);
@@ -437,7 +437,7 @@ SimFromSplineData::SimFromSplineData(const std::string &tumTrajFile,
        t += dtImu) {
     bsplines::SO3BSpline<kSplineOrder, bsplines::NsecTimePolicy>::Evaluator<1> eval =
         rotation_->getEvaluatorAt<1>(t.toNSec());
-    Eigen::Map<const Eigen::Quaterniond> q_WB(eval.eval().data());
+    Eigen::Quaterniond q_WB(eval.eval().data());
     Eigen::Vector3d gyroscopes = eval.evalAngularVelocityLocal();
     bsplines::EuclideanBSpline<kSplineOrder, 3, bsplines::NsecTimePolicy>::Evaluator<2> eval2 =
         translation_->getEvaluatorAt<2>(t.toNSec());
