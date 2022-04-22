@@ -83,6 +83,7 @@ int main(int argc, char **argv) {
     parameters.imu.model_name = "BG_BA_MG_TS_MA";
     parameters.nCameraSystem.removeCamera(1);
     CHECK_EQ(parameters.nCameraSystem.numCameras(), 1);
+    parameters.pointLandmarkOptions.landmarkModelId = 1;
     configureIO(&simParameters, "mono_MG_TS_MA_initializer");
     simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
     simSystem.registerCallbacks(&publisher);
@@ -93,7 +94,7 @@ int main(int argc, char **argv) {
     okvis::VioParameters parameters = vioParameters;
     parameters.imu.model_name = "BG_BA_MG_TS_MA";
     CHECK_EQ(parameters.nCameraSystem.numCameras(), 2);
-
+    parameters.pointLandmarkOptions.landmarkModelId = 1;
     configureIO(&simParameters, "stereo_MG_TS_MA_initializer");
     simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
     simSystem.registerCallbacks(&publisher);

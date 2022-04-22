@@ -118,15 +118,16 @@ def tumvi_raw_swiftvio_options():
                  "maxMarginalizedLandmarks": 50,
                  "maxHibernationFrames": 5,
                  "featureTrackingMethod": 0,
+                 "minTrackLengthForSlam": 6,
                  "extrinsic_rep_main_camera": "p_BC_q_BC",
-                 "extrinsic_rep_other_camera": "p_C0C_q_C0C",
+                 "extrinsic_rep_other_camera": "p_BC_q_BC",
                  "loop_closure_method": 0},
     }
 
     config_name_to_diffs = {
         ('SL-KSWF', 'KSWF'): {
-            "algo_code": "MSCKF",
             **SWF_TUMVI_RAW_IMU_PARAMETERS,
+            "minTrackLengthForSlam": 1000,
         },
         ('KSWF-mono', 'KSWF'): {
             **SWF_TUMVI_MONO_IMU_PARAMETERS,
@@ -135,10 +136,6 @@ def tumvi_raw_swiftvio_options():
         # This is the best performing setting for KSWF.
         ('KSWF', 'KSWF'): {
             **SWF_TUMVI_RAW_IMU_PARAMETERS,
-        },
-        ('KSWF_2', 'KSWF'): {
-            **SWF_TUMVI_RAW_IMU_PARAMETERS,
-            "featureTrackingMethod": 2,
         },
         ('KSWF_1_05', 'KSWF'): {
             "sigma_g_c": 0.004,

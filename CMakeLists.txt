@@ -327,6 +327,9 @@ target_link_libraries(swift_vio_node_synchronous ${PROJECT_NAME})
 add_executable(swift_vio_simulation src/simul/swift_vio_simulation.cpp)
 target_link_libraries(swift_vio_simulation ${PROJECT_NAME} gtest gflags)
 
+add_executable(swift_vio_sim_from_traj src/simul/swift_vio_sim_from_traj.cpp)
+target_link_libraries(swift_vio_sim_from_traj ${PROJECT_NAME} gtest gflags)
+
 add_executable(feature_tracking_frontend_test src/simul/TestFeatureTrackingFrontend.cpp)
 target_link_libraries(feature_tracking_frontend_test ${PROJECT_NAME} gtest gflags)
 
