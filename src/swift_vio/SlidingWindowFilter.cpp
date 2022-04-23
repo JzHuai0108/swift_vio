@@ -154,6 +154,7 @@ void SlidingWindowFilter::initializeLandmarksInFilter() {
       }
 
       pit->second.setInState(true);
+      pit->second.setInitialized(true);
       pit->second.setMeasurementFate(FeatureTrackStatus::kSuccessful);
       ++numQualified;
       landmarksToAdd.emplace_back(pointLandmark);
@@ -588,6 +589,7 @@ void SlidingWindowFilter::updateWithCameraObservations() {
     } else {
       mapPoint.pointHomog = landmark.estimate();
     }
+    mapPoint.setInitialized(true);
     marginalizedLandmarks_.emplace_back(mapPoint);
     vr_o.push_back(r_oi);
     vR_o.push_back(R_oi);
@@ -733,7 +735,6 @@ void SlidingWindowFilter::updateWithCameraObservations() {
       if (depth < 1e-6) {
         it->second.quality = 0.0;
       }
-      it->second.setInitialized(true);
     } else {  // update landmark positions for visualization.
       constexpr bool showPrematureLandmarks = false;
       if (showPrematureLandmarks) {
@@ -758,6 +759,7 @@ void SlidingWindowFilter::updateWithCameraObservations() {
         if (status.triangulationOk) {
           it->second.quality = 1.0;
           it->second.pointHomog = pointLandmark.estimate();
+          it->second.setInitialized(true);
         } else {
           it->second.quality = 0.0;
         }
