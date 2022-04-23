@@ -124,6 +124,7 @@ sim_global_params:
 optimization:
     numKeyframes: 5 # number of keyframes in optimisation window
     numImuFrames: 3 # number of frames linked by most recent nonlinear IMU error terms
+    minMarginalizedFrames: 1
     algorithm: "SlidingWindowFilter"
     initializer: "ImuInitializer"
     constantBias: false
