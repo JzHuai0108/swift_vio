@@ -424,7 +424,7 @@ public:
     size_t camId = 0;
     for (const auto & pts : *keypointIndexForLandmarks) {
       if (pts.size() < kNumPointInFrame) {
-        VLOG(0) << "Inadequate landmarks observed in camera " << camId << " of frame at "
+        VLOG(1) << "Inadequate landmarks observed in camera " << camId << " of frame at "
                 << multiFrame->timestamp(camId) << ": " << pts.size() << " < " << kNumPointInFrame << "!";
       }
       ++camId;

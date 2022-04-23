@@ -16,8 +16,6 @@
 #include <simul/SimParameters.h>
 #include <simul/VioSimTestSystem.hpp>
 
-DEFINE_bool(run_okvis_estimator, false, "Run the okvis estimator or the sliding window filter?");
-
 namespace {
 void checkMSE(const Eigen::VectorXd &mse, const Eigen::VectorXd &desiredStdevs,
               const std::vector<std::string> &dimensionLabels) {

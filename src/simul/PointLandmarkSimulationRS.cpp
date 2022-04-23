@@ -57,4 +57,56 @@ okvis::cameras::CameraBase::ProjectionStatus PointLandmarkSimulationRS::projectL
   return status;
 }
 
+inline std::pair<int, int> pixelToGridCoordinates(float x, float y, float cw, float ch) {
+  return std::make_pair(std::floor(y / ch), std::floor(x / cw));
+}
+
+size_t PointLandmarkSimulationRS::sparsifyKeypointsByDistance(
+    size_t imageWidth, size_t imageHeight,
+    const std::vector<cv::KeyPoint> &keypoints,
+    const std::vector<size_t> &landmarkIndices,
+    std::vector<cv::KeyPoint> *sparseKeypoints,
+    std::vector<size_t> *sparseLandmarkIndices) {
+  typedef std::vector<std::pair<size_t, float>> GridCell;
+  typedef std::vector<GridCell> GridRow;
+  typedef std::vector<GridRow> Grid;
+  Grid grid;
+  // cell of size cw x ch
+  float cw = 32.f;
+  float ch = 24.f;
+  int gw = std::ceil((float)imageWidth / cw);
+  int gh = std::ceil((float)imageHeight / ch);
+  grid.resize(gh, GridRow());
+  for (GridRow &gr : grid) {
+    gr.resize(gw, GridCell());
+  }
+  // assign keypoints and distances to each grid cell.
+  for (size_t l = 0; l < landmarkIndices.size(); ++l) {
+    const cv::KeyPoint &kp = keypoints[l];
+    std::pair<int, int> rc = pixelToGridCoordinates(kp.pt.x, kp.pt.y, cw, ch);
+    grid[rc.first][rc.second].emplace_back(l, kp.response);
+  }
+
+  // for each cell, find the keypoint of the shortest distance, and record it.
+  sparseKeypoints->clear();
+  sparseKeypoints->reserve(gw * gh);
+  sparseLandmarkIndices->clear();
+  sparseLandmarkIndices->reserve(gw * gh);
+  for (const GridRow &gr : grid) {
+    for (const GridCell &c : gr) {
+      if (c.size()) {
+        std::vector<std::pair<size_t, float>>::const_iterator it =
+            std::min_element(c.begin(), c.end(),
+                             [](const std::pair<size_t, float> &a,
+                                const std::pair<size_t, float> &b) -> bool {
+                               return a.second < b.second;
+                             });
+        sparseKeypoints->push_back(keypoints.at(it->first));
+        sparseLandmarkIndices->push_back(landmarkIndices.at(it->first));
+      }
+    }
+  }
+  return sparseKeypoints->size();
+}
+
 }  // namespace simul

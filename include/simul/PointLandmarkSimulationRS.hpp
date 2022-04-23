@@ -39,6 +39,23 @@ class PointLandmarkSimulationRS
       okvis::Time centralRowTime, Eigen::Vector2d* projection);
 
   /**
+   * @brief use a grid to remove redundant keypoints.
+   * In each grid cell, keep the keypoint of the shortest distance.
+   * @param imageWidth
+   * @param imageHeight
+   * @param keypoints
+   * @param landmarkIndices
+   * @param sparseKeypoints
+   * @param sparseLandmarkIndices
+   * @return number of sparse keypoints
+   */
+  static size_t
+  sparsifyKeypointsByDistance(size_t imageWidth, size_t imageHeight,
+                              const std::vector<cv::KeyPoint> &keypoints,
+                              const std::vector<size_t> &landmarkIndices,
+                              std::vector<cv::KeyPoint> *sparseKeypoints,
+                              std::vector<size_t> *sparseLandmarkIndices);
+  /**
    * @brief projectLandmarksToNFrame
    * @param[in] homogeneousPoints
    * @param[in] simulatedTrajectory
@@ -126,7 +143,7 @@ class PointLandmarkSimulationRS
       const Eigen::Vector4d& hpW,
       const okvis::kinematics::Transformation& T_SCi,
       std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry,
-      okvis::Time centralRowTime, Eigen::Vector2d* projection) {
+      okvis::Time centralRowTime, Eigen::Vector2d* projection, Eigen::Vector4d *point_C) {
     double dt = 1e6; // f(t) / f'(t)
     double relativeFeatureTime = 0; // feature epoch relative to central row, i.e., frame timestamp.
     const double tol = 1e-5;
@@ -144,12 +161,10 @@ class PointLandmarkSimulationRS
         Eigen::Vector3d t_WBt = transEval.eval();
         Eigen::Quaterniond q_WBt(q_WBt_raw);
         okvis::kinematics::Transformation T_WBt(t_WBt, q_WBt);
-
-        Eigen::Vector4d point_C = T_SCi.inverse() *
-                                  T_WBt.inverse() * hpW;
+        *point_C = T_SCi.inverse() * T_WBt.inverse() * hpW;
         Eigen::Matrix<double, 2, 4> pointJacobian;
         status = cameraGeometry->projectHomogeneous(
-            point_C, projection, &pointJacobian);
+            *point_C, projection, &pointJacobian);
         if (status != okvis::cameras::CameraBase::ProjectionStatus::Successful) {
             break;
         }
@@ -192,7 +207,6 @@ class PointLandmarkSimulationRS
       std::vector<std::unordered_map<size_t, size_t>> *keypointIndices,
       const double *imageNoiseMag) {
     size_t numFrames = nframes->numFrames();
-    std::vector<std::vector<cv::KeyPoint>> frame_keypoints;
 
     typename bsplines::SO3BSpline<N, bsplines::NsecTimePolicy>::template Evaluator<0> rotEval =
         rotTraj->template getEvaluatorAt<0>(trueCentralRowEpoch.toNSec());
@@ -213,9 +227,10 @@ class PointLandmarkSimulationRS
 
       std::vector<cv::KeyPoint> keypoints;
       keypoints.reserve(homogeneousPoints.size() / 2);
-
-      std::unordered_map<size_t, size_t> frameKeypointIndices;
+      size_t w = cameraSystemRef->cameraGeometry(i)->imageWidth();
+      size_t h = cameraSystemRef->cameraGeometry(i)->imageHeight();
       for (size_t j = 0; j < homogeneousPoints.size(); ++j) {
+        Eigen::Vector4d point_C;
         Eigen::Vector2d projection;
         double tr = cameraSystemRef->cameraGeometry(i)->readoutTime();
         okvis::cameras::CameraBase::ProjectionStatus status;
@@ -223,13 +238,16 @@ class PointLandmarkSimulationRS
           status = projectLandmark<N>(transTraj, rotTraj, homogeneousPoints[j],
                                    cameraSystemRef->getCameraExtrinsic(i),
                                    cameraSystemRef->cameraGeometry(i),
-                                   trueCentralRowEpoch, &projection);
+                                   trueCentralRowEpoch, &projection, &point_C);
         } else {
-          Eigen::Vector4d point_C = cameraSystemRef->getCameraExtrinsic(i).inverse() *
-                                    T_WS_ref.inverse() * homogeneousPoints[j];
-
+          point_C = cameraSystemRef->getCameraExtrinsic(i).inverse() *
+                    T_WS_ref.inverse() * homogeneousPoints[j];
           status = cameraSystemRef->cameraGeometry(i)->projectHomogeneous(
               point_C, &projection);
+        }
+        float pZ = (float)(point_C[2] / point_C[3]);
+        if (pZ <= 0.1f) {  // remove points too close.
+          continue;
         }
         if (status ==
             okvis::cameras::CameraBase::ProjectionStatus::Successful) {
@@ -238,17 +256,29 @@ class PointLandmarkSimulationRS
             measurement[0] += d(gen) * *imageNoiseMag;
             measurement[1] += d(gen) * *imageNoiseMag;
           }
-          frameKeypointIndices[j] = keypoints.size();
-          keypoints.emplace_back(measurement[0], measurement[1], 8.0);
+          // some points may be out of bounds after adding noise
+          if (measurement[0] < 0 || measurement[1] < 0 ||
+              measurement[0] > w - 1 || measurement[1] > h - 1)
+            continue;
+          keypoints.emplace_back(measurement[0], measurement[1], 8.0, -1, pZ);
           landmarkIndices.emplace_back(j);
         }
       }
 
-      frame_keypoints.emplace_back(keypoints);
-      nframes->resetKeypoints(i, keypoints);
+      std::vector<size_t> sparseLandmarkIndices;
+      std::vector<cv::KeyPoint> sparseKeypoints;
+      sparsifyKeypointsByDistance(w, h, keypoints,
+          landmarkIndices, &sparseKeypoints, &sparseLandmarkIndices);
+
+      std::unordered_map<size_t, size_t> frameKeypointIndices;
+      for (size_t ii = 0; ii < sparseLandmarkIndices.size(); ++ii) {
+        frameKeypointIndices[sparseLandmarkIndices[ii]] = ii;
+      }
+
+      nframes->resetKeypoints(i, sparseKeypoints);
 
       if (frameLandmarkIndices)
-        frameLandmarkIndices->emplace_back(landmarkIndices);
+        frameLandmarkIndices->emplace_back(sparseLandmarkIndices);
       if (keypointIndices)
         keypointIndices->emplace_back(frameKeypointIndices);
     }

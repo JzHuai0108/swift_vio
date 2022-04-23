@@ -1,8 +1,16 @@
+/**
+ * @file simGflags.hpp
+ * Gflags used in simulation.
+ */
+
 #ifndef SIMUL_GFLAGS_HPP
 #define SIMUL_GFLAGS_HPP
+
 #include <gflags/gflags.h>
 
 DECLARE_string(sim_data_path);
+
+DECLARE_bool(run_okvis_estimator);
 
 DECLARE_double(sim_sigma_speed);
 

@@ -4,6 +4,8 @@ DEFINE_string(sim_data_path, "",
               "Case 1 Directory of VIO data in maplab csv format generated from "
               "real data; Case 2 trajectory (T_WB) text file in TUM format!");
 
+DEFINE_bool(run_okvis_estimator, false, "Run the okvis estimator or the sliding window filter?");
+
 DEFINE_double(sim_sigma_speed, 0.05,
     "add noise to the initial value of velocity which is used to initialize an estimator.");
 
