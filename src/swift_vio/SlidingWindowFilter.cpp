@@ -122,6 +122,12 @@ void SlidingWindowFilter::initializeLandmarksInFilter() {
         continue;
       }
 
+      if (currFrameId != pointSharedData->anchorIds()[0].frameId_) {
+        // The landmark may have failed to unproject in the current NFrame.
+        pit->second.setMeasurementFate(FeatureTrackStatus::kLeftOver);
+        continue;
+      }
+
       if (pointLandmark.modelId() ==
           swift_vio::InverseDepthParameterization::kModelId) {
         // use the earliest camera frame as the anchor image.
