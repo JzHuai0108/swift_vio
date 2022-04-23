@@ -385,9 +385,9 @@ SimFromSplineData::SimFromSplineData(const std::string &tumTrajFile,
       LOG(WARNING) << "Failed to load any landmark from '" << landmarkCsv << "'!";
   }
 
-//  Eigen::AlignedVector<vio::TumTrajPattern> traj;
-  Eigen::AlignedVector<vio::MaplabVertexPattern> traj;
-  vio::loadCsvData(tumTrajFile, traj, 1);
+  Eigen::AlignedVector<vio::TumTrajPattern> traj;
+//  Eigen::AlignedVector<vio::MaplabVertexPattern> traj;
+  vio::loadCsv(tumTrajFile, traj, 1);
 
   int64_t knotDelta = 1e7;
 
@@ -398,17 +398,22 @@ SimFromSplineData::SimFromSplineData(const std::string &tumTrajFile,
   Eigen::AlignedVector<Eigen::Vector3d> positions;
   positions.reserve(traj.size());
   for (const auto &a : traj) {
-    times.push_back(a.time_ns);
+//    times.push_back(a.time_ns);
+    times.push_back(((int64_t)a.sec_) * 1000000000 + a.nsec_);
     quaternions.push_back(a.q_WS_.coeffs());
     positions.push_back(a.p_WS_);
   }
 
-  double lambda = 0.1;
-  bsplines::BSplineFitter<bsplines::EuclideanBSpline<kSplineOrder, 3, bsplines::NsecTimePolicy>>::initUniformSplineWithKnotDelta(
-      *translation_, times, positions, knotDelta, lambda);
+  double lambda = 1.0;
+  bsplines::BSplineFitter<
+      bsplines::EuclideanBSpline<kSplineOrder, 3, bsplines::NsecTimePolicy>>::
+      initUniformSplineWithKnotDelta(*translation_, times, positions, knotDelta,
+                                     lambda);
 
-  bsplines::BSplineFitter<bsplines::SO3BSpline<kSplineOrder, bsplines::NsecTimePolicy>>::initUniformSplineWithKnotDelta(
-      *rotation_, times, quaternions, knotDelta, lambda);
+  bsplines::BSplineFitter<
+      bsplines::SO3BSpline<kSplineOrder, bsplines::NsecTimePolicy>>::
+      initUniformSplineWithKnotDelta(*rotation_, times, quaternions, knotDelta,
+                                     lambda);
 
   okvis::Duration buffer(1.0);
   startTime_.fromNSec(translation_->getMinTime());

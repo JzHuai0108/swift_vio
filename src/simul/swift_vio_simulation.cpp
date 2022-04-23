@@ -75,9 +75,6 @@ int main(int argc, char **argv) {
   swift_vio::Publisher publisher(nh);
   publisher.setParameters(vioParameters);
 
-  std::string imuModelType = "BG_BA_MG_TS_MA";
-  std::vector<std::string> extrinsicRepNames{"P_BC_Q_BC"};
-
   { // monocular vio initializer
     okvis::VioParameters parameters = vioParameters;
     parameters.imu.model_name = "BG_BA_MG_TS_MA";

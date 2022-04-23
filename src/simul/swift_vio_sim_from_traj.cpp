@@ -16,6 +16,8 @@
 #include <simul/SimParameters.h>
 #include <simul/VioSimTestSystem.hpp>
 
+DEFINE_bool(run_okvis_estimator, false, "Run the okvis estimator or the sliding window filter?");
+
 namespace {
 void checkMSE(const Eigen::VectorXd &mse, const Eigen::VectorXd &desiredStdevs,
               const std::vector<std::string> &dimensionLabels) {
@@ -75,27 +77,27 @@ int main(int argc, char **argv) {
   swift_vio::Publisher publisher(nh);
   publisher.setParameters(vioParameters);
 
-  std::string imuModelType = "BG_BA_MG_TS_MA";
-  std::vector<std::string> extrinsicRepNames{"P_BC_Q_BC"};
-
-  { // monocular SWF
+  if (FLAGS_run_okvis_estimator) { // mono okvis
+    okvis::VioParameters parameters = vioParameters;
+    parameters.optimization.algorithm = swift_vio::EstimatorAlgorithm::OkvisEstimator;
+    parameters.imu.model_name = "BG_BA";
+    parameters.nCameraSystem.removeCamera(1);
+    simParameters.imuNoiseParams.model_name = "BG_BA";
+    CHECK_EQ(parameters.nCameraSystem.numCameras(), 1);
+    configureIO(&simParameters, "mono_OKVIS");
+    simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
+    simSystem.registerCallbacks(&publisher);
+    simSystem.runOkvisEstimator(simParameters, &parameters);
+  } else { // monocular SWF
     okvis::VioParameters parameters = vioParameters;
     parameters.imu.model_name = "BG_BA_MG_TS_MA";
     parameters.nCameraSystem.removeCamera(1);
     CHECK_EQ(parameters.nCameraSystem.numCameras(), 1);
+    parameters.pointLandmarkOptions.landmarkModelId = 1;
     configureIO(&simParameters, "mono_MG_TS_MA");
     simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
     simSystem.registerCallbacks(&publisher);
     simSystem.run(simParameters, &parameters);
-  }
-
-  { // stereo SWF
-    okvis::VioParameters parameters = vioParameters;
-    parameters.imu.model_name = "BG_BA_MG_TS_MA";
-    CHECK_EQ(parameters.nCameraSystem.numCameras(), 2);
-    configureIO(&simParameters, "stereo_MG_TS_MA");
-    simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
-    simSystem.registerCallbacks(&publisher);
-    simSystem.run(simParameters, &parameters);
+//    simSystem.runFromInitializer(simParameters, &parameters);  // very slow
   }
 }
