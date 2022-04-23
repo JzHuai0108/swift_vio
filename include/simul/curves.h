@@ -30,19 +30,14 @@ enum class SimulatedTrajectoryType {
   Dot,
   WavyCircle,
   Motionless,
+  FromTrajCsv,
 };
 
-static const std::map<std::string, SimulatedTrajectoryType> trajectoryLabelToId{
-    {"Sinusoid", SimulatedTrajectoryType::Sinusoid},
-    {"Torus", SimulatedTrajectoryType::Torus},
-    {"Torus2", SimulatedTrajectoryType::Torus2},
-    {"Ball", SimulatedTrajectoryType::Ball},
-    {"Squircle", SimulatedTrajectoryType::Squircle},
-    {"Circle", SimulatedTrajectoryType::Circle},
-    {"Dot", SimulatedTrajectoryType::Dot},
-    {"WavyCircle", SimulatedTrajectoryType::WavyCircle},
-    {"Motionless", SimulatedTrajectoryType::Motionless}};
-
+bool EnumFromString(std::string description, SimulatedTrajectoryType *e);
+std::string EnumToString(SimulatedTrajectoryType e);
+inline std::ostream &operator<<(std::ostream &s, SimulatedTrajectoryType e) {
+  return s << EnumToString(e);
+}
 
 // implements the horizontal circular and vertical sinusoidal
 // motion of a body frame

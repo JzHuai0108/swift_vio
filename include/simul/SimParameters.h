@@ -79,7 +79,6 @@ struct SimParameters {
   okvis::ImuNoiseParameters imuNoiseParams;
   okvis::CameraNoiseParameters camNoiseParams;
 
-  std::string estimatorLabel;
   int numRuns;
   double duration; // Duration of generated data, applies only to CurveData.
 
@@ -96,26 +95,26 @@ struct SimParameters {
                 const double _sigma_initial_speed,
                 const okvis::ImuNoiseParameters &_imuNoiseParams,
                 const okvis::CameraNoiseParameters &_camNoiseParams,
-                const std::string _estimatorLabel, int _numRuns,
+                int _numRuns,
                 double _duration,
                 const std::string _simDataPath = "",
                 const std::string _outputdir = "",
                 bool _checkTriangulation = false,
                 bool _checkMeasurementJacobian = false)
-      : trajLabel(_trajLabel),
-        trajectoryId(simul::trajectoryLabelToId.find(trajLabel)->second),
-        imuParams(_imuParams), cameraParams(_cameraParams),
+      : imuParams(_imuParams), cameraParams(_cameraParams),
         sigma_initial_speed(_sigma_initial_speed),
         imuNoiseParams(_imuNoiseParams), camNoiseParams(_camNoiseParams),
-        estimatorLabel(_estimatorLabel), numRuns(_numRuns),
+        numRuns(_numRuns),
         duration(_duration),
         simDataPath(_simDataPath), outputdir(_outputdir),
         checkTriangulation(_checkTriangulation),
-        checkMeasurementJacobian(_checkMeasurementJacobian) {}
+        checkMeasurementJacobian(_checkMeasurementJacobian) {
+    setTrajLabel(_trajLabel);
+  }
 
   std::string toString() const {
     std::stringstream ss;
-    ss << "Trajectory " << trajLabel << ", estimator " << estimatorLabel
+    ss << "Trajectory " << trajLabel
        << ", numRuns " << numRuns << ", duration " << duration << ".\n"
        << imuParams.toString("IMU parameters for generating sim data: ")
        << cameraParams.toString("Camera parameters for generating sim data: ")
@@ -129,6 +128,11 @@ struct SimParameters {
     ss << "Check triangulation? " << checkTriangulation
        << ", check measurement Jacobian? " << checkMeasurementJacobian << ".\n";
     return ss.str();
+  }
+
+  inline void setTrajLabel(const std::string &_trajLabel) {
+    trajLabel = _trajLabel;
+    EnumFromString(trajLabel, &trajectoryId);
   }
 };
 

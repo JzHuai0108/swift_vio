@@ -5,6 +5,37 @@
 #include <okvis/kinematics/sophus_operators.hpp>
 
 namespace simul {
+bool EnumFromString(std::string description, SimulatedTrajectoryType *e) {
+  std::transform(description.begin(), description.end(), description.begin(),
+                 ::toupper);
+  std::unordered_map<std::string, SimulatedTrajectoryType> descriptionToId{
+      {"Sinusoid", SimulatedTrajectoryType::Sinusoid},
+      {"Torus", SimulatedTrajectoryType::Torus},
+      {"Torus2", SimulatedTrajectoryType::Torus2},
+      {"Ball", SimulatedTrajectoryType::Ball},
+      {"Squircle", SimulatedTrajectoryType::Squircle},
+      {"Circle", SimulatedTrajectoryType::Circle},
+      {"Dot", SimulatedTrajectoryType::Dot},
+      {"WavyCircle", SimulatedTrajectoryType::WavyCircle},
+      {"Motionless", SimulatedTrajectoryType::Motionless},
+      {"FromTrajCsv", SimulatedTrajectoryType::FromTrajCsv}};
+  auto iter = descriptionToId.find(description);
+  if (iter == descriptionToId.end()) {
+    *e = SimulatedTrajectoryType::WavyCircle;
+    return false;
+  } else {
+    *e = iter->second;
+  }
+  return true;
+}
+
+std::string EnumToString(SimulatedTrajectoryType e) {
+  const std::string names[] = {
+      "Sinusoid", "Torus", "Torus2",     "Ball",       "Squircle",
+      "Circle",   "Dot",   "WavyCircle", "Motionless", "FromTrajCsv"};
+  return names[static_cast<int>(e)];
+}
+
 CircularSinusoidalTrajectory::CircularSinusoidalTrajectory(double _maxThetaZ)
     : wz(17 * M_PI / 41),
       wxy(7 * M_PI / 37),

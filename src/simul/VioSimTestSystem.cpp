@@ -192,7 +192,7 @@ void VioSimTestSystem::runOkvisEstimator(const simul::SimParameters &simParamete
   std::string featureHistFile = simParameters.outputdir + "/FeatureHist.txt";
 
   okvis::timing::Timer runTimer("Estimation run", true);
-  std::string testIdentifier =  simParameters.estimatorLabel + "_" +  simParameters.trajLabel;
+  std::string testIdentifier = swift_vio::EnumToString(vioParameters->optimization.algorithm) + "_" +  simParameters.trajLabel;
   std::string pathEstimatorTrajectory = simParameters.outputdir + "/" + testIdentifier;
   std::string neesFile = pathEstimatorTrajectory + "_NEES.txt";
   std::string rmseFile = pathEstimatorTrajectory + "_RMSE.txt";
@@ -462,7 +462,7 @@ void VioSimTestSystem::run(const simul::SimParameters &simParameters,
 
   okvis::timing::Timer runTimer("Estimation run", true);
 
-  std::string testIdentifier = simParameters.estimatorLabel + "_" + simParameters.trajLabel;
+  std::string testIdentifier = swift_vio::EnumToString(vioParameters->optimization.algorithm) + "_" + simParameters.trajLabel;
   std::string pathEstimatorTrajectory = outputPath + "/" + testIdentifier;
   std::string neesFile = pathEstimatorTrajectory + "_NEES.txt";
   std::string rmseFile = pathEstimatorTrajectory + "_RMSE.txt";
@@ -685,7 +685,7 @@ void VioSimTestSystem::runFromInitializer(const simul::SimParameters &simParamet
   okvis::timing::Timer optimizationTimer("opt in initialization", true);
   okvis::timing::Timer convertEstimatorTimer("initializer to estimator", true);
 
-  std::string testIdentifier = simParameters.estimatorLabel + "_" + simParameters.trajLabel;
+  std::string testIdentifier = swift_vio::EnumToString(vioParameters->optimization.algorithm) + "_" + simParameters.trajLabel;
   std::string pathEstimatorTrajectory = simParameters.outputdir + "/" + testIdentifier;
   std::string neesFile = pathEstimatorTrajectory + "_NEES.txt";
   std::string rmseFile = pathEstimatorTrajectory + "_RMSE.txt";
@@ -1103,9 +1103,7 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
 void VioSimTestSystem::runNoiseFree(const simul::SimParameters &simParameters,
                                     okvis::VioParameters *vioParameters) {
     okvis::timing::Timer runTimer("Estimation run", true);
-
-    std::string testIdentifier = simParameters.estimatorLabel + "_" + simParameters.trajLabel;
-
+    std::string testIdentifier = swift_vio::EnumToString(vioParameters->optimization.algorithm) + "_" + simParameters.trajLabel;
     const std::string outputPath = simParameters.outputdir;
     std::string pathEstimatorTrajectory = outputPath + "/" + testIdentifier;
     std::string headerLine;

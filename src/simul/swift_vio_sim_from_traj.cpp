@@ -71,6 +71,13 @@ int main(int argc, char **argv) {
   simParamsReader.getVioParameters(&vioParameters);
   simul::SimParameters simParameters;
   simParamsReader.getSimParameters(&simParameters);
+  if (FLAGS_sim_trajectory_csv.empty()) {
+    simParameters.cameraParams.cameraModelId =
+        simul::SimCameraModelType::FromConfigYaml;
+    LOG(INFO) << "The camera system from the config yaml instead of the "
+                 "simulated camera system will be used!";
+    simParameters.setTrajLabel("FromTrajCsv");
+  }
 
   swift_vio::Publisher publisher(nh);
   publisher.setParameters(vioParameters);

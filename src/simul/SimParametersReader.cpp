@@ -23,18 +23,15 @@ SimParametersReader::SimParametersReader(const std::string& filename) {
 void parseSimGlobalParams(cv::FileNode simGlobalParamNode,
                           SimParameters *simParams) {
   if (simGlobalParamNode["trajectory"].isString()) {
-    simGlobalParamNode["trajectory"] >> simParams->trajLabel;
-    simParams->trajectoryId =
-        simul::trajectoryLabelToId.find(simParams->trajLabel)->second;
+    std::string trajLabel;
+    simGlobalParamNode["trajectory"] >> trajLabel;
+    simParams->setTrajLabel(trajLabel);
   }
   if (simGlobalParamNode["sigma_v_WB"].isReal()) {
     simGlobalParamNode["sigma_v_WB"] >> simParams->sigma_initial_speed;
   }
   if (simGlobalParamNode["sigma_v_WB"].isSeq()) {
     simGlobalParamNode["sigma_v_WB"][0] >> simParams->sigma_initial_speed;
-  }
-  if (simGlobalParamNode["estimatorLabel"].isString()) {
-    simGlobalParamNode["estimatorLabel"] >> simParams->estimatorLabel;
   }
   if (simGlobalParamNode["numRuns"].isInt()) {
     simGlobalParamNode["numRuns"] >> simParams->numRuns;
