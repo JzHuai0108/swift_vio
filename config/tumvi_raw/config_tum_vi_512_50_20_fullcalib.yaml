@@ -1,35 +1,34 @@
 %YAML:1.0
-# This file is based off the okvis configuration file for TUM VI dataset at
+# The initial camera and IMU parameters are inaccurate, and they will be estimated on the fly by the KSWF.
+# This file is modified from the one provided with the TUM VI dataset at
 # https://vision.in.tum.de/_media/data/datasets/visual-inertial-dataset/config_okvis_50_20.yaml.tar.gz
 cameras:
      - {T_SC:
-        [0.0, -1.0, 0.0, 0.0,
-        -1.0, 0.0, 0.0,  0.0,
-         0.0, 0.0, -1.0, 0.0,
-         0.0, 0.0, 0.0,  1.0],
-        image_dimension: [1280, 1024],
-        distortion_coefficients: [-0.2, 0.0, 0.0, 0.0],
-        distortion_type: radialtangential,
-        focal_length: [740.0, 740.0],
-        principal_point: [640.0, 512.0],
-        down_scale: 2,
-        projection_intrinsic_rep: FX_CXY,
+        [ -1.0,  0.0, 0.0,  0.0,
+          0.0,   0.0, -1.0, 0.0,
+          0.0,  -1.0,  0.0, 0.0,
+          0.0, 0.0, 0.0, 1.0],
+        image_dimension: [512, 512],
+        distortion_coefficients: [0.0, 0.0, 0.0, 0.0],
+        distortion_type: equidistant,
+        focal_length: [190.0, 190.0],
+        principal_point: [256.0, 256.0],
+        projection_intrinsic_rep: FXY_CXY,
         extrinsic_rep: P_BC_Q_BC,
         image_delay: 0.0,
         image_readout_time: 0.02}
 
      - {T_SC:
-        [0.0, -1.0,  0.0, 0.0,
-        -1.0,  0.0,  0.0, 0.0,
-         0.0,  0.0, -1.0, 0.0,
-         0.0,  0.0,  0.0, 1.0],
-        image_dimension: [1280, 1024],
-        distortion_coefficients: [-0.2, 0.0, 0.0, 0.0],
-        distortion_type: radialtangential,
-        focal_length: [740.0, 740.0],
-        principal_point: [640.0, 512.0],
-        down_scale: 2,
-        projection_intrinsic_rep: FX_CXY,
+        [ -1.0, 0.0, 0.0, 0.0,
+           0.0, 0.0, -1.0, 0.0,
+           0.0, -1.0, 0.0, 0.0,
+           0., 0., 0., 1.],
+        image_dimension: [512, 512],
+        distortion_coefficients: [0.0, 0.0, 0.0, 0.0],
+        distortion_type: equidistant,
+        focal_length: [190.0, 190.0],
+        principal_point: [256.0, 256.0],
+        projection_intrinsic_rep: FXY_CXY,
         extrinsic_rep: P_BC_Q_BC,
         image_delay: 0.0,
         image_readout_time: 0.02}
@@ -43,11 +42,11 @@ camera_params:
     sigma_c_relative_translation: 1.0e-6 # The std. dev. of the cam. extr. transl. change between frames, e.g. 1.0e-6 for adaptive online calib (not less for numerics) [m].
     sigma_c_relative_orientation: 1.0e-6 # The std. dev. of the cam. extr. orient. change between frames, e.g. 1.0e-6 for adaptive online calib (not less for numerics) [rad].
     timestamp_tolerance: 0.005 # [s] stereo frame out-of-sync tolerance
-    sigma_focal_length: 5.0
-    sigma_principal_point: 5.0
-    sigma_distortion: [0.1, 0.01, 0.01, 0.01, 0.0]
-    sigma_td: 0.1
-    sigma_tr: 0.05
+    sigma_focal_length: 2.0
+    sigma_principal_point: 2.0
+    sigma_distortion: [0.02, 0.02, 0.02, 0.02]
+    sigma_td: 0.02
+    sigma_tr: 0.02
 
 imu_params:
     a_max: 176.0 # acceleration saturation [m/s^2]
@@ -78,12 +77,16 @@ initial_state:
     sigma_v_WS: [0.1, 0.1, 0.1]
     sigma_q_WS: [0.2, 0.2, 0.05]
     sigma_p_WS: [0.1, 0.1, 0.1]
+    delayFilterInitByFrames: 4
+    motionDisparityTol: 5.0
 
 # Estimator parameters
 optimization:
     numKeyframes: 5 # number of keyframes in optimisation window
     numImuFrames: 3 # number of frames linked by most recent nonlinear IMU error terms
+    minMarginalizedFrames: 1
     algorithm: "SlidingWindowFilter"
+    initializer: "ImuInitializer"
     useEpipolarConstraint: false
     cameraObservationModelId: 0
     computeOkvisNees: 0
@@ -91,9 +94,16 @@ optimization:
     maxProjectionErrorTol: 7
 
 frontend:
+    useMedianFilter: false
+    histogramMethod: histogram
+    keyframeInsertionMatchingRatioThreshold: 0.2
+    keyframeInsertionOverlapThreshold: 0.6
     stereoMatchWithEpipolarCheck: true
+    numKeyframesToMatch: 2
+    numOldKeyframesToMatch: 0
     epipolarDistanceThreshold: 2.5
     featureTrackingMethod: 0
+    numThreads: 4
 
 point_landmark:
     landmarkModelId: 1
@@ -119,19 +129,16 @@ detection_options:
     octaves: 0           # number of octaves for detection. 0 means single-scale at highest resolution
     maxNoKeypoints: 400  # restrict to a maximum of this many keypoints per image (strongest ones)
 
-# delay of images [s]:
-imageDelay: 0.0  # in case you are using a custom setup, you will have to calibrate this. 0 for the VISensor.
-
 # display debug images?
-displayImages: false  # displays debug video and keyframe matches. May be slow.
+displayImages: true  # displays debug video and keyframe matches. May be slow.
 
 # use direct driver
 useDriver: false
 
 # some options for how and what to publish -- optional in ROS-free version
 publishing_options:
-    publish_rate: 200                  # rate at which odometry updates are published only works properly if imu_rate/publish_rate is an integer!!
-    publishLandmarks: false            # select, if you want to publish landmarks at all
+    publish_rate: 100                  # rate at which odometry updates are published only works properly if imu_rate/publish_rate is an integer!!
+    publishLandmarks: true            # select, if you want to publish landmarks at all
     landmarkQualityThreshold: 1.0e-2   # landmark with lower quality will not be published
     maximumLandmarkQuality: 0.05       # landmark with higher quality will be published with the maximum colour intensity
     maxPathLength: 20                  # maximum length of the published path

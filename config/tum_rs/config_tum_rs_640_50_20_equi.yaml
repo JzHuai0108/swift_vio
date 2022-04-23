@@ -1,34 +1,38 @@
 %YAML:1.0
+# This file is based off the okvis configuration file for TUM VI dataset at
+# https://vision.in.tum.de/_media/data/datasets/visual-inertial-dataset/config_okvis_50_20.yaml.tar.gz
+# readout time = 29.4737 microseconds * 1024.
 cameras:
      - {T_SC:
-        [ 0.0148655429818, -0.999880929698, 0.00414029679422, -0.0216401454975,
-          0.999557249008, 0.0149672133247, 0.025715529948, -0.064676986768,
-          -0.0257744366974, 0.00375618835797, 0.999660727178, 0.00981073058949,
-           0.0, 0.0, 0.0, 1.0],
-        image_dimension: [752, 480],
-        distortion_coefficients: [-0.28340811217, 0.0739590738929, 0.000193595028569, 1.76187114545e-05],
-        distortion_type: radialtangential,
-        focal_length: [458.654880721, 457.296696463],
-        principal_point: [367.215803962, 248.37534061],
+        [-0.00596386, -0.99996281, -0.00622983,  0.00780706,
+         -0.99995481,  0.00600971, -0.00736667,  0.05214726,
+          0.00740384,  0.00618561, -0.99995346, -0.04284529,
+          0.0,          0.0,          0.0,          1.0],
+        image_dimension: [1280, 1024],
+        distortion_coefficients: [0.023584346301328347, -0.006764098468377487, 0.010259071387776937, -0.0037561745737771414],
+        distortion_type: equidistant,
+        focal_length: [743.4286936207343, 743.5545205462922],
+        principal_point: [618.7186883884866, 506.7275058699658],
+        down_scale: 2,
         projection_intrinsic_rep: FIXED,
         extrinsic_rep: FIXED,
         image_delay: 0.0,
-        image_readout_time: 0.00}
-
+        image_readout_time: 0.03018}
      - {T_SC:
-        [ 0.0125552670891, -0.999755099723, 0.0182237714554, -0.0198435579556,
-          0.999598781151, 0.0130119051815, 0.0251588363115, 0.0453689425024,
-         -0.0253898008918, 0.0179005838253, 0.999517347078, 0.00786212447038,
-          0.0, 0.0, 0.0, 1.0],
-        image_dimension: [752, 480],
-        distortion_coefficients: [-0.283683654496, 0.0745128430929, -0.000104738949098, -3.55590700274e-05],
-        distortion_type: radialtangential,
-        focal_length: [457.587426604, 456.13442556],
-        principal_point: [379.99944652, 255.238185386],
+        [-0.00276873, -0.99993565, -0.0110011,  0.00699407,
+         -0.99998727,  0.00281495, -0.00418819, -0.0570823,
+          0.00421888,  0.01098937, -0.99993072, -0.04227719,
+          0.0,          0.0,          0.0,          1.0],
+        image_dimension: [1280, 1024],
+        distortion_coefficients: [0.019327620961435945, 0.006784242994724914, -0.008658628531456217, 0.0051893686731546585],
+        distortion_type: equidistant,
+        focal_length: [739.1654756101043, 739.1438452683457],
+        principal_point: [625.826167006398, 517.3370973594253],
+        down_scale: 2,
         projection_intrinsic_rep: FIXED,
         extrinsic_rep: FIXED,
         image_delay: 0.0,
-        image_readout_time: 0.00}
+        image_readout_time: 0.03018}
 
 monocular_input: false
 
@@ -48,14 +52,15 @@ camera_params:
 imu_params:
     a_max: 176.0 # acceleration saturation [m/s^2]
     g_max: 7.8 # gyro saturation [rad/s]
-    sigma_g_c: 12.0e-4 # gyro noise density [rad/s/sqrt(Hz)]
-    sigma_a_c: 8.0e-3 # accelerometer noise density [m/s^2/sqrt(Hz)]
+    sigma_g_c: 0.004  # gyro noise density [rad/s/sqrt(Hz)]
+    sigma_a_c: 0.07  # accelerometer noise density [m/s^2/sqrt(Hz)]
     sigma_bg: 0.03 # gyro bias prior [rad/s]
     sigma_ba: 0.1 # accelerometer bias prior [m/s^2]
-    sigma_gw_c: 4.0e-6 # gyro drift noise density [rad/s^s/sqrt(Hz)]
-    sigma_aw_c: 4.0e-5 # accelerometer drift noise density [m/s^2/sqrt(Hz)]
+    sigma_gw_c: 0.000044 # gyro drift noise density [rad/s^s/sqrt(Hz)]
+    sigma_aw_c: 0.00172 # accelerometer drift noise density [m/s^2/sqrt(Hz)]
     tau: 3600.0 # reversion time constant, currently not in use [s]
-    g: 9.81007 # Earth's acceleration due to gravity [m/s^2]
+    # Local gravity at 85748 Garching, Germany (latitude: 48.262768, elevation: 481m), according to https://www.sensorsone.com/local-gravity-calculator/
+    g: 9.80766 # Earth's acceleration due to gravity [m/s^2]
     a0: [ 0.0, 0.0, 0.0 ] # Accelerometer bias [m/s^2]
     imu_rate: 200
     # tranform Body-Sensor (IMU)
@@ -78,9 +83,7 @@ initial_state:
 optimization:
     numKeyframes: 5 # number of keyframes in optimisation window
     numImuFrames: 3 # number of frames linked by most recent nonlinear IMU error terms
-    minMarginalizedFrames: 2 # min number of marginalization frames in each marginalization step aplies to filters.
     algorithm: "SlidingWindowFilter"
-    initializer: "ImuInitializer"
     useEpipolarConstraint: false
     cameraObservationModelId: 0
     computeOkvisNees: 0
@@ -88,15 +91,9 @@ optimization:
     maxProjectionErrorTol: 7
 
 frontend:
-    useMedianFilter: false
-    histogramMethod: histogram
     stereoMatchWithEpipolarCheck: true
-    numKeyframesToMatch: 2
-    numOldKeyframesToMatch: 0
     epipolarDistanceThreshold: 2.5
     featureTrackingMethod: 0
-    numThreads: 4
-    allAreKeyframes: false
 
 point_landmark:
     landmarkModelId: 1
@@ -114,7 +111,7 @@ pose_graph:
 ceres_options:
     minIterations: 3   # minimum number of iterations always performed
     maxIterations: 10  # never do more than these, even if not converged
-    timeLimit: 0.035   # [s] negative values will set the an unlimited time limit
+    timeLimit: -1      # [s] negative values will set the an unlimited time limit
 
 # detection
 detection_options:
@@ -122,19 +119,16 @@ detection_options:
     octaves: 0           # number of octaves for detection. 0 means single-scale at highest resolution
     maxNoKeypoints: 400  # restrict to a maximum of this many keypoints per image (strongest ones)
 
-# delay of images [s]:
-imageDelay: 0.0  # in case you are using a custom setup, you will have to calibrate this. 0 for the VISensor.
-
 # display debug images?
-displayImages: true  # displays debug video and keyframe matches. May be slow.
+displayImages: false  # displays debug video and keyframe matches. May be slow.
 
 # use direct driver
 useDriver: false
 
 # some options for how and what to publish -- optional in ROS-free version
 publishing_options:
-    publish_rate: 200                  # rate at which odometry updates are published only works properly if imu_rate/publish_rate is an integer!!
-    publishLandmarks: true             # select, if you want to publish landmarks at all
+    publish_rate: 100                  # rate at which odometry updates are published only works properly if imu_rate/publish_rate is an integer!!
+    publishLandmarks: false            # select, if you want to publish landmarks at all
     landmarkQualityThreshold: 1.0e-2   # landmark with lower quality will not be published
     maximumLandmarkQuality: 0.05       # landmark with higher quality will be published with the maximum colour intensity
     maxPathLength: 20                  # maximum length of the published path

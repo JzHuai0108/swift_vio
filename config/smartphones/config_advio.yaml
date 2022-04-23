@@ -10,7 +10,7 @@ cameras:
         distortion_type: radialtangential,
         focal_length: [458.654880721, 457.296696463],
         principal_point: [367.215803962, 248.37534061],
-        projection_intrinsic_rep: FIXED,
+        projection_intrinsic_rep: FXY_CXY,
         extrinsic_rep: P_BC_Q_BC,
         image_delay: 0.0,
         image_readout_time: 0.00}
@@ -25,25 +25,25 @@ cameras:
         distortion_type: radialtangential,
         focal_length: [457.587426604, 456.13442556],
         principal_point: [379.99944652, 255.238185386],
-        projection_intrinsic_rep: FIXED,
+        projection_intrinsic_rep: FXY_CXY,
         extrinsic_rep: P_BC_Q_BC,
         image_delay: 0.0,
         image_readout_time: 0.00}
 
-monocular_input: true
+monocular_input: false
 
 camera_params:
     camera_rate: 20 # just to manage the expectations of when there should be frames arriving
-    sigma_absolute_translation: 0.02 # The standard deviation of the camera extrinsics translation, e.g. 1.0e-10 for online-calib [m].
-    sigma_absolute_orientation: 0.01 # The standard deviation of the camera extrinsics orientation, e.g. 1.0e-3 for online-calib [rad].
+    sigma_absolute_translation: 0.03 # The standard deviation of the camera extrinsics translation, e.g. 1.0e-10 for online-calib [m].
+    sigma_absolute_orientation: 0.02 # The standard deviation of the camera extrinsics orientation, e.g. 1.0e-3 for online-calib [rad].
     sigma_c_relative_translation: 0.0 # The std. dev. of the cam. extr. transl. change between frames, e.g. 1.0e-6 for adaptive online calib (not less for numerics) [m].
     sigma_c_relative_orientation: 0.0 # The std. dev. of the cam. extr. orient. change between frames, e.g. 1.0e-6 for adaptive online calib (not less for numerics) [rad].
     timestamp_tolerance: 0.005 # [s] stereo frame out-of-sync tolerance
-    sigma_focal_length: 0.0
-    sigma_principal_point: 0.0
-    sigma_distortion: [0.0, 0.0, 0.0, 0.0, 0.0]
-    sigma_td: 0.005
-    sigma_tr: 0.005
+    sigma_focal_length: 5.0
+    sigma_principal_point: 5.0
+    sigma_distortion: [0.05, 0.01, 0.001, 0.001, 0.0001]
+    sigma_td: 5e-3
+    sigma_tr: 5e-3
 
 imu_params:
     a_max: 176.0 # acceleration saturation [m/s^2]
@@ -64,9 +64,9 @@ imu_params:
          0.0000, 1.0000, 0.0000, 0.0000,
          0.0000, 0.0000, 1.0000, 0.0000,
          0.0000, 0.0000, 0.0000, 1.0000]
-    sigma_Mg_element: 5.0e-3
-    sigma_Ts_element: 2.0e-3
-    sigma_Ma_element: 5.0e-3
+    sigma_Mg_element: 5e-3
+    sigma_Ts_element: 1e-3
+    sigma_Ma_element: 5e-3
     model_name: BG_BA_MG_TS_MA
 
 initial_state:
@@ -81,15 +81,11 @@ optimization:
     algorithm: "SlidingWindowFilter"
     useEpipolarConstraint: false
     cameraObservationModelId: 0
-    computeOkvisNees: 0
-    useMahalanobisGating: 1
-    maxProjectionErrorTol: 7
 
 frontend:
     stereoMatchWithEpipolarCheck: true
     epipolarDistanceThreshold: 2.5
     featureTrackingMethod: 0
-    numThreads: 4
 
 point_landmark:
     landmarkModelId: 1
@@ -115,9 +111,6 @@ detection_options:
     octaves: 0           # number of octaves for detection. 0 means single-scale at highest resolution
     maxNoKeypoints: 400  # restrict to a maximum of this many keypoints per image (strongest ones)
 
-# delay of images [s]:
-imageDelay: 0.0  # in case you are using a custom setup, you will have to calibrate this. 0 for the VISensor.
-
 # display debug images?
 displayImages: true  # displays debug video and keyframe matches. May be slow.
 
@@ -126,7 +119,7 @@ useDriver: false
 
 # some options for how and what to publish -- optional in ROS-free version
 publishing_options:
-    publish_rate: 200                  # rate at which odometry updates are published only works properly if imu_rate/publish_rate is an integer!!
+    publish_rate: 100                  # rate at which odometry updates are published only works properly if imu_rate/publish_rate is an integer!!
     publishLandmarks: true             # select, if you want to publish landmarks at all
     landmarkQualityThreshold: 1.0e-2   # landmark with lower quality will not be published
     maximumLandmarkQuality: 0.05       # landmark with higher quality will be published with the maximum colour intensity
