@@ -395,6 +395,10 @@ int FeatureTrackingFrontend::matchStereoWithEpipolarCheck(
       matcher_->match<StereoMatchingAlgorithm>(matchingAlgorithm);
       const okvis::Matches &matches = matchingAlgorithm.getMatches();
       int numNewObservations = updateAndMergeFeatureTracks(matches, multiFrame, im0, im1);
+      if (rotationOnly_ && numNewObservations > 15) {
+        LOG(INFO) << "Motion can be estimated with spatial stereo matches at the start.";
+        rotationOnly_ = false;
+      }
       retCtr += numNewObservations;
     }
   }
