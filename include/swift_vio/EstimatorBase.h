@@ -442,6 +442,11 @@ public:
 protected:
   okvis::Time removeState(uint64_t stateId);
 
+  void correctPoseByCameraMotion(
+      const RelativePoseMapType &relPoseToPriorFrames,
+      okvis::kinematics::Transformation *T_WS, Eigen::Vector3d */*v_WS*/) const;
+
+
   // the following keeps track of all the states at different time instances (key=poseId)
   StateMap statesMap_; ///< Buffer for currently considered states.
 
@@ -552,6 +557,13 @@ void getEstimationResult(
   getCalibrationParameters(estimator, latestNFrameId, result, numCameras);
 }
 
+/**
+ * Get visualization data for currentNFrame.
+ * Note that in the standard MSCKF mode, the landmarks observed in the current
+ * NFrame are always not triangulated. For the sake of visualization, we have to
+ * triangulate the premature landmarks observed in the current NFrame
+ * (see showPrematureLandmarks).
+ */
 template <typename EstimatorBaseT, typename MultiFrameT>
 void getVisualizationData(
     std::shared_ptr<const EstimatorBaseT> estimator,
@@ -578,10 +590,11 @@ void getVisualizationData(
         estimator->getLandmark(it->landmarkId, landmark);
         it->landmark_W = landmark.pointHomog;
         it->numObservations = static_cast<int>(landmark.observations.size());
-        if (estimator->isLandmarkInitialized(it->landmarkId))
+        if (estimator->isLandmarkInitialized(it->landmarkId)) {
           it->isInitialized = true;
-        else
+        } else {
           it->isInitialized = false;
+        }
       } else {
         // set to infinity to tell visualizer that landmark is not added.
         it->landmark_W = Eigen::Vector4d(0, 0, 0, 0);

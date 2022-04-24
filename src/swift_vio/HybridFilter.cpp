@@ -2009,8 +2009,7 @@ bool HybridFilter::tryToInitializeWithHeuristics(
   // initialize the biases according to the disparity.
   // If the beginning frames have small disparities, then initialize biases by average IMU data.
   // Otherwise, we keep intact the biases initialized from external input which are usually zeros.
-  float motionDisparityTol = 5.f; // of unit pixels.
-  if (disparityAtStart < motionDisparityTol) {
+  if (disparityAtStart < initialNavState_.motionDisparityTol) {
     LOG(INFO) << "Small disparity at start. Update velocity by differencing and biases by averaging!";
     okvis::kinematics::Transformation T_WB0;
     get_T_WS(statesMap_.begin()->first, T_WB0);
@@ -2265,7 +2264,7 @@ bool HybridFilter::tryToInitializeWithOptimizer(
 
   if (translationOccurred) {
     ++delayInitFrames_;
-    if (delayInitFrames_ > estimatorOptions_.delayFilterInitByFrames) {
+    if (delayInitFrames_ > initialNavState_.delayFilterInitByFrames) {
       restoreSpeedAndBiases();
       updatePositionVelocityLin();
       adaptCameraExtrinsicParamBlock(false);

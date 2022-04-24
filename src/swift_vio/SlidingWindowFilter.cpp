@@ -736,7 +736,8 @@ void SlidingWindowFilter::updateWithCameraObservations() {
         it->second.quality = 0.0;
       }
     } else {  // update landmark positions for visualization.
-      constexpr bool showPrematureLandmarks = false;
+      // show premature landmarks only in MSCKF mode.
+      bool showPrematureLandmarks = pointLandmarkOptions_.minTrackLengthForSlam > 100;
       if (showPrematureLandmarks) {
         if (it->second.observations.size() < 3u) {
           continue;

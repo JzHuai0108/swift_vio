@@ -13,10 +13,11 @@ class ImuInitializer : public EstimatorBase
 public:
   ImuInitializer(const okvis::EstimatorOptions &options);
 
-
   std::string typeInfo() const final {
     return "ImuInitializer";
   }
+
+  bool getStateStd(Eigen::Matrix<double, Eigen::Dynamic, 1> *stateStd) const final;
 
   void estimate(std::shared_ptr<const VisualMatcherOutput> featureMatches) final;
 

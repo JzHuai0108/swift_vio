@@ -676,7 +676,7 @@ bool VioSystem::estimate(EstimationTimerRefs &timerRefs) {
     if (initializer_->wellInitialized()) {
       timerRefs.convertEstimatorTimer.start();
       estimator_->initializeFrom(initializer_, matchedFrame->currentNFrame);
-//      initializer_.reset(); // TODO(jhuai): enable this.
+//      initializer_->clear(); // TODO(jhuai): clear the data, but keep status.
       timerRefs.convertEstimatorTimer.stop();
 
       estimatorToPublish = estimator_;
@@ -726,11 +726,25 @@ bool VioSystem::estimate(EstimationTimerRefs &timerRefs) {
 
   // TODO(jhuai): dump the submap possibly for the FeatureAssociation Frontend?
 
-  timerRefs.visualizationDataTimer.start();
+  VioVisualizer::VisualizationData::Ptr visualizationDataPtr = createVisualizationData(
+      estimatorToPublish, matchedFrame, timerRefs.visualizationDataTimer);
+  if (visualizationDataPtr) {
+    visualizationData_.PushNonBlockingDroppingIfFull(visualizationDataPtr, 1);
+  }
+  return false;
+}
+
+VioVisualizer::VisualizationData::Ptr VioSystem::createVisualizationData(
+    std::shared_ptr<const EstimatorBase> estimatorToPublish,
+    std::shared_ptr<const VisualMatcherOutput> matchedFrame,
+    okvis::TimerSwitchable &vizDataTimer) const {
+  vizDataTimer.start();
   VioVisualizer::VisualizationData::Ptr visualizationDataPtr;
   if (parameters_.visualization.displayImages &&
-      matchedFrame->currentNFrame->id() == estimatorToPublish->currentFrameId() &&
-      estimatorToPublish->isFrameInStateMap(matchedFrame->closestKeyframe->id())) {
+      matchedFrame->currentNFrame->id() ==
+          estimatorToPublish->currentFrameId() &&
+      estimatorToPublish->isFrameInStateMap(
+          matchedFrame->closestKeyframe->id())) {
     // Visualize when three conditions are met.
     // 1. display images
     // 2. only visualize frames whose observations are used by the estimator.
@@ -742,10 +756,9 @@ bool VioSystem::estimate(EstimationTimerRefs &timerRefs) {
         new VioVisualizer::VisualizationData());
     getVisualizationData(estimatorToPublish, matchedFrame->currentNFrame,
                          matchedFrame->closestKeyframe, visualizationDataPtr);
-    visualizationData_.PushNonBlockingDroppingIfFull(visualizationDataPtr, 1);
   }
-  timerRefs.visualizationDataTimer.stop();
-  return false;
+  vizDataTimer.stop();
+  return visualizationDataPtr;
 }
 
 void VioSystem::getLatestState(std::shared_ptr<const EstimatorBase> estimator) {

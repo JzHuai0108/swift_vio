@@ -813,7 +813,7 @@ void VioSimTestSystem::runFromInitializer(const simul::SimParameters &simParamet
           if (initializer_->wellInitialized()) {
             convertEstimatorTimer.start();
             estimator_->initializeFrom(initializer_, featureMatches->currentNFrame);
-            //      initializer_.reset();
+//            initializer_->clear();
             convertEstimatorTimer.stop();
             estimatorToPublish = estimator_;
           } else {

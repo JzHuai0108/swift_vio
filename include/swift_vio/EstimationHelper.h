@@ -106,6 +106,23 @@ public:
       std::shared_ptr<const MultiFrame> currentNFrame, PointMap *trackMap,
       std::unordered_map<uint64_t, BareMultiFrame> *nframe2LandmarkIds);
 
+  /**
+   * @brief computeKeypointOpticFlow
+   * @param landmarksMap observations in nframes
+   * @param nframeMap all the nframes
+   * @param camId
+   * @param framewiseDisparity: list of tuples (time gap, average optic flow)
+   * between consecutive nframes based on images of camId.
+   */
+  static void computeKeypointOpticFlow(
+      const PointMap &landmarksMap,
+      const std::map<uint64_t, std::vector<okvis::Time>> &nframeMap, size_t camId,
+      std::vector<std::pair<okvis::Duration, float>> *framewiseDisparity);
+
+  static void createMinimalNFrameMap(
+      const std::unordered_map<uint64_t, BareMultiFrame> &nframe2LandmarkIds,
+      std::map<uint64_t, std::vector<okvis::Time>> *miniNFrameMap);
+
   static size_t removeOldFrames(
       uint64_t oldestNFrameId,
       std::unordered_map<uint64_t, BareMultiFrame> *nframeToLandmarkIds);

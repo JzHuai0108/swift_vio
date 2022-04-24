@@ -790,6 +790,81 @@ void EstimationHelper::updateFeatureTracks(const FeatureTrackMap &newObservation
   }
 }
 
+void EstimationHelper::computeKeypointOpticFlow(
+    const PointMap &landmarksMap,
+    const std::map<uint64_t, std::vector<okvis::Time>> &nframeMap, size_t camId,
+    std::vector<std::pair<okvis::Duration, float>> *framewiseDisparity) {
+  Eigen::AlignedVector<Eigen::Vector2f> accumUV(nframeMap.size() - 1,
+                                                Eigen::Vector2f(0.f, 0.f));
+  std::vector<int> accumCount(nframeMap.size() - 1, 0);
+
+  for (PointMap::const_iterator it = landmarksMap.begin();
+       it != landmarksMap.end(); ++it) {
+    const Eigen::AlignedMap<okvis::KeypointIdentifier, KeypointObservation> &matchList =
+        it->second.observations;
+
+    std::map<okvis::KeypointIdentifier, KeypointObservation>::const_iterator lastMatchIt =
+        matchList.end();
+    Eigen::Vector2f lastObs;
+    size_t lastStateOrder = 0u;
+
+    for (std::map<okvis::KeypointIdentifier, KeypointObservation>::const_iterator matchIt =
+             matchList.begin(); matchIt != matchList.end(); ++matchIt) {
+      if (matchIt->first.cameraIndex != camId) {
+        continue;
+      }
+      if (lastMatchIt == matchList.end()) {
+        lastMatchIt = matchIt;
+        lastObs = lastMatchIt->second.uv;
+        lastStateOrder = std::distance(
+            nframeMap.begin(), nframeMap.find(lastMatchIt->first.frameId));
+      } else {
+        Eigen::Vector2f currentObs = matchIt->second.uv;
+        Eigen::Vector2f dist = (currentObs - lastObs).cwiseAbs();
+        size_t stateOrder = std::distance(
+            nframeMap.begin(), nframeMap.find(matchIt->first.frameId));
+        Eigen::Vector2f ration = dist / (stateOrder - lastStateOrder);
+        for (size_t sid = lastStateOrder; sid < stateOrder; ++sid) {
+          accumUV[sid] += ration;
+          ++accumCount[sid];
+        }
+        lastObs = currentObs;
+        lastStateOrder = stateOrder;
+      }
+    }
+  }
+
+  framewiseDisparity->resize(nframeMap.size() - 1);
+  auto it = ++nframeMap.begin();
+  okvis::Time lastStateTime = nframeMap.begin()->second.at(camId);
+  for (size_t i = 0u; i < framewiseDisparity->size(); ++i, ++it) {
+    Eigen::Vector2f mean(10000.f, 10000.f);
+    if (accumCount[i])
+      mean = accumUV[i] / accumCount[i];
+
+    framewiseDisparity->at(i).first = it->second.at(camId) - lastStateTime;
+    framewiseDisparity->at(i).second = mean[0] + mean[1];
+    lastStateTime = it->second.at(camId);
+  }
+}
+
+void EstimationHelper::createMinimalNFrameMap(
+    const std::unordered_map<uint64_t, BareMultiFrame> &nframe2LandmarkIds,
+    std::map<uint64_t, std::vector<okvis::Time>> *miniNFrameMap) {
+  miniNFrameMap->clear();
+  for (auto it = nframe2LandmarkIds.begin(); it != nframe2LandmarkIds.end();
+       ++it) {
+    std::vector<okvis::Time> frameTimes;
+    frameTimes.reserve(it->second.numFrames());
+    for (size_t i = 0; i < it->second.numFrames(); ++i) {
+      frameTimes.emplace_back(it->second.timestamp(i));
+    }
+    miniNFrameMap->emplace(std::piecewise_construct,
+                           std::forward_as_tuple(it->first),
+                           std::forward_as_tuple(frameTimes));
+  }
+}
+
 size_t EstimationHelper::removeOldFrames(
     uint64_t oldestNFrameId,
     std::unordered_map<uint64_t, BareMultiFrame> *nframeToLandmarkIds) {

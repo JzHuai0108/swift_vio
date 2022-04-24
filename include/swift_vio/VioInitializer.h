@@ -62,10 +62,6 @@ public:
       ::ceres::CovarianceAlgorithmType covAlgorithm) const;
 
 private:
-  void correctPoseByCameraMotion(
-      const RelativePoseMapType &relPoseToPriorFrames,
-      okvis::kinematics::Transformation *T_WS, Eigen::Vector3d */*v_WS*/) const;
-
   std::shared_ptr<okvis::ceres::LocalParamizationAdditionalInterfaces> landmarkParamizationPtr_;
   std::shared_ptr< ::ceres::LossFunction> cauchyLossFunctionPtr_; ///< Cauchy loss.
   std::shared_ptr< ::ceres::LossFunction> huberLossFunctionPtr_; ///< Huber loss.

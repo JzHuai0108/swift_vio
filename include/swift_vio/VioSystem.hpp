@@ -295,6 +295,11 @@ class VioSystem : public VioSystemBase {
 
   bool estimate(EstimationTimerRefs &timerRefs);
 
+  VioVisualizer::VisualizationData::Ptr createVisualizationData(
+      std::shared_ptr<const EstimatorBase> estimatorToPublish,
+      std::shared_ptr<const VisualMatcherOutput> matchedFrame,
+      okvis::TimerSwitchable &vizDataTimer) const;
+
   /// \brief Loop that publishes the newest state and landmarks.
   void publisherLoop();
 

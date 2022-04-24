@@ -393,6 +393,50 @@ okvis::Time EstimatorBase::removeState(uint64_t stateId) {
   return removedStateTime;
 }
 
+void EstimatorBase::correctPoseByCameraMotion(
+    const RelativePoseMapType &relPoseToPriorFrames,
+    okvis::kinematics::Transformation *T_WS, Eigen::Vector3d */*v_WS*/) const {
+  // from relative pose info, choose that one corresponding to a keyframe
+  for (const auto &relPoseInfo : relPoseToPriorFrames) {
+    auto res = statesMap_.find(relPoseInfo.first.frameId);
+    if (res != statesMap_.end() &&
+        relPoseInfo.second.status > RansacStatus::FewInliers) {
+      okvis::kinematics::Transformation T_SCA, T_WSA, T_SC0;
+      getCameraSensorExtrinsics(relPoseInfo.second.cam1.cameraIndex, T_SCA);
+      get_T_WS(relPoseInfo.first.frameId, T_WSA);
+      getCameraSensorExtrinsics(relPoseInfo.second.cam2.cameraIndex, T_SC0);
+      switch (relPoseInfo.second.status) {
+      case RansacStatus::RotationOnlyOk:
+        LOG(INFO) << "Correcting IMU pose with camera motion from 2D-2D RANSAC "
+                     "orientation only.";
+
+        *T_WS = T_WSA * T_SCA * relPoseInfo.second.T_C1C2 * T_SC0.inverse();
+        break;
+      case RansacStatus::FundamentalMatOk: {
+        LOG(INFO) << "Correcting IMU pose with camera motion from 2D-2D RANSAC.";
+
+        // initialize with projected length according to motion prior.
+        okvis::kinematics::Transformation T_C1C2_backend =
+            T_SCA.inverse() * T_WSA.inverse() * (*T_WS) * T_SC0;
+        okvis::kinematics::Transformation T_C1C2_frontend =
+            relPoseInfo.second.T_C1C2;
+        T_C1C2_frontend.setTranslation(
+            T_C1C2_frontend.r() *
+            std::max(0.0, double(T_C1C2_frontend.r().transpose() *
+                                 T_C1C2_backend.r())));
+
+        *T_WS = T_WSA * T_SCA * T_C1C2_frontend * T_SC0.inverse();
+      } break;
+      case RansacStatus::PnPOk:
+        break;
+      default:
+        break;
+      }
+      break;
+    }
+  }
+}
+
 const okvis::Duration EstimatorBase::half_window_(0.5);
 
 }  // namespace swift_vio

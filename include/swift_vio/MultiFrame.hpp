@@ -298,6 +298,10 @@ struct BareMultiFrame {
     frames_.resize(numCams, BareFrame(okvis::Time(0)));
   }
 
+  size_t numFrames() const {
+    return frames_.size();
+  }
+
   const std::vector<uint64_t> &landmarkIds(size_t camId) const {
     return frames_.at(camId).landmarkIds_;
   }
