@@ -86,7 +86,7 @@ optimization:
     numImuFrames: 3 # number of frames linked by most recent nonlinear IMU error terms
     minMarginalizedFrames: 1
     algorithm: "SlidingWindowFilter"
-    initializer: "ImuInitializer"
+    initializer: "VioInitializer"
     useEpipolarConstraint: false
     cameraObservationModelId: 0
     computeOkvisNees: 0
@@ -108,7 +108,7 @@ frontend:
 point_landmark:
     landmarkModelId: 1
     minTrackLength: 3
-    minTrackLengthForSlam: 7
+    minTrackLengthForSlam: 6
     maxHibernationFrames: 3
     maxInStateLandmarks: 50
     maxMarginalizedLandmarks: 50

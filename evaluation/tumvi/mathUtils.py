@@ -111,3 +111,7 @@ def compute_deviation_from_initial_value(component_label, est, initial):
         return unskew(np.matmul(quat2dcm(initial), np.transpose(quat2dcm(est))) - np.eye(3))
     else:
         return est - initial
+
+
+def lowerTriangularToVector6(m3):
+    return np.array([m3[0, 0], m3[1, 0], m3[1, 1], m3[2, 0], m3[2, 1], m3[2, 2]])

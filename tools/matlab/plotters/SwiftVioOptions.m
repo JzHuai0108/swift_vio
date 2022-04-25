@@ -44,10 +44,10 @@ end
 
 options.avg_since_start = 10;
 options.avg_trim_end = 10;
-options.trueCamProjectionIntrinsics = zeros(1, projectionIntrinsicDim);
+options.trueCamProjectionIntrinsics = [350, 360, 378, 238];
 options.trueCamDistortionIntrinsics = zeros(1, distortionIntrinsicDim);
-options.truep_camera = [0, 0, 0];
-options.trueq_XC = [1, 0, 0, 0];
+options.truep_camera = [0, 0, 0.05];
+options.trueq_XC = [0, 0, 0.707107, -0.707107]; % wxyz
 options.trueTimeOffset = 0;
 options.trueReadoutTime = 0;
 

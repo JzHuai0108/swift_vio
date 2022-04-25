@@ -149,6 +149,88 @@ def convertOpenVinsToSwiftVioParams(ov_state, ov_std):
     return kswf_params
 
 
+def convertOpenVinsToSwiftVioParamsMgTsMa(ov_state, ov_std):
+    """openvins params:
+    T_BsC0, T_BsC1, camrea intrinsics, and td
+    Swift vio params
+    p_BsC0, T_BsC1, camera intrinsics, and td
+    Bs is the IMU sensor frame.
+    """
+    kswf_params = {}
+    R_SC0 = mathUtils.quat2dcm(ov_state[OV_Q_BC0_RANGE])
+    R_SC1 = mathUtils.quat2dcm(ov_state[OV_Q_BC1_RANGE])
+
+    kswf_params['bg'] = ov_state[OV_BG_RANGE]
+    kswf_params['ba'] = ov_state[OV_BA_RANGE]
+    kswf_params['Mg'] = np.identity(3).reshape(9)
+    kswf_params['Ts'] = np.zeros((3, 3)).reshape(9)
+    kswf_params['Ma'] = np.array([1, 0, 1, 0, 0, 1])
+    kswf_params['p_BC0'] = ov_state[OV_P_BC0_RANGE]
+    kswf_params['q_BC0'] = ov_state[OV_Q_BC0_RANGE]
+    kswf_params['p_BC1'] = ov_state[OV_P_BC1_RANGE]
+    kswf_params['q_BC1'] = ov_state[OV_Q_BC1_RANGE]
+    kswf_params['fc0'] = ov_state[OV_FXY_CXY0_RANGE]
+    kswf_params['distort0'] = ov_state[OV_DISTORTION0_RANGE]
+    kswf_params['tdtr0'] = [ov_state[OV_TD], 0]
+    kswf_params['fc1'] = ov_state[OV_FXY_CXY1_RANGE]
+    kswf_params['distort1'] = ov_state[OV_DISTORTION1_RANGE]
+    kswf_params['tdtr1'] = [0, 0]
+
+    kswf_params['std_bg'] = ov_std[OV_STD_BG_RANGE]
+    kswf_params['std_ba'] = ov_std[OV_STD_BA_RANGE]
+    kswf_params['std_Mg'] = np.zeros((3, 3)).reshape(9)
+    kswf_params['std_Ts'] = np.zeros((3, 3)).reshape(9)
+    kswf_params['std_Ma'] = np.zeros(6)
+
+    # convert stds
+    # openvins keeps covariance for p_CiS and q_CiS, their errors are dp_CiS and theta_CiS
+    # p_CiS = hat{p}_CiS + dp_CiS
+    # q_CiS = q(theta_CiS) * hat{q}_CiS
+    # In Swift Vio, the covariance is for p_BCi, q_BCi, their errors are dp_BCi, theta_BCi,
+    # p_BCi = \hat{p}_BCi + dp_BCi,
+    # q_BCi = q(theta_BCi) * hat{q}_BCi.
+    # Here B = S.
+    cov = np.identity(6)  # covariance for the errors of X = [p_CiS, q_CiS], dX = [dp_CiS, theta_CiS]
+    for i, index in enumerate(OV_STD_P_BC0_RANGE):
+        cov[i, i] = pow(ov_std[index], 2)
+    for i, index in enumerate(OV_STD_Q_BC0_RANGE):
+        cov[i + 3, i + 3] = pow(ov_std[index], 2)
+
+    dT_SCi_dX = np.zeros((6, 6))
+    dT_SCi_dX[:3, :3] = R_SC0
+    dT_SCi_dX[3:, 3:] = R_SC0
+    cov_T_SCi = np.matmul(np.matmul(dT_SCi_dX, cov), dT_SCi_dX.T)
+    kswf_params['std_p_BC0'] = np.sqrt(cov_T_SCi.diagonal()[:3])  # Note: ov_std[OV_STD_P_BC0_RANGE] is actually STD_P_C0B in KSWF notation.
+    kswf_params['std_q_BC0'] = np.sqrt(cov_T_SCi.diagonal()[3:])  # Note: ov_std[OV_STD_Q_BC0_RANGE] is actually STD_Q_C0B in KSWF notation.
+
+    kswf_params['std_fc0'] = ov_std[OV_STD_FXY_CXY0_RANGE]
+    kswf_params['std_distort0'] = ov_std[OV_STD_DISTORTION0_RANGE]
+    kswf_params['std_tdtr0'] = [ov_std[OV_STD_TD], 0]
+    kswf_params['std_fc1'] = ov_std[OV_STD_FXY_CXY1_RANGE]
+    kswf_params['std_distort1'] = ov_std[OV_STD_DISTORTION1_RANGE]
+    kswf_params['std_tdtr1'] = [0, 0]
+
+    # convert covariance for T_BC1, ignoring the cross terms.
+    cov = np.identity(6)  # covariance for the errors of X = [p_CiS, q_CiS], dX = [dp_CiS, theta_CiS]
+    for i, index in enumerate(OV_STD_P_BC1_RANGE):
+        cov[i, i] = pow(ov_std[index], 2)
+    for i, index in enumerate(OV_STD_Q_BC1_RANGE):
+        cov[i + 3, i + 3] = pow(ov_std[index], 2)
+
+    dT_SCi_dX = np.zeros((6, 6))
+    dT_SCi_dX[:3, :3] = R_SC1
+    dT_SCi_dX[3:, 3:] = R_SC1
+    cov_T_SCi = np.matmul(np.matmul(dT_SCi_dX, cov), dT_SCi_dX.T)
+    kswf_params['std_p_BC1'] = np.sqrt(cov_T_SCi.diagonal()[:3])
+    kswf_params['std_q_BC1'] = np.sqrt(cov_T_SCi.diagonal()[3:])
+
+    print("std_p_BC0 {} from sheet {}".format(kswf_params['std_p_BC0'], ov_std[OV_STD_P_BC0_RANGE]))
+    print("std_q_BC0 {} from sheet {}".format(kswf_params['std_q_BC0'], ov_std[OV_STD_Q_BC0_RANGE]))
+    print("std_p_BC1 {} from sheet {}".format(kswf_params['std_p_BC1'], ov_std[OV_STD_P_BC1_RANGE]))
+    print("std_q_BC1 {} from sheet {}".format(kswf_params['std_q_BC1'], ov_std[OV_STD_Q_BC1_RANGE]))
+    return kswf_params
+
+
 def loadOpenVinsResults(output_dir, seconds_to_end, numruns):
     estimate_file_list = []
     for dir_name, subdir_list, file_list in os.walk(output_dir):
@@ -179,7 +261,7 @@ def loadOpenVinsResults(output_dir, seconds_to_end, numruns):
         print('Selected OpenVINS state at {}'.format(state[0]))
         std = stds[-backrowindex, :]
         assert state[0] == std[0]
-        params = convertOpenVinsToSwiftVioParams(state, std)
+        params = convertOpenVinsToSwiftVioParamsMgTsMa(state, std)
         paramsList.append(params)
 
     return paramsList

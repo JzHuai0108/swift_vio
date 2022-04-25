@@ -234,9 +234,11 @@ plotImuBiases(data, options, outputPath, saveFigures);
 
 if ~isempty(options.p_camera)
     figure;
-    drawMeanAndStdBound(data, options.p_camera, options.p_camera_std, 100.0);
+    data(:, options.p_camera) = data(:, options.p_camera) - repmat(options.truep_camera, size(data, 1), 1);
+    drawMeanAndStdBound(data, options.p_camera, ...
+        options.p_camera_std, 100.0);
     if ~isempty(options.xlim) xlim(options.xlim); end
-    ylabel('p_BC[cm]');
+    ylabel('$p_{BC} (cm)$', 'Interpreter', 'latex');
     if saveFigures
     outputfig = [outputPath, '/p_BC.pdf'];
     if exist(outputfig, 'file')==2
@@ -247,7 +249,12 @@ end
 
 if ~isempty(options.q_XC)
     figure;
-    drawMeanAndStdBound(data, options.q_XC(1:3), options.q_XC_std, 180 / pi);
+    inv_q_ref = [options.trueq_XC(1), -options.trueq_XC(2:4)];
+    for i =1:size(data, 1)
+        q_est = [data(i, options.q_XC(4)), data(i, options.q_XC(1:3))];
+        data(i, options.q_XC) = quatmultiply(q_est, inv_q_ref);
+    end
+    drawMeanAndStdBound(data, options.q_XC(1:3) * 2, options.q_XC_std, 180 / pi);
     if ~isempty(options.xlim) xlim(options.xlim); end
     ylabel('q_{BC}[°]');
     if saveFigures

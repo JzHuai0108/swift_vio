@@ -1,4 +1,5 @@
 import numpy as np
+import mathUtils
 
 
 # How to relate the IMU intrinsic parameters used by TUMVI (eq(1,2) in the
@@ -43,6 +44,8 @@ TUMVI_IMU_INTRINSICS = {
                     [-0.00175252, 0.00834754, 1.01588]]),
     'bg': np.array([0.0283122, 0.00723077, 0.0165292]),
 }
+
+TUMVI_IMU_INTRINSICS['vMa'] = mathUtils.lowerTriangularToVector6(TUMVI_IMU_INTRINSICS['Ma'])
 
 # The camera extrinsics are copied from the okvis config file provided by TUMVI at
 # https://vision.in.tum.de/_media/data/datasets/visual-inertial-dataset/config_okvis_50_20.yaml.tar.gz

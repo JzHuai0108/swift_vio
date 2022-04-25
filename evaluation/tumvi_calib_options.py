@@ -114,13 +114,11 @@ def tumvi_raw_swiftvio_options():
                  "displayImages": "false",
                  "monocular_input": 0,
                  "numImuFrames": 5,
-                 "maxInStateLandmarks": 70,
+                 "maxInStateLandmarks": 50,
                  "maxMarginalizedLandmarks": 50,
                  "maxHibernationFrames": 5,
                  "featureTrackingMethod": 0,
                  "minTrackLengthForSlam": 6,
-                 "extrinsic_rep_main_camera": "p_BC_q_BC",
-                 "extrinsic_rep_other_camera": "p_BC_q_BC",
                  "loop_closure_method": 0},
     }
 
@@ -195,7 +193,7 @@ def tumvi_raw_swiftvio_options():
             "sigma_td": 0.0,
             "sigma_focal_length": 0.0,
             "sigma_principal_point": 0.0,
-            "sigma_distortion": [0.0, 0.0, 0.0, 0.0, 0.0],
+            "sigma_distortion": [0.0, 0.0, 0.0, 0.0],
         },
         ('KSWF_fix_all', "KSWF"): {
             **SWF_TUMVI_RAW_IMU_PARAMETERS,
@@ -208,7 +206,7 @@ def tumvi_raw_swiftvio_options():
             "sigma_td": 0.0,
             "sigma_focal_length": 0.0,
             "sigma_principal_point": 0.0,
-            "sigma_distortion": [0.0, 0.0, 0.0, 0.0, 0.0],
+            "sigma_distortion": [0.0, 0.0, 0.0, 0.0],
             "extrinsic_rep_main_camera": "p_BC_q_BC",
             "extrinsic_rep_other_camera": "p_BC_q_BC",
             "sigma_Mg_element": 0.0,
