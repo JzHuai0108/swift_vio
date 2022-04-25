@@ -536,17 +536,21 @@ void getEstimationResult(
     std::shared_ptr<const EstimatorBaseT> estimator, uint64_t latestNFrameId,
     OptimizationResults *result, size_t numCameras, bool publishImuPropagatedState) {
   okvis::kinematics::Transformation latest_T_WS;
-  okvis::SpeedAndBias latestSpeedAndBias;
   estimator->get_T_WS(latestNFrameId, latest_T_WS);
   Eigen::Vector3d latest_v_WS;
   estimator->getSpeed(latestNFrameId, latest_v_WS);
+  size_t imuIdx = 0u;
+  Eigen::Matrix<double, 6, 1> biases;
+  estimator->getImuBiases(latestNFrameId, imuIdx, biases);
+
   okvis::Time latestStateTime = estimator->currentFrameTimestamp();
 
   // if we publish the state after each IMU propagation we do not need to
   // publish it here.
   if (!publishImuPropagatedState) {
     result->T_WS = latest_T_WS;
-    result->speedAndBiases = latestSpeedAndBias;
+    result->speedAndBiases.head<3>() = latest_v_WS;
+    result->speedAndBiases.tail<6>() = biases;
     result->stamp = latestStateTime;
     result->onlyPublishLandmarks = false;
   } else {
