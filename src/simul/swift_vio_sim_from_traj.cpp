@@ -71,7 +71,7 @@ int main(int argc, char **argv) {
   simParamsReader.getVioParameters(&vioParameters);
   simul::SimParameters simParameters;
   simParamsReader.getSimParameters(&simParameters);
-  if (FLAGS_sim_trajectory_csv.empty()) {
+  if (!FLAGS_sim_trajectory_csv.empty()) {
     simParameters.cameraParams.cameraModelId =
         simul::SimCameraModelType::FromConfigYaml;
     LOG(INFO) << "The camera system from the config yaml instead of the "

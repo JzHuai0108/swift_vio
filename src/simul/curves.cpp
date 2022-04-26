@@ -9,16 +9,16 @@ bool EnumFromString(std::string description, SimulatedTrajectoryType *e) {
   std::transform(description.begin(), description.end(), description.begin(),
                  ::toupper);
   std::unordered_map<std::string, SimulatedTrajectoryType> descriptionToId{
-      {"Sinusoid", SimulatedTrajectoryType::Sinusoid},
-      {"Torus", SimulatedTrajectoryType::Torus},
-      {"Torus2", SimulatedTrajectoryType::Torus2},
-      {"Ball", SimulatedTrajectoryType::Ball},
-      {"Squircle", SimulatedTrajectoryType::Squircle},
-      {"Circle", SimulatedTrajectoryType::Circle},
-      {"Dot", SimulatedTrajectoryType::Dot},
-      {"WavyCircle", SimulatedTrajectoryType::WavyCircle},
-      {"Motionless", SimulatedTrajectoryType::Motionless},
-      {"FromTrajCsv", SimulatedTrajectoryType::FromTrajCsv}};
+      {"SINUSOID", SimulatedTrajectoryType::Sinusoid},
+      {"TORUS", SimulatedTrajectoryType::Torus},
+      {"TORUS2", SimulatedTrajectoryType::Torus2},
+      {"BALL", SimulatedTrajectoryType::Ball},
+      {"SQUIRCLE", SimulatedTrajectoryType::Squircle},
+      {"CIRCLE", SimulatedTrajectoryType::Circle},
+      {"DOT", SimulatedTrajectoryType::Dot},
+      {"WAVYCIRCLE", SimulatedTrajectoryType::WavyCircle},
+      {"MOTIONLESS", SimulatedTrajectoryType::Motionless},
+      {"FROMTRAJCSV", SimulatedTrajectoryType::FromTrajCsv}};
   auto iter = descriptionToId.find(description);
   if (iter == descriptionToId.end()) {
     *e = SimulatedTrajectoryType::WavyCircle;
