@@ -254,7 +254,6 @@ int MSCKF::computeStackedJacobianAndResidual(
     vR_o.push_back(R_oi);
     vH_o.push_back(H_oi);
     dimH_o[0] += r_oi.rows();
-    ++mTrackLengthAccumulator[mapPoint.observations.size()];
     ++numMarginalizedLandmarks;
   }
   VLOG(1) << "Used #MSCKF landmarks " << numMarginalizedLandmarks << " out of "

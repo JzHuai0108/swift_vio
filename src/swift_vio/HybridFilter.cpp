@@ -54,7 +54,7 @@ HybridFilter::HybridFilter(std::shared_ptr<okvis::ceres::Map> mapPtr)
       updateLandmarksTimer("3.1.5 updateLandmarks", true),
       optimizerCovarianceTimer("1.1 optimizerCovariance", true),
       zeroVelocityUpdateTimer("1.2 zeroVelocityUpdateAtStart", true),
-      mTrackLengthAccumulator(100, 0u),
+      trackLengthAccumulator(100, 0u),
       delayInitFrames_(0),
       cameraExtrinsicAdaptedToOptimizer_(false) {}
 
@@ -65,7 +65,7 @@ HybridFilter::HybridFilter()
       updateLandmarksTimer("3.1.5 updateLandmarks", true),
       optimizerCovarianceTimer("1.1 optimizerCovariance", true),
       zeroVelocityUpdateTimer("1.2 zeroVelocityUpdateAtStart", true),
-      mTrackLengthAccumulator(100, 0u),
+      trackLengthAccumulator(100, 0u),
       delayInitFrames_(0),
       cameraExtrinsicAdaptedToOptimizer_(false) {}
 
@@ -1085,7 +1085,9 @@ bool HybridFilter::applyMarginalizationStrategy(okvis::MapPointVector& removedLa
        pit != landmarksMap_.end();) {
     bool lmkInState = pit->second.inState();
     if (pit->second.shouldRemove(pointLandmarkOptions_.maxHibernationFrames)) {
-      ++mTrackLengthAccumulator[pit->second.observations.size()];
+      size_t numTimesObserved = pit->second.observations.size();
+      size_t binIndex = numTimesObserved >= trackLengthAccumulator.size() ? trackLengthAccumulator.size() - 1u : numTimesObserved;
+      ++trackLengthAccumulator[binIndex];
       std::map<okvis::KeypointIdentifier, uint64_t> &observationList =
           pit->second.observations;
       for (auto iter = observationList.begin(); iter != observationList.end();
@@ -2478,7 +2480,6 @@ void HybridFilter::optimize(size_t /*numIter*/, size_t /*numThreads*/,
     vR_o.push_back(R_oi);
     vH_o.push_back(H_oi);
     dimH_o[0] += r_oi.rows();
-    ++mTrackLengthAccumulator[mapPoint.observations.size()];
     ++numMsckfLandmarks;
   }
 
@@ -3164,12 +3165,12 @@ std::vector<std::string> HybridFilter::perturbationLabels() const {
 
 void HybridFilter::printTrackLengthHistogram(std::ostream &stream) const {
   stream << "Track length histogram in one test with bins 0, 1, 2...\n";
-  for (size_t bin = 0u; bin < mTrackLengthAccumulator.size(); ++bin) {
+  for (size_t bin = 0u; bin < trackLengthAccumulator.size(); ++bin) {
     stream << bin << "\t";
   }
   stream << std::endl;
-  for (auto it = mTrackLengthAccumulator.begin();
-       it != mTrackLengthAccumulator.end(); ++it) {
+  for (auto it = trackLengthAccumulator.begin();
+       it != trackLengthAccumulator.end(); ++it) {
     stream << *it << "\t";
   }
   stream << std::endl;

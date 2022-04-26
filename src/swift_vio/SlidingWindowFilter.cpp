@@ -595,7 +595,6 @@ void SlidingWindowFilter::updateWithCameraObservations() {
     vR_o.push_back(R_oi);
     vH_o.push_back(H_oi);
     dimH_o[0] += r_oi.rows();
-    ++trackLengthAccumulator[mapPoint.observations.size()];
     ++numMsckfLandmarks;
   }
 
@@ -850,7 +849,9 @@ bool SlidingWindowFilter::applyMarginalizationStrategy(MapPointVector &removedLa
   for (PointMap::iterator pit = landmarksMap_.begin(); pit != landmarksMap_.end();) {
     bool lmkInState = pit->second.inState();
     if (pit->second.shouldRemove(pointLandmarkOptions_.maxHibernationFrames)) {
-      ++trackLengthAccumulator[pit->second.observations.size()];
+      size_t numTimesObserved = pit->second.numTimesObserved();
+      size_t binIndex = numTimesObserved >= trackLengthAccumulator.size() ? trackLengthAccumulator.size() - 1u : numTimesObserved;
+      ++trackLengthAccumulator[binIndex];
       ObservationMap &observationList = pit->second.observations;
       for (auto iter = observationList.begin(); iter != observationList.end(); ++iter) {
         const okvis::KeypointIdentifier &kpi = iter->first;

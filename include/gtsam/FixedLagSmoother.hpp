@@ -381,7 +381,7 @@ class FixedLagSmoother : public okvis::EstimatorBase {
   size_t counter_of_exceptions_ = 0;
 
   // histogram of the track lengths, starting from 0, 1, 2 up to a fixed number.
-  std::vector<size_t> mTrackLengthAccumulator;
+  std::vector<size_t> trackLengthAccumulator;
   // what percentage of landmarks in the landmarksMap_ are observed in the
   // current frame?
   double trackingRate_;

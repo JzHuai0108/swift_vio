@@ -171,7 +171,7 @@ void FixedLagSmoother::setupSmoother(
 #endif
   smoother_.reset(new Smoother(FLAGS_time_horizon, params));
 
-  mTrackLengthAccumulator = std::vector<size_t>(100, 0u);
+  trackLengthAccumulator = std::vector<size_t>(100, 0u);
 }
 
 FixedLagSmoother::FixedLagSmoother(
@@ -682,10 +682,10 @@ bool FixedLagSmoother::applyMarginalizationStrategy(okvis::MapPointVector& remov
     uint64_t lastFrameId = mapPoint.observations.rbegin()->first.frameId;
     if (lastFrameId < minValidStateId) {
       size_t numberObservations = mapPoint.observations.size();
-      if (numberObservations + 1u > mTrackLengthAccumulator.size()) {
-          numberObservations = mTrackLengthAccumulator.size() - 1u;
+      if (numberObservations >= trackLengthAccumulator.size()) {
+          numberObservations = trackLengthAccumulator.size() - 1u;
       }
-      ++mTrackLengthAccumulator[numberObservations];
+      ++trackLengthAccumulator[numberObservations];
       // It is not necessary to remove residual blocks or uncheck keypoints in
       // multiframes because these residual blocks and multiframes have been or
       // will soon be removed as the associated nav state slides out of the
@@ -1848,9 +1848,9 @@ bool FixedLagSmoother::deleteLmkFromFeatureTracks(uint64_t lmkId) {
   auto pit = landmarksMap_.find(lmkId);
   const okvis::MapPoint& mapPoint = pit->second;
   VLOG(2) << "Deleting feature track for lmk with id: " << lmkId;
-  ++mTrackLengthAccumulator[mapPoint.observations.size() >=
-                                    mTrackLengthAccumulator.size()
-                                ? mTrackLengthAccumulator.size() - 1u
+  ++trackLengthAccumulator[mapPoint.observations.size() >=
+                                    trackLengthAccumulator.size()
+                                ? trackLengthAccumulator.size() - 1u
                                 : mapPoint.observations.size()];
   for (std::map<okvis::KeypointIdentifier, uint64_t>::const_iterator it =
            mapPoint.observations.begin();

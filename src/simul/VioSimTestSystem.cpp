@@ -954,8 +954,8 @@ void VioSimTestSystem::checkTriangulation(int landmarkModelId) {
         landmarkParameterizationPtr.get());
     std::vector<uint64_t> selectedObservations;
     selectedObservations.reserve(mp.observations.size());
-    for (auto obs : mp.observations) {
-      selectedObservations.emplace_back(obs.first.frameId);
+    for (const auto &obs : mp.observations) {
+      selectedObservations.push_back(obs.first.frameId);
     }
     swift_vio::TriangulationStatus status = filter->triangulateMapPoint(
         mp, &obsList, &pointLandmark, &obsStdList,
@@ -1038,8 +1038,8 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
         landmarkParameterizationPtr.get());
     std::vector<uint64_t> selectedObservations;
     selectedObservations.reserve(mp.observations.size());
-    for (auto obs : mp.observations) {
-      selectedObservations.emplace_back(obs.first.frameId);
+    for (const auto &obs : mp.observations) {
+      selectedObservations.push_back(obs.first.frameId);
     }
 
     auto status = filter->triangulateMapPoint(

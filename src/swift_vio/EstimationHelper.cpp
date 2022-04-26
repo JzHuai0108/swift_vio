@@ -776,9 +776,7 @@ void EstimationHelper::updateFeatureTracks(const FeatureTrackMap &newObservation
       auto nframe = nframe2LandmarkIds->find(obs.first.frameId);
       if (nframe != nframe2LandmarkIds->end()) {
         nframe->second.setLandmarkId(obs.first.cameraIndex, obs.first.keypointIndex, track.first);
-        iter->second.observations.emplace(
-                std::piecewise_construct, std::forward_as_tuple(obs.first),
-                std::forward_as_tuple(obs.second));
+        iter->second.addObservation(obs.first, obs.second);
       } else {
         // There are two causes:
         // 1. The estimator only uses observations from a subset of frames as

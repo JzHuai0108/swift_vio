@@ -762,7 +762,7 @@ class HybridFilter : public okvis::Estimator, public FilterBase {
   okvis::timing::Timer zeroVelocityUpdateTimer;
 
   std::vector<size_t>
-      mTrackLengthAccumulator;  // histogram of the track lengths, start from
+      trackLengthAccumulator;  // histogram of the track lengths, start from
                                 // 0,1,2, to a fixed number
   swift_vio::MotionAndStructureStats slamStats_;
   double trackingRate_;
