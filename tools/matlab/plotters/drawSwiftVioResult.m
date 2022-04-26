@@ -232,6 +232,8 @@ end
 
 plotImuBiases(data, options, outputPath, saveFigures);
 
+plotImuIntrinsicParameters(data, options, outputPath, saveFigures);
+
 if ~isempty(options.p_camera)
     figure;
     data(:, options.p_camera) = data(:, options.p_camera) - repmat(options.truep_camera, size(data, 1), 1);
@@ -252,9 +254,9 @@ if ~isempty(options.q_XC)
     inv_q_ref = [options.trueq_XC(1), -options.trueq_XC(2:4)];
     for i =1:size(data, 1)
         q_est = [data(i, options.q_XC(4)), data(i, options.q_XC(1:3))];
-        data(i, options.q_XC) = quatmultiply(q_est, inv_q_ref);
+        data(i, options.q_XC) = quatmultiply(q_est, inv_q_ref) * 2;
     end
-    drawMeanAndStdBound(data, options.q_XC(1:3) * 2, options.q_XC_std, 180 / pi);
+    drawMeanAndStdBound(data, options.q_XC(2:4), options.q_XC_std, 180 / pi);
     if ~isempty(options.xlim) xlim(options.xlim); end
     ylabel('q_{BC}[°]');
     if saveFigures
@@ -268,8 +270,6 @@ end
 plotCameraIntrinsics(data, options, outputPath, saveFigures);
 
 plotTemporalParameters(data, options, outputPath, saveFigures);
-
-plotImuIntrinsicParameters(data, options, outputPath, saveFigures);
 
 averageSwiftVioVariableEstimates(original_data, options, ...
     [outputPath, '/avg_estimates.txt'], options.avg_since_start, ...
