@@ -41,7 +41,7 @@ camera_params:
     timestamp_tolerance: 0.005 # [s] stereo frame out-of-sync tolerance
     sigma_focal_length: 2.0
     sigma_principal_point: 2.0
-    sigma_distortion: [5.0e-2, 5.0e-2, 5.0e-2, 5.0e-2, 5.0e-2]
+    sigma_distortion: [1.0e-2, 1.0e-2, 1.0e-2, 1.0e-2, 1.0e-2]
     sigma_td: 5.0e-3
     sigma_tr: 5.0e-3
 
@@ -51,7 +51,7 @@ sim_camera_noise_params:
     timestamp_tolerance: 0.005 # [s] stereo frame out-of-sync tolerance
     sigma_focal_length: 2.0
     sigma_principal_point: 2.0
-    sigma_distortion: [5.0e-2, 5.0e-2, 5.0e-2, 5.0e-2, 5.0e-2]
+    sigma_distortion: [1.0e-2, 1.0e-2, 1.0e-2, 1.0e-2, 1.0e-2]
     sigma_td: 5.0e-3
     sigma_tr: 5.0e-3
 
@@ -113,7 +113,7 @@ initial_state:
     sigma_p_WS: [0.1, 0.1, 0.1]
 
 sim_global_params:
-    trajectory: Torus2
+    trajectory: WavyCircle
     sigma_v_WB: 0.05
     numRuns: 2
     duration: 300.0

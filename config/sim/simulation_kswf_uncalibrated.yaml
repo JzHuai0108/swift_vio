@@ -34,8 +34,8 @@ monocular_input: false
 
 camera_params:
     camera_rate: 20 # just to manage the expectations of when there should be frames arriving
-    sigma_absolute_translation: 0.0 # The standard deviation of the camera extrinsics translation, e.g. 1.0e-10 for online-calib [m].
-    sigma_absolute_orientation: 0.0 # The standard deviation of the camera extrinsics orientation, e.g. 1.0e-3 for online-calib [rad].
+    sigma_absolute_translation: 4.0e-2 # The standard deviation of the camera extrinsics translation, e.g. 1.0e-10 for online-calib [m].
+    sigma_absolute_orientation: 2.0e-2 # The standard deviation of the camera extrinsics orientation, e.g. 1.0e-3 for online-calib [rad].
     sigma_c_relative_translation: 0.0
     sigma_c_relative_orientation: 0.0
     timestamp_tolerance: 0.005 # [s] stereo frame out-of-sync tolerance
@@ -51,7 +51,7 @@ sim_camera_noise_params:
     timestamp_tolerance: 0.005 # [s] stereo frame out-of-sync tolerance
     sigma_focal_length: 2.0
     sigma_principal_point: 2.0
-    sigma_distortion: [5.0e-2, 5.0e-2, 5.0e-2, 5.0e-2, 5.0e-2]
+    sigma_distortion: [1.0e-2, 1.0e-2, 1.0e-2, 1.0e-2, 1.0e-2]
     sigma_td: 5.0e-3
     sigma_tr: 5.0e-3
 
@@ -71,8 +71,8 @@ imu_params:
     g_max: 7.8 # gyro saturation [rad/s]
     sigma_g_c: 1.2e-3 # gyro noise density [rad/s/sqrt(Hz)]
     sigma_a_c: 8.0e-3 # accelerometer noise density [m/s^2/sqrt(Hz)]
-    sigma_bg: 1.0e-2
-    sigma_ba: 2.0e-2
+    sigma_bg: 2.0e-2
+    sigma_ba: 4.0e-2
     sigma_gw_c: 2.0e-5 # gyro drift noise density [rad/s^s/sqrt(Hz)]
     sigma_aw_c: 5.5e-5 # accelerometer drift noise density [m/s^2/sqrt(Hz)]
     tau: 3600.0 # reversion time constant, currently not in use [s]
@@ -113,7 +113,7 @@ initial_state:
     sigma_p_WS: [0.1, 0.1, 0.1]
 
 sim_global_params:
-    trajectory: Torus2
+    trajectory: WavyCircle
     sigma_v_WB: 0.05
     numRuns: 2
     duration: 300.0
