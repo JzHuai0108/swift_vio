@@ -98,8 +98,8 @@ int CoupledSimulationFrontend::dataAssociationAndInitialization(
 #undef DISTORTION_MODEL_CASE
     }
     if (trackedFeatures <= requiredMatches) {
-      LOG(WARNING) << "Tracking landmarks failure. Number of 3d2d-matches: "
-                   << trackedFeatures;
+      VLOG(0) << "Tracking landmarks failure. Number of matches: "
+              << trackedFeatures;
     }
   }
 
