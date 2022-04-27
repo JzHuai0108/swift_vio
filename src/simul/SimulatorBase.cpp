@@ -17,6 +17,16 @@
 
 DEFINE_int32(sim_start_index, 0, "start index in real data");
 
+DEFINE_double(r3_spline_smoothing_lambda, 0.1,
+              "Smoothing the spline curve fitted to the translation. Larger "
+              "value means more smooth curve.");
+
+DEFINE_double(so3_spline_smoothing_lambda, 0.1,
+              "Smoothing the spline curve fitted to the rotation. Larger value "
+              "means more smooth curve.");
+
+DEFINE_int32(spline_knot_delta, 5000000, "Spline knot delta in nanoseconds.");
+
 namespace simul {
 const double SimulatorBase::imageNoiseMag_ = 1.0;
 
@@ -389,7 +399,7 @@ SimFromSplineData::SimFromSplineData(const std::string &tumTrajFile,
 //  Eigen::AlignedVector<vio::MaplabVertexPattern> traj;
   vio::loadCsv(tumTrajFile, traj, 1);
 
-  int64_t knotDelta = 1e7;
+  int64_t knotDelta = FLAGS_spline_knot_delta;
 
   std::vector<int64_t> times;
   times.reserve(traj.size());
@@ -400,20 +410,19 @@ SimFromSplineData::SimFromSplineData(const std::string &tumTrajFile,
   for (const auto &a : traj) {
 //    times.push_back(a.time_ns);
     times.push_back(((int64_t)a.sec_) * 1000000000 + a.nsec_);
-    quaternions.push_back(a.q_WS_.coeffs());
+    quaternions.push_back(a.q_WS_.coeffs().normalized());
     positions.push_back(a.p_WS_);
   }
 
-  double lambda = 1.0;
   bsplines::BSplineFitter<
       bsplines::EuclideanBSpline<kSplineOrder, 3, bsplines::NsecTimePolicy>>::
       initUniformSplineWithKnotDelta(*translation_, times, positions, knotDelta,
-                                     lambda);
+                                     FLAGS_r3_spline_smoothing_lambda);
 
   bsplines::BSplineFitter<
       bsplines::SO3BSpline<kSplineOrder, bsplines::NsecTimePolicy>>::
       initUniformSplineWithKnotDelta(*rotation_, times, quaternions, knotDelta,
-                                     lambda);
+                                     FLAGS_so3_spline_smoothing_lambda);
 
   okvis::Duration buffer(1.0);
   startTime_.fromNSec(translation_->getMinTime());
