@@ -1,4 +1,4 @@
-function options = SwiftVioOptions(isfilter, numCameras, stdCamIdx, imumodel)
+function options = SwiftVioOptions(isfilter, numCameras, stdCamIdx, imumodel, calibOnlyImu)
 % set variable and standard deviation indices in the swift_vio output.
 % isfilter: is the output from a filter or a smoother?
 % numCameras: how many cameras are in the setup?
@@ -7,8 +7,13 @@ function options = SwiftVioOptions(isfilter, numCameras, stdCamIdx, imumodel)
 % projectionIntrinsicDim: dimension of the projection intrinsics.
 % imumodel 1 for BG_BA_MG_TS_MA, 0 for BG_BA
 
+% calibOnlyImu: True refers to the case where the camera intrinsic
+% parameters, td, and tr are not estimated.
 % Note this method assumes full calibration, and does not support reduced
 % camera intrinsic models.
+if nargin < 5
+    calibOnlyImu = 0;
+end
 if nargin < 4
     imumodel = 0;
 end
@@ -26,6 +31,9 @@ if isfilter
     if imumodel == 1
         if numCameras == 1
             variableDimList = [3, 4, 3, 3, 3, 9, 9, 6, 3, 4, projectionIntrinsicDim, distortionIntrinsicDim, 2];
+            if calibOnlyImu
+                variableDimList = [3, 4, 3, 3, 3, 9, 9, 6, 3, 4];
+            end
         else
             variableDimList = [3, 4, 3, 3, 3, 9, 9, 6, 3, 4, projectionIntrinsicDim, ...
                 distortionIntrinsicDim, 2, 3, 4, projectionIntrinsicDim, distortionIntrinsicDim, 2];
@@ -46,10 +54,14 @@ options.avg_since_start = 10;
 options.avg_trim_end = 10;
 options.trueCamProjectionIntrinsics = [350, 360, 378, 238];
 options.trueCamDistortionIntrinsics = zeros(1, distortionIntrinsicDim);
+% TUMVI raw sim
 options.truep_camera = [0, 0, 0.05];
-options.trueq_XC = [0, 0, 0.707107, -0.707107]; % wxyz
-options.trueTimeOffset = 0;
-options.trueReadoutTime = 0;
+options.trueq_XC = [0, 0, -0.707107, 0.707107]; % wxyz
+% curve sim
+options.truep_camera = [0, 0, 0.0];
+options.trueq_XC = [0.5, -0.5, 0.5, -0.5]; % wxyz for Forward camera orientation.
+options.trueTimeOffset = 0.02;
+options.trueReadoutTime = 0.02;
 
 options.xlim = [];
 options.camIntrinsicXlim = [];
@@ -88,6 +100,10 @@ switch isfilter
             options.p_camera_std = options.T_a_std(end) + (1:3);
             options.q_XC_std = options.T_a_std(end) + (4:6);
             options.fxy_cxy_std = options.q_XC_std(end) + (1:projectionIntrinsicDim);
+            if calibOnlyImu
+                options.fxy_cxy = [1];
+                options.fxy_cxy_std = [1];
+            end
         else
             options.T_g = [];
             options.T_g_diag = [];
