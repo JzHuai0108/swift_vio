@@ -17,6 +17,8 @@
 
 DEFINE_int32(sim_start_index, 0, "start index in real data");
 
+DEFINE_double(sim_skip_first_seconds, 0, "skip first few seconds of the simulated data.");
+
 DEFINE_double(r3_spline_smoothing_lambda, 0.1,
               "Smoothing the spline curve fitted to the translation. Larger "
               "value means more smooth curve.");
@@ -426,7 +428,7 @@ SimFromSplineData::SimFromSplineData(const std::string &tumTrajFile,
 
   okvis::Duration buffer(1.0);
   startTime_.fromNSec(translation_->getMinTime());
-  startTime_ += buffer;
+  startTime_ += (buffer + okvis::Duration(FLAGS_sim_skip_first_seconds));
   finishTime_.fromNSec(translation_->getMaxTime());
   finishTime_ -= buffer;
 
