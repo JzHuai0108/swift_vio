@@ -73,7 +73,7 @@ VioSimTestSystem::VioSimTestSystem(const CheckMseCallback &checkMseCallback,
       failedTriangulationLmks_(0), poorTriangulationLmks_(0),
       goodTriangulationLmks_(0), checkedJacobianLmks_(0),
       diffJacStatusLmks_(0), poorJacobianLmks_(0), goodJacobianLmks_(0),
-      viewerNamePrefix_("Feature matches for camera") {}
+      viewerNamePrefix_("Feature matches for camera"), publisher_(nullptr) {}
 
 VioSimTestSystem::~VioSimTestSystem() {
 }
@@ -183,6 +183,8 @@ void VioSimTestSystem::runOkvisEstimator(const simul::SimParameters &simParamete
   swift_vio::StatAccumulator neesAccumulator;
   swift_vio::StatAccumulator rmseAccumulator;
 
+  srand((unsigned int)time(0)); // comment out to make tests deterministic.
+
   // number of features tracked in a frame.
   boost::accumulators::accumulator_set<
       double, boost::accumulators::features<boost::accumulators::tag::count,
@@ -205,16 +207,15 @@ void VioSimTestSystem::runOkvisEstimator(const simul::SimParameters &simParamete
   createRefSensorSystem(simParameters, vioParameters->nCameraSystem);
   visualizer_ = swift_vio::VioVisualizer(*vioParameters, viewerNamePrefix_);
   visualizer_.updateCameraSystem(*refCameraSystem_);
-  publisher_->updateCameraSystem(*refCameraSystem_);
+  if (publisher_)
+    publisher_->updateCameraSystem(*refCameraSystem_);
 
   loadSimulatedData(simParameters);
   LOG(INFO) << simParameters.toString();
 
   for (int run = 0; run <  simParameters.numRuns; ++run) {
 //    bool verbose = neesAccumulator.succeededRuns() == 0;
-     runTimer.start();
-
-    srand((unsigned int)time(0)); // comment out to make tests deterministic.
+    runTimer.start();
     LOG(INFO) << "Run " << run << " " << testIdentifier << ".";
 
     std::stringstream ss;
@@ -247,7 +248,8 @@ void VioSimTestSystem::runOkvisEstimator(const simul::SimParameters &simParamete
 
     simData_->resetImuBiases(refImuParameters_, "");
     simData_->rewind();
-    publisher_->rewind();
+    if (publisher_)
+      publisher_->rewind();
 
     int expectedNumFrames = simData_->expectedNumNFrames();
     neesAccumulator.refreshBuffer(expectedNumFrames);
@@ -451,6 +453,8 @@ void VioSimTestSystem::run(const simul::SimParameters &simParameters,
   swift_vio::StatAccumulator neesAccumulator;
   swift_vio::StatAccumulator rmseAccumulator;
 
+  srand((unsigned int)time(0)); // comment out to make tests deterministic.
+
   // number of features tracked in a frame.
   boost::accumulators::accumulator_set<
       double, boost::accumulators::features<boost::accumulators::tag::count,
@@ -475,14 +479,14 @@ void VioSimTestSystem::run(const simul::SimParameters &simParameters,
   createRefSensorSystem(simParameters, vioParameters->nCameraSystem);
   visualizer_ = swift_vio::VioVisualizer(*vioParameters, viewerNamePrefix_);
   visualizer_.updateCameraSystem(*refCameraSystem_);
-  publisher_->updateCameraSystem(*refCameraSystem_);
+  if (publisher_)
+    publisher_->updateCameraSystem(*refCameraSystem_);
 
   loadSimulatedData(simParameters);
   LOG(INFO) << simParameters.toString();
   for (int run = 0; run < simParameters.numRuns; ++run) {
 //    bool verbose = neesAccumulator.succeededRuns() == 0;
     runTimer.start();
-    srand((unsigned int)time(0)); // comment out to make tests deterministic.
     LOG(INFO) << "Run " << run << " " << testIdentifier << ".";
 
     std::stringstream ss;
@@ -515,7 +519,8 @@ void VioSimTestSystem::run(const simul::SimParameters &simParameters,
 
     simData_->resetImuBiases(refImuParameters_, "");
     simData_->rewind();
-    publisher_->rewind();
+    if (publisher_)
+      publisher_->rewind();
 
     int expectedNumFrames = simData_->expectedNumNFrames();
     neesAccumulator.refreshBuffer(expectedNumFrames);
@@ -673,6 +678,8 @@ void VioSimTestSystem::runFromInitializer(const simul::SimParameters &simParamet
   swift_vio::StatAccumulator neesAccumulator;
   swift_vio::StatAccumulator rmseAccumulator;
 
+  srand((unsigned int)time(0)); // comment out to make tests deterministic.
+
   // number of features tracked in a frame.
   boost::accumulators::accumulator_set<
       double, boost::accumulators::features<boost::accumulators::tag::count,
@@ -698,15 +705,14 @@ void VioSimTestSystem::runFromInitializer(const simul::SimParameters &simParamet
   createRefSensorSystem(simParameters, vioParameters->nCameraSystem);
   visualizer_ = swift_vio::VioVisualizer(*vioParameters, viewerNamePrefix_);
   visualizer_.updateCameraSystem(*refCameraSystem_);
-  publisher_->updateCameraSystem(*refCameraSystem_);
+  if (publisher_)
+    publisher_->updateCameraSystem(*refCameraSystem_);
 
   loadSimulatedData(simParameters);
   LOG(INFO) << simParameters.toString();
   for (int run = 0; run < simParameters.numRuns; ++run) {
 //    bool verbose = neesAccumulator.succeededRuns() == 0;
     runTimer.start();
-    srand((unsigned int)time(0)); // comment out to make tests deterministic.
-
     LOG(INFO) << "Run " << run << " " << testIdentifier << ".";
 
     std::stringstream ss;
@@ -736,7 +742,8 @@ void VioSimTestSystem::runFromInitializer(const simul::SimParameters &simParamet
 
     simData_->resetImuBiases(refImuParameters_, "");
     simData_->rewind();
-    publisher_->rewind();
+    if (publisher_)
+      publisher_->rewind();
 
     int expectedNumFrames = simData_->expectedNumNFrames();
     neesAccumulator.refreshBuffer(expectedNumFrames);
