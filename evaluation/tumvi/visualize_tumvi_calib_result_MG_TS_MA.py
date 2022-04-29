@@ -370,7 +370,7 @@ SegmentList = [('bg', r'$\mathbf{b}_g$', [r'$x$', r'$y$', r'$z$'], 180 / math.pi
                 ('q_BC0', r'$\mathbf{R}_{BC_i}$', ['roll', 'pitch', 'yaw', 'w'],
                  180 / math.pi, ReferenceParameters['q_BC0'], r'$^\circ$', 3, 3,
                 mathUtils.dcm2quat(dataParams.TUMVI_NominalS_R_C0), 2.2),
-                ('fc0', 'intr.', [r'$f_x^0$', r'$f_y^0$', r'$c_x^0$', r'$c_y^0$'], 1, ReferenceParameters['fc0'], r'$px$', 2, 4, [190, 190, 256, 256], 0.5),
+                ('fc0', 'proj. intrinsics', [r'$f_x^0$', r'$f_y^0$', r'$c_x^0$', r'$c_y^0$'], 1, ReferenceParameters['fc0'], r'$px$', 2, 4, [190, 190, 256, 256], 0.5),
                 ('distort0', 'distortion', [r'$k_1^0$', r'$k_2^0$', r'$k_3^0$', r'$k_4^0$'], 1000, ReferenceParameters['distort0'], '0.001', 2, 4,
                  np.array([0, 0, 0, 0]), 0.5),
                 ('tdtr0', 'time params.', [r'$t_d^0$', r'$t_r^0$'], 1000, ReferenceParameters['tdtr0'], r'$ms$', 2, 2, np.array([0, 0.02]), 0.5),
