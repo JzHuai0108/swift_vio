@@ -159,7 +159,7 @@ void VioSimTestSystem::createInitSensorSystem(const SimParameters &simParameters
   vioParameters->imu = initialImuParameters;
 
   initialCameraSystem_->initializeTo(&vioParameters->nCameraSystem);
-  estimatedCameraSystem_ = initialCameraSystem_->deepCopyPtr();
+//  estimatedCameraSystem_ = initialCameraSystem_->deepCopyPtr();
   estimatedOkvisCameraSystem_.reset(new okvis::cameras::NCameraSystem());
   initialCameraSystem_->initializeTo(estimatedOkvisCameraSystem_.get());
 }
@@ -269,7 +269,7 @@ void VioSimTestSystem::runOkvisEstimator(const simul::SimParameters &simParamete
         std::shared_ptr<okvis::MultiFrame> mf(new okvis::MultiFrame(refCameraSystem_->numCameras(), frameStamp, id));
         okvisEstimator_->getEstimatedCameraSystem(estimatedOkvisCameraSystem_.get());
         mf->resetCameraSystemAndFrames(*estimatedOkvisCameraSystem_);
-        for (size_t j = 0u; j < estimatedCameraSystem_->numCameras(); ++j) {
+        for (size_t j = 0u; j < refCameraSystem_->numCameras(); ++j) {
           mf->setTimestamp(j, frameStamp);
         }
 
@@ -537,7 +537,7 @@ void VioSimTestSystem::run(const simul::SimParameters &simParameters,
         okvis::Time frameStamp = refNFrameTime - okvis::Duration(refCameraSystem_->cameraGeometry(0)->imageDelay());
         std::shared_ptr<swift_vio::MultiFrame> mf(new swift_vio::MultiFrame(refCameraSystem_->numCameras(), frameStamp, id));
 
-        estimator_->getEstimatedCameraSystem(estimatedCameraSystem_.get());
+//        estimator_->getEstimatedCameraSystem(estimatedCameraSystem_.get());
         for (size_t j = 0u; j < refCameraSystem_->numCameras(); ++j) {
           mf->setTimestamp(j, frameStamp);
         }
@@ -763,7 +763,7 @@ void VioSimTestSystem::runFromInitializer(const simul::SimParameters &simParamet
         std::shared_ptr<swift_vio::MultiFrame> mf(new swift_vio::MultiFrame(
             refCameraSystem_->numCameras(), frameStamp, id));
 
-        estimator_->getEstimatedCameraSystem(estimatedCameraSystem_.get());
+//        estimator_->getEstimatedCameraSystem(estimatedCameraSystem_.get());
 
         for (size_t j = 0u; j < refCameraSystem_->numCameras(); ++j) {
           mf->setTimestamp(j, frameStamp);
@@ -1102,195 +1102,211 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
 
 void VioSimTestSystem::runNoiseFree(const simul::SimParameters &simParameters,
                                     okvis::VioParameters *vioParameters) {
-    okvis::timing::Timer runTimer("Estimation run", true);
-    std::string testIdentifier = swift_vio::EnumToString(vioParameters->optimization.algorithm) + "_" + simParameters.trajLabel;
-    const std::string outputPath = simParameters.outputdir;
-    std::string pathEstimatorTrajectory = outputPath + "/" + testIdentifier;
-    std::string headerLine;
+  srand((unsigned int)time(0)); // comment out to make tests deterministic.
+  okvis::timing::Timer runTimer("Estimation run", true);
+  std::string testIdentifier =
+      swift_vio::EnumToString(vioParameters->optimization.algorithm) + "_" +
+      simParameters.trajLabel;
+  const std::string outputPath = simParameters.outputdir;
+  std::string pathEstimatorTrajectory = outputPath + "/" + testIdentifier;
+  std::string headerLine;
 
-    createRefSensorSystem(simParameters, vioParameters->nCameraSystem);
-    visualizer_ = swift_vio::VioVisualizer(*vioParameters, viewerNamePrefix_);
-    visualizer_.updateCameraSystem(*refCameraSystem_);
+  createRefSensorSystem(simParameters, vioParameters->nCameraSystem);
+  visualizer_ = swift_vio::VioVisualizer(*vioParameters, viewerNamePrefix_);
+  visualizer_.updateCameraSystem(*refCameraSystem_);
+  if (publisher_)
     publisher_->updateCameraSystem(*refCameraSystem_);
 
-    simData_ = std::shared_ptr<SimulatorBase>(
-        new CurveData(simParameters.trajectoryId, refImuParameters_,
-                      simParameters.duration,
-                      simParameters.cameraParams.addExtraLandmarks,
-                      simParameters.cameraParams.addImageNoise,
-                      simParameters.imuParams.addImuNoise));
+  simData_ = std::shared_ptr<SimulatorBase>(new CurveData(
+      simParameters.trajectoryId, refImuParameters_, simParameters.duration,
+      simParameters.cameraParams.addExtraLandmarks,
+      simParameters.cameraParams.addImageNoise,
+      simParameters.imuParams.addImuNoise));
 
-    LOG(INFO) << simParameters.toString();
+  LOG(INFO) << simParameters.toString();
 
-    simData_->initializeLandmarkGrid(simParameters.cameraParams.landmarkDistribution,
-                                     simParameters.cameraParams.landmarkCylinderRadius, 1.5,
-                                     refCameraSystem_.get());
+  simData_->initializeLandmarkGrid(
+      simParameters.cameraParams.landmarkDistribution,
+      simParameters.cameraParams.landmarkCylinderRadius, 1.5,
+      refCameraSystem_.get());
 
-    std::string pointFile = outputPath + "/" + simParameters.trajLabel + "_Points.txt";
-    simData_->saveLandmarkGrid(pointFile);
+  std::string pointFile =
+      outputPath + "/" + simParameters.trajLabel + "_Points.txt";
+  simData_->saveLandmarkGrid(pointFile);
 
-    std::string imuSampleFile = outputPath + "/" + simParameters.trajLabel + "_IMU.txt";
-    simData_->resetImuBiases(refImuParameters_, imuSampleFile);
+  std::string imuSampleFile =
+      outputPath + "/" + simParameters.trajLabel + "_IMU.txt";
+  simData_->resetImuBiases(refImuParameters_, imuSampleFile);
 
-    std::string truthFile = outputPath + "/" + simParameters.trajLabel + ".txt";
-    simData_->saveRefMotion(truthFile);
+  std::string truthFile = outputPath + "/" + simParameters.trajLabel + ".txt";
+  simData_->saveRefMotion(truthFile);
 
-    std::string cameraFile = outputPath + "/cameraSystem.txt";
-    saveCameraParameters(refCameraSystem_, cameraFile);
+  std::string cameraFile = outputPath + "/cameraSystem.txt";
+  saveCameraParameters(refCameraSystem_, cameraFile);
 
-    for (int run = 0; run < simParameters.numRuns; ++run) {
-      runTimer.start();
-      srand((unsigned int)time(0)); // comment out to make tests deterministic.
-      LOG(INFO) << "Run " << run << " " << testIdentifier << ".";
+  for (int run = 0; run < simParameters.numRuns; ++run) {
+    runTimer.start();
+    LOG(INFO) << "Run " << run << " " << testIdentifier << ".";
 
-      std::stringstream ss;
-      ss << run;
-      std::string outputFile = pathEstimatorTrajectory + "_" + ss.str() + ".txt";
+    std::stringstream ss;
+    ss << run;
+    std::string outputFile = pathEstimatorTrajectory + "_" + ss.str() + ".txt";
 
-      SimFrontendOptions frontendOptions(60, vioParameters->frontendOptions.numKeyframesToMatch);
-      frontendOptions.useTrueLandmarkPosition_ =
-          simParameters.cameraParams.useTrueLandmarkPosition;
-      frontend_.reset(new SimulationFrontend(
-          simData_->homogeneousPoints(), simData_->landmarkIds(),
-          refCameraSystem_->numCameras(), frontendOptions));
-      createInitSensorSystem(simParameters, vioParameters);
-      createEstimator(*vioParameters);
+    SimFrontendOptions frontendOptions(
+        60, vioParameters->frontendOptions.numKeyframesToMatch);
+    frontendOptions.useTrueLandmarkPosition_ =
+        simParameters.cameraParams.useTrueLandmarkPosition;
+    frontend_.reset(new SimulationFrontend(
+        simData_->homogeneousPoints(), simData_->landmarkIds(),
+        refCameraSystem_->numCameras(), frontendOptions));
+    createInitSensorSystem(simParameters, vioParameters);
+    createEstimator(*vioParameters);
 
-      std::ofstream debugStream;
-      debugStream.open(outputFile, std::ofstream::out);
-      headerLine = estimator_->headerLine();
+    std::ofstream debugStream;
+    debugStream.open(outputFile, std::ofstream::out);
+    headerLine = estimator_->headerLine();
 
-      std::vector<std::string> perturbationLabels = estimator_->perturbationLabels();
-      debugStream << headerLine << std::endl;
+    std::vector<std::string> perturbationLabels =
+        estimator_->perturbationLabels();
+    debugStream << headerLine << std::endl;
 
-      bool hasStarted = false;
-      int frameCount = 0;     // number of frames used in estimator
-      int trackedFeatures = 0; // feature tracks observed in a frame
-      bool runSuccessful = true;
+    bool hasStarted = false;
+    int frameCount = 0;      // number of frames used in estimator
+    int trackedFeatures = 0; // feature tracks observed in a frame
+    bool runSuccessful = true;
 
-      simData_->resetImuBiases(refImuParameters_, "");
-      simData_->rewind();
+    simData_->resetImuBiases(refImuParameters_, "");
+    simData_->rewind();
+    if (publisher_)
       publisher_->rewind();
 
-      try {
-        do {
-          okvis::Time refNFrameTime = simData_->currentTime();
-          okvis::kinematics::Transformation T_WS_ref = simData_->currentPose();
-          Eigen::Vector3d v_WS_ref = simData_->currentVelocity();
-          Eigen::Matrix<double, 6, 1> biasRef = simData_->currentBiases().toVector();
-          const okvis::ImuParameters &refImuParams = refImuParameters_;
-          okvis::ImuMeasurementDeque imuSegment =
-              simData_->imuMeasurementsSinceLastNFrame();
+    try {
+      do {
+        okvis::Time refNFrameTime = simData_->currentTime();
+        okvis::kinematics::Transformation T_WS_ref = simData_->currentPose();
+        Eigen::Vector3d v_WS_ref = simData_->currentVelocity();
+        Eigen::Matrix<double, 6, 1> biasRef =
+            simData_->currentBiases().toVector();
+        const okvis::ImuParameters &refImuParams = refImuParameters_;
+        okvis::ImuMeasurementDeque imuSegment =
+            simData_->imuMeasurementsSinceLastNFrame();
 
-          // assemble a multi-frame
-          uint64_t id = okvis::IdProvider::instance().newId();
-          okvis::Time frameStamp = refNFrameTime - okvis::Duration(refCameraSystem_->cameraGeometry(0)->imageDelay());
-          std::shared_ptr<swift_vio::MultiFrame> mf(new swift_vio::MultiFrame(refCameraSystem_->numCameras(), frameStamp, id));
-          estimator_->getEstimatedCameraSystem(estimatedCameraSystem_.get());
-          for (size_t j = 0u; j < refCameraSystem_->numCameras(); ++j) {
-            mf->setTimestamp(j, frameStamp);
-          }
-
-          VLOG(1) << "Processing frame " << id << " of index " << frameCount;
-
-          bool asKeyframe = false;
-          if (!hasStarted) {
-            asKeyframe = true;
-          }
-          if (vioParameters->frontendOptions.allAreKeyframes) {
-            asKeyframe = true;
-          }
-
-          // add landmark observations
-          trackedFeatures = 0;
-          mf->setKeyframe(asKeyframe);
-          std::shared_ptr<swift_vio::VisualMatcherOutput> featureMatches(
-                new swift_vio::VisualMatcherOutput(mf, imuSegment));
-          if (simParameters.cameraParams.useImageObservations) {
-            std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
-            simData_->addFeaturesToNFrame(refCameraSystem_, mf,
-                                          &keypointIndices);
-            frontend_->dataAssociation(mf, T_WS_ref, keypointIndices,
-                                       featureMatches.get());
-          }
-
-          if (!hasStarted) {
-            hasStarted = true;
-            estimator_->initializeFrom(initialNavState_, mf);
-          } else {
-            estimator_->estimate(featureMatches);
-            swift_vio::MapPointVector removedLandmarks;
-            estimator_->applyMarginalizationStrategy(removedLandmarks);
-          }
-          if (frameCount > 3) {
-            if (simParameters.checkTriangulation) {
-              checkTriangulation(vioParameters->pointLandmarkOptions.landmarkModelId);
-            }
-            if (simParameters.checkMeasurementJacobian) {
-              checkMeasurementJacobian(vioParameters->pointLandmarkOptions.landmarkModelId);
-            }
-          }
-
-          ++frameCount;
-
-          Eigen::MatrixXd covariance;
-          estimator_->computeCovariance(&covariance);
-
-          estimator_->printStatesAndStdevs(debugStream, &covariance);
-
-          Eigen::VectorXd errors;
-          estimator_->computeErrors(T_WS_ref, v_WS_ref, biasRef, refImuParams, refCameraSystem_,
-                                    &errors);
-          Eigen::VectorXd squaredError = errors.cwiseAbs2();
-          Eigen::VectorXd normalizedSquaredError =
-              computeNormalizedErrors(errors, covariance);
-
-          if (errors.head<3>().lpNorm<Eigen::Infinity>() > FLAGS_sim_max_position_Rmse) {
-            runSuccessful = false;
-          }
-
-          if (frameCount > 15) {
-             break;
-          }
-        } while (simData_->nextNFrame());
-
-        if (simParameters.checkTriangulation) {
-          printTriangulationSummary();
-        }
-        if (simParameters.checkMeasurementJacobian) {
-          printJacobianSummary();
+        // assemble a multi-frame
+        uint64_t id = okvis::IdProvider::instance().newId();
+        okvis::Time frameStamp =
+            refNFrameTime -
+            okvis::Duration(refCameraSystem_->cameraGeometry(0)->imageDelay());
+        std::shared_ptr<swift_vio::MultiFrame> mf(new swift_vio::MultiFrame(
+            refCameraSystem_->numCameras(), frameStamp, id));
+        //          estimator_->getEstimatedCameraSystem(estimatedCameraSystem_.get());
+        for (size_t j = 0u; j < refCameraSystem_->numCameras(); ++j) {
+          mf->setTimestamp(j, frameStamp);
         }
 
-        Eigen::VectorXd desiredStdevs;
-        estimator_->getDesiredStdevs(&desiredStdevs);
+        VLOG(1) << "Processing frame " << id << " of index " << frameCount;
 
-        std::stringstream messageStream;
-        messageStream << "Run " << run << " finishes with #processed frames " << frameCount
-                      << " #tracked features in last frame " << trackedFeatures
-                      << " #keyframes " << frontend_->numKeyframes() << ". Successful? " << runSuccessful;
-        LOG(INFO) << messageStream.str();
-
-        // output track length distribution
-        std::string trackStatFile =
-            pathEstimatorTrajectory + "_trackstat_" + ss.str() + ".txt";
-        std::ofstream trackStatStream(trackStatFile, std::ios_base::out);
-        estimator_->printTrackLengthHistogram(trackStatStream);
-        trackStatStream.close();
-      } catch (std::exception &e) {
-        std::stringstream messageStream;
-        messageStream << "Run " << run << " aborts with #processed frames "
-                      << frameCount << " #tracked features in last frame "
-                      << trackedFeatures << " #keyframes "
-                      << frontend_->numKeyframes() << " and error: " << e.what();
-        LOG(INFO) << messageStream.str();
-        if (debugStream.is_open()) {
-          debugStream.close();
+        bool asKeyframe = false;
+        if (!hasStarted) {
+          asKeyframe = true;
         }
+        if (vioParameters->frontendOptions.allAreKeyframes) {
+          asKeyframe = true;
+        }
+
+        // add landmark observations
+        trackedFeatures = 0;
+        mf->setKeyframe(asKeyframe);
+        std::shared_ptr<swift_vio::VisualMatcherOutput> featureMatches(
+            new swift_vio::VisualMatcherOutput(mf, imuSegment));
+        if (simParameters.cameraParams.useImageObservations) {
+          std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
+          simData_->addFeaturesToNFrame(refCameraSystem_, mf, &keypointIndices);
+          frontend_->dataAssociation(mf, T_WS_ref, keypointIndices,
+                                     featureMatches.get());
+        }
+
+        if (!hasStarted) {
+          hasStarted = true;
+          estimator_->initializeFrom(initialNavState_, mf);
+        } else {
+          estimator_->estimate(featureMatches);
+          swift_vio::MapPointVector removedLandmarks;
+          estimator_->applyMarginalizationStrategy(removedLandmarks);
+        }
+        if (frameCount > 3) {
+          if (simParameters.checkTriangulation) {
+            checkTriangulation(
+                vioParameters->pointLandmarkOptions.landmarkModelId);
+          }
+          if (simParameters.checkMeasurementJacobian) {
+            checkMeasurementJacobian(
+                vioParameters->pointLandmarkOptions.landmarkModelId);
+          }
+        }
+
+        ++frameCount;
+
+        Eigen::MatrixXd covariance;
+        estimator_->computeCovariance(&covariance);
+
+        estimator_->printStatesAndStdevs(debugStream, &covariance);
+
+        Eigen::VectorXd errors;
+        estimator_->computeErrors(T_WS_ref, v_WS_ref, biasRef, refImuParams,
+                                  refCameraSystem_, &errors);
+        Eigen::VectorXd squaredError = errors.cwiseAbs2();
+        Eigen::VectorXd normalizedSquaredError =
+            computeNormalizedErrors(errors, covariance);
+
+        if (errors.head<3>().lpNorm<Eigen::Infinity>() >
+            FLAGS_sim_max_position_Rmse) {
+          runSuccessful = false;
+        }
+
+        if (frameCount > 15) {
+          break;
+        }
+      } while (simData_->nextNFrame());
+
+      if (simParameters.checkTriangulation) {
+        printTriangulationSummary();
       }
-      double elapsedTime = runTimer.stop();
-      std::stringstream sstream;
-      sstream << "Run " << run << " used " << elapsedTime << " seconds.";
-      LOG(INFO) << sstream.str();
-    }  // next run
+      if (simParameters.checkMeasurementJacobian) {
+        printJacobianSummary();
+      }
+
+      Eigen::VectorXd desiredStdevs;
+      estimator_->getDesiredStdevs(&desiredStdevs);
+
+      std::stringstream messageStream;
+      messageStream << "Run " << run << " finishes with #processed frames "
+                    << frameCount << " #tracked features in last frame "
+                    << trackedFeatures << " #keyframes "
+                    << frontend_->numKeyframes() << ". Successful? "
+                    << runSuccessful;
+      LOG(INFO) << messageStream.str();
+
+      // output track length distribution
+      std::string trackStatFile =
+          pathEstimatorTrajectory + "_trackstat_" + ss.str() + ".txt";
+      std::ofstream trackStatStream(trackStatFile, std::ios_base::out);
+      estimator_->printTrackLengthHistogram(trackStatStream);
+      trackStatStream.close();
+    } catch (std::exception &e) {
+      std::stringstream messageStream;
+      messageStream << "Run " << run << " aborts with #processed frames "
+                    << frameCount << " #tracked features in last frame "
+                    << trackedFeatures << " #keyframes "
+                    << frontend_->numKeyframes() << " and error: " << e.what();
+      LOG(INFO) << messageStream.str();
+      if (debugStream.is_open()) {
+        debugStream.close();
+      }
+    }
+    double elapsedTime = runTimer.stop();
+    std::stringstream sstream;
+    sstream << "Run " << run << " used " << elapsedTime << " seconds.";
+    LOG(INFO) << sstream.str();
+  } // next run
 }
 } // namespace simul

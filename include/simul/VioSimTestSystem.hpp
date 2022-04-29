@@ -122,7 +122,7 @@ private:
 
   std::shared_ptr<swift_vio::CameraRig> refCameraSystem_;       // camera system used for projecting landmarks.
   std::shared_ptr<swift_vio::CameraRig> initialCameraSystem_;   // camera system used for initilizing the estimator.
-  std::shared_ptr<swift_vio::CameraRig> estimatedCameraSystem_; // camera system estimated by the estimator.
+//  std::shared_ptr<swift_vio::CameraRig> estimatedCameraSystem_; // camera system estimated by the estimator.
 
   okvis::CameraNoiseParameters initialCameraNoiseParameters_;   // camera noise parameters to initialize the estimator.
 

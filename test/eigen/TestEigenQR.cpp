@@ -99,12 +99,12 @@ TEST(Eigen, QRvsSVD) {
                                    okvis::timing::Timer("double_svd+qr", true),
                                    okvis::timing::Timer("single_svd+qr", true)};
   double elapsedTime[3] = {0, 0, 0};
+  srand(time(NULL));
   for (int zinc = 0; zinc < runs; ++zinc) {
     Eigen::MatrixXd sm1(m, n);
     Eigen::MatrixXf sf1(m, n);
     sm1.setZero();
     sf1.setZero();
-    srand(time(NULL));
     int jack = 0;
     for (int jack = 0; jack < n - 1; ++jack) {
       double sji = vio::gauss_rand(1, 0.05);

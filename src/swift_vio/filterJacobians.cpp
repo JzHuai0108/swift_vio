@@ -54,6 +54,7 @@ bool FilterJacobians::measurementJacobian(
 
   // Entities for computing Jacobians.
   // transformation chain applied to the homogeneous point from left to right.
+  // These poses may have linearization points fixed earlier.
   Eigen::AlignedVector<okvis::kinematics::Transformation> transformList;
   std::vector<int> exponentList;
   transformList.reserve(4);
@@ -124,6 +125,7 @@ bool FilterJacobians::measurementJacobian(
 
   std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry =
       cameraRig.cameraGeometry(camIdx);
+  // \f$\rho \times p^{C(t_{i,j})}\f$
   Eigen::Vector3d rhoxpCtj = (T_CtjX * homogeneousPoint.estimate()).head<3>();
 
   Eigen::Vector4d homogeneousPointLin =
@@ -158,10 +160,11 @@ bool FilterJacobians::measurementJacobian(
       return false;
     }
   }
-
-  std::vector<std::pair<size_t, size_t>> startIndexToMinDim;  // start index of sub Jacobians of J_x relative to the covariance matrix and their number of columns.
+  // start index of subsets of J_x relative to the covariance matrix and the
+  // minimal dim of a subset's corresponding variable.
+  std::vector<std::pair<size_t, size_t>> startIndexToMinDim;
   Eigen::AlignedVector<Eigen::MatrixXd> dpoint_dX; // drhoxpCtj_dParameters
-  // compute drhoxpCtj_dParameters
+  // compute dpoint_dX
   size_t gravityDimInCov = imuParams->isGravityDirectionVariable() ? 2u : 0u;
   size_t cameraParamStartIndex =
       startIndexOfCameraParamsFast(statesMap, kMainCameraIndex);
@@ -247,7 +250,7 @@ bool FilterJacobians::measurementJacobian(
       }
     }
   }
-  // Accumulate Jacobians relative to nav states.
+  // Accumulate Jacobians relative to state variables including nav states, camera extrinsics, td and tr.
   J_x->setZero();
   size_t iterIndex = 0u;
   for (auto& startAndLen : startIndexToMinDim) {
@@ -255,7 +258,7 @@ bool FilterJacobians::measurementJacobian(
         dz_drhoxpCtj * dpoint_dX[iterIndex].topRows<3>();
     ++iterIndex;
   }
-  // Jacobian relative to camera parameters.
+  // Jacobian relative to camera intrinsic parameters.
   if (!camNoiseVec.at(camIdx).isIntrinsicsFixed()) {
     int projIntrinsicRepId = cameraRig.getProjectionIntrinsicRepId(camIdx);
     ProjIntrinsicRepMinimalIntrinsicJacobian(projIntrinsicRepId, &intrinsicsJacobian);
