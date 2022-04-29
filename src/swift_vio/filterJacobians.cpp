@@ -79,8 +79,8 @@ bool FilterJacobians::measurementJacobian(
   uint64_t poseId = pointData.frameId(observationIndex);
   // frames involved in the transformation chain from left to right.
   std::vector<uint64_t> frameIndices{poseId};
-  // state poses involved in the transformation chain from left to right.
-  Eigen::AlignedVector<okvis::kinematics::Transformation> T_WBt_list{T_WBtj};
+  // state poses involved in the transformation chain from left to right as used in the transformList.
+  Eigen::AlignedVector<okvis::kinematics::Transformation> T_WBt_list{T_WBtj_lin};
 
   Eigen::Matrix<double, 4, 3, Eigen::RowMajor> dhp_dparams;
   homogeneousPoint.ComputeJacobian(dhp_dparams.data());
