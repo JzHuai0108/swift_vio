@@ -223,11 +223,6 @@ def convertOpenVinsToSwiftVioParamsMgTsMa(ov_state, ov_std):
     cov = np.matmul(np.matmul(R_SC1, cov), R_SC1.T)
     kswf_params['std_p_BC1'] = np.sqrt(cov.diagonal()[:3])
     kswf_params['std_q_BC1'] = ov_std[OV_STD_Q_BC1_RANGE]
-
-    print("std_p_BC0 {} from sheet {}".format(kswf_params['std_p_BC0'], ov_std[OV_STD_P_BC0_RANGE]))
-    print("std_q_BC0 {} from sheet {}".format(kswf_params['std_q_BC0'], ov_std[OV_STD_Q_BC0_RANGE]))
-    print("std_p_BC1 {} from sheet {}".format(kswf_params['std_p_BC1'], ov_std[OV_STD_P_BC1_RANGE]))
-    print("std_q_BC1 {} from sheet {}".format(kswf_params['std_q_BC1'], ov_std[OV_STD_Q_BC1_RANGE]))
     return kswf_params
 
 
