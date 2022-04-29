@@ -100,7 +100,7 @@ PreconditionedEkfUpdater::computeCorrection(
 
   double incNorm = deltaX.head(std::min(15, covDim_)).lpNorm<Eigen::Infinity>();
   if (incNorm > FLAGS_max_inc_tol) {
-    LOG(WARNING) << "Correction in norm " << incNorm << " is greater than "
+    VLOG(0) << "Correction in norm " << incNorm << " is greater than "
                  << FLAGS_max_inc_tol << ".\nPyScaled of condition number: "
                  << vio::getConditionNumberOfMatrix(PyScaled_)
                  << "\ndeltaX: " << deltaX.transpose();
@@ -199,7 +199,7 @@ Eigen::Matrix<double, Eigen::Dynamic, 1> DefaultEkfUpdater::computeCorrection(
 
   double incNorm = deltaX.head(std::min(15, covDim_)).lpNorm<Eigen::Infinity>();
   if (incNorm > FLAGS_max_inc_tol) {
-    LOG(WARNING) << "Correction in norm " << incNorm << " is greater than "
+    VLOG(0) << "Correction in norm " << incNorm << " is greater than "
                  << FLAGS_max_inc_tol << ".\nPyScaled of condition number: "
                  << vio::getConditionNumberOfMatrix(PyScaled_)
                  << "\ndeltaX: " << deltaX.transpose();
