@@ -19,14 +19,15 @@ import matplotlib.lines as mlines
 import matplotlib.pyplot as plt
 
 import dataParams
+import kalibrIO
 import mathUtils
 import OpenVinsIO
 
 FORMAT = '.pdf'
 PALETTE = plt.rcParams['axes.prop_cycle'].by_key()['color']
 
-# ['b', 'g', 'r', 'c', 'k', 'y', 'm', 'YlOrBr', 'YlOrRd', 'OrRd', 'PuRd', 'RdPu', 'BuPu',
-#             'GnBu', 'PuBu', 'YlGnBu', 'PuBuGn', 'BuGn', 'YlGn', 'Purples', 'Oranges',]
+PALETTE = ['b', 'm', 'c', 'YlOrBr', 'YlOrRd', 'OrRd', 'PuRd', 'RdPu', 'BuPu',
+           'GnBu', 'PuBu', 'YlGnBu', 'PuBuGn', 'BuGn', 'YlGn', 'Purples', 'Oranges']
 
 
 def get_kswf_model_parameters(tumvi_imu_parameters):
@@ -185,6 +186,8 @@ def barplot_block_and_save(data_array, value_indices, sigma_indices, xlabels, ou
         for j, rowrange in enumerate(row_ranges):
             # skip rowranges with 0 std
             if np.all((yerrlist[i][rowrange] == 0)):
+                colors.append(PALETTE[j])
+                usedRowRange = rowrange
                 continue
             ax.errorbar(xlist[i][rowrange], ylist[i][rowrange], yerr=yerrlist[i][rowrange],
                         ls='', ecolor=PALETTE[j],
@@ -193,7 +196,8 @@ def barplot_block_and_save(data_array, value_indices, sigma_indices, xlabels, ou
             usedRowRange = rowrange
         if len(colors) > len(usedColors):
             usedColors = copy.deepcopy(colors)
-        ax.plot(xlist[i][usedRowRange[-1]] + xscale, ref_values[i], color='r', marker='x', markersize=4)
+        ax.plot(xlist[i][usedRowRange[-1]] + xscale, ref_values[i], color='r',
+                marker='x', markersize=2, mew=0.5)
 
     if leg_labels:
         leg_handles = []
@@ -241,7 +245,7 @@ def draw_barplot_together(blockAIndex, blockBIndex, blockADim, blockBDim,
 
     component_label = SegmentList[blockAIndex][kcomponent_label] + SegmentList[blockBIndex][kcomponent_label]
     barplot_block_and_save(estimate_errors, error_indices, std_indices,
-                           labels, out_file, referrors, component_label, '',
+                           labels, out_file, referrors, component_label, SegmentList[blockAIndex][kcomponent_label_code],
                            SegmentList[blockAIndex][kerror_unit], aspect, row_ranges, leg_labels)
 
 
@@ -348,31 +352,31 @@ kaspect = 9
 # One output format of swift_vio.
 ReferenceParameters = get_kswf_model_parameters(dataParams.TUMVI_IMU_INTRINSICS)
 SegmentList = [('bg', r'$\mathbf{b}_g$', [r'$x$', r'$y$', r'$z$'], 180 / math.pi, ReferenceParameters['bg'], r'$^\circ/s$', 3, 3,
-                 np.array([0.0, 0.0, 0.0]), 1.0),
-                ('ba', r'$\mathbf{b}_a$', [r'$x$', r'$y$', r'$z$'], 1.0, ReferenceParameters['ba'], r'$m/s^2$', 3, 3,
                  np.array([0.0, 0.0, 0.0]), 1.6),
+                ('ba', r'$\mathbf{b}_a$', [r'$x$', r'$y$', r'$z$'], 1.0, ReferenceParameters['ba'], r'$m/s^2$', 3, 3,
+                 np.array([0.0, 0.0, 0.0]), 2.5),
                 ('Mg', r'$\mathbf{M}_g$',
                  [r'$1,1$', r'$1,2$', r'$1,3$', r'$2,1$', r'$2,2$', r'$2,3$', r'$3,1$', r'$3,2$', r'$3,3$'],
-                 1000.0, ReferenceParameters['Mg'], '0.001', 2, 9, np.array([1, 0, 0, 0, 1, 0, 0, 0, 1]), 0.1),
+                 1000.0, ReferenceParameters['Mg'], '0.001', 2, 9, np.array([1, 0, 0, 0, 1, 0, 0, 0, 1]), 0.125),
                 ('Ts', r'$\mathbf{T}_s$',
                  [r'$1,1$', r'$1,2$', r'$1,3$', r'$2,1$', r'$2,2$', r'$2,3$', r'$3,1$', r'$3,2$', r'$3,3$'],
                  1000.0, ReferenceParameters['Ts'], r'$0.001 \frac{rad/s}{m/s^2}$', 2, 9,
-                 np.array([0, 0, 0, 0, 0, 0, 0, 0, 0]), 2.0),
+                 np.array([0, 0, 0, 0, 0, 0, 0, 0, 0]), 4.0),
                 ('Ma', r'$\mathbf{M}_a$',
                  [r'$1,1$', r'$2,1$', r'$2,2$', r'$3,1$', r'$3,2$', r'$3,3$'],
-                 1000.0, ReferenceParameters['Ma'], '0.001', 2, 6, np.array([1, 0, 1, 0, 0, 1]), 0.17),
-                ('p_BC0', '', [r'$\mathbf{p}_{BC0}(1)$', r'$\mathbf{p}_{BC0}(2)$', r'$\mathbf{p}_{BC0}$(3)'], 100,
+                 1000.0, ReferenceParameters['Ma'], '0.001', 2, 6, np.array([1, 0, 1, 0, 0, 1]), 0.3),
+                ('p_BC0', r'$p_{BC_i}$', [r'$\mathbf{p}_{BC0}(1)$', r'$\mathbf{p}_{BC0}(2)$', r'$\mathbf{p}_{BC0}$(3)'], 100,
                  ReferenceParameters['p_BC0'], r'$cm$', 2, 3, np.array([0.0, 0.0, 0.0]), 0.5),
-                ('q_BC0', r'$\mathbf{R}_{BC0}$', ['roll', 'pitch', 'yaw', 'w'],
+                ('q_BC0', r'$\mathbf{R}_{BC_i}$', ['roll', 'pitch', 'yaw', 'w'],
                  180 / math.pi, ReferenceParameters['q_BC0'], r'$^\circ$', 3, 3,
                 mathUtils.dcm2quat(dataParams.TUMVI_NominalS_R_C0), 2.2),
-                ('fc0', '', [r'$f_x^0$', r'$f_y^0$', r'$c_x^0$', r'$c_y^0$'], 1, ReferenceParameters['fc0'], r'$px$', 2, 4, [190, 190, 256, 256], 0.5),
-                ('distort0', '', [r'$k_1^0$', r'$k_2^0$', r'$k_3^0$', r'$k_4^0$'], 1000, ReferenceParameters['distort0'], '0.001', 2, 4,
+                ('fc0', 'intr.', [r'$f_x^0$', r'$f_y^0$', r'$c_x^0$', r'$c_y^0$'], 1, ReferenceParameters['fc0'], r'$px$', 2, 4, [190, 190, 256, 256], 0.5),
+                ('distort0', 'distortion', [r'$k_1^0$', r'$k_2^0$', r'$k_3^0$', r'$k_4^0$'], 1000, ReferenceParameters['distort0'], '0.001', 2, 4,
                  np.array([0, 0, 0, 0]), 0.5),
-                ('tdtr0', '', [r'$t_d^0$', r'$t_r^0$'], 1000, ReferenceParameters['tdtr0'], r'$ms$', 2, 2, np.array([0, 0.02]), 0.5),
-                ('p_BC1', '', [r'$\mathbf{p}_{BC1}(1)$', r'$\mathbf{p}_{BC1}(2)$', r'$\mathbf{p}_{BC1}$(3)'], 100,
+                ('tdtr0', 'time params.', [r'$t_d^0$', r'$t_r^0$'], 1000, ReferenceParameters['tdtr0'], r'$ms$', 2, 2, np.array([0, 0.02]), 0.5),
+                ('p_BC1', r'$p^i_{BC}$', [r'$\mathbf{p}_{BC1}(1)$', r'$\mathbf{p}_{BC1}(2)$', r'$\mathbf{p}_{BC1}$(3)'], 100,
                  ReferenceParameters['p_BC1'], r'$cm$', 2, 3, np.array([0.0, 0.0, 0.0]), 0.5),
-                ('q_BC1', r'$\mathbf{R}_{BC1}$', ['roll', 'pitch', 'yaw', 'w'],
+                ('q_BC1', r'$\mathbf{R}_{BC_i}$', ['roll', 'pitch', 'yaw', 'w'],
                  180 / math.pi, ReferenceParameters['q_BC1'], r'$^\circ$', 3, 3, mathUtils.dcm2quat(dataParams.TUMVI_NominalS_R_C0), 2.2),
                 ('fc1', '', [r'$f_x^1$', r'$f_y^1$', r'$c_x^1$', r'$c_y^1$'], 1, ReferenceParameters['fc1'], r'$px$', 2, 4,
                  np.array([190, 190, 256, 256]), 0.5),
@@ -422,6 +426,8 @@ if __name__ == '__main__':
     parser.add_argument("--ov_output_dir",
                         help=("Output dir of Open VINS in which state_estimate.txt and "
                              "state_deviation.txt will be searched for."))
+    parser.add_argument("--kalibr_output_dir",
+                        help="Output dir of kalibr on TUM VI raw calibration data.")
     parser.add_argument("--seconds_to_end", type=float, default=0,
                         help="compute estimates at the time of seconds to end.")
 
@@ -432,14 +438,24 @@ if __name__ == '__main__':
     std_index_ranges = getSwiftVioStdIndexRanges(index_ranges[-1][-1] + 1)
 
     numruns = 5
+    data_array = sv_data_array
+    if args.kalibr_output_dir:
+        kalibr_estimates = kalibrIO.loadCameraImuParameters(args.kalibr_output_dir)
+        kalibr_data_with_std = kalibrIO.convertKalibrToSwiftVioParamsMgTsMa(kalibr_estimates)
+        kalibr_data_array = convertToSwiftVioArray([kalibr_data_with_std], index_ranges, std_index_ranges)
+        existingRows = data_array.shape[0]
+        data_array = np.vstack((data_array, kalibr_data_array))
+        kalibr_row_indices = range(existingRows, data_array.shape[0])
+    else:
+        kalibr_row_indices = None
+
     if args.ov_output_dir:
         ov_estimates = OpenVinsIO.loadOpenVinsResults(args.ov_output_dir, args.seconds_to_end, numruns)
         ov_data_array = convertToSwiftVioArray(ov_estimates, index_ranges, std_index_ranges)
-
-        data_array = np.vstack((sv_data_array, ov_data_array))
-        ov_row_indices = range(num_sv_rows, data_array.shape[0])
+        existingRows = data_array.shape[0]
+        data_array = np.vstack((data_array, ov_data_array))
+        ov_row_indices = range(existingRows, data_array.shape[0])
     else:
-        data_array = sv_data_array
         ov_row_indices = None
 
     # compute the difference between reference values and initial values
@@ -482,13 +498,20 @@ if __name__ == '__main__':
                              segment[ksignificant_digits])
 
     chosen_indices = list(range(len(sv_estimate_file_list)))
+    chosen_indices = list(range(0, 5)) + list(range(6, len(sv_estimate_file_list)))
     # chosen_indices = selected_runs_for_3sigma_bounds(sv_estimate_file_list)
     num_chosen_sv_rows = len(chosen_indices)
     group_ranges = [range(num_chosen_sv_rows)]
 
+    if kalibr_row_indices:
+        existing_chosen_rows = len(chosen_indices)
+        chosen_indices.extend(kalibr_row_indices)
+        group_ranges.append(range(existing_chosen_rows, len(chosen_indices)))
+
     if ov_row_indices:
+        existing_chosen_rows = len(chosen_indices)
         chosen_indices.extend(ov_row_indices)
-        group_ranges.append(range(num_chosen_sv_rows, len(chosen_indices)))
+        group_ranges.append(range(existing_chosen_rows, len(chosen_indices)))
 
     for index, segment in enumerate(SegmentList):
         initial_value = segment[kinitial_value]
@@ -503,31 +526,41 @@ if __name__ == '__main__':
 
         # draw 3\sigma bounds for estimated parameters at the end of sessions and (reference values - initial values).
         out_file = args.plot_dir + '/std_' + segment[kcomponent_label] + FORMAT
-        if index < 5: # only draw bias, scale, and misalignment for swift vio.
+        if index < 2: # only draw bias, scale, and misalignment for swift vio.
             barplot_block_and_save(estimate_errors[chosen_indices[:num_chosen_sv_rows], :], error_indices, std_index_ranges[index],
                                    segment[kcolumn_labels][0:segment[kminimal_dim]],
                                    out_file, referrors, segment[kcomponent_label], segment[kcomponent_label_code],
                                    segment[kerror_unit], segment[kaspect], [group_ranges[0]])
+        elif index < 5:
+            barplot_block_and_save(estimate_errors[chosen_indices[:(num_chosen_sv_rows + 1)], :], error_indices,
+                                   std_index_ranges[index],
+                                   segment[kcolumn_labels][0:segment[kminimal_dim]],
+                                   out_file, referrors, segment[kcomponent_label], segment[kcomponent_label_code],
+                                   segment[kerror_unit], segment[kaspect], [group_ranges[0], group_ranges[1]])
         else: # draw for both swift vio and openvins.
             barplot_block_and_save(estimate_errors[chosen_indices, :], error_indices, std_index_ranges[index],
                                    segment[kcolumn_labels][0:segment[kminimal_dim]],
                                    out_file, referrors, segment[kcomponent_label], segment[kcomponent_label_code],
                                    segment[kerror_unit], segment[kaspect], group_ranges)
 
-    # draw p_C0B and p_BC1 together
+    # draw p_BC0 and p_BC1 together
     out_file = args.plot_dir + '/std_p_BC0_p_BC1' + FORMAT
     draw_barplot_together(5, 10, 3, 3, index_ranges, std_index_ranges, SegmentList,
-                          estimate_errors[chosen_indices, :], out_file, 1.0, group_ranges)
+                          estimate_errors[chosen_indices, :], out_file, 1.3, group_ranges)
+    # draw R_BC and R_BC1 together
+    out_file = args.plot_dir + '/std_R_BC0_R_BC1' + FORMAT
+    draw_barplot_together(6, 11, 3, 3, index_ranges, std_index_ranges, SegmentList,
+                          estimate_errors[chosen_indices, :], out_file, 4.0, group_ranges)
     # draw fc0 fc1 together
     out_file = args.plot_dir + '/std_fc0_fc1' + FORMAT
     draw_barplot_together(7, 12, 4, 4, index_ranges, std_index_ranges, SegmentList,
-                          estimate_errors[chosen_indices, :], out_file, 0.8, group_ranges)
+                          estimate_errors[chosen_indices, :], out_file, 2.7, group_ranges)
     # draw distort0 and distort1 together
     out_file = args.plot_dir + '/std_dist0_dist1' + FORMAT
     draw_barplot_together(8, 13, 4, 4, index_ranges, std_index_ranges, SegmentList,
-                          estimate_errors[chosen_indices, :], out_file, 0.55, group_ranges)
+                          estimate_errors[chosen_indices, :], out_file, 0.8, group_ranges)
     # draw td tr together
     out_file = args.plot_dir + '/std_tdtr0_tdtr1' + FORMAT
-    leg_labels = ["KSWF", "OpenVINS", "TUM VI Ref."]
+    leg_labels = ["KSWF", "Kalibr", "OpenVINS", "TUM VI Ref."]
     draw_barplot_together(9, 14, 2, 2, index_ranges, std_index_ranges, SegmentList,
-                          estimate_errors[chosen_indices, :], out_file, 0.35, group_ranges, leg_labels)
+                          estimate_errors[chosen_indices, :], out_file, 0.44, group_ranges, leg_labels)
