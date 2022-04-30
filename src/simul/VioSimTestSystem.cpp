@@ -73,7 +73,7 @@ VioSimTestSystem::VioSimTestSystem(const CheckMseCallback &checkMseCallback,
       failedTriangulationLmks_(0), poorTriangulationLmks_(0),
       goodTriangulationLmks_(0), checkedJacobianLmks_(0),
       diffJacStatusLmks_(0), poorJacobianLmks_(0), goodJacobianLmks_(0),
-      viewerNamePrefix_("Feature matches for camera"), publisher_(nullptr) {}
+      viewerNamePrefix_("Reprojected landmarks for camera"), publisher_(nullptr) {}
 
 VioSimTestSystem::~VioSimTestSystem() {
 }

@@ -41,7 +41,7 @@ class VioVisualizer {
    * @param parameters Parameters and settings.
    */
   VioVisualizer(const okvis::VioParameters& parameters,
-                const std::string viewerNamePrefix="Feature matches for camera");
+                const std::string viewerNamePrefix="Reprojected landmarks for camera");
   virtual ~VioVisualizer();
 
   /**

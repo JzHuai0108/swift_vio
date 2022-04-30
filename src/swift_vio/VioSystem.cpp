@@ -42,7 +42,7 @@ VioSystem::VioSystem(
       lastAddedImageTimestamp_(okvis::Time(0, 0)), initializer_(initializer),
       estimator_(estimator), frontend_(frontend),
       loopClosureModule_(loopClosureMethod), parameters_(parameters),
-      viewerNamePrefix_("Feature matches for camera"),
+      viewerNamePrefix_("Reprojected landmarks for camera"),
       visualizer_(parameters_, viewerNamePrefix_),
       maxImuInputQueueSize_(2 * max_camera_input_queue_size *
                             parameters.imu.rate /

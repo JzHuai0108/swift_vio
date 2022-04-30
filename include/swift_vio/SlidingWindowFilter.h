@@ -172,6 +172,7 @@ public:
       const States &currentState,
       std::shared_ptr<const CameraRig> refCameraSystem) const;
 
+  mutable okvis::TimerSwitchable propagateAndCloneTimer;
   mutable okvis::TimerSwitchable triangulateTimer;
   mutable okvis::TimerSwitchable computeHTimer;
   mutable okvis::TimerSwitchable updateLandmarksTimer;

@@ -338,7 +338,6 @@ int FeatureTrackingFrontend::matchToLastFrame(ConstMultiFramePtr currentNFrame) 
     return 0;
   }
 
-  okvis::TimerSwitchable matchToLastFrameTimer("2.4.3 matchToLastFrame");
   int retCtr = 0;
   OKVIS_ASSERT_EQ(Exception, multiFramePtrMap_.rbegin()->second->id(), currentNFrame->id(),
                   "The current NFrame should have been included in the multiframe map!");
@@ -347,6 +346,8 @@ int FeatureTrackingFrontend::matchToLastFrame(ConstMultiFramePtr currentNFrame) 
     // already done.
     return 0;
   }
+
+  okvis::TimerSwitchable matchToLastFrameTimer("2.4.3 matchToLastFrame");
   for (size_t im = 0u; im < nCameraSystem_->numCameras(); ++im) {
     Feature2d2dMatchingAlgorithm matchingAlgorithm(
         lastNFrame, currentNFrame, im, im, distanceCallback_,

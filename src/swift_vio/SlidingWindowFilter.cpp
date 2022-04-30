@@ -26,14 +26,16 @@ DEFINE_bool(use_first_estimate, true,
 
 namespace swift_vio {
 SlidingWindowFilter::SlidingWindowFilter(const okvis::EstimatorOptions &options)
-    : EstimatorBase(options), triangulateTimer("3.1.1.1 triangulateMapPoint", true),
-      computeHTimer("3.1.1 featureJacobian", true),
-      updateLandmarksTimer("3.1.5 updateLandmarks", true),
+    : EstimatorBase(options),
+      propagateAndCloneTimer('3.2.0 propagateAndClone', true),
+      triangulateTimer("3.2.1.1 triangulateMapPoint", true),
+      computeHTimer("3.2.1 featureJacobian", true),
+      updateLandmarksTimer("3.2.5 updateLandmarks", true),
       optimizerCovarianceTimer("1.1 optimizerCovariance", true),
       zeroVelocityUpdateTimer("1.2 zeroVelocityUpdateAtStart", true),
-      computeKalmanGainTimer("3.1.2 computeKalmanGain", true),
-      updateStatesTimer("3.1.3 updateStates", true),
-      updateCovarianceTimer("3.1.4 updateCovariance", true),
+      computeKalmanGainTimer("3.2.2 computeKalmanGain", true),
+      updateStatesTimer("3.2.3 updateStates", true),
+      updateCovarianceTimer("3.2.4 updateCovariance", true),
       trackLengthAccumulator(100, 0u) {}
 
 SlidingWindowFilter::~SlidingWindowFilter() {
@@ -443,6 +445,7 @@ void SlidingWindowFilter::estimate(std::shared_ptr<const VisualMatcherOutput> sy
 
   addLandmarksFromDatabase(syncedData->databaseLandmarks);
 
+  propagateAndCloneTimer.start();
   okvis::kinematics::Transformation T_WS;
   Eigen::Vector3d v_WS;
 
@@ -478,6 +481,7 @@ void SlidingWindowFilter::estimate(std::shared_ptr<const VisualMatcherOutput> sy
   statesMap_.rbegin()->second.global.at(GlobalStates::v_WS).startIndexInCov =
       numOldNavImuCamPoseStates + 6;
   FilterHelper::addCovForClonedNavState(&covariance_, numOldNavImuCamPoseStates);
+  propagateAndCloneTimer.stop();
 
   updateWithCameraObservations();
 }
