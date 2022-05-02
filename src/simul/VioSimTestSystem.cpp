@@ -146,7 +146,7 @@ void VioSimTestSystem::createInitSensorSystem(const SimParameters &simParameters
         refImuParameters_.accelCorrectionMatrix() +
         vio::Sample::gaussian(refImuParameters_.sigma_Ma_element, 6));
 
-    Eigen::Vector3d refUnitG = initialImuParameters.gravityDirection();
+    Eigen::Vector3d refUnitG = refImuParameters_.gravityDirection();
     swift_vio::NormalVectorElement nve(refUnitG), nvePlus;
     nve.boxPlus(vio::Sample::gaussian(refImuParameters_.sigma_gravity_direction, 2), nvePlus);
     Eigen::Vector3d noisyUnitG = nvePlus.getVec();

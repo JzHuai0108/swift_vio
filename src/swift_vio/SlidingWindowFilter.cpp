@@ -27,7 +27,7 @@ DEFINE_bool(use_first_estimate, true,
 namespace swift_vio {
 SlidingWindowFilter::SlidingWindowFilter(const okvis::EstimatorOptions &options)
     : EstimatorBase(options),
-      propagateAndCloneTimer('3.2.0 propagateAndClone', true),
+      propagateAndCloneTimer("3.2.0 propagateAndClone", true),
       triangulateTimer("3.2.1.1 triangulateMapPoint", true),
       computeHTimer("3.2.1 featureJacobian", true),
       updateLandmarksTimer("3.2.5 updateLandmarks", true),
