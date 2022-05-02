@@ -123,6 +123,11 @@ def tumvi_raw_swiftvio_options():
     }
 
     config_name_to_diffs = {
+        ('SL-KSWF-ba', 'KSWF'): {
+            **SWF_TUMVI_RAW_IMU_PARAMETERS,
+            "minTrackLengthForSlam": 1000,
+            "initializer": "VioInitializer",
+        },
         ('SL-KSWF', 'KSWF'): {
             **SWF_TUMVI_RAW_IMU_PARAMETERS,
             "minTrackLengthForSlam": 1000,
@@ -131,7 +136,6 @@ def tumvi_raw_swiftvio_options():
             **SWF_TUMVI_MONO_IMU_PARAMETERS,
             "monocular_input": 1,
         },
-        # This is the best performing setting for KSWF.
         ('KSWF', 'KSWF'): {
             **SWF_TUMVI_RAW_IMU_PARAMETERS,
         },
@@ -143,7 +147,7 @@ def tumvi_raw_swiftvio_options():
         },
         # This is almost the best performing setting for OKVIS.
         ('OKVIS', 'KSWF'): {
-            "algo_code": "OKVIS",
+            "algo_code": "OkvisEstimator",
             "numImuFrames": 3,
             "timeLimit": -1,
             "landmarkModelId": 0,
@@ -152,7 +156,7 @@ def tumvi_raw_swiftvio_options():
             **OKVIS_TUMVI_RAW_IMU_PARAMETERS},
         # A potential candidate for OKVIS.
         ('OKVIS_1_05', 'KSWF'): {
-            "algo_code": "OKVIS",
+            "algo_code": "OkvisEstimator",
             "numImuFrames": 3,
             "timeLimit": -1,
             "landmarkModelId": 0,
@@ -165,7 +169,7 @@ def tumvi_raw_swiftvio_options():
         },
         # The best performing setting for OKVIS.
         ('OKVIS_05_1', 'KSWF'): {
-            "algo_code": "OKVIS",
+            "algo_code": "OkvisEstimator",
             "numImuFrames": 3,
             "timeLimit": -1,
             "landmarkModelId": 0,
@@ -185,10 +189,6 @@ def tumvi_raw_swiftvio_options():
         },
         ('KSWF_cal_imu', 'KSWF'): {
             **SWF_TUMVI_RAW_IMU_PARAMETERS,
-            "sigma_absolute_translation": 0.0,
-            "sigma_absolute_orientation": 0.0,
-            "sigma_c_relative_translation": 0.0,
-            "sigma_c_relative_orientation": 0.0,
             "sigma_tr": 0.0,
             "sigma_td": 0.0,
             "sigma_focal_length": 0.0,
@@ -197,11 +197,6 @@ def tumvi_raw_swiftvio_options():
         },
         ('KSWF_fix_all', "KSWF"): {
             **SWF_TUMVI_RAW_IMU_PARAMETERS,
-
-            "sigma_absolute_translation": 0.0,
-            "sigma_absolute_orientation": 0.0,
-            "sigma_c_relative_translation": 0.0,
-            "sigma_c_relative_orientation": 0.0,
             "sigma_tr": 0.0,
             "sigma_td": 0.0,
             "sigma_focal_length": 0.0,
@@ -213,6 +208,55 @@ def tumvi_raw_swiftvio_options():
             "sigma_Ts_element": 0.0,
             "sigma_Ma_element": 0.0,
             "model_name": "BG_BA",
+        },
+        ('KSWF-mono-ba', 'KSWF'): {
+            **SWF_TUMVI_MONO_IMU_PARAMETERS,
+            "monocular_input": 1,
+            "initializer": "VioInitializer",
+        },
+        ('KSWF-ba', 'KSWF'): {
+            **SWF_TUMVI_RAW_IMU_PARAMETERS,
+            "initializer": "VioInitializer",
+        },
+        # This is the best performing setting for KSWF.
+        ('KSWF_1_05-ba', 'KSWF'): {
+            "sigma_g_c": 0.004,
+            "sigma_a_c": 0.07,
+            "sigma_gw_c": 4.4e-5 * 0.5,
+            "sigma_aw_c": 1.72e-3 * 0.5,
+            "initializer": "VioInitializer",
+        },
+        ('KSWF_cal_cam-ba', 'KSWF'): {
+            **SWF_TUMVI_RAW_IMU_PARAMETERS,
+            "sigma_Mg_element": 0.0,
+            "sigma_Ts_element": 0.0,
+            "sigma_Ma_element": 0.0,
+            "model_name": "BG_BA",
+            "initializer": "VioInitializer",
+        },
+        ('KSWF_cal_imu-ba', 'KSWF'): {
+            **SWF_TUMVI_RAW_IMU_PARAMETERS,
+            "sigma_tr": 0.0,
+            "sigma_td": 0.0,
+            "sigma_focal_length": 0.0,
+            "sigma_principal_point": 0.0,
+            "sigma_distortion": [0.0, 0.0, 0.0, 0.0],
+            "initializer": "VioInitializer",
+        },
+        ('KSWF_fix_all-ba', "KSWF"): {
+            **SWF_TUMVI_RAW_IMU_PARAMETERS,
+            "sigma_tr": 0.0,
+            "sigma_td": 0.0,
+            "sigma_focal_length": 0.0,
+            "sigma_principal_point": 0.0,
+            "sigma_distortion": [0.0, 0.0, 0.0, 0.0],
+            "extrinsic_rep_main_camera": "p_BC_q_BC",
+            "extrinsic_rep_other_camera": "p_BC_q_BC",
+            "sigma_Mg_element": 0.0,
+            "sigma_Ts_element": 0.0,
+            "sigma_Ma_element": 0.0,
+            "model_name": "BG_BA",
+            "initializer": "VioInitializer",
         },
     }
     return algo_option_templates, config_name_to_diffs

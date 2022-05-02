@@ -65,6 +65,7 @@ def apply_config_to_swiftvio_yaml(config_dict, vio_yaml, debug_output_dir):
     sed_cmd += sed_line_with_parameter(config_dict, "numImuFrames", padding, vio_yaml)
     sed_cmd += sed_line_with_parameter(config_dict, "numKeyframes", padding, vio_yaml)
     sed_cmd += sed_line_with_parameter(config_dict, "initializer", padding, vio_yaml)
+    sed_cmd += sed_line_with_parameter(config_dict, "numThreads", padding, vio_yaml)
 
     sed_cmd += sed_line_with_parameter(config_dict, "a_max", padding, vio_yaml)
     sed_cmd += sed_line_with_parameter(config_dict, "cameraObservationModelId", padding, vio_yaml)
