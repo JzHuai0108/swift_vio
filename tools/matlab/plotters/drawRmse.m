@@ -42,9 +42,8 @@ for j = 1:length(probeEpochs)
     index = find(abs(epoch - matrices{1}(:,1)) <...
         timeTol, 1);
     if isempty(index)
-        index = find(abs(epoch - matrices{1}(:,1)) <...
-            timeTol * 2, 1);
-        assert(~isempty(index));
+        [val, index] = min(abs(epoch - matrices{1}(:,1)));
+        fprintf('Adjusted probe epoch from %.4f to %.4f.\n', epoch, matrices{1}(index,1));
     end
     epochIndexList(j) = index;
 end
