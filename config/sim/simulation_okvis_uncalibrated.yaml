@@ -1,5 +1,5 @@
 %YAML:1.0
-# The camera and IMU parameters are perfect, and only the camera extrinsic parameters are estimated by the OKVIS estimator.
+# The camera and IMU parameters are inaccurate, and only the camera extrinsic parameters are estimated by the OKVIS estimator.
 cameras:
      - {T_SC:
         [-1.0, 0.0, 0.0, 0.0,

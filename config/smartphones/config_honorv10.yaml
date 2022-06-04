@@ -11,10 +11,10 @@ cameras:
         distortion_type: radialtangential,
         focal_length: [980.0, 980.0],
         principal_point: [640.0, 360.0],
-        projection_intrinsic_rep: FX_CXY,
+        projection_intrinsic_rep: FXY_CXY,
         extrinsic_rep: P_BC_Q_BC,
         image_delay: 0.0,
-        image_readout_time: 0.02}
+        image_readout_time: 0.02073}
 monocular_input: true
 
 camera_params:
@@ -24,17 +24,17 @@ camera_params:
     sigma_c_relative_translation: 1.0e-6 # The std. dev. of the cam. extr. transl. change between frames, e.g. 1.0e-6 for adaptive online calib (not less for numerics) [m].
     sigma_c_relative_orientation: 1.0e-6 # The std. dev. of the cam. extr. orient. change between frames, e.g. 1.0e-6 for adaptive online calib (not less for numerics) [rad].
     timestamp_tolerance: 0.005 #[s]stereo frame out-of-sync tolerance
-    sigma_focal_length: 5.0
+    sigma_focal_length: 2.0
     sigma_principal_point: 5.0
-    sigma_distortion: [0.05, 0.05, 0.01, 0.01, 0.01]
+    sigma_distortion: [0.02, 0.02, 0.01, 0.01, 0.01]
     sigma_td: 0.02
     sigma_tr: 0.02
 
 imu_params:
     a_max: 176.0 # acceleration saturation [m/s^2]
     g_max: 7.8 # gyro saturation [rad/s]
-    sigma_g_c: 24.0e-4 # gyro noise density [rad/s/sqrt(Hz)]
-    sigma_a_c: 16.0e-3 # accelerometer noise density [m/s^2/sqrt(Hz)]
+    sigma_g_c: 12.0e-4 # gyro noise density [rad/s/sqrt(Hz)] # 24e-4
+    sigma_a_c: 8.0e-3 # accelerometer noise density [m/s^2/sqrt(Hz)] # 16e-3
     sigma_bg: 0.03 # gyro bias prior [rad/s]
     sigma_ba: 0.1 # accelerometer bias prior [m/s^2]
     sigma_gw_c: 2.0e-5 # gyro drift noise density [rad/s^s/sqrt(Hz)]
@@ -49,21 +49,23 @@ imu_params:
          0.0000, 1.0000, 0.0000, 0.0000,
          0.0000, 0.0000, 1.0000, 0.0000,
          0.0000, 0.0000, 0.0000, 1.0000]
-    sigma_Mg_element: 5.0e-3
-    sigma_Ts_element: 2.0e-3
-    sigma_Ma_element: 5.0e-3
-    model_name: BG_BA_MG_TS_MA
+    sigma_Mg_element: 0.0
+    sigma_Ts_element: 0.0
+    sigma_Ma_element: 0.0
+    model_name: BG_BA
 
 initial_state:
     sigma_v_WS: [0.1, 0.1, 0.1]
-    sigma_q_WS: [0.2, 0.2, 0.05]
-    sigma_p_WS: [0.1, 0.1, 0.1]
+    sigma_q_WS: [0.01, 0.01, 0.001]
+    sigma_p_WS: [0.01, 0.01, 0.01]
 
 # Estimator parameters
 optimization:
     numKeyframes: 5 # number of keyframes in optimisation window
-    numImuFrames: 3 # number of frames linked by most recent nonlinear IMU error terms
+    numImuFrames: 6 # number of frames linked by most recent nonlinear IMU error terms
+    minMarginalizedFrames: 1 # min number of marginalization frames in each marginalization step aplies to filters.
     algorithm: "SlidingWindowFilter"
+    initializer: "ImuInitializer"
     useEpipolarConstraint: false
     cameraObservationModelId: 0
     computeOkvisNees: 0
@@ -71,19 +73,23 @@ optimization:
     maxProjectionErrorTol: 7
 
 frontend:
-    keyframeInsertionMatchingRatioThreshold: 0.2
-    keyframeInsertionOverlapThreshold: 0.6
+    useMedianFilter: false
+    histogramMethod: histogram
     stereoMatchWithEpipolarCheck: true
-    epipolarDistanceThreshold: 2.5
+    numKeyframesToMatch: 2
+    numOldKeyframesToMatch: 0
+    epipolarDistanceThreshold: 2.0
     featureTrackingMethod: 0
+    numThreads: 4
+    allAreKeyframes: false
 
 point_landmark:
     landmarkModelId: 1
-    minTrackLength: 3
+    minTrackLength: 4
     minTrackLengthForSlam: 7
     maxHibernationFrames: 3
     maxInStateLandmarks: 50
-    maxMarginalizedLandmarks: 80
+    maxMarginalizedLandmarks: 50
     triangulationMaxDepth: 1000.0
 
 pose_graph:
@@ -102,15 +108,15 @@ detection_options:
     maxNoKeypoints: 400  # restrict to a maximum of this many keypoints per image (strongest ones)
 
 # display debug images?
-displayImages: false  # displays debug video and keyframe matches. May be slow.
+displayImages: true  # displays debug video and keyframe matches. May be slow.
 
 # use direct driver
 useDriver: false 
 
 # some options for how and what to publish -- optional in ROS-free version
 publishing_options:
-    publish_rate: 25                  # rate at which odometry updates are published only works properly if imu_rate/publish_rate is an integer!!
-    publishLandmarks: false             # select, if you want to publish landmarks at all
+    publish_rate: 100                  # rate at which odometry updates are published only works properly if imu_rate/publish_rate is an integer!!
+    publishLandmarks: true             # select, if you want to publish landmarks at all
     landmarkQualityThreshold: 1.0e-2   # landmark with lower quality will not be published
     maximumLandmarkQuality: 0.05       # landmark with higher quality will be published with the maximum colour intensity
     maxPathLength: 20                  # maximum length of the published path

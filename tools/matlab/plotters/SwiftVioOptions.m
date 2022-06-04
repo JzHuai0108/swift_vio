@@ -1,4 +1,4 @@
-function options = SwiftVioOptions(isfilter, numCameras, stdCamIdx, imumodel, calibOnlyImu)
+function options = SwiftVioOptions(isfilter, numCameras, stdCamIdx, imumodel)
 % set variable and standard deviation indices in the swift_vio output.
 % isfilter: is the output from a filter or a smoother?
 % numCameras: how many cameras are in the setup?
@@ -7,17 +7,12 @@ function options = SwiftVioOptions(isfilter, numCameras, stdCamIdx, imumodel, ca
 % projectionIntrinsicDim: dimension of the projection intrinsics.
 % imumodel 1 for BG_BA_MG_TS_MA, 0 for BG_BA
 
-% calibOnlyImu: True refers to the case where the camera intrinsic
-% parameters, td, and tr are not estimated.
 % Note this method assumes full calibration, and does not support reduced
 % camera intrinsic models.
-if nargin < 5
-    calibOnlyImu = 0;
-end
+
 if nargin < 4
     imumodel = 0;
 end
-
 if nargin < 3
     stdCamIdx = 1;
 end
@@ -31,9 +26,6 @@ if isfilter
     if imumodel == 1
         if numCameras == 1
             variableDimList = [3, 4, 3, 3, 3, 9, 9, 6, 3, 4, projectionIntrinsicDim, distortionIntrinsicDim, 2];
-            if calibOnlyImu
-                variableDimList = [3, 4, 3, 3, 3, 9, 9, 6, 3, 4];
-            end
         else
             variableDimList = [3, 4, 3, 3, 3, 9, 9, 6, 3, 4, projectionIntrinsicDim, ...
                 distortionIntrinsicDim, 2, 3, 4, projectionIntrinsicDim, distortionIntrinsicDim, 2];
@@ -100,10 +92,6 @@ switch isfilter
             options.p_camera_std = options.T_a_std(end) + (1:3);
             options.q_XC_std = options.T_a_std(end) + (4:6);
             options.fxy_cxy_std = options.q_XC_std(end) + (1:projectionIntrinsicDim);
-            if calibOnlyImu
-                options.fxy_cxy = [1];
-                options.fxy_cxy_std = [1];
-            end
         else
             options.T_g = [];
             options.T_g_diag = [];
@@ -117,27 +105,34 @@ switch isfilter
             options.T_a_std = [];
             options.p_camera = 18 + (1:3);
             options.q_XC = options.p_camera(end) + (1:4);
-            options.fxy_cxy = options.q_XC(end) + (1:projectionIntrinsicDim);
-
             options.p_camera_std = options.std_start_index + 15 + (1:3);
             options.q_XC_std = options.p_camera_std(end) + (1:3);
-            options.fxy_cxy_std = options.q_XC_std(end) + (1:projectionIntrinsicDim);
+
+            if projectionIntrinsicDim == 0
+                options.fxy_cxy = options.q_XC(end);
+                options.fxy_cxy_std = options.q_XC_std(end);
+            else
+                options.fxy_cxy = options.q_XC(end) + (1:projectionIntrinsicDim);
+                options.fxy_cxy_std = options.q_XC_std(end) + (1:projectionIntrinsicDim);
+            end
         end
         % parameters for the first camera.
-        options.k1_k2 = options.fxy_cxy(end) + (1:2);
-        if distortionIntrinsicDim <= 2
+        if distortionIntrinsicDim == 0
+            options.k1_k2 = options.fxy_cxy(end);
             options.p1_p2 = options.k1_k2(end);
         else
+            options.k1_k2 = options.fxy_cxy(end) + (1:2);
             options.p1_p2 = options.k1_k2(end) + (1:distortionIntrinsicDim - 2);
         end
         options.td = options.p1_p2(end) + 1;
         options.tr = options.td + 1;
 
-        options.k1_k2_std = options.fxy_cxy_std(end) + (1:2);
-        if distortionIntrinsicDim > 2
-            options.p1_p2_std = options.k1_k2_std(end) + (1:distortionIntrinsicDim-2);
-        else
+        if distortionIntrinsicDim == 0
+            options.k1_k2_std = options.fxy_cxy_std(end);
             options.p1_p2_std = options.k1_k2_std(end);
+        else
+            options.k1_k2_std = options.fxy_cxy_std(end) + (1:2);
+            options.p1_p2_std = options.k1_k2_std(end) + (1:distortionIntrinsicDim-2);
         end
         options.td_std = options.p1_p2_std(end) + 1;
         options.tr_std = options.td_std(end) + 1;
@@ -181,6 +176,6 @@ switch isfilter
         options.p1_p2 = [];
         options.td = [];
         options.tr = [];
-        
+
 end
 end

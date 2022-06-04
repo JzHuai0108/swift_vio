@@ -2,16 +2,17 @@ function drawTrajectoryWithCoordinateFrames(matrixList, labels, txyzIndices, ...
     qxyzwIndices)
 % draw a trajectory and tips of local coordinate frames at specific 
 % locations
-% matrixList a cell of matrices, each row of each matrix containing a pose.
+% matrixList a cell of matrices, each row of each matrix containing a pose
+% of format like (time, tx, ty, tz, qx, qy, qz, qw).
 % at most four matrices are supported.
 % labels are cell array 1xn for each matrix.
-% txyzIndices indices of txyz in all matrices.
-% qxyzwIndices indices of qxyzw in all matrices.
+% txyzIndices indices of txyz in a row.
+% qxyzwIndices indices of qxyzw in a row.
 
-if nargin < 3
+if nargin < 4
     qxyzwIndices = 5:8;
 end
-if nargin < 2
+if nargin < 3
     txyzIndices = 2:4;
 end
 colors = {'r', 'g', 'b', 'k'};
