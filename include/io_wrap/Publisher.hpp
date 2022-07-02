@@ -89,8 +89,8 @@ public:
     parameters_ = parameters;
   }
 
-  void updateCameraSystem(const swift_vio::CameraRig &cameraRig) {
-    cameraRig.initializeTo(&parameters_.nCameraSystem);
+  void setCameraSystem(const swift_vio::CameraRig &cameraRig) {
+    cameraRig.cloneTo(&parameters_.nCameraSystem);
   }
 
   virtual void rewind() {}

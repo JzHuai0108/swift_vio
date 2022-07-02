@@ -50,7 +50,11 @@ class VioVisualizer {
    */
   void updateParameters(const okvis::VioParameters& parameters);
 
-  void updateCameraSystem(const swift_vio::CameraRig &cameraRig);
+  okvis::VioParameters &parametersMutable() {
+    return parameters_;
+  }
+
+  void setCameraSystem(const swift_vio::CameraRig &cameraRig);
 
   void setupDisplays();
 

@@ -708,6 +708,7 @@ bool VioSystem::estimate(EstimationTimerRefs &timerRefs) {
 
   timerRefs.latestStateTimer.start();
   getLatestState(estimatorToPublish);
+  estimatorToPublish->getEstimatedCameraSystem(&visualizer_.parametersMutable().nCameraSystem);
   timerRefs.latestStateTimer.stop();
   repropagationNeeded_ = true;
 
@@ -777,7 +778,6 @@ void VioSystem::getLatestState(std::shared_ptr<const EstimatorBase> estimator) {
   estimator->getEstimatedCameraSystem(lastOptimizedCameraSystem_.get());
   lastOptimizedStateTimestamp_ = latestStateTime;
 }
-
 
 // Loop that publishes the newest state and landmarks.
 void VioSystem::publisherLoop() {

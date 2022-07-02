@@ -284,6 +284,8 @@ public:
 
   void getEstimatedCameraSystem(CameraRig *cameraSystem) const;
 
+  void getEstimatedCameraSystem(okvis::cameras::NCameraSystem *cameraSystem) const;
+
   void getEstimatedImuRig(ImuRig *imuRig) const;
 
   void getImuBiases(uint64_t poseId, size_t imuIdx, Eigen::Matrix<double, 6, 1> &biases) const;

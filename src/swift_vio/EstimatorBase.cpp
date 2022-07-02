@@ -261,6 +261,10 @@ void EstimatorBase::getEstimatedCameraSystem(CameraRig *cameraSystem) const {
   cameraRig_.assignTo(cameraSystem);
 }
 
+void EstimatorBase::getEstimatedCameraSystem(okvis::cameras::NCameraSystem *cameraSystem) const {
+  cameraRig_.assignTo(cameraSystem);
+}
+
 void EstimatorBase::getEstimatedImuRig(ImuRig *imuRig) const {
   *imuRig = imuRig_;
 }

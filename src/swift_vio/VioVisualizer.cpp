@@ -42,8 +42,8 @@ void VioVisualizer::updateParameters(const okvis::VioParameters &parameters) {
   setupDisplays();
 }
 
-void VioVisualizer::updateCameraSystem(const swift_vio::CameraRig &cameraRig) {
-  cameraRig.initializeTo(&parameters_.nCameraSystem);
+void VioVisualizer::setCameraSystem(const swift_vio::CameraRig &cameraRig) {
+  cameraRig.cloneTo(&parameters_.nCameraSystem);
 }
 
 void VioVisualizer::setupDisplays() {

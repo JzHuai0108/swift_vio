@@ -158,10 +158,10 @@ void VioSimTestSystem::createInitSensorSystem(const SimParameters &simParameters
   vioParameters->initialState = initialNavState_;
   vioParameters->imu = initialImuParameters;
 
-  initialCameraSystem_->initializeTo(&vioParameters->nCameraSystem);
+  initialCameraSystem_->cloneTo(&vioParameters->nCameraSystem);
 //  estimatedCameraSystem_ = initialCameraSystem_->deepCopyPtr();
   estimatedOkvisCameraSystem_.reset(new okvis::cameras::NCameraSystem());
-  initialCameraSystem_->initializeTo(estimatedOkvisCameraSystem_.get());
+  initialCameraSystem_->cloneTo(estimatedOkvisCameraSystem_.get());
 }
 
 void VioSimTestSystem::createEstimator(const okvis::VioParameters &vioParameters) {
@@ -206,9 +206,9 @@ void VioSimTestSystem::runOkvisEstimator(const simul::SimParameters &simParamete
 
   createRefSensorSystem(simParameters, vioParameters->nCameraSystem);
   visualizer_ = swift_vio::VioVisualizer(*vioParameters, viewerNamePrefix_);
-  visualizer_.updateCameraSystem(*refCameraSystem_);
+  visualizer_.setCameraSystem(*refCameraSystem_);
   if (publisher_)
-    publisher_->updateCameraSystem(*refCameraSystem_);
+    publisher_->setCameraSystem(*refCameraSystem_);
 
   loadSimulatedData(simParameters);
   LOG(INFO) << simParameters.toString();
@@ -478,9 +478,9 @@ void VioSimTestSystem::run(const simul::SimParameters &simParameters,
 
   createRefSensorSystem(simParameters, vioParameters->nCameraSystem);
   visualizer_ = swift_vio::VioVisualizer(*vioParameters, viewerNamePrefix_);
-  visualizer_.updateCameraSystem(*refCameraSystem_);
+  visualizer_.setCameraSystem(*refCameraSystem_);
   if (publisher_)
-    publisher_->updateCameraSystem(*refCameraSystem_);
+    publisher_->setCameraSystem(*refCameraSystem_);
 
   loadSimulatedData(simParameters);
   LOG(INFO) << simParameters.toString();
@@ -704,9 +704,9 @@ void VioSimTestSystem::runFromInitializer(const simul::SimParameters &simParamet
 
   createRefSensorSystem(simParameters, vioParameters->nCameraSystem);
   visualizer_ = swift_vio::VioVisualizer(*vioParameters, viewerNamePrefix_);
-  visualizer_.updateCameraSystem(*refCameraSystem_);
+  visualizer_.setCameraSystem(*refCameraSystem_);
   if (publisher_)
-    publisher_->updateCameraSystem(*refCameraSystem_);
+    publisher_->setCameraSystem(*refCameraSystem_);
 
   loadSimulatedData(simParameters);
   LOG(INFO) << simParameters.toString();
@@ -1120,9 +1120,9 @@ void VioSimTestSystem::runNoiseFree(const simul::SimParameters &simParameters,
 
   createRefSensorSystem(simParameters, vioParameters->nCameraSystem);
   visualizer_ = swift_vio::VioVisualizer(*vioParameters, viewerNamePrefix_);
-  visualizer_.updateCameraSystem(*refCameraSystem_);
+  visualizer_.setCameraSystem(*refCameraSystem_);
   if (publisher_)
-    publisher_->updateCameraSystem(*refCameraSystem_);
+    publisher_->setCameraSystem(*refCameraSystem_);
 
   simData_ = std::shared_ptr<SimulatorBase>(new CurveData(
       simParameters.trajectoryId, refImuParameters_, simParameters.duration,
