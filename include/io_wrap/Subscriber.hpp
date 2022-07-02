@@ -51,7 +51,8 @@
 #include <ros/ros.h>
 #pragma GCC diagnostic pop
 #include <image_transport/image_transport.h>
-#include "sensor_msgs/Imu.h"
+#include <sensor_msgs/Imu.h>
+#include <sensor_msgs/CompressedImage.h>
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Woverloaded-virtual"
 #include <opencv2/opencv.hpp>
@@ -165,7 +166,11 @@ class Subscriber {
   okvis::Time lastImuMsgTime_;
 };
 
-cv::Mat convertImageMsgToMat(const sensor_msgs::ImageConstPtr& msg);
+cv::Mat convertImageMsgToMat(sensor_msgs::ImageConstPtr msg);
+
+//convert compressed image data to cv::Mat
+cv::Mat convertCompressedImageMsgToMat(sensor_msgs::CompressedImageConstPtr msg);
+
 }  // namespace swift_vio
 
 #endif /* INCLUDE_OKVIS_SUBSCRIBER_HPP_ */

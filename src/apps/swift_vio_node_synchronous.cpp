@@ -50,7 +50,8 @@
 
 #include <gflags/gflags.h>
 
-#include "sensor_msgs/Imu.h"
+#include <sensor_msgs/Imu.h>
+#include <sensor_msgs/CompressedImage.h>
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wnon-virtual-dtor"
 #include <image_transport/image_transport.h>
@@ -232,6 +233,7 @@ int main(int argc, char **argv) {
 
   std::vector<std::string> camera_topics =
       swift_vio::parseCommaSeparatedTopics(FLAGS_camera_topics);
+  std::vector<bool> compressedStatus = swift_vio::isCompressed(camera_topics);
   std::string imu_topic = FLAGS_imu_topic;
   ros::Time startTime = bagBeginTime + ros::Duration(FLAGS_skip_first_seconds);
   rosbag::View view_imu(bag, rosbag::TopicQuery(imu_topic), startTime);
@@ -256,10 +258,17 @@ int main(int argc, char **argv) {
     }
     view_cams_ptr.push_back(view_ptr);
     view_cam_iterators.push_back(view_ptr->begin());
-    sensor_msgs::ImageConstPtr msg1 =
-        view_cam_iterators[i]->instantiate<sensor_msgs::Image>();
-    times.push_back(
-        okvis::Time(msg1->header.stamp.sec, msg1->header.stamp.nsec));
+    if (compressedStatus[i]) {
+      sensor_msgs::CompressedImageConstPtr msg1 =
+          view_cam_iterators[i]->instantiate<sensor_msgs::CompressedImage>();
+      times.push_back(
+          okvis::Time(msg1->header.stamp.sec, msg1->header.stamp.nsec));
+    } else {
+      sensor_msgs::ImageConstPtr msg1 =
+          view_cam_iterators[i]->instantiate<sensor_msgs::Image>();
+      times.push_back(
+          okvis::Time(msg1->header.stamp.sec, msg1->header.stamp.nsec));
+    }
     if (times.back() > latest)
       latest = times.back();
     LOG(INFO) << "No. cam " << i
@@ -288,11 +297,19 @@ int main(int argc, char **argv) {
 
     // add images
     okvis::Time t;
+    cv::Mat filtered;
     for (size_t i = 0; i < numCameras; ++i) {
-      sensor_msgs::ImageConstPtr msg1 =
-          view_cam_iterators[i]->instantiate<sensor_msgs::Image>();
-      cv::Mat filtered = swift_vio::convertImageMsgToMat(msg1);
-      t = okvis::Time(msg1->header.stamp.sec, msg1->header.stamp.nsec);
+      if (compressedStatus[i]) {
+        sensor_msgs::CompressedImageConstPtr msg1 =
+            view_cam_iterators[i]->instantiate<sensor_msgs::CompressedImage>();
+        filtered = swift_vio::convertCompressedImageMsgToMat(msg1);
+        t = okvis::Time(msg1->header.stamp.sec, msg1->header.stamp.nsec);
+      } else {
+        sensor_msgs::ImageConstPtr msg1 =
+            view_cam_iterators[i]->instantiate<sensor_msgs::Image>();
+        filtered = swift_vio::convertImageMsgToMat(msg1);
+        t = okvis::Time(msg1->header.stamp.sec, msg1->header.stamp.nsec);
+      }
       if (start == okvis::Time(0.0)) {
         start = t;
       }

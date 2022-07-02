@@ -100,7 +100,7 @@ void Subscriber::setNodeHandle(ros::NodeHandle& nh) {
   subImu_ = nh_->subscribe("/imu", 1000, &Subscriber::imuCallback, this);
 }
 
-cv::Mat convertImageMsgToMat(const sensor_msgs::ImageConstPtr& msg) {
+cv::Mat convertImageMsgToMat(sensor_msgs::ImageConstPtr msg) {
   cv_bridge::CvImageConstPtr ptr;
   if (msg->encoding == "8UC1") {
     sensor_msgs::Image img;
@@ -116,6 +116,11 @@ cv::Mat convertImageMsgToMat(const sensor_msgs::ImageConstPtr& msg) {
     ptr = cv_bridge::toCvCopy(msg, sensor_msgs::image_encodings::MONO8);
 
   return ptr->image;
+}
+
+cv::Mat convertCompressedImageMsgToMat(sensor_msgs::CompressedImageConstPtr msg) {
+  cv_bridge::CvImagePtr cv_ptr_compressed = cv_bridge::toCvCopy(msg, sensor_msgs::image_encodings::MONO8);
+  return cv_ptr_compressed->image;
 }
 
 void Subscriber::imageCallback(const sensor_msgs::ImageConstPtr& msg, /*

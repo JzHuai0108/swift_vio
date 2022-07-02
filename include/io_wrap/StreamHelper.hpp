@@ -15,5 +15,8 @@ std::vector<std::string> parseCommaSeparatedTopics(
     const std::string& topic_list);
 
 std::string removeTrailingSlash(const std::string& path);
+
+std::vector<bool> isCompressed(const std::vector<std::string> &image_topics);
+
 }  // namespace swift_vio
 #endif  // INCLUDE_IO_WRAP_STREAM_HELPER_HPP_

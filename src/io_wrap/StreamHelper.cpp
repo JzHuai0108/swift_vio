@@ -30,4 +30,12 @@ std::string removeTrailingSlash(const std::string &path) {
   }
   return subpath;
 }
+
+std::vector<bool> isCompressed(const std::vector<std::string> &image_topics) {
+  std::vector<bool> compressedStatus;
+  for (auto topic : image_topics) {
+    compressedStatus.push_back(topic.find("compressed") != std::string::npos);
+  }
+  return compressedStatus;
+}
 }  // namespace swift_vio
