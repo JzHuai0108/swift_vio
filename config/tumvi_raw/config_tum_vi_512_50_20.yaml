@@ -127,8 +127,9 @@ detection_options:
     octaves: 0           # number of octaves for detection. 0 means single-scale at highest resolution
     maxNoKeypoints: 400  # restrict to a maximum of this many keypoints per image (strongest ones)
 
-# display debug images?
-displayImages: false  # displays debug video and keyframe matches. May be slow.
+viz_options:
+    # display debug images?
+    displayImages: false  # displays debug video and keyframe matches. May be slow.
 
 # use direct driver
 useDriver: false

@@ -13,7 +13,6 @@ cameras:
         distortion_type: equidistant,
         focal_length: [743.4286936207343, 743.5545205462922],
         principal_point: [618.7186883884866, 506.7275058699658],
-        down_scale: 2,
         projection_intrinsic_rep: FIXED,
         extrinsic_rep: FIXED,
         image_delay: 0.0,
@@ -28,7 +27,6 @@ cameras:
         distortion_type: equidistant,
         focal_length: [739.1654756101043, 739.1438452683457],
         principal_point: [625.826167006398, 517.3370973594253],
-        down_scale: 2,
         projection_intrinsic_rep: FIXED,
         extrinsic_rep: FIXED,
         image_delay: 0.0,
@@ -119,8 +117,9 @@ detection_options:
     octaves: 0           # number of octaves for detection. 0 means single-scale at highest resolution
     maxNoKeypoints: 400  # restrict to a maximum of this many keypoints per image (strongest ones)
 
-# display debug images?
-displayImages: false  # displays debug video and keyframe matches. May be slow.
+viz_options:
+    # display debug images?
+    displayImages: false  # displays debug video and keyframe matches. May be slow.
 
 # use direct driver
 useDriver: false

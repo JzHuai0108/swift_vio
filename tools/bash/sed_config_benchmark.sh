@@ -3,7 +3,6 @@
 # the camera and IMU parameters are not touched.
 
 sed -i "/numImuFrames:/c\numImuFrames: $NUM_IMU_FRAMES" $SWIFT_VIO_TEMPLATE
-sed -i "/down_scale:/c\        down_scale: 1," $SWIFT_VIO_TEMPLATE
 sed -i "/projection_intrinsic_rep:/c\        projection_intrinsic_rep: FIXED," $SWIFT_VIO_TEMPLATE
 sed -i "/extrinsic_rep:/c\        extrinsic_rep: FIXED," $SWIFT_VIO_TEMPLATE
 

@@ -8,7 +8,6 @@ cameras:
          -0.999980807303187, 3.78149098719868e-06, 0.00619556381338406, 0.0230119542980444,
          3.78149098719868e-06, -0.999999254941907, 0.00122069706773401, -0.000217645446964736,
          0.0, 0.0, 0.0, 1.0],
-        down_scale: 1,
         image_dimension: [640, 360],
         distortion_coefficients: [-0.039729900658130646, 0.008852800354361534, -0.00469169020652771, -0.00032978699891828, -0.0004086800036020577],
         distortion_type: radialtangential,
@@ -23,7 +22,6 @@ cameras:
          -0.999980807303187, 3.78149098719868e-06, 0.00619556381338406, -0.0964732518776335,
          3.78149098719868e-06, -0.999999254941907, 0.00122069706773401, -0.000217193606062434,
          0.0, 0.0, 0.0, 1.0],
-        down_scale: 1,
         image_dimension: [640, 360],
         distortion_coefficients: [-0.039701901376247406, 0.008209520019590855, -0.004230080172419548, -9.06745990505442e-05, -0.0005749569972977042],
         distortion_type: radialtangential,
@@ -126,8 +124,10 @@ detection_options:
     octaves: 0           # number of octaves for detection. 0 means single-scale at highest resolution
     maxNoKeypoints: 400  # restrict to a maximum of this many keypoints per image (strongest ones)
 
-# display debug images?
-displayImages: true  # displays debug video and keyframe matches. May be slow.
+viz_options:
+    # display debug images?
+    displayImages: true  # displays debug video and keyframe matches. May be slow.
+    downscaleFactor: 1
 
 # use direct driver
 useDriver: false 

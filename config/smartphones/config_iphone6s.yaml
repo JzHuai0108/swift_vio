@@ -5,7 +5,6 @@ cameras:
            -1, 0, 0, 0,
            0, 0, -1, 0,
            0.0, 0.0, 0.0, 1.0],
-        down_scale: 1,
         image_dimension: [1280, 720],
         distortion_coefficients: [0, 0, 0, 0],
         distortion_type: radialtangential,
@@ -101,8 +100,9 @@ detection_options:
     octaves: 0           # number of octaves for detection. 0 means single-scale at highest resolution
     maxNoKeypoints: 400  # restrict to a maximum of this many keypoints per image (strongest ones)
 
-# display debug images?
-displayImages: false  # displays debug video and keyframe matches. May be slow.
+viz_options:
+    # display debug images?
+    displayImages: false  # displays debug video and keyframe matches. May be slow.
 
 # use direct driver
 useDriver: false 

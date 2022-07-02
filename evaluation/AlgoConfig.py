@@ -58,10 +58,11 @@ def apply_config_to_swiftvio_yaml(config_dict, vio_yaml, debug_output_dir):
         format(algo_code, vio_yaml)
 
     padding = ''
-    sed_cmd += sed_line_with_parameter(config_dict, "displayImages", padding, vio_yaml)
+
     sed_cmd += sed_line_with_parameter(config_dict, "monocular_input", padding, vio_yaml)
 
     padding = " " * 4
+    sed_cmd += sed_line_with_parameter(config_dict, "displayImages", padding, vio_yaml)
     sed_cmd += sed_line_with_parameter(config_dict, "numImuFrames", padding, vio_yaml)
     sed_cmd += sed_line_with_parameter(config_dict, "numKeyframes", padding, vio_yaml)
     sed_cmd += sed_line_with_parameter(config_dict, "initializer", padding, vio_yaml)

@@ -12,7 +12,6 @@ cameras:
         distortion_type: radialtangential,
         focal_length: [740.0, 740.0],
         principal_point: [640.0, 512.0],
-        down_scale: 2,
         projection_intrinsic_rep: FX_CXY,
         extrinsic_rep: P_BC_Q_BC,
         image_delay: 0.0,
@@ -28,7 +27,6 @@ cameras:
         distortion_type: radialtangential,
         focal_length: [740.0, 740.0],
         principal_point: [640.0, 512.0],
-        down_scale: 2,
         projection_intrinsic_rep: FX_CXY,
         extrinsic_rep: P_BC_Q_BC,
         image_delay: 0.0,
@@ -119,8 +117,9 @@ detection_options:
     octaves: 0           # number of octaves for detection. 0 means single-scale at highest resolution
     maxNoKeypoints: 400  # restrict to a maximum of this many keypoints per image (strongest ones)
 
-# display debug images?
-displayImages: false  # displays debug video and keyframe matches. May be slow.
+viz_options:
+    # display debug images?
+    displayImages: false  # displays debug video and keyframe matches. May be slow.
 
 # use direct driver
 useDriver: false

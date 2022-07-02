@@ -84,7 +84,7 @@ ADVIO_PARAMETERS = {
     'ceres_options': {
         'timeLimit': 1,
     },
-    "displayImages": "false",
+    "viz_options": {"displayImages": "false" },
     "publishing_options": {
         'publishLandmarks': "false", }
 }
@@ -332,7 +332,8 @@ def create_config_yaml(config_template, calib_format,
         for group in ["imu_params", "ceres_options", "publishing_options"]:
             for key in swapped_parameters[group].keys():
                 template_data[group][key] = swapped_parameters[group][key]
-        template_data["displayImages"] = ADVIO_PARAMETERS["displayImages"]
+        template_data["viz_options"] = {}
+        template_data["viz_options"]["displayImages"] = ADVIO_PARAMETERS["viz_options"]["displayImages"]
 
         if algo_code == "MSCKF" or algo_code == "SlidingWindowFilter":
             for key in MSCKF_ADVIO_IMU_PARAMETERS.keys():

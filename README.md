@@ -326,7 +326,6 @@ Remark: set sigma_{param} to zero to disable estimating "param" in filtering met
 |---|---|---|
 | extrinsic_rep | "P_BC_Q_BC", estimate camera extrinsics; "", fixed camera extrinsics | "" |
 | projection_intrinsic_rep | For filters. "FXY_CXY", estimate fx fy cx cy; "FX_CXY", estimate fx, cx, cy with fx = fy; "FX", estimate fx with fx = fy; "", camera projection intrinsic parameters are fixed | "" |
-| down_scale | divide the configured image width, image height, fx, fy, cx, cy by this divisor | 1 |
 | distortion_type | "radialtangential", "equidistant", "radialtangential8", "fov" | REQUIRED |
 | camera_rate | For processing data loaded from a video and an IMU csv, it determines the play speed. In debug mode, half of the normal camera rate is recommended, e.g., 15 Hz | 30 for Release, 15 for Debug |
 | image_readout_time | time to read out an entire frame, i.e., the rolling shutter skew. 0 for global shutter, about 0.030 for rolling shutter | 0 |

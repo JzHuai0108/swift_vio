@@ -95,6 +95,14 @@ class VioVisualizer {
   std::string viewerNamePrefix_;
 };
 
+/**
+ * @brief downscaleImage
+ * @param in
+ * @param downscaleFactor has to be power of 2.
+ * @return downscaled image.
+ */
+cv::Mat downscaleImage(cv::Mat in, int downscaleFactor);
+
 } /* namespace swift_vio */
 
 #endif /* INCLUDE_SWIFT_VIO_VIOVISUALIZER_HPP_ */
