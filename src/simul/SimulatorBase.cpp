@@ -326,7 +326,7 @@ bool SimFromRealData::nextNFrame() {
 }
 
 void SimFromRealData::addFeaturesToNFrame(
-    std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+    const swift_vio::CameraRig &refCameraSystem,
     std::shared_ptr<swift_vio::MultiFrame> multiFrame,
     std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks)
     const {
@@ -335,7 +335,7 @@ void SimFromRealData::addFeaturesToNFrame(
 }
 
 void SimFromRealData::addFeaturesToNFrame(
-    std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+    const swift_vio::CameraRig &refCameraSystem,
     std::shared_ptr<okvis::MultiFrame> multiFrame,
     std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks)
     const {
@@ -494,7 +494,7 @@ void SimFromSplineData::initializeLandmarkGrid(
       std::vector<std::unordered_map<size_t, size_t>> kpIdForLandmarks;
       PointLandmarkSimulationRS::projectLandmarksToNFrame<swift_vio::MultiFrame,
                                                           kSplineOrder>(
-          homogeneousPoints_, translation_, rotation_, t, refCameraSystem, mf,
+          homogeneousPoints_, translation_, rotation_, t, *refCameraSystem, mf,
           nullptr, &kpIdForLandmarks, nullptr);
       size_t camId = 0u;
       for (const auto &pts : kpIdForLandmarks) {
@@ -580,7 +580,7 @@ bool SimFromSplineData::nextNFrame() {
 }
 
 void SimFromSplineData::addFeaturesToNFrame(
-    std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+    const swift_vio::CameraRig &refCameraSystem,
     std::shared_ptr<swift_vio::MultiFrame> multiFrame,
     std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks)
     const {
@@ -589,7 +589,7 @@ void SimFromSplineData::addFeaturesToNFrame(
 }
 
 void SimFromSplineData::addFeaturesToNFrame(
-    std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+    const swift_vio::CameraRig &refCameraSystem,
     std::shared_ptr<okvis::MultiFrame> multiFrame,
     std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks)
     const {
@@ -638,8 +638,8 @@ CurveData::CurveData(SimulatedTrajectoryType trajectoryType,
 
 void CurveData::initializeLandmarkGrid(LandmarkGridType landmarkDistribution,
                                        double landmarkCylinderRadius,
-                                       double,
-                                       const swift_vio::CameraRig *) {
+                                       double minDepth,
+                                       const swift_vio::CameraRig *refCameraSystem) {
   double halfz = 1.5;
   bool addFloorCeiling = false;
   switch (landmarkDistribution) {
@@ -707,14 +707,14 @@ bool CurveData::nextNFrame() {
 }
 
 void CurveData::addFeaturesToNFrame(
-    std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+    const swift_vio::CameraRig &refCameraSystem,
     std::shared_ptr<swift_vio::MultiFrame> multiFrame,
     std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const {
   addFeaturesToNFrameImpl(refCameraSystem, multiFrame, keypointIndexForLandmarks);
 }
 
 void CurveData::addFeaturesToNFrame(
-    std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+    const swift_vio::CameraRig &refCameraSystem,
     std::shared_ptr<okvis::MultiFrame> multiFrame,
     std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const {
   addFeaturesToNFrameImpl(refCameraSystem, multiFrame, keypointIndexForLandmarks);

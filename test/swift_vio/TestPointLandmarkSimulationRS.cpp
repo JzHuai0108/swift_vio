@@ -86,7 +86,7 @@ class PointLandmarkSimulationRSTest : public ::testing::Test {
     std::vector<std::vector<size_t>> frameLandmarkIndices;
     std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
     simul::PointLandmarkSimulationRS::projectLandmarksToNFrame(
-        homogeneousPoints, cst, centralRowEpoch, cameraSystem, mf,
+        homogeneousPoints, cst, centralRowEpoch, *cameraSystem, mf,
         &frameLandmarkIndices, &keypointIndices, nullptr);
 
     // check the predicted projection is exactly the original input

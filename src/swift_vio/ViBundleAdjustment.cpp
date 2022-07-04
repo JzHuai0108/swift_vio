@@ -282,7 +282,7 @@ void ViBundleAdjustment::addCameraObservations() {
 
     // add landmark observations
     std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
-    data_->addFeaturesToNFrame(cameraSystem_, mf, &keypointIndices);
+    data_->addFeaturesToNFrame(*cameraSystem_, mf, &keypointIndices);
     std::shared_ptr<const okvis::ImuMeasurementDeque> imuMeasDequePtr =
         vertexToState_.at(vertexIdContainer[refIndex]).imuMeasCanopy;
 

@@ -297,7 +297,7 @@ void VioSimTestSystem::runOkvisEstimator(const simul::SimParameters &simParamete
         trackedFeatures = 0;
         if (simParameters.cameraParams.useImageObservations) {
           std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
-          simData_->addFeaturesToNFrame(refCameraSystem_, mf, &keypointIndices);
+          simData_->addFeaturesToNFrame(*refCameraSystem_, mf, &keypointIndices);
           trackedFeatures = coupledFrontend_->dataAssociationAndInitialization(
               *okvisEstimator_, keypointIndices, mf, &asKeyframe);
           okvisEstimator_->setKeyframe(mf->id(), asKeyframe);
@@ -564,7 +564,7 @@ void VioSimTestSystem::run(const simul::SimParameters &simParameters,
             new swift_vio::VisualMatcherOutput(mf, imuSegment));
         if (simParameters.cameraParams.useImageObservations) {
           std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
-          simData_->addFeaturesToNFrame(refCameraSystem_, mf, &keypointIndices);
+          simData_->addFeaturesToNFrame(*refCameraSystem_, mf, &keypointIndices);
           frontend_->dataAssociation(mf, T_WS_ref, keypointIndices,
                                      featureMatches.get());
           trackedFeatures = featureMatches->featureTracks.size();
@@ -790,7 +790,7 @@ void VioSimTestSystem::runFromInitializer(const simul::SimParameters &simParamet
             new swift_vio::VisualMatcherOutput(mf, imuSegment));
         if (simParameters.cameraParams.useImageObservations) {
           std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
-          simData_->addFeaturesToNFrame(refCameraSystem_, mf, &keypointIndices);
+          simData_->addFeaturesToNFrame(*refCameraSystem_, mf, &keypointIndices);
           frontend_->dataAssociation(mf, T_WS_ref, keypointIndices,
                                      featureMatches.get());
           trackedFeatures = featureMatches->featureTracks.size();
@@ -1227,7 +1227,7 @@ void VioSimTestSystem::runNoiseFree(const simul::SimParameters &simParameters,
             new swift_vio::VisualMatcherOutput(mf, imuSegment));
         if (simParameters.cameraParams.useImageObservations) {
           std::vector<std::unordered_map<size_t, size_t>> keypointIndices;
-          simData_->addFeaturesToNFrame(refCameraSystem_, mf, &keypointIndices);
+          simData_->addFeaturesToNFrame(*refCameraSystem_, mf, &keypointIndices);
           frontend_->dataAssociation(mf, T_WS_ref, keypointIndices,
                                      featureMatches.get());
         }

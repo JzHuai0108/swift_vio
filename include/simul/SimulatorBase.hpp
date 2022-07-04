@@ -88,12 +88,12 @@ public:
    * @param[out] keypointIndexForLandmarks keypoint indices for landmarks in frames.
    */
   virtual void addFeaturesToNFrame(
-      std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+      const swift_vio::CameraRig &refCameraSystem,
       std::shared_ptr<swift_vio::MultiFrame> multiFrame,
       std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const = 0;
 
   virtual void addFeaturesToNFrame(
-      std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+      const swift_vio::CameraRig &refCameraSystem,
       std::shared_ptr<okvis::MultiFrame> multiFrame,
       std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const = 0;
 
@@ -194,22 +194,22 @@ public:
   bool nextNFrame() final;
 
   void addFeaturesToNFrame(
-      std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+      const swift_vio::CameraRig &refCameraSystem,
       std::shared_ptr<swift_vio::MultiFrame> multiFrame,
       std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const final;
 
   void addFeaturesToNFrame(
-      std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+      const swift_vio::CameraRig &refCameraSystem,
       std::shared_ptr<okvis::MultiFrame> multiFrame,
       std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const final;
 
   template <typename MultiFrameT>
   void addFeaturesToNFrameImpl(
-      std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+      const swift_vio::CameraRig &refCameraSystem,
       std::shared_ptr<MultiFrameT> multiFrame,
       std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const {
-    multiFrame->createTestImages(refCameraSystem->cameraGeometry(0)->imageHeight(),
-                                 refCameraSystem->cameraGeometry(0)->imageWidth());
+    multiFrame->createTestImages(refCameraSystem.cameraGeometry(0)->imageHeight(),
+                                 refCameraSystem.cameraGeometry(0)->imageWidth());
     int numCameras = multiFrame->numFrames();
     keypointIndexForLandmarks->resize(numCameras);
 
@@ -262,10 +262,10 @@ public:
         multiFrame->getKeypoint(camId, kpi, keypoint);
         Eigen::Vector2d projection(100, 100);
         Eigen::Vector4d hpC =
-            (ref_T_WS_list_[refIndex_] * refCameraSystem->getCameraExtrinsic(camId))
+            (ref_T_WS_list_[refIndex_] * refCameraSystem.getCameraExtrinsic(camId))
                 .inverse() *
             homogeneousPoints_[landmarkId];
-        auto status = refCameraSystem->cameraGeometry(camId)->projectHomogeneous(
+        auto status = refCameraSystem.cameraGeometry(camId)->projectHomogeneous(
             hpC, &projection);
         if (status != okvis::cameras::CameraBase::ProjectionStatus::Successful ||
             (keypoint - projection).norm() > 30) {
@@ -323,22 +323,22 @@ public:
   bool nextNFrame() final;
 
   void addFeaturesToNFrame(
-      std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+      const swift_vio::CameraRig &refCameraSystem,
       std::shared_ptr<swift_vio::MultiFrame> multiFrame,
       std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const final;
 
   void addFeaturesToNFrame(
-      std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+      const swift_vio::CameraRig &refCameraSystem,
       std::shared_ptr<okvis::MultiFrame> multiFrame,
       std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const final;
 
   template<typename MultiFrameT>
   void addFeaturesToNFrameImpl(
-      std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+      const swift_vio::CameraRig &refCameraSystem,
       std::shared_ptr<MultiFrameT> multiFrame,
       std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const {
-    multiFrame->createTestImages(refCameraSystem->cameraGeometry(0)->imageHeight(),
-                                 refCameraSystem->cameraGeometry(0)->imageWidth());
+    multiFrame->createTestImages(refCameraSystem.cameraGeometry(0)->imageHeight(),
+                                 refCameraSystem.cameraGeometry(0)->imageWidth());
     PointLandmarkSimulationRS::projectLandmarksToNFrame(
         homogeneousPoints_, trajectory_, currentTime(),
         refCameraSystem, multiFrame, nullptr, keypointIndexForLandmarks,
@@ -401,25 +401,25 @@ public:
   bool nextNFrame() final;
 
   void addFeaturesToNFrame(
-      std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+      const swift_vio::CameraRig &refCameraSystem,
       std::shared_ptr<swift_vio::MultiFrame> multiFrame,
       std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const final;
 
   void addFeaturesToNFrame(
-      std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+      const swift_vio::CameraRig &refCameraSystem,
       std::shared_ptr<okvis::MultiFrame> multiFrame,
       std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const final;
 
   template <typename MultiFrameT>
   void addFeaturesToNFrameImpl(
-      std::shared_ptr<const swift_vio::CameraRig> refCameraSystem,
+      const swift_vio::CameraRig &refCameraSystem,
       std::shared_ptr<MultiFrameT> multiFrame,
       std::vector<std::unordered_map<size_t, size_t>> *keypointIndexForLandmarks) const {
-    multiFrame->createTestImages(refCameraSystem->cameraGeometry(0)->imageHeight(),
-                                 refCameraSystem->cameraGeometry(0)->imageWidth());
+    multiFrame->createTestImages(refCameraSystem.cameraGeometry(0)->imageHeight(),
+                                 refCameraSystem.cameraGeometry(0)->imageWidth());
     PointLandmarkSimulationRS::projectLandmarksToNFrame<MultiFrameT, kSplineOrder>(
         homogeneousPoints_, translation_, rotation_, currentTime(),
-        refCameraSystem.get(), multiFrame, nullptr, keypointIndexForLandmarks,
+        refCameraSystem, multiFrame, nullptr, keypointIndexForLandmarks,
         addImageNoise_ ? &imageNoiseMag_ : nullptr);
     size_t camId = 0;
     for (const auto & pts : *keypointIndexForLandmarks) {

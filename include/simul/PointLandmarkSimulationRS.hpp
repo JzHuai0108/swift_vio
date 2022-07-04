@@ -76,7 +76,7 @@ class PointLandmarkSimulationRS
           homogeneousPoints,
       std::shared_ptr<const simul::CircularSinusoidalTrajectory> simulatedTrajectory,
       okvis::Time trueCentralRowEpoch,
-      std::shared_ptr<const swift_vio::CameraRig> cameraSystemRef,
+      const swift_vio::CameraRig &cameraSystemRef,
       std::shared_ptr<MultiFrameT> nframes,
       std::vector<std::vector<size_t>>* frameLandmarkIndices,
       std::vector<std::unordered_map<size_t, size_t>>* keypointIndices,
@@ -97,17 +97,17 @@ class PointLandmarkSimulationRS
       std::unordered_map<size_t, size_t> frameKeypointIndices;
       for (size_t j = 0; j < homogeneousPoints.size(); ++j) {
         Eigen::Vector2d projection;
-        double tr = cameraSystemRef->cameraGeometry(i)->readoutTime();
+        double tr = cameraSystemRef.cameraGeometry(i)->readoutTime();
         okvis::cameras::CameraBase::ProjectionStatus status;
         if (tr > 1e-6) {
           status = projectLandmark(
-                simulatedTrajectory, homogeneousPoints[j], cameraSystemRef->getCameraExtrinsic(i),
-                cameraSystemRef->cameraGeometry(i), trueCentralRowEpoch, &projection);
+                simulatedTrajectory, homogeneousPoints[j], cameraSystemRef.getCameraExtrinsic(i),
+                cameraSystemRef.cameraGeometry(i), trueCentralRowEpoch, &projection);
         } else {
-          Eigen::Vector4d point_C = cameraSystemRef->getCameraExtrinsic(i).inverse() *
+          Eigen::Vector4d point_C = cameraSystemRef.getCameraExtrinsic(i).inverse() *
                                     T_WS_ref.inverse() * homogeneousPoints[j];
 
-          status = cameraSystemRef->cameraGeometry(i)->projectHomogeneous(
+          status = cameraSystemRef.cameraGeometry(i)->projectHomogeneous(
               point_C, &projection);
         }
         if (status == okvis::cameras::CameraBase::ProjectionStatus::Successful) {
@@ -201,7 +201,7 @@ class PointLandmarkSimulationRS
       std::shared_ptr<typename bsplines::EuclideanBSpline<N, 3, bsplines::NsecTimePolicy>> transTraj,
       std::shared_ptr<typename bsplines::SO3BSpline<N, bsplines::NsecTimePolicy>> rotTraj,
       okvis::Time trueCentralRowEpoch,
-      const swift_vio::CameraRig *cameraSystemRef,
+      const swift_vio::CameraRig &cameraSystemRef,
       std::shared_ptr<MultiFrameT> nframes,
       std::vector<std::vector<size_t>> *frameLandmarkIndices,
       std::vector<std::unordered_map<size_t, size_t>> *keypointIndices,
@@ -227,22 +227,22 @@ class PointLandmarkSimulationRS
 
       std::vector<cv::KeyPoint> keypoints;
       keypoints.reserve(homogeneousPoints.size() / 2);
-      size_t w = cameraSystemRef->cameraGeometry(i)->imageWidth();
-      size_t h = cameraSystemRef->cameraGeometry(i)->imageHeight();
+      size_t w = cameraSystemRef.cameraGeometry(i)->imageWidth();
+      size_t h = cameraSystemRef.cameraGeometry(i)->imageHeight();
       for (size_t j = 0; j < homogeneousPoints.size(); ++j) {
         Eigen::Vector4d point_C;
         Eigen::Vector2d projection;
-        double tr = cameraSystemRef->cameraGeometry(i)->readoutTime();
+        double tr = cameraSystemRef.cameraGeometry(i)->readoutTime();
         okvis::cameras::CameraBase::ProjectionStatus status;
         if (tr > 1e-6) {
           status = projectLandmark<N>(transTraj, rotTraj, homogeneousPoints[j],
-                                   cameraSystemRef->getCameraExtrinsic(i),
-                                   cameraSystemRef->cameraGeometry(i),
+                                   cameraSystemRef.getCameraExtrinsic(i),
+                                   cameraSystemRef.cameraGeometry(i),
                                    trueCentralRowEpoch, &projection, &point_C);
         } else {
-          point_C = cameraSystemRef->getCameraExtrinsic(i).inverse() *
+          point_C = cameraSystemRef.getCameraExtrinsic(i).inverse() *
                     T_WS_ref.inverse() * homogeneousPoints[j];
-          status = cameraSystemRef->cameraGeometry(i)->projectHomogeneous(
+          status = cameraSystemRef.cameraGeometry(i)->projectHomogeneous(
               point_C, &projection);
         }
         float pZ = (float)(point_C[2] / point_C[3]);
