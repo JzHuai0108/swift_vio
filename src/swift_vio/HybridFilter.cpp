@@ -1,3 +1,9 @@
+/**
+ *@file  HybridFilter.hpp
+ *@brief Implementation file of EKF-based VIO with multi-state constraints.
+ *@obsolete, use SlidingWindowFilter instead.
+ */
+
 #include <swift_vio/HybridFilter.hpp>
 
 #include <swift_vio/FeatureTriangulation.hpp>

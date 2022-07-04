@@ -1,3 +1,9 @@
+/**
+ *@file  MSCKF.hpp
+ *@brief Header of VIO with multi-state constraints.
+ *@obsolete, use SlidingWindowFilter instead.
+ */
+
 #ifndef INCLUDE_SWIFT_VIO_MSCKF_HPP_
 #define INCLUDE_SWIFT_VIO_MSCKF_HPP_
 
@@ -22,6 +28,7 @@
 
 namespace swift_vio {
 /**
+ * @obsolete Use SlidingWindowFilter instead.
  * @brief The MSCKF with the first estimate Jacobian technique.
  * It does not include landmarks in the state vector but supports iterative EKF.
  */

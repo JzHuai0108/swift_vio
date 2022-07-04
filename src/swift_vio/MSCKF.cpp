@@ -1,3 +1,9 @@
+/**
+ *@file  MSCKF.cpp
+ *@brief Implementation of VIO with multi-state constraints.
+ *@obsolete, use SlidingWindowFilter instead.
+ */
+
 #include <swift_vio/MSCKF.hpp>
 
 #include <glog/logging.h>

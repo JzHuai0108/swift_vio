@@ -1,3 +1,9 @@
+/**
+ *@file  HybridFilter.hpp
+ *@brief Header of EKF-based VIO with multi-state constraints.
+ *@obsolete, use SlidingWindowFilter instead.
+ */
+
 #ifndef INCLUDE_OKVIS_HYBRID_FILTER_HPP_
 #define INCLUDE_OKVIS_HYBRID_FILTER_HPP_
 
@@ -41,6 +47,7 @@ enum RetrieveObsSeqType {
 };
 
 /**
+ * @obsolete use SlidingWindowFilter instead.
  * @brief The HybridFilter class uses short feature track observations in the
  * MSCKF manner and long feature track observations in the SLAM manner, i.e.,
  * putting the landmark into the state vector.
