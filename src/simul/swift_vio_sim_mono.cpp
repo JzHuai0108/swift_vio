@@ -1,5 +1,5 @@
 /**
- * @file swift_vio_sim_from_traj.cpp
+ * @file swift_vio_sim_mono.cpp
  * @brief This file includes the simulation for swift_vio given a trajectory file and optional landmarks.
  * @author Jianzhu Huai
  */
