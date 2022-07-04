@@ -516,10 +516,11 @@ void VioSystem::imuConsumerLoop() {
       imuMeasurements_.push_back(data);
     }  // unlock _imuMeasurements_mutex
 
-    if (parameters_.publishing.publishImuPropagatedState &&
-        repropagationNeeded_) {
-      {
-        std::lock_guard<std::mutex> lastStateLock(lastState_mutex_);
+    Eigen::AlignedVector<okvis::kinematics::Transformation> vector_of_T_SCi;
+    vector_of_T_SCi.resize(parameters_.nCameraSystem.numCameras());
+    if (parameters_.publishing.publishImuPropagatedState) {
+      std::lock_guard<std::mutex> lastStateLock(lastState_mutex_);
+      if (repropagationNeeded_) {
         start = lastOptimizedStateTimestamp_;
         T_WS_propagated_ = lastOptimized_T_WS_;
         speedAndBiases_propagated_.head<3>() = lastOptimizedSpeed_;
@@ -527,8 +528,13 @@ void VioSystem::imuConsumerLoop() {
             lastOptimizedImuRig_->at(0).getGyroBias();
         speedAndBiases_propagated_.tail<3>() =
             lastOptimizedImuRig_->at(0).getAccelBias();
-      } // unlock lastState_mutex_
-      repropagationNeeded_ = false;
+        repropagationNeeded_ = false;
+      }
+      for (size_t i = 0; i < parameters_.nCameraSystem.numCameras(); ++i) {
+        vector_of_T_SCi[i] =
+            *(lastOptimizedCameraSystem_->getCameraExtrinsicPtr(i));
+      }
+      // unlock lastState_mutex
     }
 
     // notify other threads that imu data with timeStamp is here.
@@ -554,11 +560,8 @@ void VioSystem::imuConsumerLoop() {
       result.speedAndBiases = speedAndBiases_propagated_;
       result.omega_S = imuMeasurements_.back().measurement.gyroscopes
           - speedAndBiases_propagated_.segment<3>(3);
-      for (size_t i = 0; i < parameters_.nCameraSystem.numCameras(); ++i) {
-        result.vector_of_T_SCi.push_back(
-            okvis::kinematics::Transformation(
-                *parameters_.nCameraSystem.T_SC(i)));
-      }
+      result.vector_of_T_SCi = vector_of_T_SCi;
+
       result.onlyPublishLandmarks = false;
       optimizationResults_.PushNonBlockingDroppingIfFull(result,1);
     }
