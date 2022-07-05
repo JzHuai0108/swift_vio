@@ -36,7 +36,7 @@ class PointLandmarkSimulationRS
       const Eigen::Vector4d& hpW,
       const okvis::kinematics::Transformation& T_SCi,
       std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry,
-      okvis::Time centralRowTime, Eigen::Vector2d* projection);
+      okvis::Time centralRowTime, Eigen::Vector2d* projection, Eigen::Vector4d *point_C);
 
   /**
    * @brief use a grid to remove redundant keypoints.
@@ -85,6 +85,10 @@ class PointLandmarkSimulationRS
 
     okvis::kinematics::Transformation T_WS_ref =
         simulatedTrajectory->computeGlobalPose(trueCentralRowEpoch);
+
+    std::random_device rd{};
+    std::mt19937 gen{rd()};
+    std::normal_distribution<> d{0, 1.0};
     // project landmarks onto frames of nframes
     for (size_t i = 0; i < numFrames; ++i) {
       std::vector<size_t> landmarkIndices;
@@ -93,41 +97,57 @@ class PointLandmarkSimulationRS
       std::vector<cv::KeyPoint> keypoints;
       keypoints.reserve(homogeneousPoints.size() / 2);
 
-      std::unordered_map<size_t, size_t> frameKeypointIndices;
+      size_t w = cameraSystemRef.cameraGeometry(i)->imageWidth();
+      size_t h = cameraSystemRef.cameraGeometry(i)->imageHeight();
       for (size_t j = 0; j < homogeneousPoints.size(); ++j) {
+        Eigen::Vector4d point_C;
         Eigen::Vector2d projection;
         double tr = cameraSystemRef.cameraGeometry(i)->readoutTime();
         okvis::cameras::CameraBase::ProjectionStatus status;
         if (tr > 1e-6) {
           status = projectLandmark(
                 simulatedTrajectory, homogeneousPoints[j], cameraSystemRef.getCameraExtrinsic(i),
-                cameraSystemRef.cameraGeometry(i), trueCentralRowEpoch, &projection);
+                cameraSystemRef.cameraGeometry(i), trueCentralRowEpoch, &projection, &point_C);
         } else {
-          Eigen::Vector4d point_C = cameraSystemRef.getCameraExtrinsic(i).inverse() *
+          point_C = cameraSystemRef.getCameraExtrinsic(i).inverse() *
                                     T_WS_ref.inverse() * homogeneousPoints[j];
 
           status = cameraSystemRef.cameraGeometry(i)->projectHomogeneous(
               point_C, &projection);
         }
+        float pZ = (float)(point_C[2] / point_C[3]);
+        if (pZ <= 0.1f) {  // remove points too close.
+          continue;
+        }
         if (status == okvis::cameras::CameraBase::ProjectionStatus::Successful) {
           Eigen::Vector2d measurement(projection);
           if (imageNoiseMag) {
-            std::random_device rd{};
-            std::mt19937 gen{rd()};
-            std::normal_distribution<> d{0, *imageNoiseMag};
-            measurement[0] += d(gen);
-            measurement[1] += d(gen);
+            measurement[0] += d(gen) * *imageNoiseMag;
+            measurement[1] += d(gen) * *imageNoiseMag;
           }
-          frameKeypointIndices[j] = keypoints.size();
-          keypoints.emplace_back(measurement[0], measurement[1], 8.0);
+          // some points may be out of bounds after adding noise
+          if (measurement[0] < 0 || measurement[1] < 0 ||
+              measurement[0] > w - 1 || measurement[1] > h - 1)
+            continue;
+          keypoints.emplace_back(measurement[0], measurement[1], 8.0, -1, pZ);
           landmarkIndices.emplace_back(j);
         }
       }
 
-      nframes->resetKeypoints(i, keypoints);
+      std::vector<size_t> sparseLandmarkIndices;
+      std::vector<cv::KeyPoint> sparseKeypoints;
+      sparsifyKeypointsByDistance(w, h, keypoints,
+          landmarkIndices, &sparseKeypoints, &sparseLandmarkIndices);
+
+      std::unordered_map<size_t, size_t> frameKeypointIndices;
+      for (size_t ii = 0; ii < sparseLandmarkIndices.size(); ++ii) {
+        frameKeypointIndices[sparseLandmarkIndices[ii]] = ii;
+      }
+
+      nframes->resetKeypoints(i, sparseKeypoints);
 
       if (frameLandmarkIndices)
-        frameLandmarkIndices->emplace_back(landmarkIndices);
+        frameLandmarkIndices->emplace_back(sparseLandmarkIndices);
       if (keypointIndices)
         keypointIndices->emplace_back(frameKeypointIndices);
     }
