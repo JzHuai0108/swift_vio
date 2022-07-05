@@ -1,6 +1,6 @@
 function drawSimulationScenario(trajectory_txt, landmark_txt, outputdir, scene, anchorIndex)
 
-% scene: Dot, Motionless, Squircle, WavyCircle
+% scene: Dot, Motionless, Squircle, WavyCircle, Lemniscate, LineSegment
 % landmark_txt = [data_dir, '/', scene, '_Points.txt'];
 % trajectory_txt = [data_dir, '/', scene, '.txt'];
 

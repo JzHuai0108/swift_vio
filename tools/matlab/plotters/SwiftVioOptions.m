@@ -19,8 +19,9 @@ end
 if nargin < 2
     numCameras = 1;
 end
-projectionIntrinsicDim = 4;
-distortionIntrinsicDim = 4;
+projectionIntrinsicDim = 0;
+distortionIntrinsicDim = 0;
+trDim = 0;
 
 if isfilter
     if imumodel == 1
@@ -32,10 +33,10 @@ if isfilter
         end
     else
         if numCameras == 1
-            variableDimList = [3, 4, 3, 3, 3, 3, 4, projectionIntrinsicDim, distortionIntrinsicDim, 2];
+            variableDimList = [3, 4, 3, 3, 3, 3, 4, projectionIntrinsicDim, distortionIntrinsicDim, 1 + trDim];
         else
             variableDimList = [3, 4, 3, 3, 3, 3, 4, projectionIntrinsicDim, ...
-                distortionIntrinsicDim, 2, 3, 4, projectionIntrinsicDim, distortionIntrinsicDim, 2];
+                distortionIntrinsicDim, 2, 3, 4, projectionIntrinsicDim, distortionIntrinsicDim, 1 + trDim];
         end
     end
 else

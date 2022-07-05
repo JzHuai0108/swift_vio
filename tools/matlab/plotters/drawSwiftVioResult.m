@@ -31,6 +31,18 @@ end
 close all;
 
 data = readmatrix(vio_file, 'NumHeaderLines', 1);
+firstValidStdRow = 1;
+for i = 1:size(data, 1)
+    if isnan(data(i, end))
+        continue;
+    else
+        firstValidStdRow = i;
+        break;
+    end
+end
+disp(['First valid std row ', num2str(firstValidStdRow)]);
+
+data = data(firstValidStdRow:end, :);
 original_data = data;
 
 startTime = data(1, 1);
@@ -160,23 +172,19 @@ if(~isempty(gt))
     if ~isempty(options.xlim) xlim(options.xlim); end
     ylabel('$\delta \mathbf{p}_{WB}$ (m)', 'Interpreter', 'Latex');
     saveas(gcf,[outputPath, '\Error p_WB.pdf']);
-    
-    figure;
-    drawMeanAndStdBound(data_diff, options.q(1:3), ...
-        options.q_std, 180/pi, 1);
-    if ~isempty(options.xlim) xlim(options.xlim); end
-    ylabel('$\delta \mathbf{\theta}_{WB}{} (^{\circ})$', 'Interpreter', 'Latex');
-    saveas(gcf,[outputPath, '\Error R_WB.pdf']);
-    
-    figure;
-    if size(gt, 2) >= 2 + 7 + 3
-        drawMeanAndStdBound(data_diff, options.v, ...
-            options.v_std, 1, 1);
-        if ~isempty(options.xlim) xlim(options.xlim); end
-        ylabel('$\delta \mathbf{v}_{WB} (m/s)$', 'Interpreter', 'Latex');
-        saveas(gcf,[outputPath, '\Error v_WB.pdf']);
-    end
 end
+
+figure;
+plot(data(:, 1), data(:, options.q_std(1)) * 180/pi, 'r--'); hold on;
+plot(data(:, 1), data(:, options.q_std(2)) * 180/pi, 'g--');
+plot(data(:, 1), data(:, options.q_std(3)) * 180/pi, 'b--');
+grid on;
+xlabel('t (sec)');
+legend('\sigma_x', '\sigma_y', '\sigma_z');
+hold off;
+if ~isempty(options.xlim) xlim(options.xlim); end
+ylabel('$\delta \mathbf{\theta}_{WB}{} (^{\circ})$', 'Interpreter', 'Latex');
+saveas(gcf,[outputPath, '\Error R_WB.pdf']);
 
 figure;
 plot(data(:,1), data(:, options.q(1)), '-r');
@@ -321,7 +329,7 @@ end
 end
 
 function plotCameraIntrinsics(data, options, outputPath, saveFigures)
-if ~isempty(options.fxy_cxy) && options.fxy_cxy_std(end) < size(data, 2)
+if length(options.fxy_cxy) == 4 && options.fxy_cxy_std(end) < size(data, 2)
     figure;
     data(:, options.fxy_cxy) = data(:, options.fxy_cxy) - ...
         repmat(options.trueCamProjectionIntrinsics, size(data, 1), 1);
@@ -340,7 +348,7 @@ if ~isempty(options.fxy_cxy) && options.fxy_cxy_std(end) < size(data, 2)
     export_fig(outputfig); end
 end
 
-if ~isempty(options.k1_k2) && options.k1_k2_std(end) < size(data, 2)
+if length(options.k1_k2) == 2 && options.k1_k2_std(end) < size(data, 2)
     figure;
     drawMeanAndStdBound(data, options.k1_k2, options.k1_k2_std);
     if ~isempty(options.camIntrinsicXlim) xlim(options.camIntrinsicXlim); end
@@ -354,7 +362,7 @@ if ~isempty(options.k1_k2) && options.k1_k2_std(end) < size(data, 2)
     export_fig(outputfig); end
 end
 
-if ~isempty(options.p1_p2) && options.p1_p2_std(end) < size(data, 2)
+if length(options.p1_p2) == 2 && options.p1_p2_std(end) < size(data, 2)
     figure;
     p1p2Scale = 1e2;
     drawMeanAndStdBound(data, options.p1_p2, options.p1_p2_std, p1p2Scale);
@@ -416,7 +424,7 @@ end
 end
 
 function plotTemporalParameters(data, options, outputPath, saveFigures)
-if ~isempty(options.td) && options.td_std < size(data, 2)
+if ~isempty(options.td) && options.td_std <= size(data, 2)
     figure;
     drawMeanAndStdBound(data, options.td, ...
         options.td_std, 1000);
