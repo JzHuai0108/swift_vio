@@ -1,5 +1,5 @@
-#ifndef INCLUDE_SWIFT_VIO_POINT_LANDMARK_SIMULATION_HPP
-#define INCLUDE_SWIFT_VIO_POINT_LANDMARK_SIMULATION_HPP
+#ifndef INCLUDE_SWIFT_VIO_POINT_LANDMARK_SIMULATION_RS_HPP
+#define INCLUDE_SWIFT_VIO_POINT_LANDMARK_SIMULATION_RS_HPP
 
 #ifdef HAVE_BSPLINES
 #include <bsplines/SO3BSpline.hpp>
@@ -82,7 +82,6 @@ class PointLandmarkSimulationRS
       std::vector<std::unordered_map<size_t, size_t>>* keypointIndices,
       const double* imageNoiseMag) {
     size_t numFrames = nframes->numFrames();
-    std::vector<std::vector<cv::KeyPoint>> frame_keypoints;
 
     okvis::kinematics::Transformation T_WS_ref =
         simulatedTrajectory->computeGlobalPose(trueCentralRowEpoch);
@@ -125,7 +124,6 @@ class PointLandmarkSimulationRS
         }
       }
 
-      frame_keypoints.emplace_back(keypoints);
       nframes->resetKeypoints(i, keypoints);
 
       if (frameLandmarkIndices)
@@ -286,4 +284,4 @@ class PointLandmarkSimulationRS
 #endif
 };
 }  // namespace simul
-#endif // INCLUDE_SWIFT_VIO_POINT_LANDMARK_SIMULATION_HPP
+#endif // INCLUDE_SWIFT_VIO_POINT_LANDMARK_SIMULATION_RS_HPP

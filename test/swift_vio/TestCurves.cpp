@@ -102,8 +102,9 @@ public:
   void testAngularVelocity() {
     Eigen::Vector3d omegaW = traj->computeGlobalAngularRate(time);
     Eigen::Vector3d omegaWNumeric = traj->computeGlobalAngularRateNumeric(time);
-    EXPECT_LT((omegaWNumeric - omegaW).lpNorm<Eigen::Infinity>(), 5e-6);
+    EXPECT_LT((omegaWNumeric - omegaW).lpNorm<Eigen::Infinity>(), 5e-6) << "traj " << traj->name();
   }
+
   void testLinearVelocity() {
     Eigen::Vector3d vW = traj->computeGlobalLinearVelocity(time);
     Eigen::Vector3d vWNumeric = traj->computeGlobalLinearVelocityNumeric(time);
@@ -147,6 +148,8 @@ TEST(TrajectoryTest, AllTrajectories) {
       simul::SimulatedTrajectoryType::Circle,
       simul::SimulatedTrajectoryType::Dot,
       simul::SimulatedTrajectoryType::WavyCircle,
+      simul::SimulatedTrajectoryType::Lemniscate,
+      simul::SimulatedTrajectoryType::LineSegment,
       simul::SimulatedTrajectoryType::Motionless};
   for (auto trajType : trajTypeList) {
     okvis::Time time(2.0);

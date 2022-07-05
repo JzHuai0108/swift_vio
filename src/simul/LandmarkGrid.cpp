@@ -8,7 +8,9 @@ bool EnumFromString(std::string description, LandmarkGridType *g) {
   std::unordered_map<std::string, LandmarkGridType> descriptionToId{
       {"FOURWALLS", LandmarkGridType::FourWalls},
       {"FOURWALLSFLOORCEILING", LandmarkGridType::FourWallsFloorCeiling},
-      {"CYLINDER", LandmarkGridType::Cylinder}};
+      {"CYLINDER", LandmarkGridType::Cylinder},
+      {"RANDOM", LandmarkGridType::Random}
+  };
   auto iter = descriptionToId.find(description);
   if (iter == descriptionToId.end()) {
     *g = LandmarkGridType::FourWalls;
@@ -21,7 +23,7 @@ bool EnumFromString(std::string description, LandmarkGridType *g) {
 
 std::string EnumToString(LandmarkGridType g) {
   const std::string names[] = {"FourWalls", "FourWallsFloorCeiling",
-                               "Cylinder"};
+                               "Cylinder", "Random"};
   return names[static_cast<int>(g)];
 }
 

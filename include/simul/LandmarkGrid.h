@@ -10,6 +10,7 @@ enum LandmarkGridType {
   FourWalls = 0,
   FourWallsFloorCeiling,
   Cylinder,
+  Random,
   SIZE_OF_LANDMARKGRIDTYPE
 };
 

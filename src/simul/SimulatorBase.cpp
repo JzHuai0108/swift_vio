@@ -8,6 +8,7 @@
 #include <swift_vio/IoUtil.hpp>
 #include <swift_vio/imu/BoundedImuDeque.hpp>
 #include <swift_vio/MultiFrame.hpp>
+#include <swift_vio/PointLandmarkSimulation.hpp>
 #include <swift_vio/ProjectionIntrinsicReps.h>
 
 #ifdef HAVE_BSPLINES
@@ -167,7 +168,8 @@ okvis::ImuSensorReadings SimulatorBase::currentBiases() const {
 }
 
 size_t
-SimulatorBase::generatePoints(const swift_vio::CameraRig *refCameraSystem,
+SimulatorBase::generatePoints(const okvis::kinematics::Transformation &T_WS_ref,
+                              const swift_vio::CameraRig &refCameraSystem,
                               size_t camId, size_t numNewPoints,
                               double maxDepth, double minDepth) {
   Eigen::AlignedVector<Eigen::Vector4d> newPoints;
@@ -176,13 +178,16 @@ SimulatorBase::generatePoints(const swift_vio::CameraRig *refCameraSystem,
   newIds.reserve(numNewPoints);
 
   for (size_t i = 0; i < numNewPoints; ++i) {
-      Eigen::Vector4d pt = refCameraSystem->cameraGeometry(camId)->createRandomVisibleHomogeneousPoint(
-          minDepth, maxDepth);
-      uint64_t id = okvis::IdProvider::instance().newId();
-      newPoints.push_back(pt);
-      newIds.push_back(id);
+    Eigen::Vector4d ptCam =
+        refCameraSystem.cameraGeometry(camId)
+            ->createRandomVisibleHomogeneousPoint(minDepth, maxDepth);
+    uint64_t id = okvis::IdProvider::instance().newId();
+    Eigen::Vector4d pt = T_WS_ref * (*refCameraSystem.T_SC(camId)) * ptCam;
+    newPoints.push_back(pt);
+    newIds.push_back(id);
   }
-  homogeneousPoints_.insert(homogeneousPoints_.end(), newPoints.begin(), newPoints.end());
+  homogeneousPoints_.insert(homogeneousPoints_.end(), newPoints.begin(),
+                            newPoints.end());
   lmIds_.insert(lmIds_.end(), newIds.begin(), newIds.end());
   return newIds.size();
 }
@@ -483,29 +488,38 @@ void SimFromSplineData::initializeLandmarkGrid(
                  "observe enough landmarks...";
     okvis::Duration dt(5.0 / kCameraRate);
     for (okvis::Time t = startTime_; t < finishTime_; t += dt) {
-      okvis::Time dummy(1.0);
       std::shared_ptr<swift_vio::MultiFrame> mf(
-          new swift_vio::MultiFrame(refCameraSystem->numCameras(), dummy, 100));
-
+          new swift_vio::MultiFrame(refCameraSystem->numCameras(), t, 0));
       for (size_t j = 0u; j < refCameraSystem->numCameras(); ++j) {
-        mf->setTimestamp(j, dummy);
+        mf->setTimestamp(j, t);
       }
 
-      std::vector<std::unordered_map<size_t, size_t>> kpIdForLandmarks;
-      PointLandmarkSimulationRS::projectLandmarksToNFrame<swift_vio::MultiFrame,
-                                                          kSplineOrder>(
-          homogeneousPoints_, translation_, rotation_, t, *refCameraSystem, mf,
+      std::vector<std::unordered_map<size_t, size_t>> kpIdForLandmarks; 
+      okvis::Time trueCentralRowEpoch = t;
+      typename bsplines::SO3BSpline<kSplineOrder, bsplines::NsecTimePolicy>::template Evaluator<0> rotEval =
+          rotation_->template getEvaluatorAt<0>(trueCentralRowEpoch.toNSec());
+      Eigen::Vector4d q_WS_raw = rotEval.eval();
+      typename bsplines::EuclideanBSpline<kSplineOrder, 3, bsplines::NsecTimePolicy>::template Evaluator<0> transEval =
+          translation_->template getEvaluatorAt<0>(trueCentralRowEpoch.toNSec());
+      Eigen::Vector3d t_WS_ref = transEval.eval();
+      Eigen::Quaterniond q_WS_ref(q_WS_raw);
+      okvis::kinematics::Transformation T_WS_ref(t_WS_ref, q_WS_ref);
+      // use the global shutter model for efficiency.
+      PointLandmarkSimulation::projectLandmarksToNFrame(
+          homogeneousPoints_, T_WS_ref, *refCameraSystem, mf,
           nullptr, &kpIdForLandmarks, nullptr);
+
       size_t camId = 0u;
       for (const auto &pts : kpIdForLandmarks) {
         if (pts.size() < kNumPointInFrame) {
           numAdditionalLandmarks +=
-              generatePoints(refCameraSystem, camId,
+              generatePoints(T_WS_ref, *refCameraSystem, camId,
                              kNumPointInFrame - pts.size(), maxDepth, minDepth);
         }
         VLOG(2) << "Projected " << pts.size() << " into camera " << camId
                 << " of frame at " << t << ".";
         ++camId;
+        break; // only use the left camera.
       }
     }
   }
@@ -654,6 +668,49 @@ void CurveData::initializeLandmarkGrid(LandmarkGridType landmarkDistribution,
   case LandmarkGridType::Cylinder:
     createCylinderLandmarkGrid(&homogeneousPoints_, &lmIds_, landmarkCylinderRadius);
     break;
+  case LandmarkGridType::Random:
+      {
+        const int kCameraRate = 20;
+        const size_t kNumPointInFrame = 50;
+        double maxDepth = landmarkCylinderRadius;
+        size_t numAdditionalLandmarks = 0u;
+        if (addLandmarksForEnoughObservations_) {
+          LOG(INFO) << "Generating additional random landmarks to make frames "
+                       "observe enough landmarks...";
+          okvis::Duration dt(5.0 / kCameraRate);
+          for (okvis::Time t = startTime_; t < finishTime_; t += dt) {
+            std::shared_ptr<swift_vio::MultiFrame> mf(
+                new swift_vio::MultiFrame(refCameraSystem->numCameras(), t, 0));
+
+            for (size_t j = 0u; j < refCameraSystem->numCameras(); ++j) {
+              mf->setTimestamp(j, t);
+            }
+
+            std::vector<std::unordered_map<size_t, size_t>> kpIdForLandmarks;
+            okvis::kinematics::Transformation T_WS_ref =
+                trajectory_->computeGlobalPose(t);
+            PointLandmarkSimulation::projectLandmarksToNFrame(
+                homogeneousPoints_, T_WS_ref,
+                *refCameraSystem, mf, nullptr, &kpIdForLandmarks,
+                nullptr);
+
+            size_t camId = 0u;
+            for (const auto &pts : kpIdForLandmarks) {
+              if (pts.size() < kNumPointInFrame) {
+                numAdditionalLandmarks +=
+                    generatePoints(T_WS_ref, *refCameraSystem, camId,
+                                   kNumPointInFrame - pts.size(), maxDepth, minDepth);
+              }
+              VLOG(2) << "Projected " << pts.size() << " into camera " << camId
+                      << " of frame at " << t << ".";
+              ++camId;
+              break; // only use the left camera.
+            }
+          }
+        }
+        LOG(INFO) << "#Artificial landmarks " << numAdditionalLandmarks << ".";
+      }
+      break;
   default:
     LOG(ERROR) << "Unknown landmark distribution " << landmarkDistribution << ".";
     break;

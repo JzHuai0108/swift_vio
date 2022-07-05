@@ -110,7 +110,8 @@ public:
   virtual void resetImuBiases(const okvis::ImuParameters &imuParameters,
                               const std::string &imuLogFile);
 
-  size_t generatePoints(const swift_vio::CameraRig *refCameraSystem,
+  size_t generatePoints(const okvis::kinematics::Transformation &T_WS_ref,
+                        const swift_vio::CameraRig &refCameraSystem,
                         size_t camId, size_t numNewPoints, double maxDepth,
                         double minDepth);
 

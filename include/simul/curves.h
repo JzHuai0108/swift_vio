@@ -29,6 +29,8 @@ enum class SimulatedTrajectoryType {
   Circle,
   Dot,
   WavyCircle,
+  Lemniscate,
+  LineSegment,
   Motionless,
   FromTrajCsv,
 };
@@ -123,6 +125,9 @@ class CircularSinusoidalTrajectory {
   computeGlobalLinearVelocityNumeric(const okvis::Time time) const;
 
   Eigen::Vector3d gravityVector() const { return gw; }
+  virtual std::string name() const {
+    return "Sinusoid";
+  }
 };
 
 // Yarn torus
@@ -142,6 +147,9 @@ class TorusTrajectory : public CircularSinusoidalTrajectory {
 
   virtual okvis::kinematics::Transformation computeGlobalPose(
       const okvis::Time time) const;
+  std::string name() const override {
+    return "Torus";
+  }
 };
 
 // Yarn ball
@@ -161,6 +169,9 @@ class SphereTrajectory : public CircularSinusoidalTrajectory {
 
   virtual okvis::kinematics::Transformation computeGlobalPose(
       const okvis::Time time) const;
+  std::string name() const override {
+    return "Sphere";
+  }
 };
 
 // planar motion with constant velocity magnitude
@@ -183,6 +194,10 @@ public:
       const okvis::Time time) const;
 
   std::vector<double> getEndEpochs() { return endEpochs_; }
+
+  std::string name() const override {
+    return "RoundedCircle";
+  }
 
  private:
 
@@ -231,6 +246,10 @@ class WavyCircle : public CircularSinusoidalTrajectory {
   virtual okvis::kinematics::Transformation computeGlobalPose(
       const okvis::Time time) const;
 
+  std::string name() const override {
+    return "WavyCircle";
+  }
+
   template<typename T>
   Eigen::Matrix<T, 3, 3> orientation(T t) const;
 
@@ -268,6 +287,77 @@ class WavyCircle : public CircularSinusoidalTrajectory {
   double computeWaveHeight() const;
 };
 
+class Lemniscate : public CircularSinusoidalTrajectory {
+public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+  Lemniscate();
+  Lemniscate(double imuFreq, Eigen::Vector3d ginw, double omega = 0.3,
+             double scale = 6.0);
+
+  double xW(okvis::Time t) const;
+  double yW(okvis::Time t) const;
+  double dotxW(okvis::Time t) const;
+  double dotyW(okvis::Time t) const;
+  Eigen::Matrix3d R_WB(okvis::Time t) const;
+  double velocityBody(okvis::Time time) const;
+
+  Eigen::Vector3d
+  computeGlobalAngularRate(const okvis::Time time) const override;
+
+  Eigen::Vector3d
+  computeGlobalLinearAcceleration(const okvis::Time time) const override;
+
+  Eigen::Vector3d
+  computeGlobalLinearVelocity(const okvis::Time time) const override;
+
+  okvis::kinematics::Transformation
+  computeGlobalPose(const okvis::Time time) const override;
+
+  std::string name() const override {
+    return "Lemniscate";
+  }
+
+private:
+  double omega_;
+  double scale_;
+  double period_; // time to travel through the rounded square
+};
+
+class LineSegment : public CircularSinusoidalTrajectory {
+public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+  LineSegment();
+  LineSegment(double imuFreq, Eigen::Vector3d ginw,
+              double omega = 2.0, double scale = 1.0, double basevelocity = 0.2);
+  double xW(okvis::Time t) const;
+
+  double dotxW(okvis::Time t) const;
+
+  Eigen::Matrix3d R_WB(okvis::Time t) const;
+
+  Eigen::Vector3d
+  computeGlobalAngularRate(const okvis::Time time) const override;
+
+  Eigen::Vector3d
+  computeGlobalLinearAcceleration(const okvis::Time time) const override;
+
+  Eigen::Vector3d
+  computeGlobalLinearVelocity(const okvis::Time time) const override;
+
+  okvis::kinematics::Transformation
+  computeGlobalPose(const okvis::Time time) const override;
+
+  std::string name() const override {
+    return "LineSegment";
+  }
+
+private:
+  double omega_;
+  double scale_;
+  double period_;
+  double basevelocity_;
+};
+
 class Motionless : public CircularSinusoidalTrajectory {
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
@@ -293,6 +383,10 @@ class Motionless : public CircularSinusoidalTrajectory {
   virtual okvis::kinematics::Transformation computeGlobalPose(
       const okvis::Time /*time*/) const {
     return okvis::kinematics::Transformation();
+  }
+
+  std::string name() const override {
+    return "Motionless";
   }
 };
 
