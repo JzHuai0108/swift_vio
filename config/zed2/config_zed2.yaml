@@ -32,7 +32,7 @@ cameras:
         image_delay: 0.0,
         image_readout_time: 0.03}
 
-monocular_input: false
+monocular_input: true
 
 camera_params:
     camera_rate: 20 # just to manage the expectations of when there should be frames arriving
@@ -50,8 +50,8 @@ camera_params:
 imu_params:
     a_max: 176.0 # acceleration saturation [m/s^2]
     g_max: 7.8 # gyro saturation [rad/s]
-    sigma_g_c: 12.0e-4 # gyro noise density [rad/s/sqrt(Hz)] # 24e-4
-    sigma_a_c: 8.0e-3 # accelerometer noise density [m/s^2/sqrt(Hz)] # 16e-3
+    sigma_g_c: 20.0e-4 # gyro noise density [rad/s/sqrt(Hz)] # 24e-4
+    sigma_a_c: 16.0e-3 # accelerometer noise density [m/s^2/sqrt(Hz)] # 16e-3
     sigma_bg: 0.03 # gyro bias prior [rad/s]
     sigma_ba: 0.1 # accelerometer bias prior [m/s^2]
     sigma_gw_c: 2.0e-5 # gyro drift noise density [rad/s^s/sqrt(Hz)]
@@ -79,7 +79,7 @@ initial_state:
 # Estimator parameters
 optimization:
     numKeyframes: 5 # number of keyframes in optimisation window
-    numImuFrames: 6 # number of frames linked by most recent nonlinear IMU error terms
+    numImuFrames: 4 # number of frames linked by most recent nonlinear IMU error terms
     minMarginalizedFrames: 1 # min number of marginalization frames in each marginalization step aplies to filters.
     algorithm: "SlidingWindowFilter"
     initializer: "ImuInitializer"
@@ -102,8 +102,8 @@ frontend:
 
 point_landmark:
     landmarkModelId: 1
-    minTrackLength: 4
-    minTrackLengthForSlam: 7
+    minTrackLength: 3
+    minTrackLengthForSlam: 4
     maxHibernationFrames: 3
     maxInStateLandmarks: 50
     maxMarginalizedLandmarks: 50

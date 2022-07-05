@@ -229,11 +229,11 @@ Finally, run swift_vio/evaluation/main_evaluation.py which tests the program wit
 roscore  # terminal 1
 
 export SWIFT_VIO_WS=/path/to/swift_vio_ws  # terminal 2
-rosrun rviz rviz -d $SWIFT_VIO_WS/src/swift_vio/config/rviz.rviz
+rosrun rviz rviz -d $SWIFT_VIO_WS/src/swift_vio/config/rviz-sim.rviz use_sim_time:=true
 
 export SWIFT_VIO_WS=/path/to/swift_vio_ws  # terminal 3
 source $SWIFT_VIO_WS/devel/setup.bash
-rosrun swift_vio swift_vio_simulation $SWIFT_VIO_WS/src/swift_vio/config/simulation.yaml --log_dir="~/Desktop/simulation/" --sim_landmark_model=1 -v=1
+rosrun swift_vio swift_vio_simulation $SWIFT_VIO_WS/src/swift_vio/config/sim/simulation_kswf_mincalib.yaml --log_dir="~/Desktop/simulation/" --sim_landmark_model=1 -v=1
 ```
 
 ## Process Datasets

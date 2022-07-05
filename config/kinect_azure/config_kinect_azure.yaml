@@ -65,7 +65,7 @@ initial_state:
 # Estimator parameters
 optimization:
     numKeyframes: 5 # number of keyframes in optimisation window
-    numImuFrames: 6 # number of frames linked by most recent nonlinear IMU error terms
+    numImuFrames: 4 # number of frames linked by most recent nonlinear IMU error terms
     minMarginalizedFrames: 1 # min number of marginalization frames in each marginalization step aplies to filters.
     algorithm: "SlidingWindowFilter"
     initializer: "ImuInitializer"
@@ -88,8 +88,8 @@ frontend:
 
 point_landmark:
     landmarkModelId: 1
-    minTrackLength: 4
-    minTrackLengthForSlam: 7
+    minTrackLength: 3
+    minTrackLengthForSlam: 4
     maxHibernationFrames: 3
     maxInStateLandmarks: 50
     maxMarginalizedLandmarks: 50

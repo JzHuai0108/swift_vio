@@ -71,6 +71,9 @@ int main(int argc, char **argv) {
   simParamsReader.getVioParameters(&vioParameters);
   simul::SimParameters simParameters;
   simParamsReader.getSimParameters(&simParameters);
+  if (!FLAGS_sim_trajectory_csv.empty()) {
+    simParameters.setTrajLabel(vio::basename(FLAGS_sim_trajectory_csv));
+  }
 
   swift_vio::Publisher publisher(nh);
   publisher.setParameters(vioParameters);
