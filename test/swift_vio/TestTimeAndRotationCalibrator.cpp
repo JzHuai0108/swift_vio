@@ -32,7 +32,7 @@ void testTimeAndRotationCalibrator(bool orientationSensor) {
   std::shared_ptr<simul::CircularSinusoidalTrajectory> traj =
       simul::createSimulatedTrajectory(
           simul::SimulatedTrajectoryType::Torus2, rate,
-          9.80665);
+          9.80665, 100.0);
 
   double samplingInterval = 1.0 / rate;
   int numSuccessfulCalibration = 0;
@@ -106,7 +106,7 @@ TEST(TimeAndRotationCalibrator, computeCovariance) {
   int rate = 100;
   std::shared_ptr<simul::CircularSinusoidalTrajectory> traj =
       simul::createSimulatedTrajectory(simul::SimulatedTrajectoryType::Torus2,
-                                       rate, 9.80665);
+                                       rate, 9.80665, 100.0);
   okvis::kinematics::Transformation
       T_IG; // I - IMU, G - Generic sensor, say camera.
             //  T_IG.setRandom();

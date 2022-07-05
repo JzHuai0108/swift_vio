@@ -85,7 +85,7 @@ class TrajectoryTest {
 public:
   TrajectoryTest(simul::SimulatedTrajectoryType trajType, okvis::Time _time)
       : time(_time) {
-    traj = simul::createSimulatedTrajectory(trajType, 100, 9.80665);
+    traj = simul::createSimulatedTrajectory(trajType, 100, 9.80665, 100.0);
   }
 
   TrajectoryTest(

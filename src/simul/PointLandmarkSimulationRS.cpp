@@ -8,7 +8,7 @@ okvis::cameras::CameraBase::ProjectionStatus PointLandmarkSimulationRS::projectL
     const Eigen::Vector4d& hpW,
     const okvis::kinematics::Transformation& T_SCi,
     std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry,
-    okvis::Time centralRowTime, Eigen::Vector2d* projection) {
+    okvis::Time centralRowTime, Eigen::Vector2d* projection, Eigen::Vector4d *point_C) {
   double dt = 1e6; // f(t) / f'(t)
   double relativeFeatureTime = 0; // feature epoch relative to central row, i.e., frame timestamp.
   const double tol = 1e-5;
@@ -22,11 +22,10 @@ okvis::cameras::CameraBase::ProjectionStatus PointLandmarkSimulationRS::projectL
       okvis::Time featureTime = centralRowTime + okvis::Duration(relativeFeatureTime);
       okvis::kinematics::Transformation T_WBt =
           simulatedTrajectory->computeGlobalPose(featureTime);
-      Eigen::Vector4d point_C = T_SCi.inverse() *
-                                T_WBt.inverse() * hpW;
+      *point_C = T_SCi.inverse() * T_WBt.inverse() * hpW;
       Eigen::Matrix<double, 2, 4> pointJacobian;
       status = cameraGeometry->projectHomogeneous(
-          point_C, projection, &pointJacobian);
+          *point_C, projection, &pointJacobian);
       if (status != okvis::cameras::CameraBase::ProjectionStatus::Successful) {
           break;
       }

@@ -635,7 +635,7 @@ CurveData::CurveData(SimulatedTrajectoryType trajectoryType,
   finishTime_ =  startTime_ + okvis::Duration(duration);
 
   trajectory_ = simul::createSimulatedTrajectory(
-      trajectoryType, imuParameters.rate, imuParameters.g);
+      trajectoryType, imuParameters.rate, imuParameters.g, startTime_ - okvis::Duration(1.1));
 
   trajectory_->getSampleTimes(startTime_, finishTime_, times_);
   trajectory_->getTruePoses(times_, ref_T_WS_list_);

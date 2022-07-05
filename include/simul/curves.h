@@ -183,15 +183,15 @@ public:
                 okvis::Time startEpoch = okvis::Time(0, 0), double radius = 1.0,
                 double sideLength = 6.0, double velocityNorm = 1.2);
 
-  virtual Eigen::Vector3d computeGlobalAngularRate(const okvis::Time time) const;
+  Eigen::Vector3d computeGlobalAngularRate(const okvis::Time time) const override;
 
-  virtual Eigen::Vector3d computeGlobalLinearAcceleration(
-      const okvis::Time time) const;
+  Eigen::Vector3d computeGlobalLinearAcceleration(
+      const okvis::Time time) const override;
 
-  virtual Eigen::Vector3d computeGlobalLinearVelocity(const okvis::Time time) const;
+  Eigen::Vector3d computeGlobalLinearVelocity(const okvis::Time time) const override;
 
-  virtual okvis::kinematics::Transformation computeGlobalPose(
-      const okvis::Time time) const;
+  okvis::kinematics::Transformation computeGlobalPose(
+      const okvis::Time time) const override;
 
   std::vector<double> getEndEpochs() { return endEpochs_; }
 
@@ -327,7 +327,7 @@ class LineSegment : public CircularSinusoidalTrajectory {
 public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   LineSegment();
-  LineSegment(double imuFreq, Eigen::Vector3d ginw,
+  LineSegment(double imuFreq, Eigen::Vector3d ginw, okvis::Time startTime,
               double omega = 2.0, double scale = 1.0, double basevelocity = 0.2);
   double xW(okvis::Time t) const;
 
@@ -352,6 +352,7 @@ public:
   }
 
 private:
+  okvis::Time startTime_;
   double omega_;
   double scale_;
   double period_;
@@ -417,7 +418,7 @@ Eigen::Matrix2d rotMat2d(double theta);
  */
 std::shared_ptr<CircularSinusoidalTrajectory>
 createSimulatedTrajectory(SimulatedTrajectoryType trajectoryType, int rate,
-                          double gravityNorm);
+                          double gravityNorm, okvis::Time startTime);
 
 } // namespace simul
 #endif // SIMUL_CURVE_H_

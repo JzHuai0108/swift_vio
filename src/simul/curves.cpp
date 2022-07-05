@@ -845,9 +845,13 @@ Lemniscate::computeGlobalPose(const okvis::Time t) const {
 
 LineSegment::LineSegment() {}
 
-LineSegment::LineSegment(double imuFreq, Eigen::Vector3d ginw, double omega,
+LineSegment::LineSegment(double imuFreq, Eigen::Vector3d ginw,
+                         okvis::Time startTime,
+                         double omega,
                          double scale, double basevelocity)
-    : CircularSinusoidalTrajectory(imuFreq, ginw), omega_(omega), scale_(scale),
+    : CircularSinusoidalTrajectory(imuFreq, ginw),
+      startTime_(startTime),
+      omega_(omega), scale_(scale),
       basevelocity_(basevelocity) {
   period_ = 2 * M_PI / omega;
 }
@@ -857,13 +861,15 @@ LineSegment::computeGlobalAngularRate(const okvis::Time /*time*/) const {
   return Eigen::Vector3d(0, 0, 0);
 }
 
-double LineSegment::xW(okvis::Time t) const {
+double LineSegment::xW(okvis::Time time) const {
+  okvis::Duration t = time - startTime_;
   okvis::Duration d(0.5 * period_);
   return scale_ * ((t - d).toSec() * (1 + basevelocity_) -
                    std::sin(omega_ * t.toSec()) / omega_);
 }
 
-double LineSegment::dotxW(okvis::Time t) const {
+double LineSegment::dotxW(okvis::Time time) const {
+  okvis::Duration t = time - startTime_;
   return scale_ * (1 - std::cos(omega_ * t.toSec()) + basevelocity_);
 }
 
@@ -900,7 +906,7 @@ LineSegment::computeGlobalPose(const okvis::Time t) const {
 
 std::shared_ptr<CircularSinusoidalTrajectory>
 createSimulatedTrajectory(SimulatedTrajectoryType trajectoryType, int rate,
-                          double gravityNorm) {
+                          double gravityNorm, okvis::Time startTime) {
   switch (trajectoryType) {
   case SimulatedTrajectoryType::Sinusoid:
     return std::shared_ptr<CircularSinusoidalTrajectory>(
@@ -913,17 +919,17 @@ createSimulatedTrajectory(SimulatedTrajectoryType trajectoryType, int rate,
 
   case SimulatedTrajectoryType::Squircle:
     return std::shared_ptr<CircularSinusoidalTrajectory>(
-        new simul::RoundedSquare(rate, Eigen::Vector3d(0, 0, -gravityNorm)));
+        new simul::RoundedSquare(rate, Eigen::Vector3d(0, 0, -gravityNorm), startTime));
 
   case SimulatedTrajectoryType::Circle:
     return std::shared_ptr<CircularSinusoidalTrajectory>(
         new simul::RoundedSquare(rate, Eigen::Vector3d(0, 0, -gravityNorm),
-                                 okvis::Time(0, 0), 2.0, 0, 2.0));
+                                 startTime, 2.0, 0, 2.0));
 
   case SimulatedTrajectoryType::Dot:
     return std::shared_ptr<CircularSinusoidalTrajectory>(
         new simul::RoundedSquare(rate, Eigen::Vector3d(0, 0, -gravityNorm),
-                                 okvis::Time(0, 0), 1e-3, 0, 0.8e-3));
+                                 startTime, 1e-3, 0, 0.8e-3));
 
   case SimulatedTrajectoryType::WavyCircle:
     return std::shared_ptr<CircularSinusoidalTrajectory>(
@@ -935,7 +941,7 @@ createSimulatedTrajectory(SimulatedTrajectoryType trajectoryType, int rate,
 
   case SimulatedTrajectoryType::LineSegment:
     return std::shared_ptr<CircularSinusoidalTrajectory>(
-        new simul::LineSegment(rate, Eigen::Vector3d(0, 0, -gravityNorm)));
+        new simul::LineSegment(rate, Eigen::Vector3d(0, 0, -gravityNorm), startTime));
 
   case SimulatedTrajectoryType::Motionless:
     return std::shared_ptr<CircularSinusoidalTrajectory>(
