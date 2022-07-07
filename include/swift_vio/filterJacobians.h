@@ -106,8 +106,8 @@ public:
    * @param J_pfi
    * @param residual
    * @return
-   */  
-  static swift_vio::MeasurementJacobianStatus measurementJacobianAutoDiff(
+   */
+  static bool measurementJacobianAutoDiff(
       const PointLandmark &pointLandmark, const Eigen::Vector2d &obs,
       size_t observationIndex,
       const swift_vio::PointSharedData &pointData,
@@ -116,8 +116,8 @@ public:
       const StateMap &statesMap,
       const okvis::EstimatorOptions &estimatorOptions,
       std::shared_ptr<const okvis::ImuParameters> imuParams,
-      Eigen::MatrixXd *J_X, Eigen::Matrix<double, -1, 3> *J_pfi,
-      Eigen::VectorXd *residual);
+      Eigen::Matrix<double, 2, -1> *J_X, Eigen::Matrix<double, 2, 3> *J_pfi,
+      Eigen::Vector2d *residual);
 
   /**
    * @brief slamFeatureJacobian, compute the residual and Jacobians for a SLAM

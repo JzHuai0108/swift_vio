@@ -110,12 +110,12 @@ public:
    * @param residual
    * @return
    */
-  swift_vio::MeasurementJacobianStatus measurementJacobianAutoDiff(
+  bool measurementJacobianAutoDiff(
       const PointLandmark& pointLandmark, const Eigen::Vector2d &obs,
       size_t observationIndex,
       const swift_vio::PointSharedData &pointData,
-      Eigen::Matrix<double, -1, Eigen::Dynamic> *J_x,
-      Eigen::Matrix<double, -1, 3> *J_pfi, Eigen::VectorXd *residual) const;
+      Eigen::Matrix<double, 2, Eigen::Dynamic> *J_x,
+      Eigen::Matrix<double, 2, 3> *J_pfi, Eigen::Vector2d *residual) const;
 
   /**
    * @brief minimalDimOfAllCameraParams

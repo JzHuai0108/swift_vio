@@ -39,7 +39,7 @@ bool HybridFilter::measurementJacobian(
 
   size_t camIdx = pointData.cameraIndex(observationIndex);
   const okvis::kinematics::Transformation T_BCj = cameraRig_.getCameraExtrinsic(camIdx);
-  okvis::kinematics::Transformation T_WBtj = pointData.T_WBtij(observationIndex);
+  okvis::kinematics::Transformation T_WBtij = pointData.T_WBtij(observationIndex);
   okvis::kinematics::Transformation T_BC0 =
       cameraRig_.getCameraExtrinsic(kMainCameraIndex);
 
@@ -52,9 +52,9 @@ bool HybridFilter::measurementJacobian(
   transformList.push_back(T_BCj);
   exponentList.push_back(-1);
 
-  okvis::kinematics::Transformation T_WBtj_lin =
+  okvis::kinematics::Transformation T_WBtij_lin =
       pointData.T_WBtij_ForJacobian(observationIndex);
-  transformList.push_back(T_WBtj_lin);
+  transformList.push_back(T_WBtij_lin);
   exponentList.push_back(-1);
 
   std::vector<size_t> camIndices{camIdx};  // indices of cameras in the transformation chain.
@@ -70,7 +70,7 @@ bool HybridFilter::measurementJacobian(
   // frames involved in the transformation chain from left to right.
   std::vector<uint64_t> frameIndices{poseId};
   // state poses involved in the transformation chain from left to right.
-  Eigen::AlignedVector<okvis::kinematics::Transformation> T_WBt_list{T_WBtj};
+  Eigen::AlignedVector<okvis::kinematics::Transformation> T_WBt_list{T_WBtij};
 
   Eigen::Matrix<double, 4, 3, Eigen::RowMajor> dhp_dparams;
   homogeneousPoint.ComputeJacobian(dhp_dparams.data());
@@ -91,7 +91,7 @@ bool HybridFilter::measurementJacobian(
     T_WBta_lin = pointData.T_WB_mainAnchorStateEpochForJacobian();
 
     okvis::kinematics::Transformation T_WCta = T_WBta * T_BCa;
-    T_CtjX = (T_WBtj * T_BCj).inverse() * T_WCta;
+    T_CtjX = (T_WBtij * T_BCj).inverse() * T_WCta;
 
     transformList.push_back(T_WBta_lin);
     exponentList.push_back(1);
@@ -110,7 +110,7 @@ bool HybridFilter::measurementJacobian(
     frameIndices.push_back(pointData.anchorIds()[0].frameId_);
     T_WBt_list.push_back(T_WBta_lin);
   } else {
-    T_CtjX = (T_WBtj * T_BCj).inverse();
+    T_CtjX = (T_WBtij * T_BCj).inverse();
   }
 
   std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry =
@@ -150,7 +150,8 @@ bool HybridFilter::measurementJacobian(
     }
   }
 
-  std::vector<std::pair<size_t, size_t>> startIndexToMinDim;  // start index of sub Jacobians of J_x relative to the covariance matrix and their number of columns.
+  // start index of sub Jacobians of J_x relative to the covariance matrix and their number of columns.
+  std::vector<std::pair<size_t, size_t>> startIndexToMinDim;
   Eigen::AlignedVector<Eigen::MatrixXd> dpoint_dX; // drhoxpCtj_dParameters
   // compute drhoxpCtj_dParameters
   size_t gravityDimInCov =
@@ -181,7 +182,7 @@ bool HybridFilter::measurementJacobian(
     }
 
     // Jacobians relative to nav states
-    Eigen::Matrix<double, 4, 6> dpoint_dT_WBt = mtpj.dp_dT(mtpjPoseIndices[ja]);
+    Eigen::Matrix<double, 4, 6> dpoint_dT_WBtij = mtpj.dp_dT(mtpjPoseIndices[ja]);
     auto stateIter = statesMap_.find(frameIndices[ja]);
     int navStateIndex = stateIter->second.global.at(GlobalStates::T_WS).startIndexInCov;
     startIndexToMinDim.emplace_back(navStateIndex, 6u);
@@ -190,19 +191,20 @@ bool HybridFilter::measurementJacobian(
     if (ja == 1u) {
       // Because the anchor frame is at the known state epoch, the Jacobians of its
       // pose relative to time and velocity are zero.
-      dpoint_dX.emplace_back(dpoint_dT_WBt);
+      dpoint_dX.emplace_back(dpoint_dT_WBtij);
     } else {
+      Eigen::Matrix<double, 4, 6> dpoint_dT_WBtj = dpoint_dT_WBtij;
       Eigen::Matrix3d Phi_pq_tij_tj = pointData.Phi_pq_feature(observationIndices[ja]);
-      dpoint_dT_WBt.rightCols(3) += dpoint_dT_WBt.leftCols(3) * Phi_pq_tij_tj;
-      dpoint_dX.emplace_back(dpoint_dT_WBt);
+      dpoint_dT_WBtj.rightCols(3) += dpoint_dT_WBtij.leftCols(3) * Phi_pq_tij_tj;
+      dpoint_dX.emplace_back(dpoint_dT_WBtj);
       Eigen::Vector3d v_WBt =
           pointData.v_WBtij_ForJacobian(observationIndices[ja]);
-      Eigen::Matrix<double, 6, 1> dT_WBt_dt;
-      dT_WBt_dt.head<3>() =
+      Eigen::Matrix<double, 6, 1> dT_WBtij_dt;
+      dT_WBtij_dt.head<3>() =
           swift_vio::SimpleImuPropagationJacobian::dp_dt(v_WBt);
       Eigen::Vector3d omega_Btij =
           pointData.omega_Btij(observationIndices[ja]);
-      dT_WBt_dt.tail<3>() = swift_vio::SimpleImuPropagationJacobian::dtheta_dt(
+      dT_WBtij_dt.tail<3>() = swift_vio::SimpleImuPropagationJacobian::dtheta_dt(
           omega_Btij, T_WBt_list[ja].q());
 
       Eigen::Vector2d dt_dtdtr(1, 1);
@@ -211,19 +213,19 @@ bool HybridFilter::measurementJacobian(
         size_t cameraDelayIndex = startIndexOfCameraParamsFast(
             camIndices[ja], okvis::EstimatorBase::CameraSensorStates::TD);
         startIndexToMinDim.emplace_back(cameraDelayIndex, 1u);
-        dpoint_dX.emplace_back(dpoint_dT_WBt * dT_WBt_dt * dt_dtdtr[0]);
+        dpoint_dX.emplace_back(dpoint_dT_WBtij * dT_WBtij_dt * dt_dtdtr[0]);
       }
       if (!cameraNoiseParametersVec_.at(camIndices[ja]).isReadoutTimeFixed()) {
         size_t readoutTimeIndex = startIndexOfCameraParamsFast(
             camIndices[ja], okvis::EstimatorBase::CameraSensorStates::TR);
         startIndexToMinDim.emplace_back(readoutTimeIndex, 1u);
-        dpoint_dX.emplace_back(dpoint_dT_WBt * dT_WBt_dt * dt_dtdtr[1]);
+        dpoint_dX.emplace_back(dpoint_dT_WBtij * dT_WBtij_dt * dt_dtdtr[1]);
       }
 
       double featureDelay =
           pointData.normalizedFeatureTime(observationIndices[ja]);
       startIndexToMinDim.emplace_back(navStateIndex + 6u, 3u);
-      dpoint_dX.emplace_back(dpoint_dT_WBt.leftCols(3) * featureDelay);
+      dpoint_dX.emplace_back(dpoint_dT_WBtij.leftCols(3) * featureDelay);
 
       if (gravityDimInCov > 0u) {
         Eigen::Matrix<double, 6, 2> dT_WBt_dunitgW;
@@ -232,7 +234,7 @@ bool HybridFilter::measurementJacobian(
                 featureDelay, imuParametersVec_.at(0)->gravityDirection(),
                 imuParametersVec_.at(0)->g);
         startIndexToMinDim.emplace_back(intactDim, gravityDimInCov);
-        dpoint_dX.emplace_back(dpoint_dT_WBt.leftCols(3) *
+        dpoint_dX.emplace_back(dpoint_dT_WBtij.leftCols(3) *
                                dT_WBt_dunitgW.topRows<3>());
       }
     }

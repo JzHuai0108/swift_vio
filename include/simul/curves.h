@@ -179,8 +179,7 @@ class RoundedSquare : public CircularSinusoidalTrajectory {
 public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   RoundedSquare();
-  RoundedSquare(double imuFreq, Eigen::Vector3d ginw,
-                okvis::Time startEpoch = okvis::Time(0, 0), double radius = 1.0,
+  RoundedSquare(double imuFreq, Eigen::Vector3d ginw, double radius = 1.0,
                 double sideLength = 6.0, double velocityNorm = 1.2);
 
   Eigen::Vector3d computeGlobalAngularRate(const okvis::Time time) const override;
@@ -208,8 +207,6 @@ public:
   void initDataStructures();
 
   double getPeriodRemainder(const okvis::Time time) const;
-
-  okvis::Time startEpoch_; // reference time to start the motion
 
   const double radius_; // radius of four arcs at corners
   const double sideLength_; // contiguous to the arc of radius
@@ -291,7 +288,8 @@ class Lemniscate : public CircularSinusoidalTrajectory {
 public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   Lemniscate();
-  Lemniscate(double imuFreq, Eigen::Vector3d ginw, double omega = 0.3,
+  Lemniscate(double imuFreq, Eigen::Vector3d ginw, okvis::Time startTime,
+             double omega = 0.3,
              double scale = 6.0);
 
   double xW(okvis::Time t) const;
@@ -320,7 +318,8 @@ public:
 private:
   double omega_;
   double scale_;
-  double period_; // time to travel through the rounded square
+  double period_;
+  okvis::Time startTime_;
 };
 
 class LineSegment : public CircularSinusoidalTrajectory {

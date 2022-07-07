@@ -111,9 +111,14 @@ void testMeasurementJacobian(int cameraObservationModelId, int landmarkModelId,
   simul::initImuNoiseParams(vioparameters.imu.model_name, FLAGS_sim_sigma_g_c,
                             FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_gw_c,
                             FLAGS_sim_sigma_aw_c, &simImuNoiseParams);
+  // disable perturbing IMU intrinsic parameters because
+  // RsReprojectionFactor for comparison does not consider the effects of Mg Ts Ma.
+  simImuNoiseParams.sigma_Mg_element = 0.0;
+  simImuNoiseParams.sigma_Ts_element = 0.0;
+  simImuNoiseParams.sigma_Ma_element = 0.0;
 
   okvis::CameraNoiseParameters simCamNoiseParams;
-//  simul::initCameraNoiseParams(0.0, 0.0, &simCamNoiseParams);
+  simul::initCameraNoiseParams(2e-2, 1e-2, &simCamNoiseParams);
 
   simul::SimImuParameters imuParams;
 
@@ -147,6 +152,7 @@ void testMeasurementJacobian(int cameraObservationModelId, int landmarkModelId,
   vioparameters.optimization = estimatorOptions;
   vioparameters.pointLandmarkOptions = plOptions;
   vioparameters.imu = simImuNoiseParams;
+  vioparameters.camera_noise = simCamNoiseParams;
 
   simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
   simSystem.runNoiseFree(simParameters, &vioparameters);

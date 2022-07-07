@@ -430,7 +430,7 @@ void VioSimTestSystem::loadSimulatedData(const simul::SimParameters &simParamete
 
   simData_->initializeLandmarkGrid(
       simParameters.cameraParams.landmarkDistribution,
-      simParameters.cameraParams.landmarkCylinderRadius, 1.5,
+      simParameters.cameraParams.landmarkCylinderRadius, 5.0,
       refCameraSystem_.get());
 
   std::string pointFile =
@@ -444,7 +444,7 @@ void VioSimTestSystem::loadSimulatedData(const simul::SimParameters &simParamete
   std::string truthFile =  simParameters.outputdir + "/" + simParameters.trajLabel + ".txt";
   simData_->saveRefMotion(truthFile);
 
-  std::string cameraFile =  simParameters.outputdir + "/cameraSystem.txt";
+  std::string cameraFile =  simParameters.outputdir + "/" + simParameters.trajLabel + "_CameraSystem.txt";
   saveCameraParameters(refCameraSystem_, cameraFile);
 }
 
@@ -1072,17 +1072,15 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
           pointLandmark, obsList[observationIndex], observationIndex,
           *pointDataPtr, &J_x, &J_pfi, &residual);
 
-    Eigen::Matrix<double, -1, Eigen::Dynamic> J_x_auto(2, featureVariableDim);
-    Eigen::Matrix<double, -1, 3> J_pfi_auto(2, 3);
-    Eigen::VectorXd residualAuto(2, 1);
-    swift_vio::MeasurementJacobianStatus jacStatus = filter->measurementJacobianAutoDiff(
+    Eigen::Matrix<double, 2, Eigen::Dynamic> J_x_auto(2, featureVariableDim);
+    Eigen::Matrix<double, 2, 3> J_pfi_auto(2, 3);
+    Eigen::Vector2d residualAuto(2, 1);
+    bool resultRef = filter->measurementJacobianAutoDiff(
           pointLandmark, obsList[observationIndex], observationIndex,
           *pointDataPtr, &J_x_auto, &J_pfi_auto, &residualAuto);
     ++checkedJacobianLmks_;
-    bool resultRef = jacStatus == swift_vio::MeasurementJacobianStatus::Successful;
     if (result != resultRef) {
       LOG(WARNING) << "Different measurement Jacobian results.";
-
       ++diffJacStatusLmks_;
     } else {
 //    const auto& anchorIds = pointDataPtr->anchorIds();
@@ -1134,7 +1132,7 @@ void VioSimTestSystem::runNoiseFree(const simul::SimParameters &simParameters,
 
   simData_->initializeLandmarkGrid(
       simParameters.cameraParams.landmarkDistribution,
-      simParameters.cameraParams.landmarkCylinderRadius, 1.5,
+      simParameters.cameraParams.landmarkCylinderRadius, 5.0,
       refCameraSystem_.get());
 
   std::string pointFile =

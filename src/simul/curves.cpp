@@ -500,10 +500,9 @@ void RoundedSquare::initDataStructures() {
 }
 
 RoundedSquare::RoundedSquare(double imuFreq, Eigen::Vector3d ginw,
-                             okvis::Time startEpoch, double radius,
+                             double radius,
                              double sideLength, double velocityNorm)
     : CircularSinusoidalTrajectory(imuFreq, ginw),
-      startEpoch_(startEpoch),
       radius_(radius),
       sideLength_(sideLength),
       velocityNorm_(velocityNorm) {
@@ -654,10 +653,7 @@ void RoundedSquare::decideTimeSlot(double time_into_period, size_t* j,
 }
 
 double RoundedSquare::getPeriodRemainder(const okvis::Time time) const {
-  CHECK_GE(time, startEpoch_)
-      << "Query time should be greater than start epoch!";
-  okvis::Duration elapsed = time - startEpoch_;
-  return std::fmod(elapsed.toSec(), period_.toSec());
+  return std::fmod(time.toSec(), period_.toSec());
 }
 
 WavyCircle::WavyCircle() {}
@@ -762,28 +758,32 @@ Eigen::Matrix<T, 3, 3> WavyCircle::orientation(T t) const {
 Lemniscate::Lemniscate() {}
 
 Lemniscate::Lemniscate(double imuFreq, Eigen::Vector3d ginw,
+                       okvis::Time startTime,
                        double omega, double scale)
     : CircularSinusoidalTrajectory(imuFreq, ginw),
       omega_(omega), scale_(scale) {
   period_ = 2 * M_PI / omega_;
+  startTime_ = startTime;
 }
 
-double Lemniscate::xW(okvis::Time t) const {
+double Lemniscate::xW(okvis::Time time) const {
+  okvis::Duration t = time - startTime_;
   double theta = omega_ * t.toSec();
   return scale_ * std::cos(theta) /
          (1 + std::sin(theta) * std::sin(theta));
 }
 
-double Lemniscate::yW(okvis::Time t) const {
+double Lemniscate::yW(okvis::Time time) const {
+  okvis::Duration t = time - startTime_;
   double theta = omega_ * t.toSec();
   return scale_ * std::sin(2 * theta) /
          (2 * (1 + std::sin(theta) * std::sin(theta)));
 }
 
-double Lemniscate::dotxW(okvis::Time t) const {
+double Lemniscate::dotxW(okvis::Time time) const {
   okvis::Duration h(0, 1000);
-  double x = xW(t - h);
-  double xp = xW(t + h);
+  double x = xW(time - h);
+  double xp = xW(time + h);
   return (xp - x) / (2 * h.toSec());
 }
 
@@ -815,7 +815,7 @@ double Lemniscate::velocityBody(okvis::Time time) const {
 
 Eigen::Vector3d
 Lemniscate::computeGlobalAngularRate(const okvis::Time time) const {
-  double theta = omega_ * time.toSec();
+  double theta = omega_ * (time - startTime_).toSec();
   double k = 3 * std::sqrt(2) * std::cos(theta) / (scale_ *
              std::sqrt(3 - std::cos(2 * theta)));
   return Eigen::Vector3d(0, 0, velocityBody(time) * k);
@@ -919,17 +919,17 @@ createSimulatedTrajectory(SimulatedTrajectoryType trajectoryType, int rate,
 
   case SimulatedTrajectoryType::Squircle:
     return std::shared_ptr<CircularSinusoidalTrajectory>(
-        new simul::RoundedSquare(rate, Eigen::Vector3d(0, 0, -gravityNorm), startTime));
+        new simul::RoundedSquare(rate, Eigen::Vector3d(0, 0, -gravityNorm)));
 
   case SimulatedTrajectoryType::Circle:
     return std::shared_ptr<CircularSinusoidalTrajectory>(
         new simul::RoundedSquare(rate, Eigen::Vector3d(0, 0, -gravityNorm),
-                                 startTime, 2.0, 0, 2.0));
+                                 2.0, 0, 2.0));
 
   case SimulatedTrajectoryType::Dot:
     return std::shared_ptr<CircularSinusoidalTrajectory>(
         new simul::RoundedSquare(rate, Eigen::Vector3d(0, 0, -gravityNorm),
-                                 startTime, 1e-3, 0, 0.8e-3));
+                                 1e-3, 0, 0.8e-3));
 
   case SimulatedTrajectoryType::WavyCircle:
     return std::shared_ptr<CircularSinusoidalTrajectory>(
@@ -937,7 +937,7 @@ createSimulatedTrajectory(SimulatedTrajectoryType trajectoryType, int rate,
 
   case SimulatedTrajectoryType::Lemniscate:
     return std::shared_ptr<CircularSinusoidalTrajectory>(
-        new simul::Lemniscate(rate, Eigen::Vector3d(0, 0, -gravityNorm)));
+        new simul::Lemniscate(rate, Eigen::Vector3d(0, 0, -gravityNorm), startTime));
 
   case SimulatedTrajectoryType::LineSegment:
     return std::shared_ptr<CircularSinusoidalTrajectory>(

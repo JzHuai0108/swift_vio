@@ -53,7 +53,7 @@ int main(int argc, char **argv) {
   std::shared_ptr<simul::SimulatorBase> data(new simul::SimFromRealData(
       csvdir, imuParameters, false, false, false));
 
-  data->initializeLandmarkGrid(simul::LandmarkGridType(), 1.0);
+  data->initializeLandmarkGrid(simul::LandmarkGridType(), 5.0);
 
   std::string cameraYaml = FLAGS_camchain_yaml;
   std::shared_ptr<swift_vio::CameraRig> cameraSystem =

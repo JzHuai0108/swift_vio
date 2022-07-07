@@ -5,7 +5,7 @@
 
 void testSquircle(double radius, double sideLength, double velocity) {
   okvis::Time startEpoch(0, 0);
-  simul::RoundedSquare rs(100, Eigen::Vector3d{0, 0, -9.8}, startEpoch, radius,
+  simul::RoundedSquare rs(100, Eigen::Vector3d{0, 0, -9.8}, radius,
                           sideLength, velocity);
 
   double half_d = sideLength * 0.5;
@@ -85,7 +85,7 @@ class TrajectoryTest {
 public:
   TrajectoryTest(simul::SimulatedTrajectoryType trajType, okvis::Time _time)
       : time(_time) {
-    traj = simul::createSimulatedTrajectory(trajType, 100, 9.80665, 100.0);
+    traj = simul::createSimulatedTrajectory(trajType, 100, 9.80665, okvis::Time(100.0));
   }
 
   TrajectoryTest(

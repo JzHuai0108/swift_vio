@@ -38,7 +38,7 @@ TEST(EpipolarFactor, Jacobians) {
   std::shared_ptr<simul::CircularSinusoidalTrajectory> cst;
   cst.reset(new simul::RoundedSquare(imuParameters.rate,
                                    Eigen::Vector3d(0, 0, -imuParameters.g),
-                                   okvis::Time(0, 0), 1.0, 0, 0.8));
+                                   1.0, 0, 0.8));
   const std::vector<okvis::Time> twoTimes{okvis::Time{20},
                                           okvis::Time{20 + 0.4}};
 

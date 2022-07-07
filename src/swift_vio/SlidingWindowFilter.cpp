@@ -132,22 +132,9 @@ void SlidingWindowFilter::initializeLandmarksInFilter() {
 
       if (pointLandmark.modelId() ==
           swift_vio::InverseDepthParameterization::kModelId) {
-        // use the earliest camera frame as the anchor image.
-        int anchorCameraId = -1;
-        for (auto observationIter = pit->second.observations.rbegin();
-             observationIter != pit->second.observations.rend();
-             ++observationIter) {
-          if (observationIter->first.frameId == currFrameId) {
-            anchorCameraId = observationIter->first.cameraIndex;
-          } else {
-            break;
-          }
-        }
-        OKVIS_ASSERT_NE(Exception, anchorCameraId, -1, "Anchor image not found!");
         pit->second.anchorStateId = pointSharedData->anchorIds()[0].frameId_;
         pit->second.anchorCameraId = pointSharedData->anchorIds()[0].cameraIndex_;
         OKVIS_ASSERT_EQ(Exception, currFrameId, pointSharedData->anchorIds()[0].frameId_, "Jacobian is computed using different anchor nframe!");
-        OKVIS_ASSERT_EQ(Exception, anchorCameraId, (int)(pointSharedData->anchorIds()[0].cameraIndex_), "Jacobian is computed using different anchor camera!");
         // update pointHomog for visualization
         pit->second.pointHomog = EstimationHelper::anchoredInverseDepthToWorldCoordinates(
               mapPtr_, cameraRig_, pointLandmark.estimate(), pit->second.anchorCamera());
@@ -1191,15 +1178,13 @@ bool SlidingWindowFilter::measurementJacobian(
   return status;
 }
 
-swift_vio::MeasurementJacobianStatus
-SlidingWindowFilter::measurementJacobianAutoDiff(
+bool SlidingWindowFilter::measurementJacobianAutoDiff(
     const PointLandmark &pointLandmark, const Eigen::Vector2d &obs,
     size_t observationIndex,
     const swift_vio::PointSharedData &pointData,
-    Eigen::MatrixXd *J_X, Eigen::Matrix<double, -1, 3> *J_pfi,
-    Eigen::VectorXd *residual) const {
-  swift_vio::MeasurementJacobianStatus status =
-      FilterJacobians::measurementJacobianAutoDiff(
+    Eigen::Matrix<double, 2, -1> *J_X, Eigen::Matrix<double, 2, 3> *J_pfi,
+    Eigen::Vector2d *residual) const {
+  bool status = FilterJacobians::measurementJacobianAutoDiff(
           pointLandmark, obs, observationIndex, pointData, cameraRig_,
           cameraNoiseParametersVec_,
           statesMap_, estimatorOptions_, imuParametersVec_.at(0), J_X, J_pfi,

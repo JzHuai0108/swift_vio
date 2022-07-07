@@ -29,7 +29,7 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
   okvis::Time startEpoch(1.0);
   okvis::Time endEpoch(3.0);
   std::shared_ptr<simul::CircularSinusoidalTrajectory> cameraMotion(
-      new simul::RoundedSquare(imuFreq, ginw, okvis::Time(0, 0), 1.0, 6.0, 0.8));
+      new simul::RoundedSquare(imuFreq, ginw, 1.0, 6.0, 0.8));
 
   okvis::ImuMeasurementDeque imuMeasurements;
   cameraMotion->getTrueInertialMeasurements(startEpoch - okvis::Duration(1),
