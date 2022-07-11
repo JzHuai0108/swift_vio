@@ -57,6 +57,10 @@ def find_all_bags_with_gt(data_dir, dataset_code):
     elif dataset_code == "homebrew":
         bag_list = dir_utility_functions.find_bags(data_dir, "movie")
         gt_list = []
+    elif dataset_code == "rosbag":
+        bag_list = dir_utility_functions.find_bags(data_dir, ".bag")
+        gt_list = []
+
 
     print('For evaluation, #bags {} #gtlist {}'.format(len(bag_list), len(gt_list)))
     for index, gt in enumerate(gt_list):
@@ -102,6 +106,10 @@ if __name__ == '__main__':
         algo_option_templates, config_name_to_diffs = euroc_options.euroc_timing_swiftvio_options()
     elif args.test_case == "honorv10_1280":
         algo_option_templates, config_name_to_diffs = homebrew_options.honorv10_1280_options()
+    elif args.test_case == "zed2_openvins":
+        algo_option_templates, config_name_to_diffs = homebrew_options.zed2_openvins_options()
+    elif args.test_case == "kinect_azure_openvins":
+        algo_option_templates, config_name_to_diffs = homebrew_options.kinect_azure_openvins_options()
     else:
         algo_option_templates, config_name_to_diffs = sample_eval_options.sample_swiftvio_options()
 

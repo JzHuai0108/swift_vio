@@ -30,3 +30,53 @@ def honorv10_1280_options():
         }
     }
     return algo_option_templates, config_name_to_diffs
+
+
+def zed2_openvins_options():
+    algo_option_templates = {
+        'OpenVINS': {"algo_code": "OpenVINS",
+                     "launch_file": "pgeneva_serial_zed2_640.launch",
+                     "gyroscope_noise_density": 2.8e-3,
+                     "gyroscope_random_walk": 2.0e-5,
+                     "accelerometer_noise_density": 1.6e-2,
+                     "accelerometer_random_walk": 5.5e-5,
+                     "calib_cam_extrinsics": "true",
+                     "calib_cam_intrinsics": "false",
+                     "calib_cam_timeoffset": "true",
+                     },
+    }
+
+    config_name_to_diffs = {
+        ('SLAM-Mono', 'OpenVINS'): {
+            "max_cameras": 1,
+            "use_stereo": 'false',
+            "max_slam": "75",
+            "max_slam_in_update": "25",
+        },
+    }
+    return algo_option_templates, config_name_to_diffs
+
+
+def kinect_azure_openvins_options():
+    algo_option_templates = {
+        'OpenVINS': {"algo_code": "OpenVINS",
+                     "launch_file": "pgeneva_serial_kinect_azure.launch",
+                     "gyroscope_noise_density": 1.2e-3,
+                     "gyroscope_random_walk": 2.0e-05,
+                     "accelerometer_noise_density": 8.0e-3,
+                     "accelerometer_random_walk": 5.5e-5,
+                     "calib_cam_extrinsics": "true",
+                     "calib_cam_intrinsics": "false",
+                     "calib_cam_timeoffset": "true",
+                     },
+    }
+
+    config_name_to_diffs = {
+        ('SLAM-Mono', 'OpenVINS'): {
+            "max_cameras": 1,
+            "use_stereo": 'false',
+            "max_slam": "75",
+            "max_slam_in_update": "25",
+        },
+    }
+    return algo_option_templates, config_name_to_diffs

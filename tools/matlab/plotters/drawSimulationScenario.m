@@ -29,6 +29,12 @@ T_BC = [0,-1, 0, -0.05;
     0, 0, 1,  0.00;
     0, 0, 0,  1.00];
 
+% openvins simulation camera pointing forward motion
+T_BC = [0, 0, 1, -0.00;
+        -1, 0, 0,  0.00;
+        0, -1, 0,  0.00;
+        0, 0, 0,  1.00];
+
 addpath(export_fig_path);
 landmarks = readmatrix(landmark_txt, 'NumHeaderLines', 1);
 trajectory = readmatrix(trajectory_txt, 'NumHeaderLines', 1);
@@ -48,7 +54,7 @@ plot3(landmarks(:, 2), landmarks(:, 3), landmarks(:, 4), 'xb');
 w = 6.4;
 h = 3.6;
 f = 5.0;
-scale = 0.2;
+scale = 0.6;
 drawCameraFrustum(t_WC, R_WC, w, h, f, scale);
 
 if strcmp(scene, 'Dot')
@@ -65,8 +71,9 @@ zlabel('z (m)');
 set(gcf, 'Color', 'None');
 axis equal;
 grid on;
-% xlim([-6.0, 6.0]);
+% xlim([-5, 40]);
 % ylim([-6.0, 6.0]);
+% zlim([-5, 25]);
 outputfig = [outputdir, '/', scene, '.pdf'];
 if exist(outputfig, 'file')==2
   delete(outputfig);
