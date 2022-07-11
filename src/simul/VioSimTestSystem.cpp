@@ -118,7 +118,7 @@ void VioSimTestSystem::createRefSensorSystem(const SimParameters &simParameters,
 
 void VioSimTestSystem::createInitSensorSystem(const SimParameters &simParameters,
                                               okvis::VioParameters *vioParameters) {
-  simData_->navStateAtStart(&refNavState_, simParameters.sigma_initial_speed);
+  simData_->navStateAtStart(vioParameters->initialState, &refNavState_);
   initialNavState_ = refNavState_;
   initialNavState_.v_WS = refNavState_.v_WS +
         vio::Sample::gaussian(1, 3) * simParameters.sigma_initial_speed;
@@ -421,7 +421,7 @@ void VioSimTestSystem::loadSimulatedData(const simul::SimParameters &simParamete
 #endif
     } else {
       simData_ = std::shared_ptr<SimulatorBase>(new CurveData(
-          simParameters.trajectoryId, refImuParameters_, simParameters.duration,
+          simParameters, refImuParameters_, simParameters.duration,
           simParameters.cameraParams.addExtraLandmarks,
           simParameters.cameraParams.addImageNoise,
           simParameters.imuParams.addImuNoise));
@@ -1123,7 +1123,7 @@ void VioSimTestSystem::runNoiseFree(const simul::SimParameters &simParameters,
     publisher_->setCameraSystem(*refCameraSystem_);
 
   simData_ = std::shared_ptr<SimulatorBase>(new CurveData(
-      simParameters.trajectoryId, refImuParameters_, simParameters.duration,
+      simParameters, refImuParameters_, simParameters.duration,
       simParameters.cameraParams.addExtraLandmarks,
       simParameters.cameraParams.addImageNoise,
       simParameters.imuParams.addImuNoise));

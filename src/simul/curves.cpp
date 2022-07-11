@@ -23,6 +23,7 @@ bool EnumFromString(std::string description, SimulatedTrajectoryType *e) {
       {"FROMTRAJCSV", SimulatedTrajectoryType::FromTrajCsv}};
   auto iter = descriptionToId.find(description);
   if (iter == descriptionToId.end()) {
+    LOG(ERROR) << "Unknown trajectory type:" << description << ". Default to WavyCircle.";
     *e = SimulatedTrajectoryType::WavyCircle;
     return false;
   } else {
@@ -38,29 +39,26 @@ std::string EnumToString(SimulatedTrajectoryType e) {
   return names[static_cast<int>(e)];
 }
 
+TrajectoryBase::TrajectoryBase(double samplingFreq, const Eigen::Vector3d &ginw)
+    : freq(samplingFreq), interval(1 / freq), gw(ginw) {}
+
 CircularSinusoidalTrajectory::CircularSinusoidalTrajectory(double _maxThetaZ)
-    : wz(17 * M_PI / 41),
+    : TrajectoryBase(), wz(17 * M_PI / 41),
       wxy(7 * M_PI / 37),
       rz(1),
       rxy(61.0 / 19),
-      freq(100),
-      interval(1 / freq),
-      maxThetaZ(_maxThetaZ),
-      gw(0, 0, -9.8) {}
+      maxThetaZ(_maxThetaZ) {}
 
 CircularSinusoidalTrajectory::CircularSinusoidalTrajectory(double imuFreq,
                                                            Eigen::Vector3d ginw,
                                                            double _maxThetaZ)
-    : wz(17 * M_PI / 41),
+    : TrajectoryBase(imuFreq, ginw), wz(17 * M_PI / 41),
       wxy(7 * M_PI / 37),
       rz(1),
       rxy(61.0 / 19),
-      freq(imuFreq),
-      interval(1 / freq),
-      maxThetaZ(_maxThetaZ),
-      gw(ginw) {}
+      maxThetaZ(_maxThetaZ) {}
 
-void CircularSinusoidalTrajectory::getTrueInertialMeasurements(
+void TrajectoryBase::getTrueInertialMeasurements(
     const okvis::Time tStart, const okvis::Time tEnd,
     okvis::ImuMeasurementDeque& imuMeasurements) const {
   okvis::Time time = tStart;
@@ -73,33 +71,27 @@ void CircularSinusoidalTrajectory::getTrueInertialMeasurements(
     meas.measurement.gyroscopes =
         T_WB.C().transpose() * computeGlobalAngularRate(time);
     meas.measurement.accelerometers =
-        T_WB.C().transpose() * computeGlobalLinearAcceleration(time);
+        T_WB.C().transpose() * (computeGlobalLinearAcceleration(time) - gw);
     imuMeas.push_back(meas);
   }
   imuMeasurements = okvis::ImuMeasurementDeque(imuMeas.begin(), imuMeas.end());
 }
 
-void CircularSinusoidalTrajectory::getTrueInertialMeasurements(
+void TrajectoryBase::getTrueInertialMeasurements(
     okvis::Time time, Eigen::Vector3d *gyroscope,
     Eigen::Vector3d *accelerometer) const {
   okvis::kinematics::Transformation T_WB = computeGlobalPose(time);
   *gyroscope = T_WB.C().transpose() * computeGlobalAngularRate(time);
-  *accelerometer = T_WB.C().transpose() * computeGlobalLinearAcceleration(time);
+  *accelerometer = T_WB.C().transpose() * (computeGlobalLinearAcceleration(time) - gw);
 }
 
-Eigen::Vector3d CircularSinusoidalTrajectory::computeLocalLinearAcceleration(
-    const okvis::Time time) const {
-  okvis::kinematics::Transformation T_WB = computeGlobalPose(time);
-  return T_WB.C().transpose() * computeGlobalLinearAcceleration(time);
-}
-
-Eigen::Vector3d CircularSinusoidalTrajectory::computeLocalAngularVelocity(
+Eigen::Vector3d TrajectoryBase::computeLocalAngularVelocity(
     const okvis::Time time) const {
   okvis::kinematics::Transformation T_WB = computeGlobalPose(time);
   return T_WB.C().transpose() * computeGlobalAngularRate(time);
 }
 
-void CircularSinusoidalTrajectory::getTruePoses(
+void TrajectoryBase::getTruePoses(
     const std::vector<okvis::Time> &times,
     Eigen::AlignedVector<okvis::kinematics::Transformation> &vT_WB) {
   vT_WB.clear();
@@ -109,8 +101,9 @@ void CircularSinusoidalTrajectory::getTruePoses(
   }
 }
 
-void CircularSinusoidalTrajectory::getTrueVelocities(const std::vector<okvis::Time> &times,
-                                                     Eigen::AlignedVector<Eigen::Vector3d> &velocities) {
+void TrajectoryBase::getTrueVelocities(
+    const std::vector<okvis::Time> &times,
+    Eigen::AlignedVector<Eigen::Vector3d> &velocities) {
   velocities.clear();
   velocities.reserve(times.size());
   for (auto time : times) {
@@ -118,13 +111,48 @@ void CircularSinusoidalTrajectory::getTrueVelocities(const std::vector<okvis::Ti
   }
 }
 
-void CircularSinusoidalTrajectory::getSampleTimes(
+void TrajectoryBase::getSampleTimes(
     const okvis::Time tStart, const okvis::Time tEnd,
     std::vector<okvis::Time>& vTime) {
   okvis::Time time = tStart;
   vTime.clear();
   vTime.reserve((int)((tEnd - tStart).toSec() * freq + 1));
   for (; time < tEnd; time += okvis::Duration(interval)) vTime.push_back(time);
+}
+
+Eigen::Vector3d TrajectoryBase::computeGlobalAngularRateNumeric(
+    const okvis::Time time) const {
+  okvis::Duration h(0, 10000);
+  okvis::kinematics::Transformation T_WBdelta =
+      computeGlobalPose(time + h);
+  okvis::kinematics::Transformation T_WB = computeGlobalPose(time);
+  okvis::kinematics::Transformation T_WBmdelta =
+      computeGlobalPose(time - h);
+  Eigen::Matrix3d Rdelta = (T_WBdelta.C() - T_WBmdelta.C()) / (2 * h.toSec());
+  Eigen::Matrix3d OmegaW = Rdelta * T_WB.C().transpose();
+  return okvis::kinematics::vee(OmegaW);
+}
+
+Eigen::Vector3d
+TrajectoryBase::computeGlobalLinearAccelerationNumeric(
+    const okvis::Time time) const {
+  double h = 1e-6;
+  Eigen::Vector3d v_WBdelta =
+      computeGlobalLinearVelocity(time + okvis::Duration(h));
+  Eigen::Vector3d v_WBmdelta =
+      computeGlobalLinearVelocity(time - okvis::Duration(h));
+  return (v_WBdelta - v_WBmdelta) / (2 * h);
+}
+
+Eigen::Vector3d
+TrajectoryBase::computeGlobalLinearVelocityNumeric(
+    const okvis::Time time) const {
+  double h = 1e-6;
+  okvis::kinematics::Transformation T_WBdelta =
+      computeGlobalPose(time + okvis::Duration(h));
+  okvis::kinematics::Transformation T_WBmdelta =
+      computeGlobalPose(time - okvis::Duration(h));
+  return (T_WBdelta.r() - T_WBmdelta.r()) / (2 * h);
 }
 
 // compute angular rate in the global frame
@@ -165,7 +193,7 @@ Eigen::Vector3d CircularSinusoidalTrajectory::computeGlobalLinearAcceleration(
   double yDDot =
       rDDot * sThetaXY + 2 * rDot * cThetaXY * wxy - r * sThetaXY * wxy * wxy;
   double zDDot = rz * (-sThetaZ * thetaZDot * thetaZDot + cThetaZ * thetaZDDot);
-  return Eigen::Vector3d(xDDot, yDDot, zDDot) - gw;
+  return Eigen::Vector3d(xDDot, yDDot, zDDot);
 }
 
 Eigen::Vector3d CircularSinusoidalTrajectory::computeGlobalLinearVelocity(
@@ -218,44 +246,6 @@ CircularSinusoidalTrajectory::computeGlobalPose(const okvis::Time time) const {
           Eigen::AngleAxisd(thetaZ, Eigen::Vector3d::UnitY()));
 }
 
-Eigen::Vector3d CircularSinusoidalTrajectory::computeGlobalAngularRateNumeric(
-    const okvis::Time time) const {
-  okvis::Duration h(0, 10000);
-  okvis::kinematics::Transformation T_WBdelta =
-      computeGlobalPose(time + h);
-  okvis::kinematics::Transformation T_WB = computeGlobalPose(time);
-  okvis::kinematics::Transformation T_WBmdelta =
-      computeGlobalPose(time - h);
-  Eigen::Matrix3d Rdelta = (T_WBdelta.C() - T_WBmdelta.C()) / (2 * h.toSec());
-  Eigen::Matrix3d OmegaW = Rdelta * T_WB.C().transpose();
-  return okvis::kinematics::vee(OmegaW);
-}
-
-Eigen::Vector3d
-CircularSinusoidalTrajectory::computeGlobalLinearAccelerationNumeric(
-    const okvis::Time time) const {
-  double h = 1e-6;
-  Eigen::Vector3d v_WBdelta =
-      computeGlobalLinearVelocity(time + okvis::Duration(h));
-  Eigen::Vector3d v_WBmdelta =
-      computeGlobalLinearVelocity(time - okvis::Duration(h));
-  return (v_WBdelta - v_WBmdelta) / (2 * h) - gw;
-}
-
-Eigen::Vector3d
-CircularSinusoidalTrajectory::computeGlobalLinearVelocityNumeric(
-    const okvis::Time time) const {
-  double h = 1e-6;
-  okvis::kinematics::Transformation T_WBdelta =
-      computeGlobalPose(time + okvis::Duration(h));
-  okvis::kinematics::Transformation T_WBmdelta =
-      computeGlobalPose(time - okvis::Duration(h));
-  return (T_WBdelta.r() - T_WBmdelta.r()) / (2 * h);
-}
-
-TorusTrajectory::TorusTrajectory()
-    : CircularSinusoidalTrajectory(), wr(19 * M_PI / 137), xosc(rxy - rz) {}
-
 TorusTrajectory::TorusTrajectory(
     double imuFreq, Eigen::Vector3d ginw)
     : CircularSinusoidalTrajectory(imuFreq, ginw),
@@ -291,7 +281,7 @@ Eigen::Vector3d TorusTrajectory::computeGlobalLinearAcceleration(
   double yDDot =
       rDDot * sThetaXY + 2 * rDot * cThetaXY * wxy - r * sThetaXY * wxy * wxy;
   double zDDot = rz * (-sThetaZ * thetaZDot * thetaZDot + cThetaZ * thetaZDDot);
-  return Eigen::Vector3d(xDDot, yDDot, zDDot) - gw;
+  return Eigen::Vector3d(xDDot, yDDot, zDDot);
 }
 
 Eigen::Vector3d TorusTrajectory::computeGlobalLinearVelocity(
@@ -399,7 +389,7 @@ Eigen::Vector3d SphereTrajectory::computeGlobalLinearAcceleration(
                  r * sThetaXY * thetaXYDot * thetaXYDot +
                  r * cThetaXY * thetaXYDDot;
   double zDDot = rz * (-sThetaZ * thetaZDot * thetaZDot + cThetaZ * thetaZDDot);
-  return Eigen::Vector3d(xDDot, yDDot, zDDot) - gw;
+  return Eigen::Vector3d(xDDot, yDDot, zDDot);
 }
 
 Eigen::Vector3d SphereTrajectory::computeGlobalLinearVelocity(
@@ -452,14 +442,6 @@ SphereTrajectory::computeGlobalPose(const okvis::Time time) const {
           Eigen::AngleAxisd(thetaZ, Eigen::Vector3d::UnitY()));
 }
 
-RoundedSquare::RoundedSquare()
-    : CircularSinusoidalTrajectory(),
-      radius_(1.0),
-      sideLength_(6.0),
-      velocityNorm_(1.2) {
-  initDataStructures();
-}
-
 void RoundedSquare::initDataStructures() {
   CHECK_GT(radius_, 1e-8);
   period_.fromSec((2 * M_PI * radius_ + 4 * sideLength_) / velocityNorm_);
@@ -502,7 +484,7 @@ void RoundedSquare::initDataStructures() {
 RoundedSquare::RoundedSquare(double imuFreq, Eigen::Vector3d ginw,
                              double radius,
                              double sideLength, double velocityNorm)
-    : CircularSinusoidalTrajectory(imuFreq, ginw),
+    : TrajectoryBase(imuFreq, ginw),
       radius_(radius),
       sideLength_(sideLength),
       velocityNorm_(velocityNorm) {
@@ -595,7 +577,7 @@ Eigen::Vector3d RoundedSquare::computeGlobalLinearAcceleration(
     default:
       break;
   }
-  return a_W - gw;
+  return a_W;
 }
 
 Eigen::Vector3d RoundedSquare::computeGlobalLinearVelocity(
@@ -656,12 +638,10 @@ double RoundedSquare::getPeriodRemainder(const okvis::Time time) const {
   return std::fmod(time.toSec(), period_.toSec());
 }
 
-WavyCircle::WavyCircle() {}
-
 WavyCircle::WavyCircle(double imuFreq, Eigen::Vector3d ginw, double wallRadius,
                        double trajectoryRadius, double wallHeight,
                        double frequencyNumber, double velocityNorm)
-    : CircularSinusoidalTrajectory(imuFreq, ginw),
+    : TrajectoryBase(imuFreq, ginw),
       wallRadius_(wallRadius),
       trajectoryRadius_(trajectoryRadius),
       wallHeight_(wallHeight),
@@ -694,7 +674,7 @@ Eigen::Vector3d WavyCircle::computeGlobalLinearAcceleration(
       -trajectoryRadius_ * angularRate_ * angularRate_ * std::sin(t),
       -waveHeight_ * frequencyNumber_ * frequencyNumber_ * angularRate_ *
           angularRate_ * std::cos(frequencyNumber_ * t);
-  return a_WB_W - gw;
+  return a_WB_W;
 }
 
 Eigen::Vector3d WavyCircle::computeGlobalLinearVelocity(
@@ -755,59 +735,93 @@ Eigen::Matrix<T, 3, 3> WavyCircle::orientation(T t) const {
   return R_WB;
 }
 
-Lemniscate::Lemniscate() {}
-
 Lemniscate::Lemniscate(double imuFreq, Eigen::Vector3d ginw,
                        okvis::Time startTime,
-                       double omega, double scale)
-    : CircularSinusoidalTrajectory(imuFreq, ginw),
-      omega_(omega), scale_(scale) {
+                       double omega, double scale, double slopeAngle)
+    : TrajectoryBase(imuFreq, ginw),
+      omega_(omega), scale_(scale), slopeAngle_(slopeAngle) {
   period_ = 2 * M_PI / omega_;
   startTime_ = startTime;
+  cosSlope_ = std::cos(slopeAngle);
+  sinSlope_ = std::sin(slopeAngle);
+  R_WWp_ << cosSlope_, 0, sinSlope_, 0, 1, 0, -sinSlope_, 0, cosSlope_;
+  p_WWp_.setZero();
 }
 
-double Lemniscate::xW(okvis::Time time) const {
+double Lemniscate::xWp(okvis::Time time) const {
   okvis::Duration t = time - startTime_;
   double theta = omega_ * t.toSec();
   return scale_ * std::cos(theta) /
          (1 + std::sin(theta) * std::sin(theta));
 }
 
-double Lemniscate::yW(okvis::Time time) const {
+double Lemniscate::yWp(okvis::Time time) const {
   okvis::Duration t = time - startTime_;
   double theta = omega_ * t.toSec();
   return scale_ * std::sin(2 * theta) /
          (2 * (1 + std::sin(theta) * std::sin(theta)));
 }
 
-double Lemniscate::dotxW(okvis::Time time) const {
+double Lemniscate::zWp(okvis::Time /*time*/) const {
+  return 0;
+}
+
+double Lemniscate::xW(okvis::Time time) const {
+  return cosSlope_ * xWp(time);
+}
+
+double Lemniscate::yW(okvis::Time time) const {
+  return yWp(time);
+}
+
+double Lemniscate::zW(okvis::Time time) const {
+  return -sinSlope_ * xWp(time);
+}
+
+double Lemniscate::dotxWp(okvis::Time time) const {
   okvis::Duration h(0, 1000);
-  double x = xW(time - h);
-  double xp = xW(time + h);
+  double x = xWp(time - h);
+  double xp = xWp(time + h);
   return (xp - x) / (2 * h.toSec());
+}
+
+double Lemniscate::dotyWp(okvis::Time t) const {
+  okvis::Duration h(0, 1000);
+  double x = yWp(t - h);
+  double xp = yWp(t + h);
+  return (xp - x) / (2 * h.toSec());
+}
+
+double Lemniscate::dotzWp(okvis::Time /*time*/) const {
+  return 0;
+}
+
+double Lemniscate::dotxW(okvis::Time time) const {
+  return cosSlope_ * dotxWp(time);
 }
 
 double Lemniscate::dotyW(okvis::Time t) const {
-  okvis::Duration h(0, 1000);
-  double x = yW(t - h);
-  double xp = yW(t + h);
-  return (xp - x) / (2 * h.toSec());
+  return dotyWp(t);
+}
+
+double Lemniscate::dotzW(okvis::Time time) const {
+  return -sinSlope_ * dotxWp(time);
 }
 
 Eigen::Matrix3d Lemniscate::R_WB(okvis::Time t) const {
-  double vx = dotxW(t);
-  double vy = dotyW(t);
+  double vx = dotxWp(t);
+  double vy = dotyWp(t);
   double theta = std::atan2(vy, vx);
   double ct = std::cos(theta);
   double st = std::sin(theta);
   Eigen::Matrix3d R;
   R << ct, -st, 0, st, ct, 0, 0, 0, 1;
-  return R;
+  return R_WWp_ * R;
 }
 
 double Lemniscate::velocityBody(okvis::Time time) const {
   Eigen::Matrix3d R = R_WB(time);
-  Eigen::Vector3d vW(dotxW(time), dotyW(time), 0);
+  Eigen::Vector3d vW(dotxW(time), dotyW(time), dotzW(time));
   Eigen::Vector3d vB = R.transpose() * vW;
   assert(abs(vB[1]) < 1e-6 && abs(vB[2]) < 1e-6);
   return vB[0];
@@ -818,7 +832,7 @@ Lemniscate::computeGlobalAngularRate(const okvis::Time time) const {
   double theta = omega_ * (time - startTime_).toSec();
   double k = 3 * std::sqrt(2) * std::cos(theta) / (scale_ *
              std::sqrt(3 - std::cos(2 * theta)));
-  return Eigen::Vector3d(0, 0, velocityBody(time) * k);
+  return R_WWp_ * Eigen::Vector3d(0, 0, velocityBody(time) * k);
 }
 
 Eigen::Vector3d
@@ -826,30 +840,29 @@ Lemniscate::computeGlobalLinearAcceleration(const okvis::Time t) const {
   okvis::Duration h(0, 1000);
   double vx = dotxW(t - h);
   double vy = dotyW(t - h);
+  double vz = dotzW(t - h);
   double vxp = dotxW(t + h);
   double vyp = dotyW(t + h);
-  return Eigen::Vector3d((vxp - vx) / (2 * h.toSec()),
-                         (vyp - vy) / (2 * h.toSec()), 0) - gw;
+  double vzp = dotzW(t + h);
+  return Eigen::Vector3d(vxp - vx, vyp - vy, vzp - vz) * (1.0 / (2 * h.toSec()));
 }
 
 Eigen::Vector3d
 Lemniscate::computeGlobalLinearVelocity(const okvis::Time t) const {
-  return Eigen::Vector3d(dotxW(t), dotyW(t), 0);
+  return Eigen::Vector3d(dotxW(t), dotyW(t), dotzW(t));
 }
 
 okvis::kinematics::Transformation
 Lemniscate::computeGlobalPose(const okvis::Time t) const {
-  return okvis::kinematics::Transformation(Eigen::Vector3d(xW(t), yW(t), 0),
+  return okvis::kinematics::Transformation(Eigen::Vector3d(xW(t), yW(t), zW(t)),
                                            Eigen::Quaterniond(R_WB(t)));
 }
-
-LineSegment::LineSegment() {}
 
 LineSegment::LineSegment(double imuFreq, Eigen::Vector3d ginw,
                          okvis::Time startTime,
                          double omega,
                          double scale, double basevelocity)
-    : CircularSinusoidalTrajectory(imuFreq, ginw),
+    : TrajectoryBase(imuFreq, ginw),
       startTime_(startTime),
       omega_(omega), scale_(scale),
       basevelocity_(basevelocity) {
@@ -890,7 +903,7 @@ LineSegment::computeGlobalLinearAcceleration(const okvis::Time time) const {
   double x = dotxW(time - h);
   double xp = dotxW(time + h);
   double ax = (xp - x) / (2 * h.toSec());
-  return Eigen::Vector3d(ax, 0, 0) - gw;
+  return Eigen::Vector3d(ax, 0, 0);
 }
 
 Eigen::Vector3d
@@ -904,61 +917,59 @@ LineSegment::computeGlobalPose(const okvis::Time t) const {
                                            Eigen::Quaterniond(R_WB(t)));
 }
 
-std::shared_ptr<CircularSinusoidalTrajectory>
+std::shared_ptr<TrajectoryBase>
 createSimulatedTrajectory(SimulatedTrajectoryType trajectoryType, int rate,
-                          double gravityNorm, okvis::Time startTime) {
+                          const Eigen::Vector3d &gravityInSimWorld,
+                          okvis::Time startTime, double slopeAngle) {
   switch (trajectoryType) {
   case SimulatedTrajectoryType::Sinusoid:
-    return std::shared_ptr<CircularSinusoidalTrajectory>(
-        new simul::CircularSinusoidalTrajectory(
-            rate, Eigen::Vector3d(0, 0, -gravityNorm)));
+    return std::shared_ptr<TrajectoryBase>(
+        new simul::CircularSinusoidalTrajectory(rate, gravityInSimWorld));
 
   case SimulatedTrajectoryType::Torus:
-    return std::shared_ptr<CircularSinusoidalTrajectory>(
-        new simul::TorusTrajectory(rate, Eigen::Vector3d(0, 0, -gravityNorm)));
+    return std::shared_ptr<TrajectoryBase>(
+        new simul::TorusTrajectory(rate, gravityInSimWorld));
 
   case SimulatedTrajectoryType::Squircle:
-    return std::shared_ptr<CircularSinusoidalTrajectory>(
-        new simul::RoundedSquare(rate, Eigen::Vector3d(0, 0, -gravityNorm)));
+    return std::shared_ptr<TrajectoryBase>(new SlopedCurve<RoundedSquare>(
+        RoundedSquare(rate, gravityInSimWorld), slopeAngle));
 
   case SimulatedTrajectoryType::Circle:
-    return std::shared_ptr<CircularSinusoidalTrajectory>(
-        new simul::RoundedSquare(rate, Eigen::Vector3d(0, 0, -gravityNorm),
-                                 2.0, 0, 2.0));
+    return std::shared_ptr<TrajectoryBase>(new SlopedCurve<RoundedSquare>(
+        RoundedSquare(rate, gravityInSimWorld, 2.0, 0, 2.0), slopeAngle));
 
   case SimulatedTrajectoryType::Dot:
-    return std::shared_ptr<CircularSinusoidalTrajectory>(
-        new simul::RoundedSquare(rate, Eigen::Vector3d(0, 0, -gravityNorm),
-                                 1e-3, 0, 0.8e-3));
+    return std::shared_ptr<TrajectoryBase>(new SlopedCurve<RoundedSquare>(
+        RoundedSquare(rate, gravityInSimWorld, 1e-3, 0, 0.8e-3), slopeAngle));
 
   case SimulatedTrajectoryType::WavyCircle:
-    return std::shared_ptr<CircularSinusoidalTrajectory>(
-        new simul::WavyCircle(rate, Eigen::Vector3d(0, 0, -gravityNorm)));
+    return std::shared_ptr<TrajectoryBase>(new SlopedCurve<WavyCircle>(
+        WavyCircle(rate, gravityInSimWorld), slopeAngle));
 
   case SimulatedTrajectoryType::Lemniscate:
-    return std::shared_ptr<CircularSinusoidalTrajectory>(
-        new simul::Lemniscate(rate, Eigen::Vector3d(0, 0, -gravityNorm), startTime));
+    return std::shared_ptr<TrajectoryBase>(new SlopedCurve<Lemniscate>(
+        Lemniscate(rate, gravityInSimWorld, startTime, 0.3, 6.0), slopeAngle));
 
   case SimulatedTrajectoryType::LineSegment:
-    return std::shared_ptr<CircularSinusoidalTrajectory>(
-        new simul::LineSegment(rate, Eigen::Vector3d(0, 0, -gravityNorm), startTime));
+    return std::shared_ptr<TrajectoryBase>(new SlopedCurve<LineSegment>(
+        LineSegment(rate, gravityInSimWorld, startTime), slopeAngle));
 
   case SimulatedTrajectoryType::Motionless:
-    return std::shared_ptr<CircularSinusoidalTrajectory>(
-        new simul::Motionless(rate, Eigen::Vector3d(0, 0, -gravityNorm)));
+    return std::shared_ptr<TrajectoryBase>(
+        new simul::Motionless(rate, gravityInSimWorld));
 
   case SimulatedTrajectoryType::Torus2:
-    return std::shared_ptr<CircularSinusoidalTrajectory>(
-        new simul::SphereTrajectory(rate, Eigen::Vector3d(0, 0, -gravityNorm)));
+    return std::shared_ptr<TrajectoryBase>(
+        new simul::SphereTrajectory(rate, gravityInSimWorld));
 
   case SimulatedTrajectoryType::Ball:
-    return std::shared_ptr<CircularSinusoidalTrajectory>(
-        new simul::SphereTrajectory(rate, Eigen::Vector3d(0, 0, -gravityNorm),
-                                    1.0, 0.4 * M_PI));
+    return std::shared_ptr<TrajectoryBase>(
+        new simul::SphereTrajectory(rate, gravityInSimWorld, 1.0, 0.4 * M_PI));
 
   default:
     LOG(ERROR) << "Unknown trajectory id " << static_cast<int>(trajectoryType);
-    return std::shared_ptr<CircularSinusoidalTrajectory>();
+    return std::shared_ptr<TrajectoryBase>(new SlopedCurve<WavyCircle>(
+        WavyCircle(rate, gravityInSimWorld), slopeAngle));
   }
 }
 

@@ -32,7 +32,7 @@ class PointLandmarkSimulationRS
    * @return status
    */
   static okvis::cameras::CameraBase::ProjectionStatus projectLandmark(
-      std::shared_ptr<const simul::CircularSinusoidalTrajectory> simulatedTrajectory,
+      std::shared_ptr<const simul::TrajectoryBase> simulatedTrajectory,
       const Eigen::Vector4d& hpW,
       const okvis::kinematics::Transformation& T_SCi,
       std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry,
@@ -74,7 +74,7 @@ class PointLandmarkSimulationRS
       const std::vector<Eigen::Vector4d,
                         Eigen::aligned_allocator<Eigen::Vector4d>>&
           homogeneousPoints,
-      std::shared_ptr<const simul::CircularSinusoidalTrajectory> simulatedTrajectory,
+      std::shared_ptr<const simul::TrajectoryBase> simulatedTrajectory,
       okvis::Time trueCentralRowEpoch,
       const swift_vio::CameraRig &cameraSystemRef,
       std::shared_ptr<MultiFrameT> nframes,

@@ -41,7 +41,8 @@ public:
 
   /**
    * @brief initialize from a given navigation state of pose and speed
-   * @param initialState
+   * @param initialState Because the estimators use a world frame with z along negative gravity,
+   * the initialState needs to respect this.
    * @param currentNFrame
    */
   virtual void initializeFrom(const InitialNavState &initialState, ConstMultiFramePtr currentNFrame);

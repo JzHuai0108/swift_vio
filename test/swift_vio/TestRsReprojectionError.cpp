@@ -50,7 +50,7 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
 
   jacTest.setImuParameters(imuParameters);
 
-  std::shared_ptr<simul::CircularSinusoidalTrajectory> cameraMotion(
+  std::shared_ptr<simul::TrajectoryBase> cameraMotion(
       new simul::WavyCircle(imuFreq, ginw));
   okvis::ImuMeasurementDeque imuMeasurements;
 

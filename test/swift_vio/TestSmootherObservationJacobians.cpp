@@ -28,7 +28,7 @@ void setupPoseOptProblem(bool perturbPose, bool rollingShutter,
   jacTest.setImuParameters(imuParameters);
   okvis::Time startEpoch(1.0);
   okvis::Time endEpoch(3.0);
-  std::shared_ptr<simul::CircularSinusoidalTrajectory> cameraMotion(
+  std::shared_ptr<simul::TrajectoryBase> cameraMotion(
       new simul::RoundedSquare(imuFreq, ginw, 1.0, 6.0, 0.8));
 
   okvis::ImuMeasurementDeque imuMeasurements;

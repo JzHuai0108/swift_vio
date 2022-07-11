@@ -93,7 +93,7 @@ void testEstimator(const std::vector<std::string> &extrinsicRepNames) {
   simul::SimParameters simParameters(
       FLAGS_sim_trajectory_label, imuParams, cameraParams,
       FLAGS_sim_sigma_speed, simImuNoiseParams, simCamNoiseParams,
-      FLAGS_sim_num_runs, 300.0, FLAGS_sim_data_path,
+      FLAGS_sim_num_runs, 300.0, 30.0, FLAGS_sim_data_path,
       FLAGS_log_dir);
 
   vioparameters.imu = simImuNoiseParams;
@@ -131,7 +131,7 @@ void testMeasurementJacobian(int cameraObservationModelId, int landmarkModelId,
   simul::SimParameters simParameters(
       FLAGS_sim_trajectory_label, imuParams, cameraParams,
       0.0, simImuNoiseParams, simCamNoiseParams,
-      1, 300.0, "", FLAGS_log_dir, checkTriangulation,
+      1, 300.0, 30.0, "", FLAGS_log_dir, checkTriangulation,
       checkJacobian);
 
   okvis::EstimatorOptions estimatorOptions;

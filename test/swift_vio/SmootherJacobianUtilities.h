@@ -146,7 +146,7 @@ public:
    * @return
    */
   uint64_t addNavStatesAndExtrinsic(
-      std::shared_ptr<const simul::CircularSinusoidalTrajectory> cameraMotion,
+      std::shared_ptr<const simul::TrajectoryBase> cameraMotion,
       okvis::Time startEpoch, double timeGapBetweenStates);
 
   uint64_t addImuAugmentedParameterBlocks();

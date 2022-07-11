@@ -99,7 +99,16 @@ public:
 
   virtual int expectedNumNFrames() const = 0;
 
-  virtual void navStateAtStart(swift_vio::InitialNavState* initialStateAndCov, double sigma_init_speed) const = 0;
+  /**
+   * @brief navStateAtStart
+   * @param vioInitialStateAndCov
+   * @param initialStateAndCov Because the estimators use a world frame with z along negative gravity,
+   * the initialStateAndCov needs to respect this.
+   * @param simInitialSpeedStd
+   */
+  virtual void
+  navStateAtStart(const swift_vio::InitialNavState &vioInitialStateAndCov,
+                  swift_vio::InitialNavState *initialStateAndCov) const;
 
   virtual void initializeLandmarkGrid(LandmarkGridType landmarkDistribution, double landmarkCylinderRadius, double minDepth = 1.5,
                                       const swift_vio::CameraRig *refCameraSystem = nullptr) = 0;
@@ -279,8 +288,6 @@ public:
 
   int expectedNumNFrames() const final;
 
-  void navStateAtStart(swift_vio::InitialNavState* initialStateAndCov, double sigma_init_speed) const final;
-
 private:
   okvis::kinematics::Transformation
       T_newW_oldW_; // To transform entities in the world frame used by the real
@@ -296,7 +303,7 @@ private:
 class CurveData : public SimulatorBase {
 private:
   static const int kCameraIntervalRatio = 10; // #imu meas. for 1 camera nframe.
-  std::shared_ptr<CircularSinusoidalTrajectory> trajectory_;
+  std::shared_ptr<TrajectoryBase> trajectory_;
 
 public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
@@ -309,7 +316,7 @@ public:
    * @param addImageNoise
    * @param addImuNoise
    */
-  CurveData(SimulatedTrajectoryType trajectoryType,
+  CurveData(const SimParameters &simParams,
             const okvis::ImuParameters &imuParameters,
             double duration, bool addExtraLandmarks,
             bool addImageNoise, bool addImuNoise);
@@ -349,8 +356,6 @@ public:
   int expectedNumNFrames() const final {
     return times_.size() / kCameraIntervalRatio + 1;
   }
-
-  void navStateAtStart(swift_vio::InitialNavState* initialStateAndCov, double sigma_init_speed) const final;
 };
 
 #ifdef HAVE_BSPLINES
@@ -433,8 +438,6 @@ public:
   }
 
   int expectedNumNFrames() const final;
-
-  void navStateAtStart(swift_vio::InitialNavState* initialStateAndCov, double sigma_init_speed) const final;
 
   /**
    * @brief load landmarks.

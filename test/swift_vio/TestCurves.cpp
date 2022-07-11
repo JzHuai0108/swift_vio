@@ -85,11 +85,13 @@ class TrajectoryTest {
 public:
   TrajectoryTest(simul::SimulatedTrajectoryType trajType, okvis::Time _time)
       : time(_time) {
-    traj = simul::createSimulatedTrajectory(trajType, 100, 9.80665, okvis::Time(100.0));
+    traj = simul::createSimulatedTrajectory(trajType, 100,
+                                            Eigen::Vector3d(0, 0, -9.80665),
+                                            okvis::Time(100.0), 30.0);
   }
 
   TrajectoryTest(
-      std::shared_ptr<const simul::CircularSinusoidalTrajectory> _traj,
+      std::shared_ptr<const simul::TrajectoryBase> _traj,
       okvis::Time _time)
       : traj(_traj), time(_time) {}
 
@@ -119,7 +121,7 @@ public:
   }
 
 private:
-  std::shared_ptr<const simul::CircularSinusoidalTrajectory> traj;
+  std::shared_ptr<const simul::TrajectoryBase> traj;
   okvis::Time time;
 };
 
@@ -130,7 +132,7 @@ TEST(WavyCircle, AngularVelocity) {
 }
 
 TEST(TrajectoryTest, WavyCircle) {
-  std::shared_ptr<const simul::CircularSinusoidalTrajectory> wavyCircle(
+  std::shared_ptr<const simul::TrajectoryBase> wavyCircle(
       new simul::WavyCircle(100, Eigen::Vector3d(0, 0, -9.80665), 5.0, 4.0, 3,
                             10, 1.2));
   okvis::Time time(0.8 / 1.2);

@@ -41,45 +41,19 @@ inline std::ostream &operator<<(std::ostream &s, SimulatedTrajectoryType e) {
   return s << EnumToString(e);
 }
 
-// implements the horizontal circular and vertical sinusoidal
-// motion of a body frame
-// world frame x right, y forward, z up, sit at the circle center
-// body frame, at each point on the curve,
-// x outward along the radius, y tangent, z up
-// imu frame coincides with body frame
-class CircularSinusoidalTrajectory {
- protected:
-  const double wz;    // parameter determining the angular rate of sinusoidal
-                      // motion in the vertical
-  double wxy;         // angular rate in the x-y plane
-  const double rz;    // the radius of the sinusoidal vertical motion
-  double rxy;         // radius of the circular motion
-  const double freq;  // sampling frequency
-  const double interval;   // reciprocal of freq
-  const double maxThetaZ;  // maximum elevation angle of the camera optical axis
-  const Eigen::Vector3d gw;  // gravity in the global frame
+class TrajectoryBase {
+public:
+  TrajectoryBase(double samplingFreq = 100,
+                 const Eigen::Vector3d &ginw = Eigen::Vector3d(0, 0, -9.80665));
 
- public:
-  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-  CircularSinusoidalTrajectory(double _maxThetaZ = 0.2 * M_PI);
-  CircularSinusoidalTrajectory(
-      double imuFreq, Eigen::Vector3d ginw, double _maxThetaZ = 0.2 * M_PI);
-  virtual ~CircularSinusoidalTrajectory() {}
+  virtual ~TrajectoryBase() {}
 
-  void getTrueInertialMeasurements(const okvis::Time tStart,
-                                   const okvis::Time tEnd,
-                                   okvis::ImuMeasurementDeque &imuMeasurements) const;
+  void getTrueInertialMeasurements(
+      const okvis::Time tStart, const okvis::Time tEnd,
+      okvis::ImuMeasurementDeque &imuMeasurements) const;
 
   void getTrueInertialMeasurements(okvis::Time t, Eigen::Vector3d *gyroscope,
                                    Eigen::Vector3d *accelerometer) const;
-
-  /**
-   * @brief computeLocalLinearAcceleration  $a_{WB}^B$ by applied force.
-   * @warning Not efficient. You may want to use getTrueInertialMeasurements.
-   * @param time
-   * @return
-   */
-  Eigen::Vector3d computeLocalLinearAcceleration(const okvis::Time time) const;
 
   /**
    * @brief computeLocalAngularVelocity  \f$\omega_{WB}^B\f$
@@ -99,10 +73,71 @@ class CircularSinusoidalTrajectory {
   void getSampleTimes(const okvis::Time tStart, const okvis::Time tEnd,
                       std::vector<okvis::Time> &vTime);
 
+  // compute angular rate in the global frame, $\omega_{WB}^{W}$, with numerical
+  // differentiation.
+  Eigen::Vector3d computeGlobalAngularRateNumeric(const okvis::Time time) const;
+
+  // compute $\dot{v}_{WB}^W$ with numerical differentiation.
+  Eigen::Vector3d
+  computeGlobalLinearAccelerationNumeric(const okvis::Time time) const;
+
+  // compute $v_{WB}^W$ with numerical differentiation.
+  Eigen::Vector3d
+  computeGlobalLinearVelocityNumeric(const okvis::Time time) const;
+
+  Eigen::Vector3d gravityVector() const { return gw; }
+
+  double samplingFrequency() const { return freq; }
+
+  // compute angular rate in the global frame, $\omega_{WB}^{W}$
+  virtual Eigen::Vector3d
+  computeGlobalAngularRate(const okvis::Time time) const = 0;
+
+  // $\dot{v}_{WB}^W$
+  virtual Eigen::Vector3d
+  computeGlobalLinearAcceleration(const okvis::Time time) const = 0;
+  // $v_{WB}^W$
+  virtual Eigen::Vector3d
+  computeGlobalLinearVelocity(const okvis::Time time) const = 0;
+
+  // $T_{WB}$
+  virtual okvis::kinematics::Transformation
+  computeGlobalPose(const okvis::Time time) const = 0;
+
+  virtual std::string name() const { return "TrajectoryBase"; }
+
+protected:
+  double freq;        // sampling frequency
+  double interval;    // reciprocal of freq
+  Eigen::Vector3d gw; // gravity in the global frame
+};
+
+// implements the horizontal circular and vertical sinusoidal
+// motion of a body frame
+// world frame x right, y forward, z up, sit at the circle center
+// body frame, at each point on the curve,
+// x outward along the radius, y tangent, z up
+// imu frame coincides with body frame
+class CircularSinusoidalTrajectory : public TrajectoryBase {
+ protected:
+  double wz;    // parameter determining the angular rate of sinusoidal
+                // motion in the vertical direction
+  double wxy;   // angular rate in the x-y plane
+  double rz;    // the radius of the sinusoidal vertical motion
+  double rxy;   // radius of the circular motion
+  const double maxThetaZ;  // maximum elevation angle of the camera optical axis
+
+ public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+  CircularSinusoidalTrajectory(double _maxThetaZ = 0.2 * M_PI);
+  CircularSinusoidalTrajectory(
+      double imuFreq, Eigen::Vector3d ginw, double _maxThetaZ = 0.2 * M_PI);
+  virtual ~CircularSinusoidalTrajectory() {}
+
   // compute angular rate in the global frame, $\omega_{WB}^{W}$
   virtual Eigen::Vector3d computeGlobalAngularRate(const okvis::Time time) const;
 
-  // $a_{WB}^W$ by applied force.
+  // $\dot{v}_{WB}^W$
   virtual Eigen::Vector3d
   computeGlobalLinearAcceleration(const okvis::Time time) const;
   // $v_{WB}^W$
@@ -112,19 +147,6 @@ class CircularSinusoidalTrajectory {
   virtual okvis::kinematics::Transformation computeGlobalPose(
       const okvis::Time time) const;
 
-  // compute angular rate in the global frame, $\omega_{WB}^{W}$, with numerical
-  // differentiation.
-  Eigen::Vector3d computeGlobalAngularRateNumeric(const okvis::Time time) const;
-
-  // compute $a_{WB}^W$ caused by applied force with numerical differentiation.
-  Eigen::Vector3d
-  computeGlobalLinearAccelerationNumeric(const okvis::Time time) const;
-
-  // compute $v_{WB}^W$ with numerical differentiation.
-  Eigen::Vector3d
-  computeGlobalLinearVelocityNumeric(const okvis::Time time) const;
-
-  Eigen::Vector3d gravityVector() const { return gw; }
   virtual std::string name() const {
     return "Sinusoid";
   }
@@ -137,16 +159,15 @@ class TorusTrajectory : public CircularSinusoidalTrajectory {
   const double xosc;  // the oscillation mag in global x direction
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-  TorusTrajectory();
   TorusTrajectory(double imuFreq, Eigen::Vector3d ginw);
   virtual ~TorusTrajectory() {}
-  virtual Eigen::Vector3d computeGlobalLinearAcceleration(
-      const okvis::Time time) const;
+  Eigen::Vector3d computeGlobalLinearAcceleration(
+      const okvis::Time time) const override;
 
-  virtual Eigen::Vector3d computeGlobalLinearVelocity(const okvis::Time time) const;
+  Eigen::Vector3d computeGlobalLinearVelocity(const okvis::Time time) const override;
 
-  virtual okvis::kinematics::Transformation computeGlobalPose(
-      const okvis::Time time) const;
+  okvis::kinematics::Transformation computeGlobalPose(
+      const okvis::Time time) const override;
   std::string name() const override {
     return "Torus";
   }
@@ -160,27 +181,28 @@ class SphereTrajectory : public CircularSinusoidalTrajectory {
   SphereTrajectory(double imuFreq, Eigen::Vector3d ginw,
                    double _rxy = 37.0/19, double _maxThetaZ = 0.2 * M_PI);
   virtual ~SphereTrajectory() {}
-  virtual Eigen::Vector3d computeGlobalAngularRate(const okvis::Time time) const;
+  Eigen::Vector3d computeGlobalAngularRate(const okvis::Time time) const override;
 
-  virtual Eigen::Vector3d computeGlobalLinearAcceleration(
-      const okvis::Time time) const;
+  Eigen::Vector3d computeGlobalLinearAcceleration(
+      const okvis::Time time) const override;
 
-  virtual Eigen::Vector3d computeGlobalLinearVelocity(const okvis::Time time) const;
+  Eigen::Vector3d computeGlobalLinearVelocity(const okvis::Time time) const override;
 
-  virtual okvis::kinematics::Transformation computeGlobalPose(
-      const okvis::Time time) const;
+  okvis::kinematics::Transformation computeGlobalPose(
+      const okvis::Time time) const override;
   std::string name() const override {
     return "Sphere";
   }
 };
 
 // planar motion with constant velocity magnitude
-class RoundedSquare : public CircularSinusoidalTrajectory {
+class RoundedSquare : public TrajectoryBase {
 public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-  RoundedSquare();
   RoundedSquare(double imuFreq, Eigen::Vector3d ginw, double radius = 1.0,
                 double sideLength = 6.0, double velocityNorm = 1.2);
+
+  virtual ~RoundedSquare() {}
 
   Eigen::Vector3d computeGlobalAngularRate(const okvis::Time time) const override;
 
@@ -224,24 +246,25 @@ public:
       beginPoints_;
 };
 
-class WavyCircle : public CircularSinusoidalTrajectory {
+class WavyCircle : public TrajectoryBase {
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-  WavyCircle();
   WavyCircle(double imuFreq, Eigen::Vector3d ginw, double wallRadius = 5.0,
              double trajectoryRadius = 4.0, double wallHeight = 3,
              double frequencyNumber = 10, double velocityNorm = 1.2);
 
-  virtual Eigen::Vector3d computeGlobalAngularRate(const okvis::Time time) const;
+  virtual ~WavyCircle() {}
 
-  virtual Eigen::Vector3d computeGlobalLinearAcceleration(
-      const okvis::Time time) const;
+  Eigen::Vector3d computeGlobalAngularRate(const okvis::Time time) const override;
 
-  virtual Eigen::Vector3d computeGlobalLinearVelocity(
-      const okvis::Time time) const;
+  Eigen::Vector3d computeGlobalLinearAcceleration(
+      const okvis::Time time) const override;
 
-  virtual okvis::kinematics::Transformation computeGlobalPose(
-      const okvis::Time time) const;
+  Eigen::Vector3d computeGlobalLinearVelocity(
+      const okvis::Time time) const override;
+
+  okvis::kinematics::Transformation computeGlobalPose(
+      const okvis::Time time) const override;
 
   std::string name() const override {
     return "WavyCircle";
@@ -284,18 +307,31 @@ class WavyCircle : public CircularSinusoidalTrajectory {
   double computeWaveHeight() const;
 };
 
-class Lemniscate : public CircularSinusoidalTrajectory {
+class Lemniscate : public TrajectoryBase {
 public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-  Lemniscate();
   Lemniscate(double imuFreq, Eigen::Vector3d ginw, okvis::Time startTime,
              double omega = 0.3,
-             double scale = 6.0);
+             double scale = 6.0, double slopeAngle = 0.0);
+  virtual ~Lemniscate() {}
+
+  double xWp(okvis::Time t) const;
+  double yWp(okvis::Time t) const;
+  double zWp(okvis::Time t) const;
 
   double xW(okvis::Time t) const;
   double yW(okvis::Time t) const;
+  double zW(okvis::Time t) const;
+
+  double dotxWp(okvis::Time time) const;
+  double dotyWp(okvis::Time time) const;
+  double dotzWp(okvis::Time time) const;
+
   double dotxW(okvis::Time t) const;
   double dotyW(okvis::Time t) const;
+  double dotzW(okvis::Time time) const;
+
+
   Eigen::Matrix3d R_WB(okvis::Time t) const;
   double velocityBody(okvis::Time time) const;
 
@@ -319,15 +355,22 @@ private:
   double omega_;
   double scale_;
   double period_;
+  double slopeAngle_;
+  double cosSlope_;
+  double sinSlope_;
+  Eigen::Matrix3d R_WWp_; // rotation of the Wp frame (z along slope normal) relative to the W frame (z along negative gravity).
+  Eigen::Vector3d p_WWp_; // position of the Wp frame (z along slope normal) relative to the W frame (z along negative gravity).
   okvis::Time startTime_;
 };
 
-class LineSegment : public CircularSinusoidalTrajectory {
+class LineSegment : public TrajectoryBase {
 public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-  LineSegment();
   LineSegment(double imuFreq, Eigen::Vector3d ginw, okvis::Time startTime,
               double omega = 2.0, double scale = 1.0, double basevelocity = 0.2);
+
+  virtual ~LineSegment() {}
+
   double xW(okvis::Time t) const;
 
   double dotxW(okvis::Time t) const;
@@ -358,36 +401,88 @@ private:
   double basevelocity_;
 };
 
-class Motionless : public CircularSinusoidalTrajectory {
+class Motionless : public TrajectoryBase {
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-  Motionless() {}
+
   Motionless(double imuFreq, Eigen::Vector3d ginw)
-      : CircularSinusoidalTrajectory(imuFreq, ginw) {}
+      : TrajectoryBase(imuFreq, ginw) {}
+  virtual ~Motionless() {}
 
-  virtual Eigen::Vector3d computeGlobalAngularRate(
-      const okvis::Time /*time*/) const {
+  Eigen::Vector3d computeGlobalAngularRate(
+      const okvis::Time /*time*/) const override {
     return Eigen::Vector3d::Zero();
   }
 
-  virtual Eigen::Vector3d computeGlobalLinearAcceleration(
-      const okvis::Time /*time*/) const {
-    return Eigen::Vector3d::Zero() - gw;
-  }
-
-  virtual Eigen::Vector3d computeGlobalLinearVelocity(
-      const okvis::Time /*time*/) const {
+  Eigen::Vector3d computeGlobalLinearAcceleration(
+      const okvis::Time /*time*/) const override {
     return Eigen::Vector3d::Zero();
   }
 
-  virtual okvis::kinematics::Transformation computeGlobalPose(
-      const okvis::Time /*time*/) const {
+  Eigen::Vector3d computeGlobalLinearVelocity(
+      const okvis::Time /*time*/) const override {
+    return Eigen::Vector3d::Zero();
+  }
+
+  okvis::kinematics::Transformation computeGlobalPose(
+      const okvis::Time /*time*/) const override {
     return okvis::kinematics::Transformation();
   }
 
   std::string name() const override {
     return "Motionless";
   }
+};
+
+template <typename PlanarCurveType>
+class SlopedCurve : public TrajectoryBase {
+public:
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+  SlopedCurve(const PlanarCurveType &planarCurve, double slopeAngle)
+      : TrajectoryBase(planarCurve.template samplingFrequency(),
+                       planarCurve.template gravityVector()),
+        planarCurve_(planarCurve), slopeAngle_(slopeAngle) {
+    cosSlope_ = std::cos(slopeAngle);
+    sinSlope_ = std::sin(slopeAngle);
+    R_WWp_ << cosSlope_, 0, sinSlope_, 0, 1, 0, -sinSlope_, 0, cosSlope_;
+    p_WWp_.setZero();
+    T_WWp_ = okvis::kinematics::Transformation(p_WWp_, Eigen::Quaterniond(R_WWp_));
+  }
+
+  virtual ~SlopedCurve() {}
+
+  Eigen::Vector3d
+  computeGlobalAngularRate(const okvis::Time time) const override {
+    return R_WWp_ * planarCurve_.computeGlobalAngularRate(time);
+  }
+
+  Eigen::Vector3d
+  computeGlobalLinearAcceleration(const okvis::Time time) const override {
+    return R_WWp_ * planarCurve_.computeGlobalLinearAcceleration(time);
+  }
+
+  Eigen::Vector3d
+  computeGlobalLinearVelocity(const okvis::Time time) const override {
+    return R_WWp_ * planarCurve_.computeGlobalLinearVelocity(time);
+  }
+
+  okvis::kinematics::Transformation
+  computeGlobalPose(const okvis::Time time) const override {
+    return T_WWp_ * planarCurve_.computeGlobalPose(time);
+  }
+
+  std::string name() const override {
+    return "Sloped" + planarCurve_.template name();
+  }
+
+private:
+  const PlanarCurveType planarCurve_;
+  double slopeAngle_;
+  double cosSlope_;
+  double sinSlope_;
+  Eigen::Matrix3d R_WWp_;
+  Eigen::Vector3d p_WWp_;
+  okvis::kinematics::Transformation T_WWp_;
 };
 
 template <typename T>
@@ -412,12 +507,13 @@ Eigen::Matrix2d rotMat2d(double theta);
  * @brief createSimulatedTrajectory factory method.
  * @param trajectoryType
  * @param rate
- * @param gravityNorm
+ * @param gravityInWorldFrame should be (0, 0, -gravityMag).
  * @return
  */
-std::shared_ptr<CircularSinusoidalTrajectory>
+std::shared_ptr<TrajectoryBase>
 createSimulatedTrajectory(SimulatedTrajectoryType trajectoryType, int rate,
-                          double gravityNorm, okvis::Time startTime);
+                          const Eigen::Vector3d &gravityInSimWorld, okvis::Time startTime,
+                          double slopeAngle);
 
 } // namespace simul
 #endif // SIMUL_CURVE_H_

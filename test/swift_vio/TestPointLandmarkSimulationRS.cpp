@@ -101,7 +101,7 @@ class PointLandmarkSimulationRSTest : public ::testing::Test {
   void SetUp() override{};
 
  private:
-  std::shared_ptr<simul::CircularSinusoidalTrajectory> cst;
+  std::shared_ptr<simul::TrajectoryBase> cst;
   double td;
   double tr;
   std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry;

@@ -83,6 +83,16 @@ void loadImuYaml(const std::string &imuYaml,
   file.release();
 }
 
+void SimulatorBase::navStateAtStart(
+    const swift_vio::InitialNavState &vioInitialStateAndCov,
+    swift_vio::InitialNavState *initialStateAndCov) const {
+  *initialStateAndCov = vioInitialStateAndCov;
+  initialStateAndCov->p_WS = ref_T_WS_list_.front().r();
+  initialStateAndCov->q_WS = ref_T_WS_list_.front().q();
+  initialStateAndCov->v_WS = ref_v_WS_list_.front();
+  initialStateAndCov->initializeToCustomPose = true;
+}
+
 void SimulatorBase::resetImuBiases(const okvis::ImuParameters &imuParameters,
                                       const std::string &imuLogFile) {
   if (addImuNoise_) {
@@ -104,23 +114,21 @@ void SimulatorBase::resetImuBiases(const okvis::ImuParameters &imuParameters,
 void SimulatorBase::saveRefMotion(const std::string &truthFile) {
   std::ofstream truthStream;
   truthStream.open(truthFile, std::ofstream::out);
-  truthStream << "%state timestamp, nframeId, T_WS(xyz, qxyzw), v_WS" << std::endl;
+  truthStream << "#state timestamp, T_WS(xyz, qxyzw), v_WS" << std::endl;
 
   if (!rewind()) {
     LOG(WARNING) << "Skip saving reference motion because of failed rewinding!";
     return;
   }
 
-  uint64_t id = 0u;
   do {
-    truthStream << currentTime() << " " << id << " " << std::setfill(' ')
+    truthStream << currentTime() << " " << std::setfill(' ')
                 << currentPose().parameters().transpose().format(
                        swift_vio::kSpaceInitFmt)
                 << " "
                 << currentVelocity().transpose().format(
                        swift_vio::kSpaceInitFmt)
                 << std::endl;
-    ++id;
   } while (nextNFrame());
   truthStream.close();
 }
@@ -375,16 +383,6 @@ int SimFromRealData::expectedNumNFrames() const {
   return vimap_.vertices().size();
 }
 
-void SimFromRealData::navStateAtStart(swift_vio::InitialNavState* initialStateAndCov, double sigma_init_speed) const {
-  initialStateAndCov->p_WS = ref_T_WS_list_.front().r();
-  initialStateAndCov->q_WS = ref_T_WS_list_.front().q();
-  initialStateAndCov->v_WS = ref_v_WS_list_.front();
-  initialStateAndCov->sigma_p_WS = Eigen::Vector3d(0.1, 0.1, 0.1);
-  initialStateAndCov->sigma_q_WS = Eigen::Vector3d(3 * M_PI / 180, 3 * M_PI / 180, M_PI / 180);
-  initialStateAndCov->sigma_v_WS.setConstant(sigma_init_speed);
-  initialStateAndCov->initializeToCustomPose = true;
-}
-
 #ifdef HAVE_BSPLINES
 SimFromSplineData::SimFromSplineData(const std::string &tumTrajFile,
                                      const std::string &lmkCsv,
@@ -615,18 +613,9 @@ int SimFromSplineData::expectedNumNFrames() const {
   return (int)((finishTime_ - startTime_).toSec() * kCameraRate);
 }
 
-void SimFromSplineData::navStateAtStart(swift_vio::InitialNavState* initialStateAndCov, double sigma_init_speed) const {
-  initialStateAndCov->p_WS = ref_T_WS_list_.front().r();
-  initialStateAndCov->q_WS = ref_T_WS_list_.front().q();
-  initialStateAndCov->v_WS = ref_v_WS_list_.front();
-  initialStateAndCov->sigma_p_WS = Eigen::Vector3d(0.1, 0.1, 0.1);
-  initialStateAndCov->sigma_q_WS = Eigen::Vector3d(M_PI / 180, M_PI / 180, M_PI / 180);
-  initialStateAndCov->sigma_v_WS.setConstant(sigma_init_speed);
-  initialStateAndCov->initializeToCustomPose = true;
-}
 #endif
 
-CurveData::CurveData(SimulatedTrajectoryType trajectoryType,
+CurveData::CurveData(const SimParameters &simParams,
                      const okvis::ImuParameters& imuParameters,
                      double duration, bool addExtraLandmarks,
                      bool addImageNoise, bool addImuNoise) :
@@ -635,7 +624,8 @@ CurveData::CurveData(SimulatedTrajectoryType trajectoryType,
   finishTime_ =  startTime_ + okvis::Duration(duration);
 
   trajectory_ = simul::createSimulatedTrajectory(
-      trajectoryType, imuParameters.rate, imuParameters.g, startTime_);
+      simParams.trajectoryId, imuParameters.rate, imuParameters.gravity(),
+      startTime_, simParams.slopeAngle);
 
   trajectory_->getSampleTimes(startTime_, finishTime_, times_);
   trajectory_->getTruePoses(times_, ref_T_WS_list_);
@@ -777,13 +767,4 @@ void CurveData::addFeaturesToNFrame(
   addFeaturesToNFrameImpl(refCameraSystem, multiFrame, keypointIndexForLandmarks);
 }
 
-void CurveData::navStateAtStart(swift_vio::InitialNavState* initialStateAndCov, double sigma_init_speed) const {
-  initialStateAndCov->p_WS = ref_T_WS_list_.front().r();
-  initialStateAndCov->q_WS = ref_T_WS_list_.front().q();
-  initialStateAndCov->v_WS = ref_v_WS_list_.front();
-  initialStateAndCov->sigma_p_WS = Eigen::Vector3d(1e-5, 1e-5, 1e-5);
-  initialStateAndCov->sigma_q_WS = Eigen::Vector3d(M_PI / 180, M_PI / 180, 1e-5);
-  initialStateAndCov->sigma_v_WS.setConstant(sigma_init_speed);
-  initialStateAndCov->initializeToCustomPose = true;
-}
 } // namespace simul

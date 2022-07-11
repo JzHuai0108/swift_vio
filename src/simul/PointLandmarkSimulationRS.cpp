@@ -4,7 +4,7 @@
 
 namespace simul {
 okvis::cameras::CameraBase::ProjectionStatus PointLandmarkSimulationRS::projectLandmark(
-    std::shared_ptr<const simul::CircularSinusoidalTrajectory> simulatedTrajectory,
+    std::shared_ptr<const simul::TrajectoryBase> simulatedTrajectory,
     const Eigen::Vector4d& hpW,
     const okvis::kinematics::Transformation& T_SCi,
     std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry,

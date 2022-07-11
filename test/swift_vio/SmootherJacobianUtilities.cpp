@@ -11,7 +11,7 @@ namespace swift_vio {
 const double NumericJacobianPAP::h = 1e-5;
 
 uint64_t CameraObservationJacobianTest::addNavStatesAndExtrinsic(
-    std::shared_ptr<const simul::CircularSinusoidalTrajectory> cameraMotion,
+    std::shared_ptr<const simul::TrajectoryBase> cameraMotion,
     okvis::Time startEpoch, double timeGapBetweenStates) {
   okvis::kinematics::Transformation T_disturb;
   T_disturb.setRandom(1, 0.02);

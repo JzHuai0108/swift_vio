@@ -39,6 +39,10 @@ void parseSimGlobalParams(cv::FileNode simGlobalParamNode,
   if (simGlobalParamNode["duration"].isReal()) {
     simGlobalParamNode["duration"] >> simParams->duration;
   }
+  if (simGlobalParamNode["slopeAngleDeg"].isReal()) {
+    simGlobalParamNode["slopeAngleDeg"] >> simParams->slopeAngle;
+    simParams->slopeAngle *= M_PI / 180;
+  }
   okvis::parseBoolean(simGlobalParamNode["checkTriangulation"],
                       simParams->checkTriangulation);
   okvis::parseBoolean(simGlobalParamNode["checkMeasurementJacobian"],

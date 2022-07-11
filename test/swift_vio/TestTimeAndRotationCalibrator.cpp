@@ -29,10 +29,10 @@ void testTimeAndRotationCalibrator(bool orientationSensor) {
   T_WWs.setRandom();
   Eigen::Vector3d bias = Eigen::Vector3d::Random();
 
-  std::shared_ptr<simul::CircularSinusoidalTrajectory> traj =
+  std::shared_ptr<simul::TrajectoryBase> traj =
       simul::createSimulatedTrajectory(
           simul::SimulatedTrajectoryType::Torus2, rate,
-          9.80665, okvis::Time(100.0));
+          Eigen::Vector3d(0, 0, -9.80665), okvis::Time(100.0), 30.0);
 
   double samplingInterval = 1.0 / rate;
   int numSuccessfulCalibration = 0;
@@ -104,9 +104,10 @@ TEST(TimeAndRotationCalibrator, computeCovariance) {
   int durationInSecs = 20;
   double nominalTimeOffsetInSecs = 0.0;
   int rate = 100;
-  std::shared_ptr<simul::CircularSinusoidalTrajectory> traj =
+  std::shared_ptr<simul::TrajectoryBase> traj =
       simul::createSimulatedTrajectory(simul::SimulatedTrajectoryType::Torus2,
-                                       rate, 9.80665, okvis::Time(100.0));
+                                       rate, Eigen::Vector3d(0, 0, -9.80665),
+                                       okvis::Time(100.0), 30.0);
   okvis::kinematics::Transformation
       T_IG; // I - IMU, G - Generic sensor, say camera.
             //  T_IG.setRandom();

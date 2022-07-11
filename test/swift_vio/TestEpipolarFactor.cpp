@@ -35,7 +35,7 @@ TEST(EpipolarFactor, Jacobians) {
   simul::initImuNoiseParams("BG_BA", sigma_g_c, sigma_a_c, sigma_gw_c,
                             sigma_aw_c, &imuParameters);
 
-  std::shared_ptr<simul::CircularSinusoidalTrajectory> cst;
+  std::shared_ptr<simul::TrajectoryBase> cst;
   cst.reset(new simul::RoundedSquare(imuParameters.rate,
                                    Eigen::Vector3d(0, 0, -imuParameters.g),
                                    1.0, 0, 0.8));
