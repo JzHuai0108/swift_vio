@@ -50,7 +50,6 @@ void VioVisualizer::setupDisplays() {
   for (size_t im = 0; im < 4; im++) {
     std::stringstream windowname;
     windowname << viewerNamePrefix_ << " " << im;
-    cv::destroyWindow(windowname.str());
   }
   if(parameters_.visualization.displayImages) {
     for (size_t im = 0; im < parameters_.nCameraSystem.numCameras(); im++) {

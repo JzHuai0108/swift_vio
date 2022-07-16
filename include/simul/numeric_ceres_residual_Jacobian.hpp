@@ -63,7 +63,7 @@ namespace simul {
 #define ARE_MATRICES_CLOSE_IN_VALUE(ref, computed, tol, res)                   \
   do {                                                                         \
     double diffAbs = (ref - computed).cwiseAbs().maxCoeff();                   \
-    stringstream ss;                                                           \
+    std::stringstream ss;                                                           \
     ss << "Two matrices " << #ref << " and " << #computed                      \
        << " largest elementwise absolute difference is " +                     \
               std::to_string(diffAbs)                                          \
@@ -99,7 +99,7 @@ namespace simul {
                                (ref.cwiseAbs().array() > tol)                  \
                                    .select(ref.cwiseAbs().array(), 1)))        \
                            .maxCoeff();                                        \
-    stringstream ss;                                                           \
+    std::stringstream ss;                                                           \
     ss << "Two matrices " << #ref << " and " << #computed                      \
        << " largest elementwise normalized difference is " +                   \
               std::to_string(diffRatio)                                        \
