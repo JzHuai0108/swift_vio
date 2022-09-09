@@ -1,6 +1,3 @@
 [submodule "okvis"]
 	path = thirdparty/okvis
 	url = https://github.com/JzHuai0108/okvis.git
-[submodule "sophus"]
-	path = thirdparty/sophus
-	url = https://github.com/stevenlovegrove/Sophus.git
