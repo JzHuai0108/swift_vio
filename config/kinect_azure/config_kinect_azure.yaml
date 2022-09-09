@@ -1,14 +1,23 @@
 %YAML:1.0
+# camera intrinsic parameters found from the rostopic /rgb/camera_info.
 # camera IMU nominal relative pose found at 
 # https://docs.microsoft.com/en-us/azure/kinect-dk/coordinate-systems
-# camera intrinsic parameters found from the rostopic /rgb/camera_info.
+# Device specific camera to IMU relative pose is printed by the azure ROS driver on screen as below.
+# Note the translation is in mm, rotation is in row major order.
+# [ INFO] [1659073181.940733020]: 	 IMU (Color to IMU):
+# [ INFO] [1659073181.940745759]: 		 Extrinsics:
+# [ INFO] [1659073181.940761161]: 			 Translation: -46.9839, -28.2357, 3.21511
+# [ INFO] [1659073181.940776352]: 			 Rotation[0]: -0.00124713, 0.00254327, -0.999996
+# [ INFO] [1659073181.940791472]: 			 Rotation[1]: -0.999997, -0.00184772, 0.00124243
+# [ INFO] [1659073181.940806165]: 			 Rotation[2]: -0.00184456, 0.999995, 0.00254557
+
 
 cameras:
      - {T_SC:
-        [  0, 0, -1, 0,
-           -1, 0, 0, 0,
-           0, 1, 0, 0,
-           0.0, 0.0, 0.0, 1.0],
+        [-0.00124713, 0.00254327, -0.999996, -46.9839e-3,
+         -0.999997, -0.00184772, 0.00124243, -28.2357e-3,
+         -0.00184456, 0.999995, 0.00254557, 3.21511e-3,
+         0.0, 0.0, 0.0, 1.0],
         image_dimension: [2048, 1536],
         distortion_coefficients: [0.380012571811676, -2.8389906883239746, 0.00035430010757409036, -0.0001745319168549031, 1.801529049873352, 0.2595064640045166, -2.644275426864624, 1.7114615440368652],
         distortion_type: radialtangential,
@@ -17,7 +26,7 @@ cameras:
         projection_intrinsic_rep: FXY_CXY,
         extrinsic_rep: P_BC_Q_BC,
         image_delay: 0.0,
-        image_readout_time: 0.03}
+        image_readout_time: 0.024}
 monocular_input: true
 
 camera_params:

@@ -91,7 +91,9 @@ sudo apt-get install libtbb-dev
 cd $HOME/Documents/slam_src
 git clone https://github.com/borglab/gtsam.git --recursive
 cd gtsam
-git checkout 6c85850147751d45cf9c595f1a7e623d239305fc
+
+git checkout b1f441dea9c2c59354c363a60c6e0f01305985ee
+# 6c85850147751d45cf9c595f1a7e623d239305fc
 # 342f30d148fae84c92ff71705c9e50e0a3683bda(previously tested commit)
 mkdir build
 cd build
@@ -101,10 +103,12 @@ cd build
 
 cmake -DCMAKE_INSTALL_PREFIX=/usr/local -DCMAKE_BUILD_TYPE=Release \
   -DGTSAM_TANGENT_PREINTEGRATION=OFF -DGTSAM_POSE3_EXPMAP=ON -DGTSAM_ROT3_EXPMAP=ON \
-  -DGTSAM_USE_SYSTEM_EIGEN=ON ..
+  -DGTSAM_USE_SYSTEM_EIGEN=ON -DGTSAM_BUILD_WITH_MARCH_NATIVE=OFF ..
 # -DEIGEN3_INCLUDE_DIR=$HOME/slam_devel/include/eigen3 -DEIGEN_INCLUDE_DIR=$HOME/slam_devel/include/eigen3 # for Ubuntu 16
-
 # In Ubuntu 16, to circumvent the incompatible system-wide Eigen, passing the local Eigen by EIGEN_INCLUDE_DIR is needed.
+# -DGTSAM_BUILD_WITH_MARCH_NATIVE=OFF # for linux, https://github.com/gisbi-kim/FAST_LIO_SLAM/issues/8
+# TODO(jhuai): But swift_vio and okvis has set march=native, will this cause conflicts with gtsam?
+
 
 make -j $(nproc) check # (optional, runs unit tests)
 make -j $(nproc) install

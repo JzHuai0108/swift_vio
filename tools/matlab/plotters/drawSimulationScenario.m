@@ -37,6 +37,9 @@ T_BC = [0, 0, 1, -0.00;
 
 addpath(export_fig_path);
 landmarks = readmatrix(landmark_txt, 'NumHeaderLines', 1);
+landmarks = landmarks(:, 2:4);
+landmarks = pcdownsample(pointCloud(landmarks),'random', 0.3);
+landmarks = landmarks.Location;
 trajectory = readmatrix(trajectory_txt, 'NumHeaderLines', 1);
 
 T_WB = eye(4);
@@ -50,7 +53,7 @@ figure;
 
 plot3(trajectory(:, r(1)), trajectory(:, r(2)), ...
     trajectory(:, r(3)), '-k', 'LineWidth', 1); hold on;
-plot3(landmarks(:, 2), landmarks(:, 3), landmarks(:, 4), 'xb');
+plot3(landmarks(:, 1), landmarks(:, 2), landmarks(:, 3), 'xb');
 w = 6.4;
 h = 3.6;
 f = 5.0;
