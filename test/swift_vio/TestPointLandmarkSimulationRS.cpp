@@ -90,11 +90,11 @@ class PointLandmarkSimulationRSTest : public ::testing::Test {
         &frameLandmarkIndices, &keypointIndices, nullptr);
 
     // check the predicted projection is exactly the original input
-    for (size_t j = 0; j < keypointIndices[checkCameraIndex].size(); ++j) {
+    for (auto iter : keypointIndices[checkCameraIndex]) {
       Eigen::Vector2d keypoint;
-      mf->getKeypoint(checkCameraIndex, j, keypoint);
-      EXPECT_LT((keypoint - imagePoints[j]).lpNorm<Eigen::Infinity>(), eps)
-          << "rs projection " << keypoint.transpose() << " true point " << imagePoints[j].transpose();
+      mf->getKeypoint(checkCameraIndex, iter.second, keypoint);
+      EXPECT_LT((keypoint - imagePoints[iter.first]).lpNorm<Eigen::Infinity>(), eps)
+          << "rs projection " << keypoint.transpose() << " true point " << imagePoints[iter.first].transpose();
     }
   }
 

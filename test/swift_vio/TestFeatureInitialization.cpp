@@ -121,14 +121,14 @@ TEST(TriangulateRobustLM, RotationOnly) {
   swift_vio::Feature feature_object(s2v.obsDirectionsZ1(), s2v.camStates());
   feature_object.initializePosition();
   EXPECT_LT((feature_object.position.normalized() - s2v.truePoint().head<3>().normalized()).norm(),
-            1e-5);
+            1e-3);
   }
   {
   simul::SimulationTwoView s2v(4);
   swift_vio::Feature feature_object(s2v.obsDirectionsZ1(), s2v.camStates());
   feature_object.initializePosition();
   EXPECT_LT((feature_object.position.normalized() - s2v.truePoint().head<3>().normalized()).norm(),
-            1e-5);
+            1e-2);
   }
 }
 
@@ -144,11 +144,13 @@ TEST(TriangulateRobustLM, FarPoints) {
     feature_object.initializePosition();
     if (dist < 1000) {
       EXPECT_LT((feature_object.position - stv.truePoint().head<3>()).norm() / dist,
-                1e-4);
+                1e-4) << "Expected point " << stv.truePoint().transpose()
+                << "\nEstimated point " << feature_object.position.transpose() << ".";
     } else {
       EXPECT_LT((feature_object.position / feature_object.position[2] -
                 stv.truePoint().head<3>() / stv.truePoint()[2]).norm(),
-                1e-4);
+                1e-4) << "Expected point " << stv.truePoint().transpose()
+                << "\nEstimated point " << feature_object.position.transpose() << ".";
     }
   }
 }

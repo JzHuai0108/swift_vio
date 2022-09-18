@@ -944,7 +944,7 @@ void propagateRiCovarianceFromZero(
   check_q_near(q_WS_RK4, T_WS_ri.q(), 1e-5);
   EXPECT_LT((speedRK4 - v_WS_ri).head<3>().norm() /
                 speedRK4.norm(),
-             7e-3);
+             1e-2);
   EXPECT_LT((bias - bias_ri).norm(), 1e-6);
 
   Eigen::Matrix<double, 15, 15> permutator_j =

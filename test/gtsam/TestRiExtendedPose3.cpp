@@ -439,9 +439,7 @@ TEST(RiExtendedPose3, print) {
   Point3 position(1, 2, 3);
 
 #ifdef GTSAM_TYPEDEF_POINTS_TO_VECTORS
-  expected << "v:1\n"
-              "2\n"
-              "3;\np:1\n2\n3;\n";
+  expected << "v:1\n2\n3;\np:1\n2\n3;\n";
 #else
   expected << "v:[" << velocity.x() << ", " << velocity.y() << ", " << velocity.z() << "]';\np:[" << position.x() << ", " << position.y() << ", " << position.z() << "]';\n";
 #endif

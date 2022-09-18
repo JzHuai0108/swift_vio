@@ -40,8 +40,8 @@ void parseSimGlobalParams(cv::FileNode simGlobalParamNode,
     simGlobalParamNode["duration"] >> simParams->duration;
   }
   if (simGlobalParamNode["slopeAngleDeg"].isReal()) {
-    simGlobalParamNode["slopeAngleDeg"] >> simParams->slopeAngle;
-    simParams->slopeAngle *= M_PI / 180;
+    simGlobalParamNode["slopeAngleDeg"] >> simParams->slopeAngleRad;
+    simParams->slopeAngleRad *= M_PI / 180;
   }
   okvis::parseBoolean(simGlobalParamNode["checkTriangulation"],
                       simParams->checkTriangulation);

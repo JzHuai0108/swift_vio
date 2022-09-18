@@ -11,7 +11,7 @@ TEST(QuaternionFromSmallAngle, FourMethods) {
     Eigen::Quaterniond q2 = okvis::kinematics::expAndTheta(rvec);
     Eigen::Quaterniond q3 = vio::rvec2quat(rvec);
     Eigen::Quaterniond q4(Eigen::AngleAxisd(rvec.norm(), rvec.normalized()));
-    EXPECT_LT((q1.coeffs() - q4.coeffs()).lpNorm<Eigen::Infinity>(), 5e-2);
+    EXPECT_LT((q1.coeffs() - q4.coeffs()).lpNorm<Eigen::Infinity>(), 1e-1);
     EXPECT_LT((q2.coeffs() - q4.coeffs()).lpNorm<Eigen::Infinity>(), 1e-8);
     EXPECT_LT((q3.coeffs() - q4.coeffs()).lpNorm<Eigen::Infinity>(), 1e-8);
   }

@@ -57,16 +57,14 @@ HistogramType func() {
                                             boost::accumulators::tag::density>>
       tally(boost::accumulators::tag::density::num_bins = 20,
             boost::accumulators::tag::density::cache_size = 40);
-  const int nrolls = 100000; // number of experiments
+  const int nrolls = 10000; // number of experiments
 
   std::default_random_engine generator;
-  std::chi_squared_distribution<double> distribution(3.0);
+  std::uniform_real_distribution<double> distribution(0.0, 2.0);
 
   for (int i = 0; i < nrolls; ++i) {
     double number = distribution(generator);
-    if ((number >= 0.0) && (number < 2.0)) {
-      tally(number);
-    }
+    tally(number);
   }
 
   HistogramType hist = boost::accumulators::density(tally);
@@ -79,5 +77,5 @@ TEST(Boost, Histogram) {
   for (size_t i = 0; i < hist.size(); i++) {
     total += hist[i].second;
   }
-  EXPECT_LT(std::fabs(total - 1.0), 1e-4) << "Total of feature histogram densities " << total << " != 1.\n";
+  EXPECT_LT(std::fabs(total - 1.0), 1e-2) << "Total of feature histogram densities " << total << " != 1.\n";
 }

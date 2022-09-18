@@ -1,5 +1,6 @@
-#include "gmock/gmock.h"
+
 #include "glog/logging.h"
+#include <gtest/gtest.h>
 
 #include "swift_vio/TimeAndRotationCalibrator.h"
 

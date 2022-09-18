@@ -51,9 +51,30 @@ okvis::VioParameters createVioParameters(const std::vector<std::string> &extrins
 void testEstimator(const std::vector<std::string> &extrinsicRepNames) {
   int cameraObservationModelId = 0;
   int landmarkModelId = FLAGS_sim_landmark_model;
-  double landmarkCylinderRadius = 5;
 
   okvis::VioParameters vioparameters = createVioParameters(extrinsicRepNames);
+  // parameters for generating simulation data.
+  okvis::ImuNoiseParameters simImuNoiseParams;
+  simul::initImuNoiseParams(vioparameters.imu.model_name, FLAGS_sim_sigma_g_c,
+                            FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_gw_c,
+                            FLAGS_sim_sigma_aw_c, &simImuNoiseParams);
+  simul::SimImuParameters imuParams(true);
+
+  okvis::CameraNoiseParameters simCamNoiseParams;
+  simul::initCameraNoiseParams(2e-2, 1e-2, &simCamNoiseParams);
+
+  double landmarkCylinderRadius = 5;
+  simul::SimCameraParameters cameraParams(
+      false, true, true, simul::SimCameraModelType::EUROC,
+      simul::CameraOrientation::Forward,
+      simul::LandmarkGridType::FourWalls,
+      landmarkCylinderRadius);
+
+  simul::SimParameters simParameters(
+      FLAGS_sim_trajectory_label, imuParams, cameraParams,
+      FLAGS_sim_sigma_speed, simImuNoiseParams, simCamNoiseParams,
+      FLAGS_sim_num_runs, 300.0, M_PI / 6, FLAGS_sim_data_path,
+      FLAGS_log_dir);
 
   okvis::EstimatorOptions estimatorOptions;
   estimatorOptions.algorithm =
@@ -72,31 +93,9 @@ void testEstimator(const std::vector<std::string> &extrinsicRepNames) {
 
   vioparameters.optimization = estimatorOptions;
   vioparameters.pointLandmarkOptions = plOptions;
-
-  // parameters for generating simulation data.
-  okvis::ImuNoiseParameters simImuNoiseParams;
-  simul::initImuNoiseParams(vioparameters.imu.model_name, FLAGS_sim_sigma_g_c,
-                            FLAGS_sim_sigma_a_c, FLAGS_sim_sigma_gw_c,
-                            FLAGS_sim_sigma_aw_c, &simImuNoiseParams);
-
-  okvis::CameraNoiseParameters simCamNoiseParams;
-  simul::initCameraNoiseParams(2e-2, 1e-2, &simCamNoiseParams);
-
-  simul::SimImuParameters imuParams(true);
-
-  simul::SimCameraParameters cameraParams(
-      false, true, true, simul::SimCameraModelType::EUROC,
-      simul::CameraOrientation::Forward,
-      simul::LandmarkGridType::FourWalls,
-      landmarkCylinderRadius);
-
-  simul::SimParameters simParameters(
-      FLAGS_sim_trajectory_label, imuParams, cameraParams,
-      FLAGS_sim_sigma_speed, simImuNoiseParams, simCamNoiseParams,
-      FLAGS_sim_num_runs, 300.0, 30.0, FLAGS_sim_data_path,
-      FLAGS_log_dir);
-
   vioparameters.imu = simImuNoiseParams;
+  vioparameters.camera_noise = simCamNoiseParams;
+
   simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
   simSystem.run(simParameters, &vioparameters);
 }
@@ -116,11 +115,10 @@ void testMeasurementJacobian(int cameraObservationModelId, int landmarkModelId,
   simImuNoiseParams.sigma_Mg_element = 0.0;
   simImuNoiseParams.sigma_Ts_element = 0.0;
   simImuNoiseParams.sigma_Ma_element = 0.0;
+  simul::SimImuParameters imuParams;
 
   okvis::CameraNoiseParameters simCamNoiseParams;
   simul::initCameraNoiseParams(2e-2, 1e-2, &simCamNoiseParams);
-
-  simul::SimImuParameters imuParams;
 
   double landmarkCylinderRadius = 5;
   simul::SimCameraParameters cameraParams(
@@ -131,7 +129,7 @@ void testMeasurementJacobian(int cameraObservationModelId, int landmarkModelId,
   simul::SimParameters simParameters(
       FLAGS_sim_trajectory_label, imuParams, cameraParams,
       0.0, simImuNoiseParams, simCamNoiseParams,
-      1, 300.0, 30.0, "", FLAGS_log_dir, checkTriangulation,
+      1, 300.0, 0.0, "", FLAGS_log_dir, checkTriangulation,
       checkJacobian);
 
   okvis::EstimatorOptions estimatorOptions;

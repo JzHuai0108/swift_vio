@@ -3,8 +3,8 @@
  *
  */
 #include <okvis/CameraModelSwitch.hpp>
+#include <okvis/ceres/Map.hpp>
 
-#include <swift_vio/ceres/RsReprojectionErrorPap.hpp>
 #include <swift_vio/ceres/RsReprojectionErrorAidp.hpp>
 #include <swift_vio/ceres/RsReprojectionError.hpp>
 

@@ -1,3 +1,6 @@
+/**
+  Deprecated: EpipolarFactor will be removed.
+ */
 #include <gtest/gtest.h>
 
 #include <Eigen/StdVector>

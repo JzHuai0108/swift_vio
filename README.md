@@ -107,7 +107,6 @@ cmake -DCMAKE_INSTALL_PREFIX=/usr/local -DCMAKE_BUILD_TYPE=Release \
 # -DEIGEN3_INCLUDE_DIR=$HOME/slam_devel/include/eigen3 -DEIGEN_INCLUDE_DIR=$HOME/slam_devel/include/eigen3 # for Ubuntu 16
 # In Ubuntu 16, to circumvent the incompatible system-wide Eigen, passing the local Eigen by EIGEN_INCLUDE_DIR is needed.
 # -DGTSAM_BUILD_WITH_MARCH_NATIVE=OFF # for linux, https://github.com/gisbi-kim/FAST_LIO_SLAM/issues/8
-# TODO(jhuai): But swift_vio and okvis has set march=native, will this cause conflicts with gtsam?
 
 
 make -j $(nproc) check # (optional, runs unit tests)
@@ -123,7 +122,7 @@ export ROS_VERSION=melodic # alternatively, kinetic
 catkin init
 catkin config --merge-devel # Necessary for catkin_tools >= 0.4.
 catkin config --extend /opt/ros/$ROS_VERSION
-catkin config --cmake-args -DUSE_ROS=ON -DBUILD_TESTS=ON \
+catkin config --cmake-args -DBUILD_TESTS=ON \
  -DGTSAM_DIR=/usr/local/lib/cmake/GTSAM
 # -DEIGEN3_INCLUDE_DIR=$HOME/slam_devel/include/eigen3 -DEIGEN_INCLUDE_DIR=$HOME/slam_devel/include/eigen3 # for Ubuntu 16
 
@@ -136,7 +135,7 @@ wstool init
 wstool merge swift_vio/dependencies.rosinstall
 wstool update -j 8
 
-catkin build swift_vio -DUSE_ROS=ON -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release -j4
+catkin build swift_vio -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release -j4
 # -DCMAKE_PREFIX_PATH=/opt/ros/$ROS_VERSION
 # -DDO_TIMING=ON
 # -DUSE_SANITIZER=Address
@@ -144,9 +143,6 @@ catkin build swift_vio -DUSE_ROS=ON -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release 
 ```
 
 Explanations of these command arguments are given below.
-
-* USE_ROS=ON
-The argument is only needed by vio_common to build in ROS mode.
 
 * BUILD_TESTS=ON
 Gtests for OKVIS modules will be built.
@@ -179,11 +175,6 @@ no /usr/include/eigen3 should appear when searching in files of the workspace.
 
 ### Run Tests
 You may build and run tests to check the quality of the code.
-
-* To build all tests of swift_vio,
-```
-catkin build --make-args tests -- swift_vio
-```
 
 * To run all tests,
 ```

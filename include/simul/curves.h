@@ -312,7 +312,7 @@ public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   Lemniscate(double imuFreq, Eigen::Vector3d ginw, okvis::Time startTime,
              double omega = 0.3,
-             double scale = 6.0, double slopeAngle = 0.0);
+             double scale = 6.0, double slopeAngleRad = 0.0);
   virtual ~Lemniscate() {}
 
   double xWp(okvis::Time t) const;
@@ -355,7 +355,7 @@ private:
   double omega_;
   double scale_;
   double period_;
-  double slopeAngle_;
+  double slopeAngleRad_;
   double cosSlope_;
   double sinSlope_;
   Eigen::Matrix3d R_WWp_; // rotation of the Wp frame (z along slope normal) relative to the W frame (z along negative gravity).
@@ -438,12 +438,12 @@ template <typename PlanarCurveType>
 class SlopedCurve : public TrajectoryBase {
 public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-  SlopedCurve(const PlanarCurveType &planarCurve, double slopeAngle)
+  SlopedCurve(const PlanarCurveType &planarCurve, double slopeAngleRad)
       : TrajectoryBase(planarCurve.template samplingFrequency(),
                        planarCurve.template gravityVector()),
-        planarCurve_(planarCurve), slopeAngle_(slopeAngle) {
-    cosSlope_ = std::cos(slopeAngle);
-    sinSlope_ = std::sin(slopeAngle);
+        planarCurve_(planarCurve), slopeAngleRad_(slopeAngleRad) {
+    cosSlope_ = std::cos(slopeAngleRad);
+    sinSlope_ = std::sin(slopeAngleRad);
     R_WWp_ << cosSlope_, 0, sinSlope_, 0, 1, 0, -sinSlope_, 0, cosSlope_;
     p_WWp_.setZero();
     T_WWp_ = okvis::kinematics::Transformation(p_WWp_, Eigen::Quaterniond(R_WWp_));
@@ -477,7 +477,7 @@ public:
 
 private:
   const PlanarCurveType planarCurve_;
-  double slopeAngle_;
+  double slopeAngleRad_;
   double cosSlope_;
   double sinSlope_;
   Eigen::Matrix3d R_WWp_;
@@ -513,7 +513,7 @@ Eigen::Matrix2d rotMat2d(double theta);
 std::shared_ptr<TrajectoryBase>
 createSimulatedTrajectory(SimulatedTrajectoryType trajectoryType, int rate,
                           const Eigen::Vector3d &gravityInSimWorld, okvis::Time startTime,
-                          double slopeAngle);
+                          double slopeAngleRad);
 
 } // namespace simul
 #endif // SIMUL_CURVE_H_

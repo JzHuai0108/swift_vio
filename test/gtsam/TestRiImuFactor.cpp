@@ -3,7 +3,7 @@
  * @file  TestRiImuFactor.cpp
  * @brief Test right invariant IMU factor.
  */
-
+#include <functional>
 #include "gtest/gtest.h"
 #include "glog/logging.h"
 
@@ -42,10 +42,11 @@ class RiImuFactorTest : public ::testing::Test {
     const Eigen::VectorXd error =
         riFactor_.evaluateError(extendedPosei_, extendedPosej, biasi_, aH1, aH2, aH3);
 
-    boost::function<gtsam::Vector9(const gtsam::RiExtendedPose3&,
+    std::function<gtsam::Vector9(const gtsam::RiExtendedPose3&,
                                    const gtsam::RiExtendedPose3&,
                                    const gtsam::imuBias::ConstantBias&)>
-        f = boost::bind(&gtsam::RiImuFactor::evaluateError, riFactor_, _1, _2, _3,
+        f = std::bind(&gtsam::RiImuFactor::evaluateError, riFactor_, 
+            std::placeholders::_1, std::placeholders::_2, std::placeholders::_3,
                         boost::none, boost::none, boost::none);
 
     EXPECT_TRUE(gtsam::assert_equal(

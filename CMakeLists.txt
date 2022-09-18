@@ -16,10 +16,6 @@ if(NOT DO_TIMING)
   message(STATUS "Deactivating timers.")
 endif()
 
-if(NOT CXX_MARCH)
-  set(CXX_MARCH native)
-endif()
-
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -36,8 +32,6 @@ else()
   message(STATUS "Assuming SSE instructions available.")
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -mssse3")
 endif()
-
-list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/thirdparty/okvis/cmake")
 
 list(APPEND ROS_DEPENDENT_PACKAGES
   rosbag
@@ -96,16 +90,39 @@ endif()
 # doesn't exist yet. Create it at configure time!
 file(MAKE_DIRECTORY ${CATKIN_DEVEL_PREFIX}/include)
 
-set(BUILD_SHARED_LIBS OFF)
-add_subdirectory(thirdparty/okvis)
+# require OpenCV
+# find_package(OpenCV COMPONENTS core highgui imgproc features2d REQUIRED)
+# include_directories(BEFORE ${OpenCV_INCLUDE_DIRS})
+
+# require okvis
+find_package(okvis 1.1 REQUIRED)
+include_directories(${OKVIS_INCLUDE_DIRS})
+
+# require brisk
+find_package(brisk 2 REQUIRED)
+include_directories(${BRISK_INCLUDE_DIRS})
+
+# require OpenGV
+find_package(opengv REQUIRED)
+
+find_package(Ceres REQUIRED)
+include_directories(${CERES_INCLUDE_DIRS})
+
+find_package(Sophus)
+include_directories(${Sophus_INCLUDE_DIRS})
+
+find_package(DBoW2)
+include_directories(${DBoW2_INCLUDE_DIRS})
 
 find_package(GTSAM)
 if(GTSAM_FOUND)
   add_definitions(-DHAVE_GTSAM)
   include_directories(${GTSAM_INCLUDE_DIR})
+  find_package(KimeraRPGO REQUIRED)
+
   list(APPEND LINK_LIBRARIES
     gtsam
-    gtsam_unstable)
+    gtsam_unstable KimeraRPGO)
   message(STATUS "Found GTSAM at ${GTSAM_INCLUDE_DIR}.")
 else()
   message(WARNING "GTSAM not found")
@@ -114,7 +131,6 @@ endif()
 include_directories(
   include
   ${catkin_INCLUDE_DIRS}
-  ${CMAKE_BINARY_DIR}/include
 )
 
 # https://github.com/Crascit/DownloadProject/blob/master/CMakeLists.txt
@@ -122,25 +138,6 @@ if(CMAKE_VERSION VERSION_LESS 3.2)
     set(UPDATE_DISCONNECTED_IF_AVAILABLE "")
 else()
     set(UPDATE_DISCONNECTED_IF_AVAILABLE "UPDATE_DISCONNECTED 1")
-endif()
-
-include("${PROJECT_SOURCE_DIR}/thirdparty/okvis/cmake/DownloadProject/DownloadProject.cmake")
-download_project(PROJ                DBoW2
-                 PREFIX ${CMAKE_CURRENT_BINARY_DIR}/DBoW2
-                 GIT_REPOSITORY      https://github.com/dorian3d/DBoW2.git
-                 GIT_TAG             master
-                 ${UPDATE_DISCONNECTED_IF_AVAILABLE}
-)
-
-add_subdirectory(${DBoW2_SOURCE_DIR} ${DBoW2_BINARY_DIR})
-
-# When using CMake 2.8.11 or later, header path dependencies
-# should be automatically added to the targets.
-# But this does not work for DBoW2.
-# For earlier CMake versions, we have to explicitly add the
-# required directories to the header search path ourselves.
-if (CMAKE_VERSION VERSION_LESS 2.8.11)
-    include_directories("${DBoW2_SOURCE_DIR}/include")
 endif()
 
 ### Download and unzip the vocabularly file
@@ -170,14 +167,8 @@ else()
   message(STATUS "Vocabulary file exists, will not download.")
 endif()
 
-if(GTSAM_FOUND)
-  add_subdirectory(thirdparty/Kimera-RPGO)
-  include_directories(thirdparty/Kimera-RPGO)
-  list(APPEND LINK_LIBRARIES KimeraRPGO)
-endif()
-
 # compile the ROS dependent stuff into a library
-add_definitions(-fPIC -march=native -Wextra -Winit-self -Woverloaded-virtual
+add_definitions(-fPIC -Wextra -Winit-self -Woverloaded-virtual
                 -Wnon-virtual-dtor -Wsign-promo -Wno-long-long -std=c++0x)
 
 list(APPEND SOURCEFILES
@@ -211,17 +202,17 @@ list(APPEND SOURCEFILES
     src/swift_vio/FrameSynchronizer.cpp
     src/swift_vio/FeatureTrackingFrontend.cpp
     src/swift_vio/FeatureTriangulation.cpp
-    src/swift_vio/FilterEpipolarMeasurement.cpp
+#    src/swift_vio/FilterEpipolarMeasurement.cpp
     src/swift_vio/FilterHelper.cpp
     src/swift_vio/filterJacobians.cpp
-    src/swift_vio/FilterJacobians.cpp
+#    src/swift_vio/FilterJacobians.cpp
     src/swift_vio/FramewiseDescriptorFrontend.cpp
-    src/swift_vio/HybridFilter.cpp
+#    src/swift_vio/HybridFilter.cpp
     src/swift_vio/ImuInitializer.cpp
     src/swift_vio/KltFrontend.cpp
     src/swift_vio/messages.cpp
     src/swift_vio/MotionAndStructureStats.cpp
-    src/swift_vio/MSCKF.cpp
+#    src/swift_vio/MSCKF.cpp
     src/swift_vio/MultiFrame.cpp
     src/swift_vio/PointLandmark.cpp
     src/swift_vio/SlidingWindowFilter.cpp
@@ -279,39 +270,15 @@ add_dependencies(${PROJECT_NAME} okvis_multisensor_processing)
 
 list(APPEND LINK_LIBRARIES
     ${catkin_LIBRARIES}
-    okvis_util
-    okvis_kinematics
-    okvis_time
-    okvis_cv
-    okvis_common
-    loop_closure
-    okvis_ceres
-    okvis_timing
-    okvis_matcher
-    okvis_frontend
-    okvis_multisensor_processing
-    DBoW2
-    gflags
+    ${OKVIS_LIBRARIES}
+    ${BRISK_LIBRARIES}
+    ${DBoW2_LIBRARIES}
+    ${CERES_LIBRARIES}
     pthread
 )
 
 target_link_libraries(${PROJECT_NAME}  
   ${LINK_LIBRARIES}
-)
-
-include_directories(
-  thirdparty/okvis/okvis_util/include
-  thirdparty/okvis/okvis_kinematics/include
-  thirdparty/okvis/okvis_time/include
-  thirdparty/okvis/okvis_cv/include
-  thirdparty/okvis/okvis_common/include
-  thirdparty/okvis/loop_closure/include
-  thirdparty/okvis/okvis_ceres/include
-  thirdparty/okvis/okvis_timing/include
-  thirdparty/okvis/okvis_matcher/include
-  thirdparty/okvis/okvis_frontend/include
-  thirdparty/okvis/okvis_multisensor_processing/include
-  thirdparty/sophus
 )
 
 # now the actual applications
@@ -344,9 +311,13 @@ target_link_libraries(time_rotation_calibrator okvis_util okvis_time okvis_timin
 add_executable(vi_bundle_adjustment src/apps/vi_bundle_adjustment.cpp)
 target_link_libraries(vi_bundle_adjustment ${PROJECT_NAME})
 
-find_package(Boost COMPONENTS system filesystem REQUIRED)
+find_package(Boost COMPONENTS filesystem system thread REQUIRED)
 add_executable(average_transformations src/apps/average_transformations.cpp)
 target_link_libraries(average_transformations  ${Boost_FILESYSTEM_LIBRARY} ${Boost_SYSTEM_LIBRARY})
+
+set(TEST_DATA_PATH "${CMAKE_CURRENT_SOURCE_DIR}/test/data")
+configure_file(test/test_config.h.in test/test_config.h)
+include_directories(${CMAKE_CURRENT_BINARY_DIR})
 
 list(APPEND TEST_SRC_FILES
     test/test_main.cpp
@@ -367,8 +338,8 @@ list(APPEND TEST_SRC_FILES
     test/swift_vio/TestBoundedImuDeque.cpp
     test/swift_vio/TestCovarianceEstimation.cpp
     test/swift_vio/TestEkf.cpp
-    test/swift_vio/TestEpipolarFactor.cpp
-    test/swift_vio/TestEpipolarJacobian.cpp
+#    test/swift_vio/TestEpipolarFactor.cpp
+#    test/swift_vio/TestEpipolarJacobian.cpp
     test/swift_vio/TestEuclideanParamErrorSized.cpp
     test/swift_vio/TestExtrinsicJacobian.cpp
     test/swift_vio/TestFeatureInitialization.cpp
@@ -384,7 +355,7 @@ list(APPEND TEST_SRC_FILES
     test/swift_vio/TestQuaternionFromSmallAngle.cpp
     test/swift_vio/TestRelativeMotionJacobian.cpp
     test/swift_vio/TestRsReprojectionError.cpp
-    test/swift_vio/TestSmootherObservationJacobians.cpp
+#    test/swift_vio/TestSmootherObservationJacobians.cpp
     test/swift_vio/TestSE3Interpolation.cpp
     src/swift_vio/TimeAndRotationCalibrator.cpp
     test/swift_vio/TestTimeAndRotationCalibrator.cpp
@@ -430,5 +401,5 @@ endif(GTSAM_FOUND)
 if(CATKIN_ENABLE_TESTING)
   set(PROJECT_TEST_NAME ${PROJECT_NAME}_test)
   catkin_add_gtest(${PROJECT_TEST_NAME} ${TEST_SRC_FILES})
-  target_link_libraries(${PROJECT_TEST_NAME} ${PROJECT_NAME})
+  target_link_libraries(${PROJECT_TEST_NAME} ${PROJECT_NAME}  ${Boost_LIBRARIES})
 endif()

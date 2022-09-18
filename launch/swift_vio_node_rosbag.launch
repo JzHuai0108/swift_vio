@@ -6,7 +6,7 @@
   <arg name="dump_output_option" default="3"/>
   <arg name="load_input_option" default="0"/>
   <arg name="output_dir" default=""/>
-  <arg name="config_filename" default="$(find swift_vio)/config/config_fpga_p2_euroc.yaml" />
+  <arg name="config_filename" default="$(find swift_vio)/config/euroc/config_fpga_p2_euroc.yaml" />
   <arg name="lcd_config_filename" default="$(find swift_vio)/config/lcd_params.yaml" />
   <arg name="vocabulary_path" default="$(find swift_vio)/vocabulary/ORBvoc.yml" />
   <arg name="start_into_bag" default="0"/>

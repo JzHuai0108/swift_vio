@@ -6,6 +6,7 @@
 
 #include "glog/logging.h"
 #include "gtest/gtest.h"
+#include "test/test_config.h"
 
 #include <Eigen/Core>
 #include "okvis/Time.hpp"
@@ -16,7 +17,7 @@
 // "-O1 -g" are optional.
 // For verbose output, before running, "export ASAN_OPTIONS=fast_unwind_on_malloc=0"
 TEST(Rosbag, ClassLoader) {
-  std::string bagname = FLAGS_bagname;
+  std::string bagname = std::string(DATASET_PATH) + "/imu.bag";
   rosbag::Bag bag(bagname, rosbag::bagmode::Read);
   std::string imu_topic = FLAGS_imu_topic;
   rosbag::View view_imu(bag, rosbag::TopicQuery(imu_topic));

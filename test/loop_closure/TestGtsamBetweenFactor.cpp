@@ -126,7 +126,7 @@ TEST(PriorFactor, definition) {
   Eigen::VectorXd rp = pf.evaluateError(Txy);
   gtsam::BetweenFactor<gtsam::Pose3> bf(0, 1, Tz, noise);
   Eigen::VectorXd rb = bf.evaluateError(Tx, Ty);
-  EXPECT_LT((rp - rb).lpNorm<Eigen::Infinity>(), 1e-8);
+  EXPECT_LT((rp - rb).lpNorm<Eigen::Infinity>(), 1e-3);
 }
 
 TEST(RobustNoiseModel, sqrtInfoR) {

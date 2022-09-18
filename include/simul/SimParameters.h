@@ -81,7 +81,7 @@ struct SimParameters {
 
   int numRuns;
   double duration; // Duration of generated data, applies only to CurveData.
-  double slopeAngle;  // slope of the simulated curve.
+  double slopeAngleRad;  // slope of the simulated curve.
 
   std::string simDataPath; // external input in maplab csv format.
   std::string outputdir;
@@ -98,7 +98,7 @@ struct SimParameters {
                 const okvis::CameraNoiseParameters &_camNoiseParams,
                 int _numRuns,
                 double _duration,
-                double _slopeAngle,
+                double _slopeAngleRad,
                 const std::string _simDataPath = "",
                 const std::string _outputdir = "",
                 bool _checkTriangulation = false,
@@ -108,7 +108,7 @@ struct SimParameters {
         imuNoiseParams(_imuNoiseParams), camNoiseParams(_camNoiseParams),
         numRuns(_numRuns),
         duration(_duration),
-        slopeAngle(_slopeAngle),
+        slopeAngleRad(_slopeAngleRad),
         simDataPath(_simDataPath), outputdir(_outputdir),
         checkTriangulation(_checkTriangulation),
         checkMeasurementJacobian(_checkMeasurementJacobian) {
@@ -119,7 +119,7 @@ struct SimParameters {
     std::stringstream ss;
     ss << "Trajectory " << trajLabel
        << ", numRuns " << numRuns << ", duration " << duration
-       << ", slope angle " << slopeAngle * 180 / M_PI << " deg.\n"
+       << ", slope angle " << slopeAngleRad * 180 / M_PI << " deg.\n"
        << imuParams.toString("IMU parameters for generating sim data: ")
        << cameraParams.toString("Camera parameters for generating sim data: ")
        << "sigma_initial_speed " << sigma_initial_speed << "\n"

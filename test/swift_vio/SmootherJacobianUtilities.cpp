@@ -869,7 +869,7 @@ void CameraObservationJacobianTest::verifyJacobiansHPP(
   ARE_MATRICES_CLOSE(duv_deltaTWS_minimal_numeric, duv_deltaTWS_minimal, 5e-3);
   ARE_MATRICES_CLOSE(duv_deltahpW_numeric, duv_deltahpW, tol);
   ARE_MATRICES_CLOSE(duv_deltahpW_minimal_numeric, duv_deltahpW_minimal, tol);
-  ARE_MATRICES_CLOSE(duv_deltaTSC_numeric, duv_deltaTSC, tol);
+  ARE_MATRICES_CLOSE(duv_deltaTSC_numeric, duv_deltaTSC, 5e-3);
   ARE_MATRICES_CLOSE(duv_deltaTSC_minimal_numeric, duv_deltaTSC_minimal, 5e-3);
 
   ARE_MATRICES_CLOSE(duv_dintrinsic_numeric, duv_dintrinsic, 4e-3);

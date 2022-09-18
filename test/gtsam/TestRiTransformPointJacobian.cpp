@@ -9,11 +9,11 @@
 
 #include "gtsam/RiTransformPointJacobian.h"
 
+#include "gtest/gtest.h"
+#include <functional>
+
 #include "gtsam/RiExtendedPose3.h"
 #include "gtsam/base/numericalDerivative.h"
-
-#include "gtest/gtest.h"
-
 #include <swift_vio/MultipleTransformPointJacobian.hpp>
 
 Eigen::Matrix<double, 4, 1> TpWrap(const gtsam::RiExtendedPose3& state,
@@ -140,7 +140,7 @@ TEST(RiMultipleTransformPointJacobian, random) {
   }
   jTList[0] += jTList[3];
 
-  boost::function<Eigen::Matrix<double, 4, 1>(
+  std::function<Eigen::Matrix<double, 4, 1>(
       const gtsam::RiExtendedPose3&, const gtsam::RiExtendedPose3&,
       const gtsam::RiExtendedPose3&, const Eigen::Matrix<double, 4, 1>&)>
       hpCj = [=](const gtsam::RiExtendedPose3& state_BC,

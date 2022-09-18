@@ -4,7 +4,7 @@
  * @author  Jianzhu Huai
  */
 
-
+#include <functional>
 #include <gtest/gtest.h>
 #include <gtsam/base/numericalDerivative.h>
 #include <gtsam/inference/Symbol.h>
@@ -103,12 +103,12 @@ TEST_F(RiProjectionFactorIDPTest, jacobians) {
   Eigen::MatrixXd aHj, aHa, aHp;
   factor_.evaluateError(state_list_[kObservingIndex], state_list_[kAnchorIndex],
                         abrho_, aHj, aHa, aHp);
-  boost::function<Eigen::Vector2d(const gtsam::RiExtendedPose3&,
+  std::function<Eigen::Vector2d(const gtsam::RiExtendedPose3&,
                                   const gtsam::RiExtendedPose3&,
                                   const gtsam::Point3&)>
       evaluate =
-          boost::bind(&gtsam::RiProjectionFactorIDP::evaluateError, factor_, _1,
-                      _2, _3, boost::none, boost::none, boost::none);
+          std::bind(&gtsam::RiProjectionFactorIDP::evaluateError, factor_, std::placeholders::_1,
+                      std::placeholders::_2, std::placeholders::_3, boost::none, boost::none, boost::none);
   EXPECT_TRUE(gtsam::assert_equal(
       gtsam::numericalDerivative31(evaluate, state_list_[kObservingIndex],
                                    state_list_[kAnchorIndex], abrho_),
@@ -127,10 +127,10 @@ TEST_F(RiProjectionFactorIDPTest, jacobiansAnchor) {
   Eigen::MatrixXd aHp;
   factorAnchor_.evaluateError(abrho_, aHp);
 
-  boost::function<Eigen::Vector2d(const gtsam::Point3&)>
+  std::function<Eigen::Vector2d(const gtsam::Point3&)>
       evaluate =
-          boost::bind(&gtsam::RiProjectionFactorIDPAnchor::evaluateError, factorAnchor_, _1,
-                      boost::none);
+          std::bind(&gtsam::RiProjectionFactorIDPAnchor::evaluateError, 
+          factorAnchor_, std::placeholders::_1, boost::none);
   EXPECT_TRUE(gtsam::assert_equal(
       gtsam::numericalDerivative11(evaluate, abrho_),
       aHp, 1e-8));

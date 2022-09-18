@@ -625,7 +625,7 @@ CurveData::CurveData(const SimParameters &simParams,
 
   trajectory_ = simul::createSimulatedTrajectory(
       simParams.trajectoryId, imuParameters.rate, imuParameters.gravity(),
-      startTime_, simParams.slopeAngle);
+      startTime_, simParams.slopeAngleRad);
 
   trajectory_->getSampleTimes(startTime_, finishTime_, times_);
   trajectory_->getTruePoses(times_, ref_T_WS_list_);

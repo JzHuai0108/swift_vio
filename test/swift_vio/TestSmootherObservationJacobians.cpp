@@ -1,7 +1,7 @@
 /**
  * @file   TestSmootherObservationJacobians
  * @author Jianzhu Huai
- * @date
+ * @deprecated: chordal distance and parallax angle parameterization are no longer maintained.
  *
  * @brief  Test Jacobians of camera observations used by sliding window smoothers based on ceres solver.
  * These observations include RsReprojectionErrorPap and ChordalDistance which

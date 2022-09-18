@@ -775,6 +775,7 @@ int FeatureTrackingFrontend::runRansacFundamentalMat(
     result->relPoseInfo.status = RansacStatus::FewMatches;
     return 0; // won't generate meaningful results. let's hope the few
               // correspondences we have are all inliers!!
+              // TODO(jhuai): Maybe remove all these matches?
   }
 
   typedef opengv::sac_problems::relative_pose::SimpleFrameRelativePoseSacProblem

@@ -2,9 +2,10 @@
  * @file   TestRiExtendedPose3Prior.cpp
  * @brief  Unit tests for RiExtendedPose3Prior class
  */
-#include <gtest/gtest.h>
-
 #include "gtsam/RiExtendedPose3Prior.h"
+
+#include <gtest/gtest.h>
+#include <functional>
 
 #include <gtsam/base/numericalDerivative.h>
 #include <gtsam/inference/Symbol.h>
@@ -41,9 +42,8 @@ TEST_F(RiExtendedPose3PriorTest, Jacobian) {
   Eigen::MatrixXd actualH;
   factor_.evaluateError(state_, actualH);
 
-  boost::function<gtsam::Vector9(const gtsam::RiExtendedPose3&)> f =
-      boost::bind(&gtsam::RiExtendedPose3Prior::evaluateError, factor_, _1,
-                  boost::none);
+  std::function<gtsam::Vector(const gtsam::RiExtendedPose3&)> f =
+      std::bind(&gtsam::RiExtendedPose3Prior::evaluateError, factor_, std::placeholders::_1, boost::none);
 
   Eigen::MatrixXd expectedH = gtsam::numericalDerivative11(f, state_);
   EXPECT_TRUE(gtsam::assert_equal(expectedH, actualH));

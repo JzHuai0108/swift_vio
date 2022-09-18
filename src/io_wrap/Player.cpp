@@ -28,12 +28,12 @@ Player::Player(std::shared_ptr<VioSystemBase> vioInterfacePtr,
       mTimeFile(params.input.timeFile),
       mImuFile(params.input.imuFile) {
   if (mVideoFile.empty()) {  // image sequence input
-    mIG = std::make_shared<vio::IMUGrabber>(mImuFile, vio::PlainText);
+    mIG = std::make_shared<vio::IMUGrabber>(mImuFile, vio::KalibrCsv);
     mFG = std::make_shared<vio::FrameGrabber>(mImageFolder, mTimeFile,
                                               params.input.startIndex,
                                               params.input.finishIndex);
   } else {
-    mIG = std::make_shared<vio::IMUGrabber>(mImuFile);
+    mIG = std::make_shared<vio::IMUGrabber>(mImuFile, vio::KalibrCsv);
     mFG = std::make_shared<vio::FrameGrabber>(mVideoFile, mTimeFile,
                                               params.input.startIndex,
                                               params.input.finishIndex);

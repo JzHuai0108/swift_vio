@@ -5,6 +5,8 @@
 
 #include <okvis/Parameters.hpp>
 #include "../test/swift_vio/MockVioSystem.hpp"
+#include "test/test_config.h"
+
 #include "io_wrap/Player.hpp"
 
 TEST(Player, removeTrailingSlash) {
@@ -27,10 +29,10 @@ TEST(Player, VioDatasetPlayer) {
   swift_vio::FrontendOptions frontendOptions;
   okvis::SensorsInformation sensors_information;
 
-  input.videoFile = "";
-  input.timeFile = "";
+  input.videoFile = std::string(DATASET_PATH) + "/honorv10/movie.mp4";
+  input.timeFile = std::string(DATASET_PATH) + "/honorv10/frame_timestamps.txt";
   input.imageFolder = "";
-  input.imuFile = "";
+  input.imuFile = std::string(DATASET_PATH) + "/honorv10/gyro_accel.csv";
 
   frontendOptions.useMedianFilter = false;
 
@@ -41,14 +43,13 @@ TEST(Player, VioDatasetPlayer) {
   parameters.frontendOptions = frontendOptions;
   parameters.sensors_information = sensors_information;
 
-  //  ros::NodeHandle nh("player_node");
   ros::Time::init();
   swift_vio::Player player(mvi, parameters);
   std::thread playerThread(&swift_vio::Player::Run, std::ref(player));
   playerThread.join();
 
   std::this_thread::sleep_for(std::chrono::seconds(2));
-  std::cout << "finished processing the dataset at " << std::endl;
+  std::cout << "Finished processing the dataset at " << input.videoFile << "." << std::endl;
 }
 
 TEST(Player, parseCommaSeparatedTopics) {

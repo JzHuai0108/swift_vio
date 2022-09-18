@@ -12,6 +12,7 @@
 #include <gflags/gflags.h>
 #include <glog/logging.h>
 #include <gtest/gtest.h>
+#include <test/test_config.h>
 
 #include "loop_closure/GtsamWrap.hpp"
 #include "loop_closure/LoopClosureDetector.h"
@@ -29,7 +30,7 @@
 #include <okvis/triangulation/ProbabilisticStereoTriangulator.hpp>
 #include <okvis/Parameters.hpp>
 
-DEFINE_string(test_data_path, "test/data", "Path to data for unit tests.");
+DEFINE_string(test_data_path, DATASET_PATH, "Path to data for unit tests.");
 
 DECLARE_string(vocabulary_path);
 

@@ -139,7 +139,7 @@ class ExtrinsicJacobianTest : public ::testing::Test {
         EXPECT_LT((dT_BCi_dExtrinsics[1] -
                    numeric_dT_dMainExt.leftCols(mainCamExtDim))
                       .lpNorm<Eigen::Infinity>(),
-                  5 * eps_)
+                  10 * eps_)
             << "dT_BCi_dExtrinsics[1]\n"
             << dT_BCi_dExtrinsics[1]
             << "\nnumeric_dT_dMainExt.leftCols(mainCamExtDim)\n"

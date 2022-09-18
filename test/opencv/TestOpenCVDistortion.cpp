@@ -60,7 +60,7 @@ TEST(OpenCV, Distortion) {
   distCoeffs.at<double>(1) = allIntrinsics[5];
   distCoeffs.at<double>(2) = allIntrinsics[6];
   distCoeffs.at<double>(3) = allIntrinsics[7];
-  LOG(INFO) << "distCoeffs: " << distCoeffs;
+  LOG(INFO) << "distCoeffs: " << distCoeffs.t();
 
   // left image
   cv::Mat rvec(3, 1, CV_64F);

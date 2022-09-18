@@ -431,7 +431,7 @@ TEST(RiSmartProjectionFactor, approximateErrorByHessianAndInfoVector) {
       delta.transpose() * expectedInfoVector;
   double expectedDelta = expectedDeltaEigen(0, 0);
   double actualDelta = perturbedError - error;
-  EXPECT_LT(std::fabs(expectedDelta - actualDelta), 5e-4);
+  EXPECT_LT(std::fabs(expectedDelta - actualDelta), 1e-2);
 }
 
 

@@ -28,7 +28,8 @@ TEST(std, DequeIterator) {
       if (*it != (int)(counter * 2 + 1)) throw(*it);
     }
   } catch (int e) {
-    LOG(INFO) << "Even number in deque is not properly deleted at " << e;
+    LOG(INFO) << "Even number in deque is not properly deleted at " << e 
+    << ". This warning is intentional.";
   }
 
   q.clear();

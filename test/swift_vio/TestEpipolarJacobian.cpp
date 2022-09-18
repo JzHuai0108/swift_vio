@@ -1,3 +1,6 @@
+/**
+  Deprecated: TestEpipolarJacobian will be removed.
+  */
 #include <iostream>
 #include "gtest/gtest.h"
 

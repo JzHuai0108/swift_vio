@@ -737,13 +737,13 @@ Eigen::Matrix<T, 3, 3> WavyCircle::orientation(T t) const {
 
 Lemniscate::Lemniscate(double imuFreq, Eigen::Vector3d ginw,
                        okvis::Time startTime,
-                       double omega, double scale, double slopeAngle)
+                       double omega, double scale, double slopeAngleRad)
     : TrajectoryBase(imuFreq, ginw),
-      omega_(omega), scale_(scale), slopeAngle_(slopeAngle) {
+      omega_(omega), scale_(scale), slopeAngleRad_(slopeAngleRad) {
   period_ = 2 * M_PI / omega_;
   startTime_ = startTime;
-  cosSlope_ = std::cos(slopeAngle);
-  sinSlope_ = std::sin(slopeAngle);
+  cosSlope_ = std::cos(slopeAngleRad);
+  sinSlope_ = std::sin(slopeAngleRad);
   R_WWp_ << cosSlope_, 0, sinSlope_, 0, 1, 0, -sinSlope_, 0, cosSlope_;
   p_WWp_.setZero();
 }
@@ -920,7 +920,7 @@ LineSegment::computeGlobalPose(const okvis::Time t) const {
 std::shared_ptr<TrajectoryBase>
 createSimulatedTrajectory(SimulatedTrajectoryType trajectoryType, int rate,
                           const Eigen::Vector3d &gravityInSimWorld,
-                          okvis::Time startTime, double slopeAngle) {
+                          okvis::Time startTime, double slopeAngleRad) {
   switch (trajectoryType) {
   case SimulatedTrajectoryType::Sinusoid:
     return std::shared_ptr<TrajectoryBase>(
@@ -932,27 +932,27 @@ createSimulatedTrajectory(SimulatedTrajectoryType trajectoryType, int rate,
 
   case SimulatedTrajectoryType::Squircle:
     return std::shared_ptr<TrajectoryBase>(new SlopedCurve<RoundedSquare>(
-        RoundedSquare(rate, gravityInSimWorld), slopeAngle));
+        RoundedSquare(rate, gravityInSimWorld), slopeAngleRad));
 
   case SimulatedTrajectoryType::Circle:
     return std::shared_ptr<TrajectoryBase>(new SlopedCurve<RoundedSquare>(
-        RoundedSquare(rate, gravityInSimWorld, 2.0, 0, 2.0), slopeAngle));
+        RoundedSquare(rate, gravityInSimWorld, 2.0, 0, 2.0), slopeAngleRad));
 
   case SimulatedTrajectoryType::Dot:
     return std::shared_ptr<TrajectoryBase>(new SlopedCurve<RoundedSquare>(
-        RoundedSquare(rate, gravityInSimWorld, 1e-3, 0, 0.8e-3), slopeAngle));
+        RoundedSquare(rate, gravityInSimWorld, 1e-3, 0, 0.8e-3), slopeAngleRad));
 
   case SimulatedTrajectoryType::WavyCircle:
     return std::shared_ptr<TrajectoryBase>(new SlopedCurve<WavyCircle>(
-        WavyCircle(rate, gravityInSimWorld), slopeAngle));
+        WavyCircle(rate, gravityInSimWorld), slopeAngleRad));
 
   case SimulatedTrajectoryType::Lemniscate:
     return std::shared_ptr<TrajectoryBase>(new SlopedCurve<Lemniscate>(
-        Lemniscate(rate, gravityInSimWorld, startTime, 0.3, 6.0), slopeAngle));
+        Lemniscate(rate, gravityInSimWorld, startTime, 0.3, 6.0), slopeAngleRad));
 
   case SimulatedTrajectoryType::LineSegment:
     return std::shared_ptr<TrajectoryBase>(new SlopedCurve<LineSegment>(
-        LineSegment(rate, gravityInSimWorld, startTime), slopeAngle));
+        LineSegment(rate, gravityInSimWorld, startTime), slopeAngleRad));
 
   case SimulatedTrajectoryType::Motionless:
     return std::shared_ptr<TrajectoryBase>(
@@ -969,7 +969,7 @@ createSimulatedTrajectory(SimulatedTrajectoryType trajectoryType, int rate,
   default:
     LOG(ERROR) << "Unknown trajectory id " << static_cast<int>(trajectoryType);
     return std::shared_ptr<TrajectoryBase>(new SlopedCurve<WavyCircle>(
-        WavyCircle(rate, gravityInSimWorld), slopeAngle));
+        WavyCircle(rate, gravityInSimWorld), slopeAngleRad));
   }
 }
 
