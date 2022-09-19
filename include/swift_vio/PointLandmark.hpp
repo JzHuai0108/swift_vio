@@ -136,30 +136,45 @@ public:
   Eigen::VectorXd getLinearizationPoint() const {
     Eigen::VectorXd result;
     result.resize(parameters_.size());
-    if (linPointFixed_) {
-      memcpy(result.data(), parametersLin_.data(),
-             parametersLin_.size() * sizeof(double));
-    } else {
-      memcpy(result.data(), parameters_.data(),
-             parameters_.size() * sizeof(double));
-    }
+    memcpy(result.data(), parametersLin_.data(),
+           parametersLin_.size() * sizeof(double));
     return result;
   }
 
+  /**
+   * @brief fix the lin point, but does not change current estimate.
+   * @param params
+   */
   void fixLinPoint(const Eigen::VectorXd &params) {
-    setEstimate(params);
+    memcpy(parametersLin_.data(), params.data(), params.size() * sizeof(double));
     linPointFixed_ = true;
   }
 
+  /**
+   * @brief set lin point fixed.
+   */
   void fixLinPoint() {
     linPointFixed_ = true;
   }
 
+  /**
+   * @brief Plus update both the lin point if needed and the current estimate.
+   * @param Delta_Chi
+   */
   void Plus(const double *Delta_Chi) {
     localParameterizationPtr_->Plus(parameters_.data(), Delta_Chi, parameters_.data());
     if (!linPointFixed_) {
       parametersLin_ = parameters_;
     }
+  }
+
+  /**
+   * @brief PlusForJacobian update only the lin point.
+   * @param Delta_Chi
+   */
+  void PlusForJacobian(const double *Delta_Chi) {
+    localParameterizationPtr_->Plus(parametersLin_.data(), Delta_Chi,
+                                    parametersLin_.data());
   }
 
   void minus(const double *x0, const double *x0_plus_Delta,

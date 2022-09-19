@@ -1169,12 +1169,26 @@ bool SlidingWindowFilter::measurementJacobian(
     size_t observationIndex,
     const swift_vio::PointSharedData &pointData,
     Eigen::Matrix<double, 2, Eigen::Dynamic>* J_x,
-    Eigen::Matrix<double, 2, 3>* J_pfi, Eigen::Vector2d* residual) const {
+    Eigen::Matrix<double, 2, 3>* J_pfi,
+    Eigen::Vector2d* residual,
+    bool mixProjectionJac) const {
   bool status = FilterJacobians::measurementJacobian(
       homogeneousPoint, obs, observationIndex, pointData, cameraRig_,
       cameraNoiseParametersVec_,
       statesMap_, estimatorOptions_, imuParametersVec_.at(0), J_x, J_pfi,
-      residual);
+      residual, mixProjectionJac);
+  return status;
+}
+
+bool SlidingWindowFilter::measurementJacobianNumeric(
+    const PointLandmark &homogeneousPoint, const Eigen::Vector2d &obs,
+    size_t observationIndex, swift_vio::PointSharedData& pointData,
+    Eigen::Matrix<double, 2, Eigen::Dynamic> *J_x,
+    Eigen::Matrix<double, 2, 3> *J_pfi, Eigen::Vector2d *residual) {
+  bool status = FilterJacobians::measurementJacobianNumeric(
+      homogeneousPoint, obs, observationIndex, pointData, cameraRig_,
+      cameraNoiseParametersVec_, statesMap_, mapPtr_, estimatorOptions_,
+      imuParametersVec_.at(0), J_x, J_pfi, residual);
   return status;
 }
 

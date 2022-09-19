@@ -1064,22 +1064,43 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
         filter->minimalDimOfAllCameraParams() +
         filter->kClonedStateMinimalDim * stateMapSize;
 
+    // Jacobians computed without aliasing the camera projection Jacobians.
+    // analyticDiff computes Jacobians by using state linearization points.
     Eigen::Matrix<double, 2, Eigen::Dynamic> J_x(2, featureVariableDim);
     Eigen::Matrix<double, 2, 3> J_pfi;
     Eigen::Vector2d residual;
     size_t observationIndex = std::rand() % 2;
     bool result = filter->measurementJacobian(
           pointLandmark, obsList[observationIndex], observationIndex,
-          *pointDataPtr, &J_x, &J_pfi, &residual);
+          *pointDataPtr, &J_x, &J_pfi, &residual, false);
 
+    // autoDiff computes Jacobians using state estimates.
     Eigen::Matrix<double, 2, Eigen::Dynamic> J_x_auto(2, featureVariableDim);
     Eigen::Matrix<double, 2, 3> J_pfi_auto(2, 3);
     Eigen::Vector2d residualAuto(2, 1);
-    bool resultRef = filter->measurementJacobianAutoDiff(
+    bool resultAuto = filter->measurementJacobianAutoDiff(
           pointLandmark, obsList[observationIndex], observationIndex,
           *pointDataPtr, &J_x_auto, &J_pfi_auto, &residualAuto);
+
+    // Jacobians computed by aliasing the camera projection Jacobians.
+    // analyticDiff computes Jacobians by using state linearization points.
+    Eigen::Matrix<double, 2, Eigen::Dynamic> J_x_mix(2, featureVariableDim);
+    Eigen::Matrix<double, 2, 3> J_pfi_mix;
+    Eigen::Vector2d residualMix;
+    bool resultMix = filter->measurementJacobian(
+          pointLandmark, obsList[observationIndex], observationIndex,
+          *pointDataPtr, &J_x_mix, &J_pfi_mix, &residualMix, true);
+
+    // numericDiff computes Jacobians using state linearization points.
+    Eigen::Matrix<double, 2, Eigen::Dynamic> J_x_num(2, featureVariableDim);
+    Eigen::Matrix<double, 2, 3> J_pfi_num;
+    Eigen::Vector2d residualNum;
+    bool resultNum = filter->measurementJacobianNumeric(
+          pointLandmark, obsList[observationIndex], observationIndex,
+          *pointDataPtr, &J_x_num, &J_pfi_num, &residualNum);
+
     ++checkedJacobianLmks_;
-    if (result != resultRef) {
+    if (!(result && resultAuto && resultMix && resultNum)) {
       LOG(WARNING) << "Different measurement Jacobian results.";
       ++diffJacStatusLmks_;
     } else {
@@ -1089,13 +1110,20 @@ void VioSimTestSystem::checkMeasurementJacobian(int landmarkModelId) {
 //                << " host " << anchorIds[0].cameraIndex_;
 //    }
       std::shared_ptr<bool> res1(new bool(false));
-      ARE_MATRICES_CLOSE_IN_VALUE(residualAuto, residual, 1e-6, *res1);
+      ARE_MATRICES_CLOSE_IN_VALUE(residualAuto, residual, 1e-3, *res1);
 
       std::shared_ptr<bool> res2(new bool(false));
-      ARE_MATRICES_CLOSE_IN_VALUE(J_pfi_auto, J_pfi, 1e-6, *res2);
+      ARE_MATRICES_CLOSE_IN_VALUE(J_pfi_auto, J_pfi, 1e-3, *res2);
 
       std::shared_ptr<bool> res3(new bool(false));
-      ARE_MATRICES_CLOSE_IN_VALUE(J_x_auto, J_x, 1e-6, *res3);
+      ARE_MATRICES_CLOSE_IN_VALUE(J_x_auto, J_x, 1e-3, *res3);
+
+      std::shared_ptr<bool> res4(new bool(false));
+      ARE_MATRICES_CLOSE_IN_VALUE(J_pfi_num, J_pfi, 5e-3, *res4);
+
+  //      std::shared_ptr<bool> res5(new bool(false));
+  //      ARE_MATRICES_CLOSE_IN_VALUE(J_x_num, J_x, 1e-3, *res5);
+
       if (!(*res1) || !(*res2) || !(*res3)) {
         ++poorJacobianLmks_;
       } else {

@@ -202,17 +202,13 @@ list(APPEND SOURCEFILES
     src/swift_vio/FrameSynchronizer.cpp
     src/swift_vio/FeatureTrackingFrontend.cpp
     src/swift_vio/FeatureTriangulation.cpp
-#    src/swift_vio/FilterEpipolarMeasurement.cpp
     src/swift_vio/FilterHelper.cpp
     src/swift_vio/filterJacobians.cpp
-#    src/swift_vio/FilterJacobians.cpp
     src/swift_vio/FramewiseDescriptorFrontend.cpp
-#    src/swift_vio/HybridFilter.cpp
     src/swift_vio/ImuInitializer.cpp
     src/swift_vio/KltFrontend.cpp
     src/swift_vio/messages.cpp
     src/swift_vio/MotionAndStructureStats.cpp
-#    src/swift_vio/MSCKF.cpp
     src/swift_vio/MultiFrame.cpp
     src/swift_vio/PointLandmark.cpp
     src/swift_vio/SlidingWindowFilter.cpp
@@ -338,13 +334,11 @@ list(APPEND TEST_SRC_FILES
     test/swift_vio/TestBoundedImuDeque.cpp
     test/swift_vio/TestCovarianceEstimation.cpp
     test/swift_vio/TestEkf.cpp
-#    test/swift_vio/TestEpipolarFactor.cpp
-#    test/swift_vio/TestEpipolarJacobian.cpp
     test/swift_vio/TestEuclideanParamErrorSized.cpp
     test/swift_vio/TestExtrinsicJacobian.cpp
     test/swift_vio/TestFeatureInitialization.cpp
     test/swift_vio/TestFilterHelper.cpp
-    test/swift_vio/TestHybridFilter.cpp
+    test/swift_vio/TestSwiftVio.cpp
     test/swift_vio/TestImuOdometry.cpp
     test/swift_vio/TestCurves.cpp
     test/swift_vio/TestMergeTwoLandmarks.cpp
@@ -355,7 +349,6 @@ list(APPEND TEST_SRC_FILES
     test/swift_vio/TestQuaternionFromSmallAngle.cpp
     test/swift_vio/TestRelativeMotionJacobian.cpp
     test/swift_vio/TestRsReprojectionError.cpp
-#    test/swift_vio/TestSmootherObservationJacobians.cpp
     test/swift_vio/TestSE3Interpolation.cpp
     src/swift_vio/TimeAndRotationCalibrator.cpp
     test/swift_vio/TestTimeAndRotationCalibrator.cpp

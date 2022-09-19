@@ -3,7 +3,6 @@
 
 #include <swift_vio/ExtrinsicReps.hpp>
 #include <swift_vio/filterJacobians.h>
-#include <swift_vio/MSCKF.hpp>
 
 class ExtrinsicJacobianTest : public ::testing::Test {
  public:

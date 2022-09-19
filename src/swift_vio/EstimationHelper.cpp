@@ -49,7 +49,7 @@ void EstimationHelper::addNavStateVariables(
   latestState->global.at(GlobalStates::v_WS).exists = true;
   latestState->global.at(GlobalStates::v_WS).id = vid;
   if (fixLinPoint) {
-    poseParameterBlock->fixPositionLinPoint(T_WS);
+    poseParameterBlock->fixLinPoint(T_WS);
     velParameterBlock->fixLinPoint(v_WS);
   }
   mapPtr->addParameterBlock(poseParameterBlock,
@@ -1242,7 +1242,7 @@ TriangulationStatus EstimationHelper::triangulateMapPointRs(
 
   status = landmark->initialize(T_WSs, obsDirections, T_BCs, T_WCa_list,
                                 camIndices, anchorSeqIds);
-  // set those well triangulated landmarks initialized
+
   if (status.triangulationOk && orderedFrameIdsToUse) {
     pointDataPtr->removeExtraObservations(*orderedFrameIdsToUse);
   }

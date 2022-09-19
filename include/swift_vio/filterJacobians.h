@@ -64,6 +64,7 @@ public:
                              .startIndexInCov;
     return totalCamDim - startIndex;
   }
+
   /**
    * @brief measurementJacobian compute Jacobians for a reprojection residual error.
    * @warning Both poseId and anchorId should be older than the latest frame Id.
@@ -81,6 +82,7 @@ public:
    * camera parameters, and cloned states. It ought to be allocated in advance.
    * @param J_pfi Jacobian of the image observation relative to landmark parameters, e.g., [\alpha, \beta, \rho].
    * @param residual
+   * @param mixProjectionJac do we multiply projection Jacobians with other Jacobians computed at different lin points?
    * @return true if Jacobians are computed successfully.
    */
   static bool measurementJacobian(
@@ -93,6 +95,28 @@ public:
       const StateMap &statesMap,
       const okvis::EstimatorOptions &estimatorOptions,
       std::shared_ptr<const okvis::ImuParameters> imuParams,
+      Eigen::Matrix<double, 2, Eigen::Dynamic>* J_x,
+      Eigen::Matrix<double, 2, 3>* J_pfi, Eigen::Vector2d* residual,
+      bool mixProjectionJac);
+
+  static bool measurementResidual(
+      const PointLandmark &homogeneousPoint, const Eigen::Vector2d &obs,
+      size_t observationIndex, const swift_vio::PointSharedData &pointData,
+      const CameraRig &cameraRig,
+      const okvis::EstimatorOptions &estimatorOptions,
+      Eigen::Vector2d *residual);
+
+  static bool measurementJacobianNumeric(
+      const PointLandmark& homogeneousPoint,
+      const Eigen::Vector2d& obs,
+      size_t observationIndex,
+      swift_vio::PointSharedData& pointData,
+      CameraRig& cameraRig,
+      const okvis::CameraNoiseParametersVec &camNoiseVec,
+      const StateMap &statesMap,
+      std::shared_ptr<okvis::ceres::Map> mapPtr,
+      const okvis::EstimatorOptions &estimatorOptions,
+      std::shared_ptr<okvis::ImuParameters> imuParams,
       Eigen::Matrix<double, 2, Eigen::Dynamic>* J_x,
       Eigen::Matrix<double, 2, 3>* J_pfi, Eigen::Vector2d* residual);
 

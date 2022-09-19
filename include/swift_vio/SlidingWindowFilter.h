@@ -91,6 +91,7 @@ public:
    * camera parameters, and cloned states. It ought to be allocated in advance.
    * @param J_pfi Jacobian of the image observation relative to landmark parameters, e.g., [\alpha, \beta, \rho].
    * @param residual
+   * @param mixProjectionJac
    * @return true if Jacobians are computed successfully.
    */
   bool measurementJacobian(
@@ -98,7 +99,28 @@ public:
       const Eigen::Vector2d& obs, size_t observationIndex,
       const swift_vio::PointSharedData &pointData,
       Eigen::Matrix<double, 2, Eigen::Dynamic>* J_x,
-      Eigen::Matrix<double, 2, 3>* J_pfi, Eigen::Vector2d* residual) const;
+      Eigen::Matrix<double, 2, 3>* J_pfi,
+      Eigen::Vector2d* residual,
+      bool mixProjectionJac) const;
+
+  /**
+   * @brief measurementJacobianNumeric
+   * @param homogeneousPoint
+   * @param obs
+   * @param observationIndex
+   * @param pointData
+   * @param J_x
+   * @param J_pfi
+   * @param residual: the residual is computed with lin points.
+   * @return
+   */
+  bool measurementJacobianNumeric(
+      const PointLandmark& homogeneousPoint,
+      const Eigen::Vector2d& obs, size_t observationIndex,
+      swift_vio::PointSharedData &pointData,
+      Eigen::Matrix<double, 2, Eigen::Dynamic>* J_x,
+      Eigen::Matrix<double, 2, 3>* J_pfi,
+      Eigen::Vector2d* residual);
 
   /**
    * @brief test measurementJacobian with auto diff on a ceres solver cost function.
