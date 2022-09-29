@@ -1,4 +1,8 @@
-## Use freak feature descriptor instead of brisk for feature description, and matching.
+## Use learning-based feature descriptor instead of brisk for feature description, and matching.
+
+## Split out simulation and BSpline dependencies
+
+## Remove deprecated factors, EpipolarFactor, PapFactors etc.
 
 ## There may be negative diagonal elements in the covariance matrix. Are these elements all are very small and
 such occurrences are very rare, e.g. for the beginning of a test?

@@ -118,10 +118,10 @@ make -j $(nproc) install
 ```
 cd swift_vio_ws/
 
-export ROS_VERSION=melodic # alternatively, kinetic
+export ROS_DISTRO=melodic # alternatively, kinetic
 catkin init
 catkin config --merge-devel # Necessary for catkin_tools >= 0.4.
-catkin config --extend /opt/ros/$ROS_VERSION
+catkin config --extend /opt/ros/$ROS_DISTRO
 catkin config --cmake-args -DBUILD_TESTS=ON \
  -DGTSAM_DIR=/usr/local/lib/cmake/GTSAM
 # -DEIGEN3_INCLUDE_DIR=$HOME/slam_devel/include/eigen3 -DEIGEN_INCLUDE_DIR=$HOME/slam_devel/include/eigen3 # for Ubuntu 16
@@ -136,7 +136,7 @@ wstool merge swift_vio/dependencies.rosinstall
 wstool update -j 8
 
 catkin build swift_vio -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release -j4
-# -DCMAKE_PREFIX_PATH=/opt/ros/$ROS_VERSION
+# -DCMAKE_PREFIX_PATH=/opt/ros/$ROS_DISTRO
 # -DDO_TIMING=ON
 # -DUSE_SANITIZER=Address
 

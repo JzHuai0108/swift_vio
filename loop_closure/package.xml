@@ -1,0 +1,51 @@
+<?xml version="1.0"?>
+<package>
+  <name>loop_closure_module</name>
+  <version>1.1.3</version>
+  <description>The loop_closure_module package</description>
+
+  <maintainer email="huai.3@osu.edu">Jianzhu Huai</maintainer>
+  <author>Jianzhu Huai</author>
+  <license>BSD</license>
+  <buildtool_depend>catkin</buildtool_depend>
+  <buildtool_depend>catkin_simple</buildtool_depend>
+
+  <build_depend>csfm_msgs</build_depend>
+  <build_depend>cv_bridge</build_depend>
+  <build_depend>dbow2</build_depend>
+  <build_depend>gtsam</build_depend>
+  <build_depend>image_transport</build_depend>
+  <build_depend>kimera_rpgo</build_depend>
+  <build_depend>libgoogle-glog-dev</build_depend>
+  <build_depend>okvis</build_depend>
+  <build_depend>rosbag</build_depend>
+  <build_depend>rosconsole</build_depend>
+  <build_depend>roscpp</build_depend>
+  <build_depend>sensor_msgs</build_depend>
+  <build_depend>sophus</build_depend>
+  <build_depend>tf</build_depend>
+  <build_depend>visualization_msgs</build_depend>
+
+  <run_depend>csfm_msgs</run_depend>
+  <run_depend>cv_bridge</run_depend>
+  <run_depend>dbow2</run_depend>
+  <run_depend>dynamic_reconfigure</run_depend>
+  <run_depend>geometry_msgs</run_depend>
+  <run_depend>gtsam</run_depend>
+  <run_depend>image_geometry</run_depend>
+  <run_depend>image_transport</run_depend>
+  <run_depend>kimera_rpgo</run_depend>
+  <run_depend>libgoogle-glog-dev</run_depend>
+  <run_depend>message_runtime</run_depend>
+  <run_depend>okvis</run_depend>
+  <run_depend>rosbag</run_depend>
+  <run_depend>rosconsole</run_depend>
+  <run_depend>roscpp</run_depend>
+  <run_depend>sensor_msgs</run_depend>
+  <run_depend>sophus</run_depend>
+  <run_depend>tf</run_depend>
+  <run_depend>visualization_msgs</run_depend>
+
+  <test_depend>rosunit</test_depend>
+
+</package>
