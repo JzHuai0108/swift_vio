@@ -896,6 +896,21 @@ void FixedLagSmoother::updateLandmarkSmartFactorInGraph(
   multiFramePtr->getKeypoint(obsIter->first.cameraIndex,
                              obsIter->first.keypointIndex, measurement);
 
+  // prune outliers. Preliminary tests show that this does not catch any outliers.
+//  okvis::kinematics::Transformation T_WB;
+//  get_T_WS(obsIter->first.frameId, T_WB);
+//  Eigen::Vector4d hpC = (T_WB * (*cameraRig_.T_SC(obsIter->first.cameraIndex))).inverse() * mp.pointHomog;
+//  Eigen::Vector2d prediction;
+//  cameraRig_.cameraGeometry(obsIter->first.cameraIndex)->projectHomogeneous(hpC, &prediction);
+//  double dist = (prediction - measurement).lpNorm<Eigen::Infinity>();
+//  constexpr double maxProjectionErrorTol = 7;
+//  if (dist > maxProjectionErrorTol) {
+//    LOG(INFO) << "Poor association for landmark " << lmkId << ", prediction: "
+//              << prediction.transpose() << ", measured: " << measurement.transpose()
+//              << " dist " << dist << ".";
+//    return;
+//  }
+
   // Update existing smart-factor
   auto old_smart_factors_it = old_smart_factors_.find(lmkId);
   CHECK(old_smart_factors_it != old_smart_factors_.end())
