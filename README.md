@@ -2,7 +2,7 @@ README
 ======
 
 Welcome to SWIFT VIO, short for Sliding WIndow FilTers for Visual Inertial Odometry.
-There are several sliding window filters and smoothers within swift_vio for visual inertial odometry.
+There are several sliding window filters and smoothers for visual inertial odometry.
 
 * SlidingWindowFilter implements a keyframe-based sliding window filter, which can be viewed as a hybrid of MSCKF and EKF-SLAM enhanced by the keyframe scheme.
 * FixedLagSmoother implements a fixed-lag smoother based on gtsam. Being fixed-lag, it does not use keyframes.
@@ -132,10 +132,11 @@ cd src
 git clone --recursive https://bitbucket.org:JzHuai0108/swift_vio.git
 
 wstool init
-wstool merge swift_vio/dependencies.rosinstall
+wstool merge swift_vio/sliding_window_estimator/dependencies.rosinstall
+wstool merge swift_vio/loop_closure/dependencies.rosinstall
 wstool update -j 8
 
-catkin build swift_vio -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release -j4
+catkin build loop_closure_module sliding_window_estimator -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release -j4
 # -DCMAKE_PREFIX_PATH=/opt/ros/$ROS_DISTRO
 # -DDO_TIMING=ON
 # -DUSE_SANITIZER=Address
@@ -178,17 +179,21 @@ You may build and run tests to check the quality of the code.
 
 * To run all tests,
 ```
-catkin build swift_vio --catkin-make-args run_tests # or
-rosrun swift_vio swift_vio_test
+catkin build loop_closure_module --catkin-make-args run_tests # or
+rosrun loop_closure_module loop_closure_module_test
+
+catkin build sliding_window_estimator --catkin-make-args run_tests # or
+rosrun sliding_window_estimator sliding_window_estimator_test
 ```
 
 * To run selected tests, e.g.,
 ```
-rosrun swift_vio swift_vio_test --gtest_filter="*Eigen*"
-rosrun swift_vio okvis_ceres_test --gtest_filter="*Imu_BG_BA_MG_TS_MA*"
+rosrun sliding_window_estimator sliding_window_estimator_test --gtest_filter="*Eigen*"
+
+./build/okvis/okvis_ceres/okvis_ceres_test --gtest_filter="*Imu_BG_BA_MG_TS_MA*"
 
 # test SlidingWindowFilter
-rosrun swift_vio swift_vio_test --log_dir="/swift_vio_sim/hf_calib_all" \
+rosrun sliding_window_estimator sliding_window_estimator_test --log_dir="/swift_vio_sim/hf_calib_all" \
   --gtest_filter="*SlidingWindowFilter.TrajectoryLabel*" --sim_num_runs=10 \
  --sim_trajectory_label=WavyCircle -v=-1
 
@@ -196,7 +201,7 @@ rosrun swift_vio swift_vio_test --log_dir="/swift_vio_sim/hf_calib_all" \
 
 * To test RPGO,
 ```
-cd swift_vio_ws/build/swift_vio/Kimera-RPGO
+cd swift_vio_ws/build/Kimera-RPGO
 export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/lib
 make check
 ```
@@ -224,11 +229,19 @@ Finally, run swift_vio/evaluation/main_evaluation.py which tests the program wit
 roscore  # terminal 1
 
 export SWIFT_VIO_WS=/path/to/swift_vio_ws  # terminal 2
-rosrun rviz rviz -d $SWIFT_VIO_WS/src/swift_vio/config/rviz-sim.rviz use_sim_time:=true
+rosrun rviz rviz -d $SWIFT_VIO_WS/src/swift_vio/sliding_window_estimator/config/rviz-sim.rviz use_sim_time:=true
 
 export SWIFT_VIO_WS=/path/to/swift_vio_ws  # terminal 3
 source $SWIFT_VIO_WS/devel/setup.bash
-rosrun swift_vio swift_vio_simulation $SWIFT_VIO_WS/src/swift_vio/config/sim/simulation_kswf_mincalib.yaml --log_dir="~/Desktop/simulation/" --sim_landmark_model=1 -v=1
+# sliding window filter
+rosrun sliding_window_estimator swift_vio_simulation $SWIFT_VIO_WS/src/swift_vio/sliding_window_estimator/config/sim/simulation_kswf_mincalib.yaml \
+  --log_dir="~/Desktop/simulation/" --sim_landmark_model=1 -v=1
+
+# OkvisEstimator / FixedLagSmoother / RiFixedLagSmoother
+rosrun sliding_window_estimator swift_vio_sim_mono --sim_algorithm="FixedLagSmoother" \
+  $SWIFT_VIO_WS/src/swift_vio/sliding_window_estimator/config/sim/simulation_okvis_calibrated.yaml \
+  --log_dir="~/Desktop/simulation/"
+
 ```
 
 ## Process Datasets
@@ -245,14 +258,14 @@ roscore
 In terminal 2,
 ```
 export SWIFT_VIO_WS=/path/to/swift_vio_ws
-rosrun rviz rviz -d $SWIFT_VIO_WS/src/swift_vio/config/rviz.rviz
+rosrun rviz rviz -d $SWIFT_VIO_WS/src/swift_vio/sliding_window_estimator/config/rviz.rviz
 ```
 
 In terminal 3,
 ```
 export SWIFT_VIO_WS=/path/to/swift_vio_ws
 source $SWIFT_VIO_WS/devel/setup.bash
-rosrun swift_vio swift_vio_node $SWIFT_VIO_WS/src/swift_vio/config/config_fpga_p2_euroc.yaml \
+rosrun sliding_window_estimator swift_vio_node $SWIFT_VIO_WS/src/swift_vio/sliding_window_estimator/config/config_fpga_p2_euroc.yaml \
  --dump_output_option=3 --load_input_option=0 --output_dir=$HOME/Desktop/temp
 ```
 
@@ -273,23 +286,34 @@ roscore
 In terminal 2
 ```
 SWIFT_VIO_WS=/path/to/swift_vio_ws
-rosrun rviz rviz -d $SWIFT_VIO_WS/src/swift_vio/config/rviz.rviz
+rosrun rviz rviz -d $SWIFT_VIO_WS/src/swift_vio/sliding_window_estimator/config/rviz.rviz
 ```
 In terminal 3
 ```
 SWIFT_VIO_WS=/path/to/swift_vio_ws
 cd $SWIFT_VIO_WS
 source devel/setup.bash
-rosrun swift_vio swift_vio_node_synchronous $SWIFT_VIO_WS/src/swift_vio/config/config_fpga_p2_euroc.yaml \
+rosrun sliding_window_estimator swift_vio_node_synchronous $SWIFT_VIO_WS/src/swift_vio/sliding_window_estimator/config/euroc/config_fpga_p2_euroc.yaml \
  --bagname=/path/to/euroc/MH_01_easy.bag --camera_topics="/cam0/image_raw,/cam1/image_raw" --imu_topic="/imu0" \
  --dump_output_option=3 --output_dir=$HOME/Desktop/temp
+
+
+euroc_yaml=$SWIFT_VIO_WS/src/swift_vio/sliding_window_estimator/config/euroc/config_fpga_p2_euroc.yaml
+sed -i "/algorithm/c\    algorithm: OkvisEstimator" $euroc_yaml;
+sed -i "/monocular_input/c\monocular_input: true" $euroc_yaml;
+
+rosrun sliding_window_estimator okvis_node_synchronous $euroc_yaml \
+ --bagname=/path/to/euroc/MH_01_easy.bag --camera_topics="/cam0/image_raw,/cam1/image_raw" --imu_topic="/imu0" \
+ --output_dir=$HOME/Desktop/temp
+sed -i "/algorithm/c\    algorithm: SlidingWindowFilter" $euroc_yaml; # reset
+sed -i "/monocular_input/c\monocular_input: false" $euroc_yaml; # reset
 
 ```
 These commands are wrapped in the [launch file](./launch/swift_vio_node_rosbag.launch) which can be invoked by
 ```
 cd $SWIFT_VIO_WS
 source devel/setup.bash
-roslaunch swift_vio swift_vio_node_rosbag.launch bag_file:=/path/to/euroc/MH_01_easy.bag
+roslaunch sliding_window_estimator swift_vio_node_rosbag.launch bag_file:=/path/to/euroc/MH_01_easy.bag
 ```
 Note that you have to pass the proper ROS parameters by reading the launch file, see also 
 [a bash script](./tools/bash/process_rosbag.sh).
@@ -357,7 +381,7 @@ In terms of coordinate frames and notation,
 * S denotes the IMU sensor frame,
 * B denotes a (user-specified) body frame.
 
-For swift_vio, S and B are often used interchangeably.
+For sliding_window_estimator, S and B are often used interchangeably.
 
 The primary output is the pose T\_WS as a position r\_WS and quaternion 
 q\_WS, the velocity in World frame v\_W, gyro biases (b_g),

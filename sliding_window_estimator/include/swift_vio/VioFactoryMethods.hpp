@@ -3,6 +3,8 @@
 
 #include <io_wrap/Publisher.hpp>
 
+#include <okvis/VioFrontendInterface.hpp>
+
 #include <swift_vio/CameraFrontendBase.h>
 #include <swift_vio/EstimatorBase.h>
 #include <swift_vio/KeyframePublisher.hpp>
@@ -39,9 +41,13 @@ void registerCallbacks(const std::string &output_dir,
 }  // namespace swift_vio
 
 namespace okvis {
-  class EstimatorBase;
-  std::shared_ptr<EstimatorBase> createBackend(
-      const EstimatorOptions &backendParams);
-}  // namespace okvis
+class EstimatorBase;
+std::shared_ptr<okvis::VioFrontendInterface>
+createFrontend(int numCameras,
+               const swift_vio::FrontendOptions &frontendOptions);
+std::shared_ptr<EstimatorBase>
+createBackend(const EstimatorOptions &options,
+              const swift_vio::BackendParams &backendParams);
+} // namespace okvis
 
 #endif // INCLUDE_SWIFT_VIO_VIOFACTORY_METHODS_HPP_

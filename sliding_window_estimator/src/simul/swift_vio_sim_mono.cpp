@@ -16,6 +16,8 @@
 #include <simul/SimParameters.h>
 #include <simul/VioSimTestSystem.hpp>
 
+#include <swift_vio/SwiftParameters.hpp>
+
 namespace {
 void checkMSE(const Eigen::VectorXd &mse, const Eigen::VectorXd &desiredStdevs,
               const std::vector<std::string> &dimensionLabels) {
@@ -74,22 +76,29 @@ int main(int argc, char **argv) {
   if (!FLAGS_sim_trajectory_csv.empty()) {
     simParameters.setTrajLabel(vio::basename(FLAGS_sim_trajectory_csv));
   }
+  swift_vio::BackendParams flsParams;
+  flsParams.parseYAML(configFilename);
 
   swift_vio::Publisher publisher(nh);
   publisher.setParameters(vioParameters);
 
-  if (FLAGS_run_okvis_estimator) { // mono okvis
+  swift_vio::EstimatorAlgorithm algo;
+  swift_vio::EnumFromString(FLAGS_sim_algorithm, &algo);
+
+  if (algo == swift_vio::EstimatorAlgorithm::OkvisEstimator ||
+      algo == swift_vio::EstimatorAlgorithm::FixedLagSmoother ||
+      algo == swift_vio::EstimatorAlgorithm::RiFixedLagSmoother) { // mono
     okvis::VioParameters parameters = vioParameters;
-    parameters.optimization.algorithm = swift_vio::EstimatorAlgorithm::OkvisEstimator;
+    parameters.optimization.algorithm = algo;
     parameters.imu.model_name = "BG_BA";
     parameters.nCameraSystem.removeCamera(1);
     simParameters.imuNoiseParams.model_name = "BG_BA";
     CHECK_EQ(parameters.nCameraSystem.numCameras(), 1);
-    configureIO(&simParameters, "mono_OKVIS");
+    configureIO(&simParameters, "mono_" + swift_vio::EnumToString(algo));
     simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
     simSystem.registerCallbacks(&publisher);
-    simSystem.runOkvisEstimator(simParameters, &parameters);
-  } else { // monocular SWF
+    simSystem.runOkvisEstimator(simParameters, flsParams, &parameters);
+  } else { // monocular SWF or SWS
     okvis::VioParameters parameters = vioParameters;
     parameters.imu.model_name = "BG_BA_MG_TS_MA";
     parameters.nCameraSystem.removeCamera(1);

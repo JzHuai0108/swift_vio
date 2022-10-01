@@ -9,17 +9,6 @@
 
 #include "io_wrap/Player.hpp"
 
-TEST(Player, removeTrailingSlash) {
-  std::string path1 = "/a/b";
-  ASSERT_EQ(path1, swift_vio::removeTrailingSlash(path1));
-  std::string path2 = "/a/b/";
-  ASSERT_EQ("/a/b", swift_vio::removeTrailingSlash(path2));
-  std::string path3 = "/a\\b\\";
-  ASSERT_EQ("/a\\b", swift_vio::removeTrailingSlash(path3));
-  std::string path4 = "/a/b//";
-  ASSERT_EQ("/a/b", swift_vio::removeTrailingSlash(path4));
-}
-
 TEST(Player, VioDatasetPlayer) {
   std::shared_ptr<swift_vio::VioSystemBase> mvi(new swift_vio::MockVioSystem());
   okvis::VioParameters parameters;

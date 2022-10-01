@@ -65,7 +65,7 @@ class RunOneVioMethod(object):
         self.extra_lib_path = extra_library_path
 
     def get_sync_exe(self):
-        return os.path.join(self.catkin_ws, "devel/lib/swift_vio/swift_vio_node_synchronous")
+        return os.path.join(self.catkin_ws, "devel/lib/sliding_window_estimator/swift_vio_node_synchronous")
 
     def create_vio_config_yaml(self, output_dir_mission):
         """for each data mission, create a vio config yaml"""
@@ -131,7 +131,7 @@ class RunOneVioMethod(object):
 
         export_lib_cmd = "export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:{}\n".\
             format(self.extra_lib_path)
-        launch_cmd = "roslaunch swift_vio {} config_filename:={} lcd_config_filename:={} " \
+        launch_cmd = "roslaunch sliding_window_estimator {} config_filename:={} lcd_config_filename:={} " \
                      "output_dir:={} {} bag_file:={} start_into_bag:=3 play_rate:=1.0".format(
             launch_file, custom_vio_config, custom_lcd_config, vio_trial_output_dir,
             arg_topics, bag_fullname)

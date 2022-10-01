@@ -10,7 +10,7 @@
 
 DECLARE_string(sim_data_path);
 
-DECLARE_bool(run_okvis_estimator);
+DECLARE_string(sim_algorithm);
 
 DECLARE_double(sim_sigma_speed);
 

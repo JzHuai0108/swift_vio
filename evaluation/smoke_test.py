@@ -1,5 +1,5 @@
 """
-run several small tests to check the major modules of swift_vio.
+run several small tests to check the major modules of sliding_window_estimator.
 
 """
 
@@ -190,5 +190,5 @@ if __name__ == '__main__':
 
     rpg_eval_tool_wrap.check_eval_result(eval_output_dir, args.cmp_eval_output_dir)
 
-    print('Successfully finished testing methods in swift_vio project!')
+    print('Successfully finished testing methods in sliding_window_estimator project!')
     sys.exit(0)

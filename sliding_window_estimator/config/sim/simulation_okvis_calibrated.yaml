@@ -112,7 +112,7 @@ initial_state:
     sigma_p_WS: [0.1, 0.1, 0.1]
 
 sim_global_params:
-    trajectory: WavyCircle
+    trajectory: Torus2
     sigma_v_WB: 0.05
     numRuns: 2
     duration: 300.0

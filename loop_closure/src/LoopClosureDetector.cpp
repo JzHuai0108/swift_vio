@@ -41,6 +41,10 @@
 
 DEFINE_string(output_dir, ".", "the directory to dump results");
 
+DEFINE_string(vocabulary_path,
+              "loop_closure/vocabulary/ORBvoc.yml",
+              "Path to BoW vocabulary file for LoopClosureDetector module.");
+
 /** Verbosity settings: (cumulative with every increase in level)
       0: Runtime errors and warnings, spin start and frequency are reported.
       1: Loop closure detections are reported as warnings.
@@ -336,7 +340,7 @@ void LoopClosureDetector::detectAndDescribe(
 }
 
 bool LoopClosureDetector::detectLoop(
-    std::shared_ptr<const swift_vio::LoopQueryKeyframeMessage>& input,
+    std::shared_ptr<const swift_vio::LoopQueryKeyframeMessage> input,
     std::shared_ptr<KeyframeInDatabase>& queryKeyframeInDB,
     std::shared_ptr<LoopFrameAndMatches>& loopFrameAndMatches) {
   size_t dbowId = db_frames_.size();

@@ -5,7 +5,7 @@ LoopClosureMethod::LoopClosureMethod() {}
 LoopClosureMethod::~LoopClosureMethod() {}
 
 bool LoopClosureMethod::detectLoop(
-    std::shared_ptr<const swift_vio::LoopQueryKeyframeMessage>& queryKeyframe,
+    std::shared_ptr<const swift_vio::LoopQueryKeyframeMessage> queryKeyframe,
     std::shared_ptr<KeyframeInDatabase>& /*queryKeyframeInDB*/,
     std::shared_ptr<LoopFrameAndMatches>& /*loopFrameAndMatches*/) {
   queryKeyframe.reset();

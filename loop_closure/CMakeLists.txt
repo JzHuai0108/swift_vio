@@ -150,7 +150,6 @@ list(APPEND SOURCEFILES
     src/LoopClosureModule.cpp
     src/LoopClosureMethod.cpp
     src/LoopClosureParameters.cpp
-    src/LoopFrameAndMatches.cpp
 )
 
 if(GTSAM_FOUND)

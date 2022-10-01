@@ -52,6 +52,8 @@ DEFINE_int32(max_number_of_cheirality_exceptions,
 
 DEFINE_double(time_horizon, 1.0, "Time horizon in secs");
 
+DEFINE_double(gtsam_undistort_tol, 1.0e-2, "Tol in iterative undistortion of a camera observation.");
+
 DEFINE_double(ray_sigma_scalar, 6.0,
               "below how many sigmas do we consider rays have low disparity?");
 
@@ -112,10 +114,10 @@ void setSmartFactorsParams(
   // The first argument is irrelevant for Isotropic noise, i.e., can be 2 or 3.
   gtsam::SharedNoiseModel model =
       gtsam::noiseModel::Isotropic::Sigma(2, smart_noise_sigma);
-  // smart_noise_ = gtsam::noiseModel::Robust::Create(
-  //                  gtsam::noiseModel::mEstimator::Huber::Create(1.345),
-  //                  model);
   *smart_noise = model;
+//  *smart_noise = gtsam::noiseModel::Robust::Create(
+//      gtsam::noiseModel::mEstimator::Huber::Create(1.345), model);
+
   *smart_factors_params =
       gtsam::SmartProjectionParams(gtsam::HESSIAN,             // JACOBIAN_SVD
                         gtsam::ZERO_ON_DEGENERACY,  // IGNORE_DEGENERACY
@@ -186,9 +188,8 @@ void FixedLagSmoother::setupSmoother(
 }
 
 FixedLagSmoother::FixedLagSmoother(
-    const BackendParams& vioParams,
-    std::shared_ptr<okvis::ceres::Map> mapPtr)
-    : EstimatorBase(mapPtr),
+    const BackendParams& vioParams)
+    : EstimatorBase(),
       backendParams_(vioParams),
       addLandmarkFactorsTimer("3.1 addLandmarkFactors", true),
       isam2UpdateTimer("3.2 isam2Update", true),
@@ -203,16 +204,6 @@ FixedLagSmoother::FixedLagSmoother(
                    &no_motion_prior_noise_,
                    &zero_velocity_prior_noise_,
                    &constant_velocity_prior_noise_);
-}
-
-FixedLagSmoother::FixedLagSmoother(const BackendParams& vioParams)
-    : EstimatorBase(),
-      addLandmarkFactorsTimer("3.1 addLandmarkFactors", true),
-      isam2UpdateTimer("3.2 isam2Update", true),
-      computeCovarianceTimer("3.3 computeCovariance", true),
-      marginalizeTimer("3.4 marginalize", true),
-      updateLandmarksTimer("3.5 updateLandmarks", true) {
-  setupSmoother(vioParams);
 }
 
 FixedLagSmoother::~FixedLagSmoother() {}
@@ -408,7 +399,7 @@ void FixedLagSmoother::addCameraSystem(const okvis::cameras::NCameraSystem& came
                   "Sliding window smoother currently only work radial "
                   "tangential distortion!");
   cal0_.reset(new gtsam::Cal3DS2(intrinsics[0], intrinsics[1], 0, intrinsics[2], intrinsics[3],
-      intrinsics[4], intrinsics[5], intrinsics[6], intrinsics[7]));
+      intrinsics[4], intrinsics[5], intrinsics[6], intrinsics[7], FLAGS_gtsam_undistort_tol));
   body_P_cam0_ = GtsamWrap::toPose3(cameraRig_.getCameraExtrinsic(0u));
 }
 
@@ -566,7 +557,6 @@ bool FixedLagSmoother::addStates(
     addInitialPriorFactors();
   } else {
     addImuFactor();
-    addCameraExtrinsicFactor();
   }
 
   return true;
@@ -1073,7 +1063,15 @@ void FixedLagSmoother::updateStates() {
       uint64_t lmkId = it->first;
       auto estimatesIter = estimates.find(gtsam::Symbol('l', lmkId));
       if (estimatesIter == estimates.end()) {
-          continue;
+        Eigen::Vector4d hpW;
+        double focalLength = cal0_->fx();
+        bool triangulateOk = triangulateWithDisparityCheck(
+            it->first, &hpW, focalLength, FLAGS_ray_sigma_scalar);
+        if (triangulateOk) {
+          it->second.quality = 1.0;
+          it->second.pointHomog = hpW;
+        }
+        continue;
       }
       gtsam::Point3 pW = estimates.at<gtsam::Point3>(gtsam::Symbol('l', lmkId));
       Eigen::Vector4d hpW;
@@ -1403,16 +1401,16 @@ void FixedLagSmoother::optimize(size_t /*numIter*/, size_t /*numThreads*/,
                                    &lmk_ids_of_new_smart_factors_tmp);
 
   if (FLAGS_debug_graph_before_opt) {
-     debug_info_.graphBeforeOpt = smoother_->getFactors();
-     debug_info_.graphToBeDeleted = gtsam::NonlinearFactorGraph();
-     debug_info_.graphToBeDeleted.resize(delete_slots.size());
-     for (size_t i = 0u; i < delete_slots.size(); i++) {
-       // If the factor is to be deleted, store it as graph to be deleted.
-       CHECK(smoother_->getFactors().exists(delete_slots.at(i)));
-       debug_info_.graphToBeDeleted.at(i) =
-           smoother_->getFactors().at(delete_slots.at(i));
-     }
-   }
+    debug_info_.graphBeforeOpt = smoother_->getFactors();
+    debug_info_.graphToBeDeleted = gtsam::NonlinearFactorGraph();
+    debug_info_.graphToBeDeleted.resize(delete_slots.size());
+    for (size_t i = 0u; i < delete_slots.size(); i++) {
+      // If the factor is to be deleted, store it as graph to be deleted.
+      CHECK(smoother_->getFactors().exists(delete_slots.at(i)));
+      debug_info_.graphToBeDeleted.at(i) =
+          smoother_->getFactors().at(delete_slots.at(i));
+    }
+  }
 
   // Use current timestamp for each new value. This timestamp will be used
   // to determine if the variable should be marginalized.

@@ -63,12 +63,15 @@
 #include "rosbag/chunked_file.h"
 #include "rosbag/view.h"
 
+#include <gtsam/VioBackEndParams.h>
+
 #include <io_wrap/CommonGflags.hpp>
 #include <io_wrap/Player.hpp>
 #include <io_wrap/RosParametersReader.hpp>
 #include <io_wrap/Subscriber.hpp>
 #include <okvis/ThreadedKFVio.hpp>
 #include <swift_vio/IoUtil.hpp>
+#include <swift_vio/VioFactoryMethods.hpp>
 
 DEFINE_bool(
     publish_via_ros, true,
@@ -175,16 +178,23 @@ int main(int argc, char **argv) {
   }
   publisher->setParameters(parameters);
 
-  okvis::ThreadedKFVio vioSystem(parameters);
+  swift_vio::BackendParams backendParams;
+  backendParams.parseYAML(configFilename);
+  std::shared_ptr<okvis::EstimatorBase> estimator = okvis::createBackend(
+      parameters.optimization, backendParams);
+  std::shared_ptr<okvis::VioFrontendInterface> frontend = okvis::createFrontend(
+      parameters.nCameraSystem.numCameras(), parameters.frontendOptions);
+  std::shared_ptr<okvis::VioInterface> vioSystem(new okvis::ThreadedKFVio(
+      parameters, estimator, frontend));
 
-  vioSystem.setFullStateCallback(
+  vioSystem->setFullStateCallback(
       std::bind(&swift_vio::StreamPublisher::publishFullStateAsCallback, publisher,
                 std::placeholders::_1, std::placeholders::_2,
                 std::placeholders::_3, std::placeholders::_4));
-  vioSystem.setStateCallback(
+  vioSystem->setStateCallback(
       std::bind(&swift_vio::StreamPublisher::publishStateAsCallback, publisher,
                 std::placeholders::_1, std::placeholders::_2));
-  vioSystem.setFullStateCallbackWithExtrinsics(std::bind(
+  vioSystem->setFullStateCallbackWithExtrinsics(std::bind(
       &swift_vio::StreamPublisher::csvSaveFullStateWithExtrinsicsAsCallback, publisher,
       std::placeholders::_1, std::placeholders::_2, std::placeholders::_3,
       std::placeholders::_4, std::placeholders::_5, std::placeholders::_6));
@@ -192,17 +202,17 @@ int main(int argc, char **argv) {
 
   // setup files to be written
   std::string path = swift_vio::removeTrailingSlash(FLAGS_output_dir);
-  std::string headerLine = vioSystem.headerLine();
+  std::string headerLine = vioSystem->headerLine();
   publisher->setCsvFile(path + "/okvis_estimator.csv", headerLine);
   publisher->setLandmarksCsvFile(path + "/okvis_estimator_landmarks.csv");
-  vioSystem.setImuCsvFile(path + "/imu0_data.csv");
+  vioSystem->setImuCsvFile(path + "/imu0_data.csv");
   for (size_t i = 0; i < numCameras; ++i) {
     std::stringstream num;
     num << i;
-    vioSystem.setTracksCsvFile(i, path + "/cam" + num.str() + "_tracks.csv");
+    vioSystem->setTracksCsvFile(i, path + "/cam" + num.str() + "_tracks.csv");
   }
 
-  vioSystem.setBlocking(true);
+  vioSystem->setBlocking(true);
 
   okvis::Duration deltaT(FLAGS_skip_first_seconds);
 
@@ -260,7 +270,7 @@ int main(int argc, char **argv) {
   RosbagIteratorChecker endGuard(view_imu, view_cams_ptr);
   while (messageCenterOk()) {
     messageCenterSpinOnce();
-    vioSystem.display();
+    vioSystem->display();
 
     // check if at the end
     if (endGuard.atImuEnd(view_imu_iterator)) {
@@ -304,13 +314,13 @@ int main(int argc, char **argv) {
 
         // add the IMU measurement for (blocking) processing
         if (t_imu - start > deltaT)
-          vioSystem.addImuMeasurement(t_imu, acc, gyr);
+          vioSystem->addImuMeasurement(t_imu, acc, gyr);
 
         view_imu_iterator++;
       } while (view_imu_iterator != view_imu.end() && t_imu <= t);
 
       // add the image to the frontend for (blocking) processing
-      if (t - start > deltaT) vioSystem.addImage(t, i, filtered);
+      if (t - start > deltaT) vioSystem->addImage(t, i, filtered);
       // The imu messages may end for the next image message in the NFrame.
       if (endGuard.atImuEnd(view_imu_iterator)) {
         return 0;

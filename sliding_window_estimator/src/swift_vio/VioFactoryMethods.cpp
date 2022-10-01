@@ -1,16 +1,22 @@
 #include <swift_vio/VioFactoryMethods.hpp>
 
+#include <gtsam/FixedLagSmoother.hpp>
+#include <gtsam/RiFixedLagSmoother.hpp>
+#include <gtsam/VioBackEndParams.h>
+
 #include <swift_vio/FeatureTrackingFrontend.hpp>
 #include <swift_vio/ImuInitializer.h>
 #include <swift_vio/IoUtil.hpp>
 #include <swift_vio/SlidingWindowFilter.h>
 #include <swift_vio/SlidingWindowSmoother.h>
+#include <swift_vio/SwiftParameters.hpp>
 #include <swift_vio/VioInitializer.h>
 
 #include <io_wrap/CommonGflags.hpp>
 #include <io_wrap/StreamHelper.hpp>
 
 #include <okvis/Estimator.hpp>
+#include <okvis/Frontend.hpp>
 #include <okvis/Parameters.hpp>
 
 namespace swift_vio {
@@ -53,7 +59,7 @@ std::shared_ptr<EstimatorBase> createBackend(
       return std::shared_ptr<EstimatorBase>(new SlidingWindowFilter(options));
 
     default:
-      LOG(ERROR) << "Unknown Estimator type!";
+      LOG(ERROR) << "Unsupported Estimator " << options.algorithm << "!";
       break;
   }
   return std::shared_ptr<EstimatorBase>();
@@ -121,19 +127,34 @@ void registerCallbacks(
   vioSystem->setKeyframeCallback(
       std::bind(&KeyframePublisher::publish, keyframePublisher, std::placeholders::_1));
 }
-
 }  // namespace swift_vio
 
 namespace okvis {
-std::shared_ptr<EstimatorBase> createBackend(const EstimatorOptions &options) {
+std::shared_ptr<okvis::VioFrontendInterface>
+createFrontend(int numCameras, const swift_vio::FrontendOptions &frontendOptions) {
+  return std::shared_ptr<okvis::VioFrontendInterface>(
+      new okvis::Frontend(numCameras, frontendOptions));
+}
+
+std::shared_ptr<EstimatorBase> createBackend(
+    const EstimatorOptions &options,
+    const swift_vio::BackendParams& backendParams) {
   switch (options.algorithm) {
   // we do not use make_shared because it may interfere with alignment, see
   // http://eigen.tuxfamily.org/bz/show_bug.cgi?id=1049
   case swift_vio::EstimatorAlgorithm::OkvisEstimator:
     return std::shared_ptr<okvis::EstimatorBase>(new okvis::Estimator());
 
+  case swift_vio::EstimatorAlgorithm::FixedLagSmoother:
+    return std::shared_ptr<okvis::EstimatorBase>(
+        new swift_vio::FixedLagSmoother(backendParams));
+
+  case swift_vio::EstimatorAlgorithm::RiFixedLagSmoother:
+    return std::shared_ptr<okvis::EstimatorBase>(
+        new swift_vio::RiFixedLagSmoother(backendParams));
+
   default:
-    LOG(ERROR) << "Unknown Estimator type!";
+    LOG(ERROR) << "Unsupported Estimator " << options.algorithm << "!";
     break;
   }
   return std::shared_ptr<okvis::Estimator>();

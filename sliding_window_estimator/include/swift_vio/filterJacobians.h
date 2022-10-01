@@ -13,7 +13,6 @@
 #include <swift_vio/imu/SimpleImuPropagationJacobian.hpp>
 #include <swift_vio/MapPoint.h>
 #include <swift_vio/MultiFrame.hpp>
-#include <swift_vio/MultipleTransformPointJacobian.hpp>
 
 #include <swift_vio/PointLandmark.hpp>
 #include <swift_vio/PointSharedData.hpp>

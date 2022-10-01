@@ -43,10 +43,16 @@ public:
    */
   void createInitSensorSystem(const SimParameters &simParameters, okvis::VioParameters *vioParameters);
 
-  void createEstimator(const okvis::VioParameters &vioParameters);
+  void createEstimator(const okvis::VioParameters &vioParameters,
+                       const swift_vio::BackendParams *flsParams = NULL);
 
   void loadSimulatedData(const simul::SimParameters &simParameters);
 
+  /**
+   * @brief run the sliding window filter or the sliding window smoother which are based on the swift_vio::EstimatorBase.
+   * @param simParameters
+   * @param vioParams
+   */
   void run(const simul::SimParameters &simParameters,
            okvis::VioParameters *vioParams);
 
@@ -65,7 +71,14 @@ public:
   void runFromInitializer(const simul::SimParameters &simParameters,
                           okvis::VioParameters *vioParams);
 
+  /**
+   * @brief runOkvisEstimator run okvis estimator or fixed lag smoothers which are based on the okvis::EstimatorBase.
+   * @param simParameters
+   * @param flsParams fixed lag smoother parameters
+   * @param vioParams
+   */
   void runOkvisEstimator(const simul::SimParameters &simParameters,
+                         const swift_vio::BackendParams &flsParams,
                          okvis::VioParameters *vioParams);
 
   void checkMeasurementJacobian(int landmarkModelId);

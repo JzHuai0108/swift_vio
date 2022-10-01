@@ -9,7 +9,6 @@
 #include <boost/accumulators/statistics/stats.hpp>
 
 #include <okvis/DenseMatcher.hpp>
-#include <okvis/EstimatorBase.hpp>
 
 #include <okvis/assert_macros.hpp>
 #include <okvis/timing/Timer.hpp>

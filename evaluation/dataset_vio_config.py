@@ -217,7 +217,7 @@ def create_config_yaml(config_template, calib_format,
                        imu_config_yaml="",
                        algo_code="", bagname=""):
     """
-    create configuration yaml to swift_vio for a dataset.
+    create configuration yaml to sliding_window_estimator for a dataset.
     :param config_template:
     :param calib_format: supported calibration format: uzh_fpv uses kalibr format,
      euroc format, tumvi format, amd advio format.
@@ -239,7 +239,7 @@ def create_config_yaml(config_template, calib_format,
         template_config.readline()
         template_data = yaml.load(template_config)
 
-    # TODO(jhuai): move the following parameters into the corresponding yaml under swift_vio/config.
+    # TODO(jhuai): move the following parameters into the corresponding yaml under sliding_window_estimator/config.
     imu_data = None
     if calib_format == 'kalibr':
         with open(camera_config_yamls[0], 'r') as camera_config:

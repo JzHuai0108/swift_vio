@@ -29,12 +29,9 @@ DEFINE_double(rifls_huber_threshold, -1,
               "projection factor with this huber threshold (say 2.447) will be "
               "used. However, it will be much slower.");
 
-namespace swift_vio {
-RiFixedLagSmoother::RiFixedLagSmoother(
-    const BackendParams& vioParams,
-    std::shared_ptr<okvis::ceres::Map> mapPtr)
-    : FixedLagSmoother(vioParams, mapPtr) {}
+DECLARE_double(ray_sigma_scalar);
 
+namespace swift_vio {
 RiFixedLagSmoother::RiFixedLagSmoother(
     const BackendParams& vioParams)
     : FixedLagSmoother(vioParams) {}
@@ -439,6 +436,14 @@ void RiFixedLagSmoother::updateStates() {
       uint64_t lmkId = it->first;
       auto estimatesIter = estimates.find(gtsam::Symbol('l', lmkId));
       if (estimatesIter == estimates.end()) {
+        Eigen::Vector4d hpW;
+        double focalLength = cal0_->fx();
+        bool triangulateOk = triangulateWithDisparityCheck(
+            it->first, &hpW, focalLength, FLAGS_ray_sigma_scalar);
+        if (triangulateOk) {
+          it->second.quality = 1.0;
+          it->second.pointHomog = hpW;
+        }
         continue;
       }
 

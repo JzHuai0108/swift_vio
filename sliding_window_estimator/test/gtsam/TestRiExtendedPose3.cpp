@@ -422,32 +422,32 @@ TEST( RiExtendedPose3, stream)
 //}
 
 /* ************************************************************************* */
-TEST(RiExtendedPose3, print) {
-  std::stringstream redirectStream;
-  std::streambuf* ssbuf = redirectStream.rdbuf();
-  std::streambuf* oldbuf  = std::cout.rdbuf();
-  // redirect cout to redirectStream
-  std::cout.rdbuf(ssbuf);
+// TEST(RiExtendedPose3, print) {
+//   std::stringstream redirectStream;
+//   std::streambuf* ssbuf = redirectStream.rdbuf();
+//   std::streambuf* oldbuf  = std::cout.rdbuf();
+//   // redirect cout to redirectStream
+//   std::cout.rdbuf(ssbuf);
 
-  RiExtendedPose3 pose(Rot3::identity(), Vector3(1, 2, 3), Point3(1, 2, 3));
-  // output is captured to redirectStream
-  pose.print();
+//   RiExtendedPose3 pose(Rot3::identity(), Vector3(1, 2, 3), Point3(1, 2, 3));
+//   // output is captured to redirectStream
+//   pose.print();
 
-  // Generate the expected output
-  std::stringstream expected;
-  Vector3 velocity(1, 2, 3);
-  Point3 position(1, 2, 3);
+//   // Generate the expected output
+//   std::stringstream expected;
+//   Vector3 velocity(1, 2, 3);
+//   Point3 position(1, 2, 3);
 
-#ifdef GTSAM_TYPEDEF_POINTS_TO_VECTORS
-  expected << "v:1\n2\n3;\np:1\n2\n3;\n";
-#else
-  expected << "v:[" << velocity.x() << ", " << velocity.y() << ", " << velocity.z() << "]';\np:[" << position.x() << ", " << position.y() << ", " << position.z() << "]';\n";
-#endif
+// #ifdef GTSAM_TYPEDEF_POINTS_TO_VECTORS
+//   expected << "v:1\n2\n3;\np:1\n2\n3;\n";
+// #else
+//   expected << "v:[" << velocity.x() << ", " << velocity.y() << ", " << velocity.z() << "]';\np:[" << position.x() << ", " << position.y() << ", " << position.z() << "]';\n";
+// #endif
 
-  // reset cout to the original stream
-  std::cout.rdbuf(oldbuf);
+//   // reset cout to the original stream
+//   std::cout.rdbuf(oldbuf);
 
-  // Get substring corresponding to position part
-  std::string actual = redirectStream.str().substr(37);
-  EXPECT_EQ(expected.str(), actual);
-}
+//   // Get substring corresponding to position part
+//   std::string actual = redirectStream.str().substr(37);
+//   EXPECT_EQ(expected.str(), actual);
+// }

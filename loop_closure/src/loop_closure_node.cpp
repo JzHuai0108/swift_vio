@@ -32,9 +32,7 @@
 
 DECLARE_string(output_dir);
 
-DEFINE_string(vocabulary_path,
-              "loop_closure/vocabulary/ORBvoc.yml",
-              "Path to BoW vocabulary file for LoopClosureDetector module.");
+DECLARE_string(vocabulary_path);
 
 void toKeyframeCppMessage(const boost::shared_ptr<const csfm_msgs::QueryKeyframe>& msg,
     swift_vio::LoopQueryKeyframeMessage* keyframeCpp) {

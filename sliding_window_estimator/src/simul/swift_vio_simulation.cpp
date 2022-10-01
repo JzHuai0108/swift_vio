@@ -74,6 +74,8 @@ int main(int argc, char **argv) {
   if (!FLAGS_sim_trajectory_csv.empty()) {
     simParameters.setTrajLabel(vio::basename(FLAGS_sim_trajectory_csv));
   }
+  swift_vio::BackendParams flsParams;
+  flsParams.parseYAML(configFilename);
 
   swift_vio::Publisher publisher(nh);
   publisher.setParameters(vioParameters);
@@ -153,7 +155,7 @@ int main(int argc, char **argv) {
     configureIO(&simParameters, "mono_OKVIS_SWF");
     simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
     simSystem.registerCallbacks(&publisher);
-    simSystem.runOkvisEstimator(simParameters, &parameters);
+    simSystem.runOkvisEstimator(simParameters, flsParams, &parameters);
   }
 
   { // stereo okvis
@@ -165,7 +167,7 @@ int main(int argc, char **argv) {
     configureIO(&simParameters, "stereo_OKVIS_SWF");
     simul::VioSimTestSystem simSystem(checkMSE, checkNEES);
     simSystem.registerCallbacks(&publisher);
-    simSystem.runOkvisEstimator(simParameters, &parameters);
+    simSystem.runOkvisEstimator(simParameters, flsParams, &parameters);
   }
 
 }

@@ -164,9 +164,11 @@ void VioSimTestSystem::createInitSensorSystem(const SimParameters &simParameters
   initialCameraSystem_->cloneTo(estimatedOkvisCameraSystem_.get());
 }
 
-void VioSimTestSystem::createEstimator(const okvis::VioParameters &vioParameters) {
-  if (vioParameters.optimization.algorithm == swift_vio::EstimatorAlgorithm::OkvisEstimator) {
-    okvisEstimator_ = okvis::createBackend(vioParameters.optimization);
+void VioSimTestSystem::createEstimator(const okvis::VioParameters &vioParameters, const swift_vio::BackendParams *flsParams) {
+  if (vioParameters.optimization.algorithm == swift_vio::EstimatorAlgorithm::OkvisEstimator ||
+      vioParameters.optimization.algorithm == swift_vio::EstimatorAlgorithm::FixedLagSmoother ||
+      vioParameters.optimization.algorithm == swift_vio::EstimatorAlgorithm::RiFixedLagSmoother) {
+    okvisEstimator_ = okvis::createBackend(vioParameters.optimization, *flsParams);
     swift_vio::configureEstimator(vioParameters, okvisEstimator_);
   } else {
     estimator_ = swift_vio::createBackend(vioParameters.optimization);
@@ -179,6 +181,7 @@ void VioSimTestSystem::createEstimator(const okvis::VioParameters &vioParameters
 }
 
 void VioSimTestSystem::runOkvisEstimator(const simul::SimParameters &simParameters,
+                                         const swift_vio::BackendParams &flsParams,
                                          okvis::VioParameters *vioParameters) {
   swift_vio::StatAccumulator neesAccumulator;
   swift_vio::StatAccumulator rmseAccumulator;
@@ -230,7 +233,7 @@ void VioSimTestSystem::runOkvisEstimator(const simul::SimParameters &simParamete
         refCameraSystem_->numCameras(), frontendOptions));
 
     createInitSensorSystem(simParameters, vioParameters);
-    createEstimator(*vioParameters);
+    createEstimator(*vioParameters, &flsParams);
 
     std::ofstream debugStream;
     debugStream.open(outputFile, std::ofstream::out);

@@ -31,7 +31,7 @@ class LoopClosureMethod {
    * @return true if loop frame(s) detected.
    */
   virtual bool detectLoop(
-      std::shared_ptr<const swift_vio::LoopQueryKeyframeMessage>& queryKeyframe,
+      std::shared_ptr<const swift_vio::LoopQueryKeyframeMessage> queryKeyframe,
       std::shared_ptr<KeyframeInDatabase>& queryKeyframeInDB,
       std::shared_ptr<LoopFrameAndMatches>& loopFrameAndMatches);
 
