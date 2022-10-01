@@ -22,6 +22,12 @@
 #include <swift_vio/IoUtil.hpp>
 #include <swift_vio/FeatureTriangulation.hpp>
 
+// The fixed lag smoothers for monocular VIO are fragile because
+// 1. gtsam isam2 will complain about indeterminable variables when a point does not have insufficient disparity
+// which is common in visual SLAM. So we want to use smart factors.
+// 2. However, gtsam only support isotropic noise models rather than robust noise models, e.g., Huber, for smart factors.
+// 3. We have to select observations very carefully to avoid rankling isam2, i.e., make a draconian frontend.
+
 // In general, iSAM2 requires all variables are well constrained. For visual
 // inertial SLAM/odometry, we need to add priors for a pose, a velocity, and the 6D bias.
 
@@ -116,7 +122,7 @@ void setSmartFactorsParams(
       gtsam::noiseModel::Isotropic::Sigma(2, smart_noise_sigma);
   *smart_noise = model;
 //  *smart_noise = gtsam::noiseModel::Robust::Create(
-//      gtsam::noiseModel::mEstimator::Huber::Create(1.345), model);
+//      gtsam::noiseModel::mEstimator::Huber::Create(1.345), model); // gtsam disallows robust models for smart factors.
 
   *smart_factors_params =
       gtsam::SmartProjectionParams(gtsam::HESSIAN,             // JACOBIAN_SVD
