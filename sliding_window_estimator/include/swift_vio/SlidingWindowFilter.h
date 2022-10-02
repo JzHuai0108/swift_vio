@@ -7,7 +7,7 @@
 #include <swift_vio/PointLandmark.hpp>
 #include <swift_vio/PointSharedData.hpp>
 #include <swift_vio/memory.h>
-#include <swift_vio/VioInitializer.h>
+#include <swift_vio/SlidingWindowSmoother.h>  // for VioInitializer
 
 namespace swift_vio {
 class SlidingWindowFilter : public EstimatorBase

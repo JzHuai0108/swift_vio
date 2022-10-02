@@ -9,7 +9,7 @@
 
 #include <swift_vio/ceres/NormalVectorParameterBlock.hpp>
 #include <swift_vio/ceres/EuclideanParamBlock.hpp>
-#include <swift_vio/VioInitializer.h>
+#include <swift_vio/SlidingWindowSmoother.h>
 
 #include <okvis/IdProvider.hpp>
 
@@ -295,7 +295,7 @@ void SlidingWindowFilter::initializeFrom(std::shared_ptr<EstimatorBase> other,
   if (other->typeInfo() == "ImuInitializer") {
     LOG(INFO) << "Initializing the SlidingWindowFilter from an ImuInitializer.";
     initializeFrom(initialNavState_, currentNFrame); // initial nav state was just copied from the initializer.
-  } else if (other->typeInfo() == "VioInitializer") {
+  } else if (other->typeInfo() == "SlidingWindowSmoother") {
     LOG(INFO) << "Initializing the SlidingWindowFilter from a VioInitializer.";
     std::shared_ptr<const VioInitializer> initializer =
         std::static_pointer_cast<VioInitializer>(other);

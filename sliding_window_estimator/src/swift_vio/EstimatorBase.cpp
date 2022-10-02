@@ -1,3 +1,7 @@
+/**
+ * @file EstimatorBase.cpp EstimatorBase class implementation for swift_vio Estimators
+ */
+
 #include "swift_vio/EstimatorBase.h"
 
 #include "swift_vio/EstimationHelper.h"
@@ -29,6 +33,7 @@ void EstimatorBase::initializeFrom(std::shared_ptr<EstimatorBase> other,
   pointLandmarkOptions_ = other->pointLandmarkOptions_;
   poseGraphOptions_ = other->poseGraphOptions_;
   initStatus_ = other->initStatus_;
+  marginalizedLandmarks_ = other->marginalizedLandmarks_;
 }
 
 EstimatorBase::~EstimatorBase() {

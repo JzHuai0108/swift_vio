@@ -10,7 +10,6 @@
 #include <swift_vio/SlidingWindowFilter.h>
 #include <swift_vio/SlidingWindowSmoother.h>
 #include <swift_vio/SwiftParameters.hpp>
-#include <swift_vio/VioInitializer.h>
 
 #include <io_wrap/CommonGflags.hpp>
 #include <io_wrap/StreamHelper.hpp>

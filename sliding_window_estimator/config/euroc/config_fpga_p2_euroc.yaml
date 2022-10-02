@@ -79,6 +79,7 @@ optimization:
     numKeyframes: 5 # number of keyframes in optimisation window
     numImuFrames: 3 # number of frames linked by most recent nonlinear IMU error terms
     minMarginalizedFrames: 2 # min number of marginalization frames in each marginalization step aplies to filters.
+    numKeyframesForInit: 3
     algorithm: "SlidingWindowFilter"
     initializer: "ImuInitializer"
     useEpipolarConstraint: false

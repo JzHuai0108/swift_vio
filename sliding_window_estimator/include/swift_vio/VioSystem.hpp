@@ -58,7 +58,6 @@
 #include <swift_vio/EstimatorBase.h>
 #include <swift_vio/CameraFrontendBase.h>
 #include <swift_vio/FrameSynchronizer.hpp>
-#include <swift_vio/VioInitializer.h>
 #include <swift_vio/VioSystemBase.h>
 #include <swift_vio/VioVisualizer.hpp>
 #include <swift_vio/VisualMap.h>

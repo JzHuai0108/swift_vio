@@ -12,7 +12,7 @@
 #include <simul/SimParameters.h>
 
 #include <swift_vio/EstimatorBase.h>
-#include <swift_vio/VioInitializer.h>
+#include <swift_vio/SlidingWindowSmoother.h>
 #include <swift_vio/VioSystemBase.h>
 
 namespace simul {

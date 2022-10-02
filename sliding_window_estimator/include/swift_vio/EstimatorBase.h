@@ -1,3 +1,7 @@
+/**
+ * @file EstimatorBase.h EstimatorBase class for swift_vio Estimators
+ */
+
 #ifndef ESTIMATORBASE_H
 #define ESTIMATORBASE_H
 
