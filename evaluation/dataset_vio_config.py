@@ -247,6 +247,8 @@ def create_config_yaml(config_template, calib_format,
 
         for cameraid in range(0, 2):
             camera_name = 'cam%d' % cameraid
+            if camera_name not in camera_data:
+                continue
             T_cam_imu = np.array(camera_data[camera_name]['T_cam_imu'])
             T_imu_cam = np.linalg.inv(T_cam_imu)
             template_data['cameras'][cameraid]['T_SC'] = sum(T_imu_cam.tolist(), [])

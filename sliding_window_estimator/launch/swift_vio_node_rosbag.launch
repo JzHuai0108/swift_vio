@@ -7,7 +7,6 @@
   <arg name="load_input_option" default="0"/>
   <arg name="output_dir" default=""/>
   <arg name="config_filename" default="$(find sliding_window_estimator)/config/euroc/config_fpga_p2_euroc.yaml" />
-  <arg name="lcd_config_filename" default="$(find sliding_window_estimator)/config/lcd_params.yaml" />
   <arg name="start_into_bag" default="0"/>
   <arg name="play_rate" default="1.0"/>
   <node name="swift_vio_node" pkg="sliding_window_estimator" type="swift_vio_node" output="screen" 
