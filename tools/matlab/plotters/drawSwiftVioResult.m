@@ -172,6 +172,18 @@ if(~isempty(gt))
     if ~isempty(options.xlim) xlim(options.xlim); end
     ylabel('$\delta \mathbf{p}_{WB}$ (m)', 'Interpreter', 'Latex');
     saveas(gcf,[outputPath, '\Error p_WB.pdf']);
+else
+    figure;
+    plot(data(:, 1), data(:, options.r_std(1)), 'r--'); hold on;
+    plot(data(:, 1), data(:, options.r_std(2)), 'g--');
+    plot(data(:, 1), data(:, options.r_std(3)), 'b--');
+    grid on;
+    xlabel('t (sec)');
+    legend('\sigma_x', '\sigma_y', '\sigma_z');
+    hold off;
+    if ~isempty(options.xlim) xlim(options.xlim); end
+    ylabel('$\sigma \mathbf{p}_{WB}{} (m)$', 'Interpreter', 'Latex');
+    saveas(gcf,[outputPath, 'std p_WB.pdf']);
 end
 
 figure;
@@ -183,8 +195,8 @@ xlabel('t (sec)');
 legend('\sigma_x', '\sigma_y', '\sigma_z');
 hold off;
 if ~isempty(options.xlim) xlim(options.xlim); end
-ylabel('$\delta \mathbf{\theta}_{WB}{} (^{\circ})$', 'Interpreter', 'Latex');
-saveas(gcf,[outputPath, '\Error R_WB.pdf']);
+ylabel('$\sigma \mathbf{\theta}_{WB}{} (^{\circ})$', 'Interpreter', 'Latex');
+saveas(gcf,[outputPath, 'std R_WB.pdf']);
 
 figure;
 plot(data(:,1), data(:, options.q(1)), '-r');
