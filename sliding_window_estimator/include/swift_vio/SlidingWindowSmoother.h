@@ -33,6 +33,8 @@ public:
 
   bool applyMarginalizationStrategy(MapPointVector &removedPoints) final;
 
+  std::vector<std::string> perturbationLabels() const final;
+
   /**
    * @brief get std. dev. of state for nav state (p,q,v), imu(bg ba), and optionally
    * imu augmented intrinsic parameters, camera extrinsic, intrinsic, td, tr.

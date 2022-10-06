@@ -34,7 +34,7 @@ void SlidingWindowSmoother::initializeFrom(std::shared_ptr<EstimatorBase> other,
     marginalizationResidualId_ = initializer->marginalizationResidualId_;
     numNFrames_ = initializer->numNFrames_;
   } else {
-    LOG(WARNING) << "Initializing a SlidingWindowSmoother from " << other->typeInfo() << " is unsupported!";
+    throw std::invalid_argument("Initializing a SlidingWindowSmoother from " + other->typeInfo() + " is unsupported!");
   }
 }
 
@@ -597,6 +597,16 @@ bool SlidingWindowSmoother::applyMarginalizationStrategy(
   }
 
   return true;
+}
+
+std::vector<std::string> SlidingWindowSmoother::perturbationLabels() const {
+  std::vector<std::string> minVarList{
+      "p_WB_W_x(m)",   "p_WB_W_y(m)",
+      "p_WB_W_z(m)",    "theta_WB_x",        "theta_WB_y",        "theta_WB_z",
+      "v_WB_W_x(m/s)", "v_WB_W_y(m/s)", "v_WB_W_z(m/s)",
+      "b_g_x(rad/s)",   "b_g_y(rad/s)",  "b_g_z(rad/s)",  "b_a_x(m/s^2)",
+      "b_a_y(m/s^2)",   "b_a_z(m/s^2)"};
+  return minVarList;
 }
 
 bool SlidingWindowSmoother::getStateStd(

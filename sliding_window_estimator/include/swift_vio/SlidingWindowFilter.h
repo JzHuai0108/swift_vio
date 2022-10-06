@@ -166,10 +166,6 @@ public:
   /// results is to save in the publisher loop
   bool printStatesAndStdevs(std::ostream &stream, const Eigen::MatrixXd *covariance) const final;
 
-  std::vector<std::string> variableLabels() const final;
-
-  std::vector<std::string> perturbationLabels() const final;
-
   void printTrackLengthHistogram(std::ostream &stream) const final;
 
   bool getStateStd(Eigen::Matrix<double, Eigen::Dynamic, 1>* stateStd) const final;
@@ -177,8 +173,6 @@ public:
   Eigen::VectorXd getDesiredImuAugmentedParamStdevs() const;
 
   Eigen::VectorXd getDesiredCameraParamStdevs() const;
-
-  std::vector<std::string> getCameraParamLabels(bool minimal = false) const;
 
   bool getDesiredStdevs(Eigen::VectorXd *desiredStdevs) const override;
 

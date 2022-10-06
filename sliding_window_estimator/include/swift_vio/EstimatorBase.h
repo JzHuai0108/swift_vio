@@ -332,6 +332,8 @@ public:
 
   virtual bool getDesiredStdevs(Eigen::VectorXd *desiredStdevs) const;
 
+  std::vector<std::string> getCameraParamLabels(bool minimal = false) const;
+
   /**
    * @brief get std. dev. of state for nav state (p,q,v), imu(bg ba), and optionally
    * imu augmented intrinsic parameters, camera extrinsic, intrinsic, td, tr.

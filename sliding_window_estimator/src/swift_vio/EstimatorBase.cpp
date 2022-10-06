@@ -329,20 +329,92 @@ bool EstimatorBase::getDesiredStdevs(Eigen::VectorXd *desiredStdevs) const {
   return true;
 }
 
+std::vector<std::string> EstimatorBase::getCameraParamLabels(bool minimal) const {
+  std::vector<std::string> cameraParamLabels;
+  size_t numCameras = cameraNoiseParametersVec_.size();
+  for (size_t j = 0u; j < numCameras; ++j) {
+    if (!cameraNoiseParametersVec_.at(j).isExtrinsicsFixed()) {
+      std::vector<std::string> camExtrinsicLabels;
+      if (minimal) {
+        ExtrinsicRepToMinDimensionLabels(cameraRig_.getExtrinsicRepId(j),
+                                           &camExtrinsicLabels);
+      } else {
+        ExtrinsicRepToDimensionLabels(cameraRig_.getExtrinsicRepId(j),
+                                        &camExtrinsicLabels);
+      }
+      cameraParamLabels.insert(cameraParamLabels.end(),
+                               camExtrinsicLabels.begin(),
+                               camExtrinsicLabels.end());
+    }
+
+    if (!cameraNoiseParametersVec_.at(j).isIntrinsicsFixed()) {
+      std::vector<std::string> camProjectionIntrinsicLabels;
+      ProjIntrinsicRepToDimensionLabels(cameraRig_.getProjectionIntrinsicRepId(j),
+                                     &camProjectionIntrinsicLabels);
+      std::vector<std::string> camDistortionLabels;
+      swift_vio::DistortionTypeToDimensionLabels(
+          cameraRig_.distortionType(j), &camDistortionLabels);
+      cameraParamLabels.insert(cameraParamLabels.end(),
+                               camProjectionIntrinsicLabels.begin(),
+                               camProjectionIntrinsicLabels.end());
+      cameraParamLabels.insert(cameraParamLabels.end(),
+                               camDistortionLabels.begin(),
+                               camDistortionLabels.end());
+    }
+    if (!cameraNoiseParametersVec_.at(j).isTimeDelayFixed()) {
+      cameraParamLabels.push_back("td[s]");
+    }
+    if (!cameraNoiseParametersVec_.at(j).isReadoutTimeFixed()) {
+      cameraParamLabels.push_back("tr[s]");
+    }
+  }
+  return cameraParamLabels;
+}
+
 std::vector<std::string> EstimatorBase::variableLabels() const {
-  return std::vector<std::string>{
+  std::vector<std::string> variableList{
       "p_WB_W_x(m)",   "p_WB_W_y(m)",   "p_WB_W_z(m)",  "q_WB_x",
       "q_WB_y",        "q_WB_z",        "q_WB_w",       "v_WB_W_x(m/s)",
       "v_WB_W_y(m/s)", "v_WB_W_z(m/s)", "b_g_x(rad/s)", "b_g_y(rad/s)",
       "b_g_z(rad/s)",  "b_a_x(m/s^2)",  "b_a_y(m/s^2)", "b_a_z(m/s^2)"};
+
+  std::vector<std::string> imuParameterNames;
+  ImuModelToAugmentedDimensionLabels(
+      ImuModelNameToId(imuParametersVec_.at(0)->model_name), &imuParameterNames);
+  variableList.insert(variableList.end(), imuParameterNames.begin(),
+                      imuParameterNames.end());
+  if (imuParametersVec_.at(0)->isGravityDirectionVariable()) {
+    variableList.push_back("Gravity_x");
+    variableList.push_back("Gravity_y");
+    variableList.push_back("Gravity_z");
+  }
+  std::vector<std::string> camParameterNames = getCameraParamLabels();
+  variableList.insert(variableList.end(), camParameterNames.begin(),
+                      camParameterNames.end());
+  return variableList;
 }
 
 std::vector<std::string> EstimatorBase::perturbationLabels() const {
-  return std::vector<std::string>{
-      "p_WB_W_x(m)",   "p_WB_W_y(m)",  "p_WB_W_z(m)",   "theta_WB_x",
-      "theta_WB_y",    "theta_WB_z",   "v_WB_W_x(m/s)", "v_WB_W_y(m/s)",
-      "v_WB_W_z(m/s)", "b_g_x(rad/s)", "b_g_y(rad/s)",  "b_g_z(rad/s)",
-      "b_a_x(m/s^2)",  "b_a_y(m/s^2)", "b_a_z(m/s^2)"};
+  std::vector<std::string> minVarList{
+      "p_WB_W_x(m)",   "p_WB_W_y(m)",
+      "p_WB_W_z(m)",    "theta_WB_x",        "theta_WB_y",        "theta_WB_z",
+      "v_WB_W_x(m/s)", "v_WB_W_y(m/s)", "v_WB_W_z(m/s)",
+      "b_g_x(rad/s)",   "b_g_y(rad/s)",  "b_g_z(rad/s)",  "b_a_x(m/s^2)",
+      "b_a_y(m/s^2)",   "b_a_z(m/s^2)"};
+
+  std::vector<std::string> imuParameterNames;
+  ImuModelToAugmentedDimensionLabels(
+      ImuModelNameToId(imuParametersVec_.at(0)->model_name), &imuParameterNames);
+  minVarList.insert(minVarList.end(), imuParameterNames.begin(),
+                      imuParameterNames.end());
+  if (imuParametersVec_.at(0)->isGravityDirectionVariable()) {
+    minVarList.push_back("delta_gx");
+    minVarList.push_back("delta_gy");
+  }
+  std::vector<std::string> camParameterNames = getCameraParamLabels(true);
+  minVarList.insert(minVarList.end(), camParameterNames.begin(),
+                    camParameterNames.end());
+  return minVarList;
 }
 
 bool EstimatorBase::printStatesAndStdevs(std::ostream& stream, const Eigen::MatrixXd *cov) const {
