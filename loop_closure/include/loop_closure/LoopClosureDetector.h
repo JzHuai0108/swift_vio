@@ -58,11 +58,11 @@ std::unique_ptr<T> make_unique(Args&&... args) {
 struct LoopKeyframeMetadata {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
-  LoopKeyframeMetadata(size_t dbowId,
+  LoopKeyframeMetadata(size_t nframeId,
                        const okvis::kinematics::Transformation& vio_T_WB)
-      : dbowId_(dbowId), vio_T_WB_(vio_T_WB) {}
-  const size_t dbowId_;
-  const okvis::kinematics::Transformation vio_T_WB_;
+      : nframeId_(nframeId), vio_T_WB_(vio_T_WB) {}
+  const size_t nframeId_;  ///< Id of the keyframe pose in the gtsam pose graph optimizer.
+  const okvis::kinematics::Transformation vio_T_WB_;  ///< The original vio pose for this Keyframe.
 };
 
 /* ------------------------------------------------------------------------ */
@@ -83,7 +83,6 @@ class LoopClosureDetector : public LoopClosureMethod {
   virtual ~LoopClosureDetector();
 
   virtual std::shared_ptr<KeyframeInDatabase> initializeKeyframeInDatabase(
-      size_t dbowId,
       const swift_vio::LoopQueryKeyframeMessage& queryKeyframe) const final;
 
   /**
@@ -103,7 +102,7 @@ class LoopClosureDetector : public LoopClosureMethod {
 
   void detectAndDescribe(
       const swift_vio::LoopQueryKeyframeMessage& query_keyframe,
-      OrbDescriptorVec* descriptors_vec);
+      size_t cameraIdx, OrbDescriptorVec* descriptors_vec);
 
   /* ------------------------------------------------------------------------ */
   /** @brief Runs all checks on a frame and determines whether it a loop-closure
@@ -131,7 +130,7 @@ class LoopClosureDetector : public LoopClosureMethod {
    */
   bool geometricVerificationCheck(
       const swift_vio::LoopQueryKeyframeMessage& queryKeyframe,
-      const FrameId query_id, const FrameId match_id,
+      size_t query_dbow_id, size_t query_cam_id, size_t match_dbow_id,
       std::shared_ptr<LoopFrameAndMatches>* loopFrameAndMatches);
 
   /**
@@ -154,7 +153,7 @@ class LoopClosureDetector : public LoopClosureMethod {
    */
   const gtsam::NonlinearFactorGraph getPGOnfg() const;
 
-  gtsam::Pose3 getPgoPoseEstimate(size_t dbowId) const;
+  gtsam::Pose3 getPgoPoseEstimate(uint64_t poseId) const;
 
   /* @brief Set the vocabulary of the BoW detector.
    * @param[in] voc An OrbVocabulary object.
@@ -206,7 +205,7 @@ class LoopClosureDetector : public LoopClosureMethod {
 
   // Store latest computed objects for temporal matching and nss scoring
   LcdThirdPartyWrapper::Ptr lcd_tp_wrapper_;
-  DBoW2::BowVector latest_bowvec_;
+  std::vector<DBoW2::BowVector> latest_bowvec_;  ///< for each camera.
   okvis::kinematics::Transformation lastQueryPose_;
 
   // Robust PGO members

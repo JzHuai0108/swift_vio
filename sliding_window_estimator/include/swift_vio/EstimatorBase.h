@@ -359,6 +359,7 @@ public:
   bool getLoopQueryKeyframeMessage(
       const std::shared_ptr<const swift_vio::MultiFrame>& multiFrame, 
       const okvis::cameras::NCameraSystem& cameraSystem,
+      const std::vector<size_t>& lcdCameras,
       std::shared_ptr<swift_vio::LoopQueryKeyframeMessage>* queryKeyframe) const;
   /// @}
 

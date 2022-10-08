@@ -716,8 +716,9 @@ bool VioSystem::estimate(EstimationTimerRefs &timerRefs) {
   optimizationResults_.Push(result);
 
   std::shared_ptr<swift_vio::LoopQueryKeyframeMessage> queryKeyframe;
-  estimatorToPublish->getLoopQueryKeyframeMessage(matchedFrame->currentNFrame, 
-      visualizer_.parameters().nCameraSystem, &queryKeyframe);
+  estimatorToPublish->getLoopQueryKeyframeMessage(
+      matchedFrame->currentNFrame, visualizer_.parameters().nCameraSystem,
+      parameters_.poseGraphOptions.lcdCameras, &queryKeyframe);
   if (keyframeCallback_) {
     keyframeCallback_(*queryKeyframe);
   }

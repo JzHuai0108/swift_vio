@@ -20,7 +20,7 @@
 #include <image_transport/image_transport.h>
 #include <glog/logging.h>
 
-#include <csfm_msgs/QueryKeyframe.h>
+#include <csfm_msgs/QueryMultiFrame.h>
 
 #include <loop_closure/LoopClosureDetectorParams.h>
 #include <loop_closure/FactoryMethods.hpp>
@@ -34,18 +34,27 @@ DECLARE_string(output_dir);
 
 DECLARE_string(vocabulary_path);
 
-void toKeyframeCppMessage(const boost::shared_ptr<const csfm_msgs::QueryKeyframe>& msg,
+void toKeyframeCppMessage(const boost::shared_ptr<const csfm_msgs::QueryMultiFrame>& msg,
     swift_vio::LoopQueryKeyframeMessage* keyframeCpp) {
-
+// initialize the nCameraSystem as required by geometricalVerification
+// assign the images by toCvShare without copying
+// 
 }
 
-void keyframeHandler(const boost::shared_ptr<csfm_msgs::QueryKeyframe const>& msg, 
-    swift_vio::LoopClosureModule& loopClosureModule) {
+void keyframeHandler(const boost::shared_ptr<csfm_msgs::QueryMultiFrame const>& msg, 
+    swift_vio::LoopClosureModule& loopClosureModule, size_t& lastMessageSeqNum) {
+  if (msg->myseq != lastMessageSeqNum + 1) {
+    LOG(WARNING) << "Inconsistent message seq number may imply message loss or dropout. "
+        << "Last seq num " << lastMessageSeqNum << ", new seq num " << msg->myseq << ".";
+  }
+  lastMessageSeqNum = msg->myseq;
   std::shared_ptr<swift_vio::LoopQueryKeyframeMessage> keyframeCpp(
     new swift_vio::LoopQueryKeyframeMessage());
-  toKeyframeCppMessage(msg, &(*keyframeCpp));
+  toKeyframeCppMessage(msg, keyframeCpp.get());
   loopClosureModule.push(keyframeCpp);
-};
+  LOG(INFO) << "Pushing a keyframe at " << msg->header.stamp.toSec() << " to the LCD.";
+
+}
 
 int main(int argc, char **argv) {
   google::ParseCommandLineFlags(&argc, &argv, true); // true to strip gflags
@@ -88,9 +97,10 @@ int main(int argc, char **argv) {
 
   loopClosureModule.startThreads();
 
-  boost::function<void(const boost::shared_ptr<csfm_msgs::QueryKeyframe const>&)> callback =
-      boost::bind(keyframeHandler, _1, boost::ref(loopClosureModule));
-  ros::Subscriber sub_keyframe = nh.subscribe("/sliding_window_estimator/query_keyframe", 100, 
+  size_t lastMessageSeqNum = 0;
+  boost::function<void(const boost::shared_ptr<csfm_msgs::QueryMultiFrame const>&)> callback =
+      boost::bind(keyframeHandler, _1, boost::ref(loopClosureModule), boost::ref(lastMessageSeqNum));
+  ros::Subscriber sub_keyframe = nh.subscribe("/swift_vio_node/query_keyframe", 100, 
       callback);
 
   ros::Rate rate(20);

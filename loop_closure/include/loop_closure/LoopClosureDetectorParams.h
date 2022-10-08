@@ -78,6 +78,17 @@ class LoopClosureDetectorParams : public LoopClosureParameters {
 
   void print() const override;
 
+  /**
+   * adjust the parameters because the DBoW database put each camera's image sequentially.
+   */
+  void adjust(size_t num_cameras) {
+    dist_local_ *= num_cameras;
+    min_matches_per_group_ *= num_cameras;
+    max_intragroup_gap_ *= num_cameras;
+    max_distance_between_groups_ *= num_cameras;
+    max_distance_between_queries_ *= num_cameras;
+  }
+
   bool equals(const PipelineParams& obj) const override {
     const auto& rhs = static_cast<const LoopClosureDetectorParams&>(obj);
     return

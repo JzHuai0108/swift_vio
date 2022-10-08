@@ -1445,4 +1445,44 @@ Eigen::VectorXd SlidingWindowFilter::computeCameraParamsError(
   }
   return cameraErrors;
 }
+
+bool SlidingWindowFilter::getOdometryConstraintsForKeyframe(
+    std::shared_ptr<LoopQueryKeyframeMessage> queryKeyframe) const {
+  int j = 0;
+  std::vector<std::shared_ptr<NeighborConstraintMessage>>&
+      odometryConstraintList = queryKeyframe->odometryConstraintList_;
+  odometryConstraintList.reserve(
+      poseGraphOptions_.maxOdometryConstraintForAKeyframe);
+  okvis::kinematics::Transformation T_WBr = queryKeyframe->T_WB_;
+  auto kfCovIndexIter = statesMap_.find(queryKeyframe->id_);
+  int cov_T_WBr_start = kfCovIndexIter->second.global.at(GlobalStates::T_WS).startIndexInCov;
+  queryKeyframe->setCovariance(covariance_.block<6, 6>(cov_T_WBr_start, cov_T_WBr_start), false);
+  auto riter = statesMap_.rbegin();
+  for (++riter;  // skip the last frame which is queryKeyframe.
+       riter != statesMap_.rend() && j < poseGraphOptions_.maxOdometryConstraintForAKeyframe;
+       ++riter) {
+    if (riter->second.isKeyframe) {
+      okvis::kinematics::Transformation T_WBn;
+      get_T_WS(riter->first, T_WBn);
+      okvis::kinematics::Transformation T_BnBr = T_WBn.inverse() * T_WBr;
+      std::shared_ptr<NeighborConstraintMessage> odometryConstraint(
+          new NeighborConstraintMessage(
+              riter->first, riter->second.timestamp, T_BnBr, T_WBn));
+
+      auto poseCovIndexIter = statesMap_.find(riter->first);
+      int cov_T_WBn_start =
+          poseCovIndexIter->second.global.at(GlobalStates::T_WS)
+              .startIndexInCov;
+
+      odometryConstraint->cov_T_WB_ = covariance_.block<6, 6>(
+            cov_T_WBn_start, cov_T_WBn_start);
+      odometryConstraint->cov_T_WBr_T_WB_ = covariance_.block<6, 6>(
+            cov_T_WBr_start, cov_T_WBn_start);
+      odometryConstraintList.emplace_back(odometryConstraint);
+      ++j;
+    }
+  }
+  return true;
+}
+
 }  // namespace swift_vio

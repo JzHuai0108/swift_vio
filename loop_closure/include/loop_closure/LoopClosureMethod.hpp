@@ -9,6 +9,14 @@
 #include <loop_closure/LoopFrameAndMatches.hpp>
 
 namespace swift_vio {
+struct FrameIdx {
+  size_t nframeSeq;
+  size_t camIdx;
+  uint64_t nframeId;
+
+  FrameIdx(size_t s, size_t c, uint64_t p) : nframeSeq(s), camIdx(c), nframeId(p) {}
+};
+
 /**
  * @brief The LoopClosureMethod class implements loop closure detection and pose
  * graph optimization. It suits to be subclassed.
@@ -59,7 +67,6 @@ class LoopClosureMethod {
    * @return queryKeyframeInDB
    */
   virtual std::shared_ptr<KeyframeInDatabase> initializeKeyframeInDatabase(
-      size_t dbowId,
       const swift_vio::LoopQueryKeyframeMessage& queryKeyframe) const;
 
   inline std::vector<std::shared_ptr<KeyframeInDatabase>>
@@ -71,7 +78,9 @@ class LoopClosureMethod {
 
  protected:
   std::vector<std::shared_ptr<KeyframeInDatabase>> db_frames_;
-  std::unordered_map<uint64_t, size_t> vioIdToDbowId_;
+  std::unordered_map<uint64_t, std::vector<size_t>> vioIdToDbowId_;
+
+  std::unordered_map<size_t, FrameIdx> dbowId2NFrameSeqId_;
 };
 }  // namespace swift_vio
 

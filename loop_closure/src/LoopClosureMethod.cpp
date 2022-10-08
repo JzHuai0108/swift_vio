@@ -25,7 +25,7 @@ bool LoopClosureMethod::addConstraintsAndOptimize(
 
 std::shared_ptr<KeyframeInDatabase>
 LoopClosureMethod::initializeKeyframeInDatabase(
-    size_t dbowId, const swift_vio::LoopQueryKeyframeMessage& queryKeyframe) const {
-  return queryKeyframe.toKeyframeInDatabase(dbowId);
+    const swift_vio::LoopQueryKeyframeMessage& queryKeyframe) const {
+  return queryKeyframe.toKeyframeInDatabase();
 }
 }  // namespace swift_vio

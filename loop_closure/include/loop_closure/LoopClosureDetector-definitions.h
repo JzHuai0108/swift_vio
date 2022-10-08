@@ -40,6 +40,15 @@ enum class LoopClosureMethodType {
   OrbBoW = 1u,
 };
 
+inline std::string EnumToString(LoopClosureMethodType a) {
+  const std::string names[] = {"Mock", "OrbBoW"};
+  return names[static_cast<int>(a)];
+}
+
+inline std::ostream &operator<<(std::ostream &strm, LoopClosureMethodType a) {
+  return strm << EnumToString(a);
+}
+
 struct MatchIsland {
   MatchIsland()
       : start_id_(0),
@@ -99,6 +108,8 @@ class LCDStatus {
     FAILED_GEOM_VERIFICATION,
     FAILED_POSE_RECOVERY
   } status_;
+
+  LCDStatus() : status_(LCDStatus::NO_MATCHES) { }
 
   inline bool isLoop() const { return status_ == LCDStatus::LOOP_DETECTED; }
 

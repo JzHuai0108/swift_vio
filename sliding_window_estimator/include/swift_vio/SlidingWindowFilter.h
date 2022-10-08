@@ -189,6 +189,9 @@ public:
       const States &currentState,
       std::shared_ptr<const CameraRig> refCameraSystem) const;
 
+  bool getOdometryConstraintsForKeyframe(
+      std::shared_ptr<LoopQueryKeyframeMessage> queryKeyframe) const final;
+
   mutable okvis::TimerSwitchable propagateAndCloneTimer;
   mutable okvis::TimerSwitchable triangulateTimer;
   mutable okvis::TimerSwitchable computeHTimer;

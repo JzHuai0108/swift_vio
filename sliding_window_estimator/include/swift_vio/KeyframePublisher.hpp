@@ -20,6 +20,7 @@ void publish(const LoopQueryKeyframeMessage& message) const;
 
 private:
 ros::Publisher publisher_;
+mutable size_t numPublishedKeyframes_;
 const size_t maxLoopFrameQueueSize_ = 20;
 
 }; // KeyframePublisher

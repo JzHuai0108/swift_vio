@@ -199,13 +199,14 @@ class LCDFixture :public ::testing::Test {
           std::vector<size_t>(), bool uniform_weight = true) const {
     uint64_t keyframeId = nframe->id();
     okvis::kinematics::Transformation T_WBr = GtsamWrap::toTransform(T_WB_list_[keyframeId]);
+    std::vector<size_t> selectedCamIds{0};
     std::shared_ptr<swift_vio::LoopQueryKeyframeMessage> queryKeyframe(
         new swift_vio::LoopQueryKeyframeMessage(nframe->id(), nframe->timestamp(),
-                                                T_WBr, nframe));
+                                                T_WBr, nframe, selectedCamIds));
     if (uniform_weight) {
-      queryKeyframe->setZeroCovariance();
+      queryKeyframe->setDefaultCovariance();
     } else {
-      queryKeyframe->setCovariance(lcd_detector_->uniform_noise_sigmas().asDiagonal() * sqrtInfoAliasFactor);
+      queryKeyframe->setCovariance(lcd_detector_->uniform_noise_sigmas().asDiagonal() * sqrtInfoAliasFactor, false);
     }
     for (auto neighborKeyframeId : neighborKeyframeIds) {
       std::shared_ptr<okvis::MultiFrame> neighborFrame = stereo_frames_[neighborKeyframeId];
@@ -222,11 +223,11 @@ class LCDFixture :public ::testing::Test {
         neighborMessage->cov_T_WB_.setIdentity();
         neighborMessage->cov_T_WBr_T_WB_.setZero();
       }
-      queryKeyframe->odometryConstraintListMutable().push_back(neighborMessage);
+      queryKeyframe->odometryConstraintList_.push_back(neighborMessage);
     }
-    queryKeyframe->keypointIndexForLandmarkListMutable() =
-        matchedLeftKeypointIndices_[keyframeId];
-    queryKeyframe->landmarkPositionListMutable() = triangulatedLandmarks_[keyframeId];
+
+    queryKeyframe->keypointIndexForLandmarkList_ = {matchedLeftKeypointIndices_[keyframeId]};
+    queryKeyframe->landmarkPositionList_ = {triangulatedLandmarks_[keyframeId]};
     return queryKeyframe;
   }
 
