@@ -228,6 +228,17 @@ class LCDFixture :public ::testing::Test {
 
     queryKeyframe->keypointIndexForLandmarkList_ = {matchedLeftKeypointIndices_[keyframeId]};
     queryKeyframe->landmarkPositionList_ = {triangulatedLandmarks_[keyframeId]};
+    queryKeyframe->nframe_->resetKeypoints(
+        selectedCamIds[0],
+        okvis::selectKeypoints(
+            queryKeyframe->nframe_->getKeypoints(selectedCamIds[0]),
+            queryKeyframe->keypointIndexForLandmarkList_.at(0)));
+    queryKeyframe->nframe_->resetDescriptors(
+        selectedCamIds[0],
+        okvis::selectDescriptors(
+            queryKeyframe->nframe_->getDescriptors(selectedCamIds[0]),
+            queryKeyframe->keypointIndexForLandmarkList_.at(0)));
+
     return queryKeyframe;
   }
 
@@ -426,16 +437,18 @@ TEST_F(LCDFixture, detectLoop) {
       queryKeyframeInDatabase, output_2);
   EXPECT_TRUE(lcd_detector_->isUniformWeight());
   EXPECT_NE(output_2.get(), nullptr);
-  EXPECT_EQ(output_2->id_, 0u);
-  EXPECT_EQ(output_2->queryKeyframeId_, 0u);
-  error = computeRotationAndTranslationErrors(
-      gtsam::Pose3(), swift_vio::GtsamWrap::toPose3(output_2->T_BlBq_), true);
-  EXPECT_LT(error.first, rot_tol);
-  EXPECT_LT(error.second, tran_tol);
-  EXPECT_LT((output_2->relativePoseSqrtInfo().diagonal() -
-             lcd_detector_->uniform_noise_sigmas())
-                .lpNorm<Eigen::Infinity>(),
-            1e-7);
+  if (output_2.get()) {
+    EXPECT_EQ(output_2->id_, 0u);
+    EXPECT_EQ(output_2->queryKeyframeId_, 0u);
+    error = computeRotationAndTranslationErrors(
+        gtsam::Pose3(), swift_vio::GtsamWrap::toPose3(output_2->T_BlBq_), true);
+    EXPECT_LT(error.first, rot_tol);
+    EXPECT_LT(error.second, tran_tol);
+    EXPECT_LT((output_2->relativePoseSqrtInfo().diagonal() -
+               lcd_detector_->uniform_noise_sigmas())
+                  .lpNorm<Eigen::Infinity>(),
+              1e-7);
+  }
 
   /* Test the detectLoop method against two unidentical, similar images */
   std::shared_ptr<swift_vio::LoopFrameAndMatches> output_3;
@@ -512,10 +525,8 @@ TEST_F(LCDFixture, spinOnce) {
   EXPECT_NE(outputs[outputIndex], nullptr);
   if (outputs[outputIndex]) {
     EXPECT_EQ(outputs[outputIndex]->id_, 0u);
-    EXPECT_EQ(outputs[outputIndex]->dbowId_, 0u);
     EXPECT_EQ(outputs[outputIndex]->stamp_, timestamp_ref1_);
     EXPECT_EQ(outputs[outputIndex]->queryKeyframeId_, 1u);
-    EXPECT_EQ(outputs[outputIndex]->queryKeyframeDbowId_, 2u);
     EXPECT_EQ(outputs[outputIndex]->queryKeyframeStamp_, timestamp_cur1_);
 
     std::pair<double, double> error = computeRotationAndTranslationErrors(
@@ -530,10 +541,8 @@ TEST_F(LCDFixture, spinOnce) {
   EXPECT_NE(outputs[outputIndex], nullptr);
   if (outputs[outputIndex]) {
     EXPECT_EQ(outputs[outputIndex]->id_, 2u);
-    EXPECT_EQ(outputs[outputIndex]->dbowId_, 1u);
     EXPECT_EQ(outputs[outputIndex]->stamp_, timestamp_ref2_);
     EXPECT_EQ(outputs[outputIndex]->queryKeyframeId_, 3u);
-    EXPECT_EQ(outputs[outputIndex]->queryKeyframeDbowId_, 3u);
     EXPECT_EQ(outputs[outputIndex]->queryKeyframeStamp_, timestamp_cur2_);
 
     std::pair<double, double> error = computeRotationAndTranslationErrors(

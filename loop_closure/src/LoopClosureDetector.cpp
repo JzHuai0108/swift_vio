@@ -362,7 +362,7 @@ bool LoopClosureDetector::detectLoop(
     std::shared_ptr<const swift_vio::LoopQueryKeyframeMessage> input,
     std::shared_ptr<KeyframeInDatabase>& queryKeyframeInDB,
     std::shared_ptr<LoopFrameAndMatches>& loopFrameAndMatches) {
-  internal_pgo_uniform_weight_ = lcd_params_->pgo_uniform_weight_ || !input->useUniformCov();
+  internal_pgo_uniform_weight_ = lcd_params_->pgo_uniform_weight_ || input->useUniformCov();
   queryKeyframeInDB = initializeKeyframeInDatabase(*input);
   db_frames_.push_back(queryKeyframeInDB);
 
@@ -444,7 +444,8 @@ bool LoopClosureDetector::detectLoop(
                 lcdStatus.status_ = LCDStatus::FAILED_TEMPORAL_CONSTRAINT;
               } else {
                 bool pass_geometric_verification = geometricVerificationCheck(
-                      *input, dbow_id, i, best_island.best_id_, &loopFrameAndMatches);
+                      *input, FrameIdx(db_frames_.size() - 1, i, queryKeyframeInDB->id_),
+                      best_island.best_id_, &loopFrameAndMatches);
 
                 if (!pass_geometric_verification) {
                   lcdStatus.status_ = LCDStatus::FAILED_GEOM_VERIFICATION;
@@ -464,10 +465,8 @@ bool LoopClosureDetector::detectLoop(
 
       if (lcdStatus.isLoop()) {
         VLOG(0) << "LoopClosureDetector: LOOP CLOSURE detected between loop keyframe "
-                << loopFrameAndMatches->id_ << " with dbow id "
-                << loopFrameAndMatches->dbowId_ << " and query keyframe "
-                << loopFrameAndMatches->queryKeyframeId_ << " with dbow id "
-                << loopFrameAndMatches->queryKeyframeDbowId_;
+                << loopFrameAndMatches->id_ << " and query keyframe "
+                << loopFrameAndMatches->queryKeyframeId_ << ".";
       } /*else {
         VLOG(0) << "LoopClosureDetector: No loop closure detected. Reason: "
                 << lcdStatus.asString();
@@ -487,13 +486,12 @@ bool LoopClosureDetector::detectLoop(
 
 bool LoopClosureDetector::geometricVerificationCheck(
     const swift_vio::LoopQueryKeyframeMessage& queryKeyframe,
-    size_t query_dbow_id, size_t query_cam_id, size_t match_dbow_id,
+    const FrameIdx& query_frame_idx, size_t match_dbow_id,
     std::shared_ptr<LoopFrameAndMatches>* loopFrameAndMatches) {
-  const FrameIdx& query_frame_idx = dbowId2NFrameSeqId_.at(query_dbow_id);
   const FrameIdx& match_frame_idx = dbowId2NFrameSeqId_.at(match_dbow_id);
-
   size_t match_cam_id = match_frame_idx.camIdx;
   uint64_t match_id = match_frame_idx.nframeId;
+  size_t query_cam_id = query_frame_idx.camIdx;
   std::shared_ptr<KeyframeInDatabase> queryFrameInDB = db_frames_[query_frame_idx.nframeSeq];
   std::shared_ptr<const KeyframeInDatabase> loopFrame = db_frames_[match_frame_idx.nframeSeq];
   CHECK_EQ(loopFrame->id_, match_id) << "Inconsistent loop frame id "
@@ -625,8 +623,8 @@ bool LoopClosureDetector::geometricVerificationCheck(
               sqrtInfo = uniform_noise_sigmas_.asDiagonal();
             }
             loopFrameAndMatches->reset(new LoopFrameAndMatches(
-                match_id, loopFrame->stamp_, match_dbow_id, query_frame_idx.nframeId,
-                queryFrameInDB->stamp_, query_dbow_id, optimized_T_BlBq));
+                match_id, loopFrame->stamp_, queryKeyframe.id_,
+                queryKeyframe.stamp_, optimized_T_BlBq));
 
             gtsam::Values estimates = pgo_->calculateEstimate();
             bool keyExist = estimates.exists(gtsam::Symbol(match_id));
@@ -648,8 +646,7 @@ bool LoopClosureDetector::geometricVerificationCheck(
 
             createMatchedKeypoints(loopFrameAndMatches->get());
 
-            // Also record loop factor in queryKeyframeInDB constraint list.
-
+            // Also record loop factor in queryFrameInDB constraint list.
             std::shared_ptr<NeighborConstraintInDatabase> constraint(
                 new NeighborConstraintInDatabase(
                     loopFrame->id_, loopFrame->stamp_, optimized_T_BlBq,

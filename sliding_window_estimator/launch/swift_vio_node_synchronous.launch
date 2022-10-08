@@ -1,11 +1,25 @@
 <launch>
-  <node name="swift_vio_node" pkg="sliding_window_estimator" type="swift_vio_node_synchronous" output="screen" args="$(arg config) --bagname=$(arg bag)" required="true">
+  <arg name="bagname"  default="MH_01.bag" />
+  <arg name="loopclosure"  default="true" />
+  <arg name="vio_config" default="$(find sliding_window_estimator)/config/euroc/config_fpga_p2_euroc.yaml" />
+  <arg name="lcd_config" default="$(find loop_closure_module)/config/lcd_params.yaml" />
+  <arg name="camera_topics" default="/cam0/image_raw,/cam1/image_raw" />
+  <arg name="imu_topic" default="/imu0" />
+  <arg name="dump_output_option" default="3"/>
+  <arg name="output_dir" default=""/>
+
+  <node name="swift_vio_node" pkg="sliding_window_estimator" type="swift_vio_node_synchronous" 
+      output="screen" args="$(arg vio_config) --bagname=$(arg bagname) 
+      --camera_topics=$(arg camera_topics) --imu_topic=$(arg imu_topic)
+      --dump_output_option=$(arg dump_output_option) --output_dir=$(arg output_dir)" >
     <param name="mesh_file" value="firefly.dae" />
-    <param name="camera_topic_0" value="/cam0/image_raw" />
-    <param name="camera_topic_1" value="/cam1/image_raw" />
-    <param name="imu_topic" value="/imu0" />
   </node>
+
   <node pkg="rviz" type="rviz" name="rviz" args="-d $(find sliding_window_estimator)/config/rviz.rviz" output="log">
   </node>
 
+  <group if="$(arg loopclosure)">
+    <node pkg="loop_closure_module" type="loop_closure_node" name="loop_closure_node" args="$(arg lcd_config)" output="screen" required="true">
+    </node>
+  </group>
 </launch>

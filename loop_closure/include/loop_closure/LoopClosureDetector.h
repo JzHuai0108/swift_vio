@@ -130,7 +130,7 @@ class LoopClosureDetector : public LoopClosureMethod {
    */
   bool geometricVerificationCheck(
       const swift_vio::LoopQueryKeyframeMessage& queryKeyframe,
-      size_t query_dbow_id, size_t query_cam_id, size_t match_dbow_id,
+      const FrameIdx& query_frame_idx, size_t match_dbow_id,
       std::shared_ptr<LoopFrameAndMatches>* loopFrameAndMatches);
 
   /**
