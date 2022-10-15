@@ -228,16 +228,6 @@ class LCDFixture :public ::testing::Test {
 
     queryKeyframe->keypointIndexForLandmarkList_ = {matchedLeftKeypointIndices_[keyframeId]};
     queryKeyframe->landmarkPositionList_ = {triangulatedLandmarks_[keyframeId]};
-    queryKeyframe->nframe_->resetKeypoints(
-        selectedCamIds[0],
-        okvis::selectKeypoints(
-            queryKeyframe->nframe_->getKeypoints(selectedCamIds[0]),
-            queryKeyframe->keypointIndexForLandmarkList_.at(0)));
-    queryKeyframe->nframe_->resetDescriptors(
-        selectedCamIds[0],
-        okvis::selectDescriptors(
-            queryKeyframe->nframe_->getDescriptors(selectedCamIds[0]),
-            queryKeyframe->keypointIndexForLandmarkList_.at(0)));
 
     return queryKeyframe;
   }

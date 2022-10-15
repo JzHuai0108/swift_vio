@@ -138,6 +138,8 @@ void toKeyframeRosMessage(const LoopQueryKeyframeMessage &message, size_t seq,
       frame.landmarkPositionList.at(l).w =
           message.landmarkPositionList_[i][l][3];
     }
+    
+    frame.keypointIndexForLandmarkList = message.keypointIndexForLandmarkList_[i];
   }
 
   size_t nc = message.odometryConstraintList_.size();

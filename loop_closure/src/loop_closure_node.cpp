@@ -198,6 +198,7 @@ void toKeyframeCppMessage(
       new okvis::MultiFrame(cameraSystem, nframeTime,
                             stringToUint64(rosMsg->nFrameHeader.frame_id)));
   message->landmarkPositionList_.resize(numcameras);
+  message->keypointIndexForLandmarkList_.resize(numcameras);
   Eigen::VectorXd intrinsics;
   message->nframe_->cameraSystem().cameraGeometry(0)->getIntrinsics(intrinsics);
   for (size_t i = 0; i < numcameras; ++i) {
@@ -241,6 +242,7 @@ void toKeyframeCppMessage(
       message->landmarkPositionList_[i][l][3] =
           frame.landmarkPositionList.at(l).w;
     }
+    message->keypointIndexForLandmarkList_[i] = frame.keypointIndexForLandmarkList;
   }
 
   size_t nc = rosMsg->odometryConstraintList.size();

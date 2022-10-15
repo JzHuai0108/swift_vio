@@ -157,7 +157,7 @@ bool LoopClosureDetector::addConstraintsAndOptimize(
     std::shared_ptr<const LoopFrameAndMatches> loopFrameAndMatches,
     PgoResult& pgoResult) {
   // Initialize PGO with first frame if needed.
-  if (queryKeyframeInDB.constraintList_.size() == 0u) {
+  if (!latestLoopKeyframe_) {
     gtsam::SharedNoiseModel shared_noise_model;
     if (internal_pgo_uniform_weight_) {
       shared_noise_model = gtsam::noiseModel::Diagonal::Sigmas(uniform_noise_sigmas_);
@@ -499,7 +499,7 @@ bool LoopClosureDetector::geometricVerificationCheck(
 
   // match descriptors associated with landmarks in loop keyframe to descriptors in query keyframe.
   std::vector<DMatchVec> matches;
-  cv::Mat descriptorsForLoopLandmarks = loopFrame->nFrameWithoutImages_->getDescriptors(match_cam_id);
+  cv::Mat descriptorsForLoopLandmarks = loopFrame->frontendDescriptorsWithLandmarks(match_cam_id);
 
   descriptor_matcher_->knnMatch(descriptorsForLoopLandmarks,
                                 queryKeyframe.nframe_->getDescriptors(query_cam_id), matches, 2u);
@@ -510,7 +510,7 @@ bool LoopClosureDetector::geometricVerificationCheck(
   pointIndices.reserve(n_matches);
   keypointIndices.reserve(n_matches);
   for (const DMatchVec& match : matches) {
-    if (match[0].distance < lowe_ratio * match[1].distance) {
+    if (match.size() >= 2u && match[0].distance < lowe_ratio * match[1].distance) {
       pointIndices.push_back(match[0].queryIdx);
       keypointIndices.push_back(match[0].trainIdx);
     }
@@ -518,6 +518,7 @@ bool LoopClosureDetector::geometricVerificationCheck(
 
   loopFrameAndMatches->reset();
   size_t numInliers = 0u;
+
   // Absolute pose ransac with OpenGV. An alternate is opencv solvePnPRansac().
   // The camera intrinsics are carried inside nframe.
   // If the estimator estimates camera parameters, it is possible to update
