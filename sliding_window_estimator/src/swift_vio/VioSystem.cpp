@@ -715,15 +715,24 @@ bool VioSystem::estimate(EstimationTimerRefs &timerRefs) {
   timerRefs.estimationResultTimer.stop();
   optimizationResults_.Push(result);
 
-  std::shared_ptr<swift_vio::LoopQueryKeyframeMessage> queryKeyframe;
-  estimatorToPublish->getLoopQueryKeyframeMessage(
-      matchedFrame->currentNFrame, visualizer_.parameters().nCameraSystem,
-      parameters_.poseGraphOptions.lcdCameras, &queryKeyframe);
-  if (keyframeCallback_) {
-    keyframeCallback_(*queryKeyframe);
-  }
+  if (estimatorToPublish->wellInitialized()) {
+    std::shared_ptr<swift_vio::LoopQueryKeyframeMessage> queryKeyframe;
+    okvis::TimerSwitchable getQueryTimer("getQuery");
+    estimatorToPublish->getLoopQueryKeyframeMessage(
+        matchedFrame->currentNFrame, visualizer_.parameters().nCameraSystem,
+        parameters_.poseGraphOptions.lcdCameras, &queryKeyframe);
+    double queryTime = getQueryTimer.stop();
 
-  // TODO(jhuai): dump the submap possibly for the FeatureAssociation Frontend?
+    if (queryKeyframe && keyframeCallback_) {
+      okvis::TimerSwitchable pubKeyframeTimer("publishKeyframe");
+      keyframeCallback_(*queryKeyframe);
+      double pubKfTime = pubKeyframeTimer.stop();
+      // LOG(INFO) << "getQuery costs " << queryTime << " sec,  publish keyframe costs " << pubKfTime << " sec.";
+      // TODO(jhuai): publishing to ROS takes 3 times the time for getLoopQueryKeyframeMessage,
+      // about 0.1 ms. To improve efficiency, we may push it to a queue and then publish it as in the publisherLoop.
+    }
+    // TODO(jhuai): dump the submap possibly for the FeatureAssociation Frontend?
+  }
 
   VioVisualizer::VisualizationData::Ptr visualizationDataPtr = createVisualizationData(
       estimatorToPublish, matchedFrame, timerRefs.visualizationDataTimer);
