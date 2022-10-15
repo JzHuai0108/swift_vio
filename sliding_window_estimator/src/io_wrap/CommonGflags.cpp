@@ -42,6 +42,7 @@ DEFINE_string(camera_topics, "/cam0/image_raw,/cam1/image_raw",
 
 DEFINE_string(imu_topic, "/imu0", "Imu topic inside the bag");
 
+DEFINE_bool(loopclosure, false, "Perform loop closure?");
 
 namespace swift_vio {
 bool setInputParameters(InputData *input) {

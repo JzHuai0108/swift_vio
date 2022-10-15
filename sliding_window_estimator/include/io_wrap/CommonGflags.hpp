@@ -31,6 +31,8 @@ DECLARE_string(camera_topics);
 
 DECLARE_string(imu_topic);
 
+DECLARE_bool(loopclosure);
+
 namespace swift_vio {
 
 bool setInputParameters(InputData *input);

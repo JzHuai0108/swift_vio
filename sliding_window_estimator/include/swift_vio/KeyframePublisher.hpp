@@ -16,6 +16,11 @@ class KeyframePublisher {
 public:
 KeyframePublisher(ros::NodeHandle& n);
 
+/**
+ * wait for at least one subscriber if we don't want to lose the first few messages.
+ */
+size_t waitForSubscriber(bool performLoopClosure);
+
 void publish(const LoopQueryKeyframeMessage& message) const;
 
 private:

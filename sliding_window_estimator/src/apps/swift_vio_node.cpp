@@ -65,6 +65,7 @@ int main(int argc, char **argv) {
       parameters.nCameraSystem.numCameras(), parameters.frontendOptions);
 
   swift_vio::KeyframePublisher keyframePublisher(nh);
+  keyframePublisher.waitForSubscriber(FLAGS_loopclosure);
 
   std::shared_ptr<swift_vio::VioSystemBase> vioSystem(new swift_vio::VioSystem(
       parameters, initializer, estimator, frontend));
