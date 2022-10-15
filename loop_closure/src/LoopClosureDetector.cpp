@@ -560,101 +560,101 @@ bool LoopClosureDetector::geometricVerificationCheck(
                 << lcd_params_->max_ransac_iterations_stereo_;
       if (inlier_percentage >= lcd_params_->ransac_inlier_threshold_stereo_ &&
         ransac.iterations_ < lcd_params_->max_ransac_iterations_stereo_) {
-          Eigen::Matrix4d T_BlBq_mat = Eigen::Matrix4d::Identity();
-          T_BlBq_mat.topLeftCorner<3, 4>() = ransac.model_coefficients_;
-          okvis::kinematics::Transformation T_BlBq(T_BlBq_mat);
+        Eigen::Matrix4d T_BlBq_mat = Eigen::Matrix4d::Identity();
+        T_BlBq_mat.topLeftCorner<3, 4>() = ransac.model_coefficients_;
+        okvis::kinematics::Transformation T_BlBq(T_BlBq_mat);
 
-          // collect inliers
-          Eigen::AlignedVector<Eigen::Vector3d> pointInliers;
-          Eigen::AlignedVector<Eigen::Vector3d> bearingInliers;
-          adapter.getInlierPoints(ransac.inliers_, &pointInliers);
-          adapter.getInlierBearings(ransac.inliers_, &bearingInliers);
-          std::vector<double> rayVariances;
-          // Note we are ignoring the distortion effect on variance of ray direction.
-          adapter.getInlierRayVariances(ransac.inliers_, &rayVariances);
-          std::vector<double> rayInfos(rayVariances.size());
-          int varIndex = 0;
-          for (auto variance : rayVariances) {
-            rayInfos[varIndex] = 1.0 / variance;
-            ++varIndex;
-          }
-          // LM optimization of T_BlBq.
-          StackedProjectionFactorDynamic stackedProjectionFactor(
-              pointInliers, bearingInliers,
-              *queryKeyframe.nframe_->T_SC(query_cam_id));
-          Eigen::Matrix<double, 7, 1> optimized_T_BlBq_coeffs = T_BlBq.coeffs();
-
-          GtsamPose3Parameterization localParameterization;
-          swift_vio::ceres::TinySolver<StackedProjectionFactorDynamic> solver(
-              &localParameterization);
-          solver.options.max_num_iterations =
-              lcd_params_->relative_pose_opt_iterations_;
-          solver.Solve(stackedProjectionFactor, &optimized_T_BlBq_coeffs);
-          okvis::kinematics::Transformation optimized_T_BlBq;
-          optimized_T_BlBq.setCoeffs(optimized_T_BlBq_coeffs);
-//          LOG(INFO) << "T_BlBq: opengv:" << T_BlBq.coeffs().transpose()
-//                    << "\nTiny Solver: " << optimized_T_BlBq.coeffs().transpose();
-          if (solver.summary.status !=
-              swift_vio::ceres::TinySolver<
-                  StackedProjectionFactorDynamic>::Status::HIT_MAX_ITERATIONS) {
-            // compute info of T_BlBq whose perturbation is defined in gtsam::Pose3.
-            Eigen::Matrix<double, -1, 6> jacColMajor(numInliers * 2, 6);
-            Eigen::Matrix<double, -1, 1> residuals(numInliers * 2, 1);
-            stackedProjectionFactor(optimized_T_BlBq_coeffs.data(), residuals.data(),
-                                    jacColMajor.data());
-
-            Eigen::Matrix<double, 6, 6> lambda_B;
-            lambda_B.setZero();
-            for (size_t obsIndex = 0u; obsIndex < numInliers; ++obsIndex) {
-              lambda_B +=
-                  (jacColMajor.block<2, 6>(obsIndex * 2, 0).transpose() *
-                   jacColMajor.block<2, 6>(obsIndex * 2, 0)) *
-                  rayInfos[obsIndex];
-            }
-            Eigen::Matrix<double, 6, 6> choleskyFactor;
-            okvis::computeMatrixSqrt(lambda_B, choleskyFactor);
-            Eigen::Matrix<double, 6, 6> sqrtInfo = choleskyFactor.transpose() *
-                lcd_params_->relative_pose_info_damper_;
-//            LOG(INFO) << "lc relative pose cholesky factor \n"
-//                      << choleskyFactor << "\nlambda\n"
-//                      << lambda_B << "\ninternal uniform weight? "
-//                      << internal_pgo_uniform_weight_;
-            if (internal_pgo_uniform_weight_) {
-              sqrtInfo = uniform_noise_sigmas_.asDiagonal();
-            }
-            loopFrameAndMatches->reset(new LoopFrameAndMatches(
-                match_id, loopFrame->stamp_, queryKeyframe.id_,
-                queryKeyframe.stamp_, optimized_T_BlBq));
-
-            gtsam::Values estimates = pgo_->calculateEstimate();
-            bool keyExist = estimates.exists(gtsam::Symbol(match_id));
-            if (keyExist) {
-              gtsam::Pose3 pgo_T_WBl = estimates.at<gtsam::Pose3>(gtsam::Symbol(match_id));
-              (*loopFrameAndMatches)->pgo_T_WBl_ =
-                  GtsamWrap::toTransform(pgo_T_WBl);
-            } else {
-              (*loopFrameAndMatches)->pgo_T_WBl_ = loopFrame->vio_T_WB_;
-              LOG(WARNING) << "Pose of key " << match_id
-                           << " not found in PGO estimates!";
-            }
-
-            (*loopFrameAndMatches)->setPoseCovariance(loopFrame->cov_vio_T_WB_);
-            // The perturbation in T_BlBq equals the perturbation in
-            // gtsam::BetweenFactor's unwhitened error by first order
-            // approximation. so we let them have the same covariance/sqrt info.
-            (*loopFrameAndMatches)->setRelativePoseSqrtInfo(sqrtInfo);
-
-            createMatchedKeypoints(loopFrameAndMatches->get());
-
-            // Also record loop factor in queryFrameInDB constraint list.
-            std::shared_ptr<NeighborConstraintInDatabase> constraint(
-                new NeighborConstraintInDatabase(
-                    loopFrame->id_, loopFrame->stamp_, optimized_T_BlBq,
-                    PoseConstraintType::LoopClosure));
-            constraint->squareRootInfo_ = sqrtInfo;
-            queryFrameInDB->addLoopConstraint(constraint);
-          }
+        // collect inliers
+        Eigen::AlignedVector<Eigen::Vector3d> pointInliers;
+        Eigen::AlignedVector<Eigen::Vector3d> bearingInliers;
+        adapter.getInlierPoints(ransac.inliers_, &pointInliers);
+        adapter.getInlierBearings(ransac.inliers_, &bearingInliers);
+        std::vector<double> rayVariances;
+        // Note we are ignoring the distortion effect on variance of ray direction.
+        adapter.getInlierRayVariances(ransac.inliers_, &rayVariances);
+        std::vector<double> rayInfos(rayVariances.size());
+        int varIndex = 0;
+        for (auto variance : rayVariances) {
+          rayInfos[varIndex] = 1.0 / variance;
+          ++varIndex;
         }
+        // LM optimization of T_BlBq.
+        StackedProjectionFactorDynamic stackedProjectionFactor(
+            pointInliers, bearingInliers,
+            *queryKeyframe.nframe_->T_SC(query_cam_id));
+        Eigen::Matrix<double, 7, 1> optimized_T_BlBq_coeffs = T_BlBq.coeffs();
+
+        GtsamPose3Parameterization localParameterization;
+        swift_vio::ceres::TinySolver<StackedProjectionFactorDynamic> solver(
+            &localParameterization);
+        solver.options.max_num_iterations =
+            lcd_params_->relative_pose_opt_iterations_;
+        solver.Solve(stackedProjectionFactor, &optimized_T_BlBq_coeffs);
+        okvis::kinematics::Transformation optimized_T_BlBq;
+        optimized_T_BlBq.setCoeffs(optimized_T_BlBq_coeffs);
+        LOG(INFO) << "T_BlBq: opengv:" << T_BlBq.coeffs().transpose()
+                  << "\nTiny Solver: " << optimized_T_BlBq.coeffs().transpose();
+        if (solver.summary.status !=
+            swift_vio::ceres::TinySolver<
+                StackedProjectionFactorDynamic>::Status::HIT_MAX_ITERATIONS) {
+          // compute info of T_BlBq whose perturbation is defined in gtsam::Pose3.
+          Eigen::Matrix<double, -1, 6> jacColMajor(numInliers * 2, 6);
+          Eigen::Matrix<double, -1, 1> residuals(numInliers * 2, 1);
+          stackedProjectionFactor(optimized_T_BlBq_coeffs.data(), residuals.data(),
+                                  jacColMajor.data());
+
+          Eigen::Matrix<double, 6, 6> lambda_B;
+          lambda_B.setZero();
+          for (size_t obsIndex = 0u; obsIndex < numInliers; ++obsIndex) {
+            lambda_B +=
+                (jacColMajor.block<2, 6>(obsIndex * 2, 0).transpose() *
+                  jacColMajor.block<2, 6>(obsIndex * 2, 0)) *
+                rayInfos[obsIndex];
+          }
+          Eigen::Matrix<double, 6, 6> choleskyFactor;
+          okvis::computeMatrixSqrt(lambda_B, choleskyFactor);
+          Eigen::Matrix<double, 6, 6> sqrtInfo = choleskyFactor.transpose() *
+              lcd_params_->relative_pose_info_damper_;
+          LOG(INFO) << "lc relative pose cholesky factor \n"
+                    << choleskyFactor << "\nlambda\n"
+                    << lambda_B << "\ninternal uniform weight? "
+                    << internal_pgo_uniform_weight_;
+          if (internal_pgo_uniform_weight_) {
+            sqrtInfo = uniform_noise_sigmas_.asDiagonal();
+          }
+          loopFrameAndMatches->reset(new LoopFrameAndMatches(
+              match_id, loopFrame->stamp_, queryKeyframe.id_,
+              queryKeyframe.stamp_, optimized_T_BlBq));
+
+          gtsam::Values estimates = pgo_->calculateEstimate();
+          bool keyExist = estimates.exists(gtsam::Symbol(match_id));
+          if (keyExist) {
+            gtsam::Pose3 pgo_T_WBl = estimates.at<gtsam::Pose3>(gtsam::Symbol(match_id));
+            (*loopFrameAndMatches)->pgo_T_WBl_ =
+                GtsamWrap::toTransform(pgo_T_WBl);
+          } else {
+            (*loopFrameAndMatches)->pgo_T_WBl_ = loopFrame->vio_T_WB_;
+            LOG(WARNING) << "Pose of key " << match_id
+                          << " not found in PGO estimates!";
+          }
+
+          (*loopFrameAndMatches)->setPoseCovariance(loopFrame->cov_vio_T_WB_);
+          // The perturbation in T_BlBq equals the perturbation in
+          // gtsam::BetweenFactor's unwhitened error by first order
+          // approximation. so we let them have the same covariance/sqrt info.
+          (*loopFrameAndMatches)->setRelativePoseSqrtInfo(sqrtInfo);
+
+          createMatchedKeypoints(loopFrameAndMatches->get());
+
+          // Also record loop factor in queryFrameInDB constraint list.
+          std::shared_ptr<NeighborConstraintInDatabase> constraint(
+              new NeighborConstraintInDatabase(
+                  loopFrame->id_, loopFrame->stamp_, optimized_T_BlBq,
+                  PoseConstraintType::LoopClosure));
+          constraint->squareRootInfo_ = sqrtInfo;
+          queryFrameInDB->addLoopConstraint(constraint);
+        }
+      }
     }
   }
   return ((*loopFrameAndMatches) != nullptr);
