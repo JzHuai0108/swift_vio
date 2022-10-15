@@ -10,8 +10,8 @@
 
   <node name="swift_vio_node" pkg="sliding_window_estimator" type="swift_vio_node_synchronous" 
       output="screen" args="$(arg vio_config) --bagname=$(arg bagname) 
-      --camera_topics=$(arg camera_topics) --imu_topic=$(arg imu_topic)
-      --dump_output_option=$(arg dump_output_option) --output_dir=$(arg output_dir)" >
+      --camera_topics=$(arg camera_topics) --imu_topic=$(arg imu_topic) --skip_first_seconds=$(arg skip_first_seconds)
+      --dump_output_option=$(arg dump_output_option) --output_dir=$(arg output_dir) --loopclosure=$(arg loopclosure)" >
     <param name="mesh_file" value="firefly.dae" />
   </node>
 
@@ -19,7 +19,10 @@
   </node>
 
   <group if="$(arg loopclosure)">
-    <node pkg="loop_closure_module" type="loop_closure_node" name="loop_closure_node" args="$(arg lcd_config)" output="screen" required="true">
+    <node pkg="loop_closure_module" type="loop_closure_node" name="loop_closure_node" 
+     args="$(arg lcd_config) --vocabulary_path=$(arg vocabulary_path) --output_dir=$(arg output_dir) -v=1"
+     output="screen" required="true">
     </node>
   </group>
+
 </launch>

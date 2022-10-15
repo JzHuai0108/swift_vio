@@ -65,4 +65,17 @@ Use debug_estimator_exception app
 ## Dynamic code analysis
 Build with option -DUSE_SANITIZER=Address.
 
+## catkin build versus QtCreator
+After opening and building the project with QtCreator,
+the following warning and associated errors may come up when the project is built again by catkin in a terminal.
+a. "WARNING: Your workspace is configured to explicitly extend a workspace which
+yields a CMAKE_PREFIX_PATH which is different from the cached CMAKE_PREFIX_PATH
+used last time this workspace was built."
+b. ImportError: No module named genmsg
+
+Of course, you can resolve these issues by "catkin clean", but it is too expensive.
+To resolve these errors, CMAKE_PREFIX_PATH needs to be specified when invoking catkin build, e.g.,
+```
+catkin build sliding_window_estimator -DCMAKE_PREFIX_PATH=/opt/ros/$ROS_DISTRO
+```
 

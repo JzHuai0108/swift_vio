@@ -150,12 +150,7 @@ Gtests for OKVIS modules will be built.
 Gtests for catkin packages will be built in Section [Run Tests](#run-tests).
 
 * CMAKE_PREFIX_PATH
-After opening and building the project with QtCreator (see [the Development guide](./doc/Develop.md)),
-the following warning and associated errors may come up when the project is built again by catkin in a terminal.
-"WARNING: Your workspace is configured to explicitly extend a workspace which
-yields a CMAKE_PREFIX_PATH which is different from the cached CMAKE_PREFIX_PATH
-used last time this workspace was built."
-To resolve these errors, CMAKE_PREFIX_PATH needs to be specified.
+see [the Development guide](./doc/Develop.md)
 
 * DO_TIMING=ON
 Add this cmake flag to compute timing statistics.
