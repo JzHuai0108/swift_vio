@@ -60,7 +60,7 @@ void toKeyframeRosMessage(const LoopQueryKeyframeMessage &message, size_t seq,
   size_t numcameras = message.nframe_->numFrames();
   rosMsg->query.resize(numcameras);
   rosMsg->system.resize(numcameras);
-  const auto &cameraSystem = message.nframe_->cameraSystem();
+  const auto &cameraSystem = message.cameraSystem_;
   for (size_t i = 0; i < numcameras; ++i) {
     auto &camera = rosMsg->system.at(i);
     camera.id = cameraSystem.cameraGeometry(i)->id();

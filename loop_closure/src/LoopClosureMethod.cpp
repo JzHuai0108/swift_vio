@@ -1,6 +1,6 @@
 #include <loop_closure/LoopClosureMethod.hpp>
 namespace swift_vio {
-LoopClosureMethod::LoopClosureMethod() {}
+LoopClosureMethod::LoopClosureMethod() : foundLoops_(0u) {}
 
 LoopClosureMethod::~LoopClosureMethod() {}
 

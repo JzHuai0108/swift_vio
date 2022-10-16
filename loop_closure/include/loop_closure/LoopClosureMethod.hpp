@@ -81,6 +81,7 @@ class LoopClosureMethod {
   std::unordered_map<uint64_t, std::vector<size_t>> vioIdToDbowId_;
 
   std::unordered_map<size_t, FrameIdx> dbowId2NFrameSeqId_;
+  size_t foundLoops_;
 };
 }  // namespace swift_vio
 

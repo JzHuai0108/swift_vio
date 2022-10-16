@@ -130,7 +130,7 @@ void toKeyframeCppMessage(
 
   size_t numcameras = rosMsg->system.size();
   std::vector<std::vector<bool>> overlaps(numcameras);
-  okvis::cameras::NCameraSystem cameraSystem;
+  okvis::cameras::NCameraSystem& cameraSystem = message->cameraSystem_;
   for (size_t i = 0; i < numcameras; ++i) {
     const auto &camera = rosMsg->system.at(i);
     okvis::cameras::DistortionType distType = okvis::cameras::DistortionType::RadialTangential;
@@ -195,12 +195,10 @@ void toKeyframeCppMessage(
   okvis::Time nframeTime(rosMsg->nFrameHeader.stamp.sec,
                          rosMsg->nFrameHeader.stamp.nsec);
   message->nframe_.reset(
-      new okvis::MultiFrame(cameraSystem, nframeTime,
-                            stringToUint64(rosMsg->nFrameHeader.frame_id)));
+      new swift_vio::MultiFrame(cameraSystem.numCameras(), nframeTime,
+                                stringToUint64(rosMsg->nFrameHeader.frame_id)));
   message->landmarkPositionList_.resize(numcameras);
   message->keypointIndexForLandmarkList_.resize(numcameras);
-  Eigen::VectorXd intrinsics;
-  message->nframe_->cameraSystem().cameraGeometry(0)->getIntrinsics(intrinsics);
   for (size_t i = 0; i < numcameras; ++i) {
     const auto &frame = rosMsg->query.at(i);
     size_t camId = i;

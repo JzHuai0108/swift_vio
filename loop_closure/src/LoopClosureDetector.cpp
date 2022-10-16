@@ -112,7 +112,8 @@ LoopClosureDetector::LoopClosureDetector(
 }
 
 LoopClosureDetector::~LoopClosureDetector() {
-  LOG(INFO) << "LoopClosureDetector destructor called.";
+  LOG(INFO) << "LoopClosureDetector found " << foundLoops_ << " loop frames within " 
+      << db_frames_.size() << " frames.";
 }
 
 void LoopClosureDetector::saveFinalPgoResults() {
@@ -467,10 +468,11 @@ bool LoopClosureDetector::detectLoop(
         VLOG(0) << "LoopClosureDetector: LOOP CLOSURE detected between loop keyframe "
                 << loopFrameAndMatches->id_ << " and query keyframe "
                 << loopFrameAndMatches->queryKeyframeId_ << ".";
-      } /*else {
+        ++foundLoops_;
+      } /* else {
         VLOG(0) << "LoopClosureDetector: No loop closure detected. Reason: "
                 << lcdStatus.asString();
-      }*/
+      } */
 
       lcd_tp_wrapper_->setLatestQueryId(dbow_id);
     }
@@ -525,7 +527,7 @@ bool LoopClosureDetector::geometricVerificationCheck(
   // these parameters in nframe before passing it to the loop closure module.
   opengv::absolute_pose::FrameNoncentralAbsoluteAdapter adapter(
       loopFrame->landmarkPositionList_[match_cam_id], pointIndices, keypointIndices,
-      query_cam_id, queryKeyframe.nframe_);
+      query_cam_id, queryKeyframe.nframe_, queryKeyframe.cameraSystem_);
 
   size_t numCorrespondences = adapter.getNumberCorrespondences();
   LOG(INFO) << "knnmatch 3d landmarks " << descriptorsForLoopLandmarks.rows
@@ -582,9 +584,10 @@ bool LoopClosureDetector::geometricVerificationCheck(
         // LM optimization of T_BlBq.
         StackedProjectionFactorDynamic stackedProjectionFactor(
             pointInliers, bearingInliers,
-            *queryKeyframe.nframe_->T_SC(query_cam_id));
+            *queryKeyframe.cameraSystem_.T_SC(query_cam_id));
         Eigen::Matrix<double, 7, 1> optimized_T_BlBq_coeffs = T_BlBq.coeffs();
 
+        // TODO(jhuai): we disable TinySolver because it sometimes converges to a wrong value.
         GtsamPose3Parameterization localParameterization;
         swift_vio::ceres::TinySolver<StackedProjectionFactorDynamic> solver(
             &localParameterization);
