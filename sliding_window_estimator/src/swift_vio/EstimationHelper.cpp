@@ -1395,10 +1395,6 @@ void EstimationHelper::updateLandmarksFromMap(
             EstimationHelper::anchoredInverseDepthToWorldCoordinates(
                 mapPtr, cameraRig, lmkParams, it->second.anchorCamera());
       }
-      double depth = it->second.pointHomog[2];
-      if (depth < 1e-3) {
-        it->second.quality = 0.0;
-      }
     } else { // update landmark positions for visualization.
       constexpr bool showPrematureLandmarks = false;
       if (showPrematureLandmarks) {

@@ -86,11 +86,15 @@ void SlidingWindowFilter::initializeLandmarksInFilter() {
   int numQualified = 0;
   std::vector<PointLandmark> landmarksToAdd;
   landmarksToAdd.reserve(16);
+  int totalCand = 0;
+  int numLeftover = 0, numJacFailed = 0, numGatingFailed = 0, numNotLast = 0;
   for (PointMap::iterator pit = landmarksMap_.begin();
        pit != landmarksMap_.end(); ++pit) {
     if (pit->second.measurementType() == FeatureTrackStatus::kSlamInitialization) {
+      ++totalCand;
       if (capacity <= numQualified) {
         pit->second.setMeasurementFate(FeatureTrackStatus::kLeftOver);
+        ++numLeftover;
         continue;
       }
       swift_vio::PointLandmark pointLandmark(
@@ -109,6 +113,7 @@ void SlidingWindowFilter::initializeLandmarksInFilter() {
         // We do not initialize points at infinity to the state vector which causes numerical problems.
         pit->second.setMeasurementFate(
             FeatureTrackStatus::kComputingJacobiansFailed);
+        ++numJacFailed;
         continue;
       }
 
@@ -121,20 +126,22 @@ void SlidingWindowFilter::initializeLandmarksInFilter() {
 
       if (!FilterHelper::gatingTest(H_o, z_o, R_o, variableCov, estimatorOptions_.useMahalanobisGating)) {
         pit->second.setMeasurementFate(FeatureTrackStatus::kPotentialOutlier);
-        continue;
-      }
-
-      if (currFrameId != pointSharedData->anchorIds()[0].frameId_) {
-        // The landmark may have failed to unproject in the current NFrame.
-        pit->second.setMeasurementFate(FeatureTrackStatus::kLeftOver);
+        ++numGatingFailed;
         continue;
       }
 
       if (pointLandmark.modelId() ==
           swift_vio::InverseDepthParameterization::kModelId) {
+        if ( currFrameId != pointSharedData->anchorIds()[0].frameId_) {
+          // Skip the landmark because we assume the Jacobians are computed by
+          // using the current frame as the anchor frame.
+          // The underlying reason may be that the landmark has failed to unproject in the current NFrame.
+          pit->second.setMeasurementFate(FeatureTrackStatus::kLeftOver);
+          ++numNotLast;
+          continue;
+        }
         pit->second.anchorStateId = pointSharedData->anchorIds()[0].frameId_;
         pit->second.anchorCameraId = pointSharedData->anchorIds()[0].cameraIndex_;
-        OKVIS_ASSERT_EQ(Exception, currFrameId, pointSharedData->anchorIds()[0].frameId_, "Jacobian is computed using different anchor nframe!");
         // update pointHomog for visualization
         pit->second.pointHomog = EstimationHelper::anchoredInverseDepthToWorldCoordinates(
               mapPtr_, cameraRig_, pointLandmark.estimate(), pit->second.anchorCamera());
@@ -160,11 +167,13 @@ void SlidingWindowFilter::initializeLandmarksInFilter() {
       totalObsDim += H_i.rows();
     }
   }
-
+  VLOG(1) << "Candidate tracks " << totalCand << ", #left over " << numLeftover
+            << ", #jac failed " << numJacFailed << ", #not in last frame " << numNotLast
+            << ", #gating failed " << numGatingFailed;
   // augment and update the covariance matrix.
   size_t nNewFeatures = landmarksToAdd.size();
-//  LOG(INFO) << "Initializing " << nNewFeatures << " landmarks into the state vector of "
-//            << orderedLandmarks_.size() << " landmarks!";
+  VLOG(1) << "Initializing " << nNewFeatures << " landmarks into the state vector of "
+            << orderedLandmarks_.size() << " landmarks!";
   if (nNewFeatures) {
     Eigen::MatrixXd H_o(totalObsDim - 3 * nNewFeatures, numCamPoseStates);
     Eigen::MatrixXd H_1(3 * nNewFeatures, numCamPoseStates);
@@ -721,15 +730,10 @@ void SlidingWindowFilter::updateWithCameraObservations() {
         it->second.pointHomog = EstimationHelper::anchoredInverseDepthToWorldCoordinates(
               mapPtr_, cameraRig_, landmarkIter->estimate(), it->second.anchorCamera());
       }
-      double depth = it->second.pointHomog[2];
-      if (depth < 1e-6) {
-        it->second.quality = 0.0;
-      }
-    } else {  // update landmark positions for visualization.
-      // show premature landmarks only in MSCKF mode.
-      bool showPrematureLandmarks = pointLandmarkOptions_.minTrackLengthForSlam > 100;
+    } else {  // update landmark positions for visualization and loop closure.
+      constexpr bool showPrematureLandmarks = false;
       if (showPrematureLandmarks) {
-        if (it->second.observations.size() < 3u) {
+        if (it->second.observations.size() < pointLandmarkOptions_.minTrackLengthForMsckf) {
           continue;
         }
 
