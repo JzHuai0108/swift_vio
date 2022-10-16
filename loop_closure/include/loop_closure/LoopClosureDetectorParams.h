@@ -51,7 +51,7 @@ class LoopClosureDetectorParams : public LoopClosureParameters {
       int relative_pose_opt_iterations = 15,
       double ransac_inlier_threshold_stereo = 0.3,
       double relative_pose_info_damper = 1.0,
-
+      bool refine_pose = true,
       double lowe_ratio = 0.7,
       int matcher_type = cv::DescriptorMatcher::BRUTEFORCE_HAMMING,
 
@@ -113,7 +113,7 @@ class LoopClosureDetectorParams : public LoopClosureParameters {
       relative_pose_opt_iterations_ == rhs.relative_pose_opt_iterations_ &&
       ransac_inlier_threshold_stereo_== rhs.ransac_inlier_threshold_stereo_ &&
       relative_pose_info_damper_ == rhs.relative_pose_info_damper_ &&
-
+      refine_pose_ == rhs.refine_pose_ &&
       lowe_ratio_== rhs.lowe_ratio_ &&
       matcher_type_== rhs.matcher_type_ &&
 
@@ -165,6 +165,7 @@ class LoopClosureDetectorParams : public LoopClosureParameters {
   //////////////////////////////////////////////////////////////////////////////
 
   ///////////////////////// ORB feature matching params ////////////////////////
+  bool refine_pose_;
   double lowe_ratio_;
   int matcher_type_;
   //////////////////////////////////////////////////////////////////////////////

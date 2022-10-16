@@ -64,7 +64,7 @@ void toRosPoseCovariance(const Eigen::Matrix<double, 6, 6> &ecov,
 
 void toEigenPoseCovariance(const boost::array<double, 36> &bcov, Eigen::Matrix<double, 6, 6, Eigen::RowMajor> *ecov) {
   for (int i = 0; i < 6; ++i) {
-    memcpy(ecov->row(i).data(), bcov.data() + i * 6, sizeof(double) * 6); // TODO(jhuai): does this work?
+    memcpy(ecov->row(i).data(), bcov.data() + i * 6, sizeof(double) * 6);
   }
 }
 
@@ -282,7 +282,7 @@ void keyframeHandler(const boost::shared_ptr<csfm_msgs::QueryMultiFrame const>& 
     new swift_vio::LoopQueryKeyframeMessage());
   toKeyframeCppMessage(msg, keyframeCpp.get());
   loopClosureModule.push(keyframeCpp);
-  LOG(INFO) << "Pushing a keyframe of seq id " << msg->myseq << " kf id " << keyframeCpp->id_ << " to the LCD.";
+  VLOG(1) << "Pushing a keyframe of seq id " << msg->myseq << " kf id " << keyframeCpp->id_ << " to the LCD.";
 }
 
 int main(int argc, char **argv) {
