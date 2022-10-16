@@ -253,28 +253,39 @@ void LoopClosureDetector::addOdometryFactors(
     // no optimization will be performed.
     pgo_->update(nfgSequentialOdometry, valueSequentialOdometry);
   } else {
-    gtsam::NonlinearFactorGraph nfgSequentialOdometry;
-    gtsam::Values valueSequentialOdometry;
-    // We do not use pgo estimates to correct vio estimates for initializing
-    // a pose because its constraint will pull it to the correct pose during PGO.
-    // TODO(jhuai): do we need to correct the initial pose with latest PGO estimates?
-    valueSequentialOdometry.insert(gtsam::Symbol(keyframeInDB.id_),
-                                  GtsamWrap::toPose3(keyframeInDB.vio_T_WB_));
-
-    gtsam::SharedNoiseModel noiseModel =
-        createRobustNoiseModelSqrtR(firstNeighbor->squareRootInfo_);
-    nfgSequentialOdometry.add(gtsam::BetweenFactor<gtsam::Pose3>(
-        gtsam::Symbol(firstNeighbor->id_), gtsam::Symbol(keyframeInDB.id_),
-        GtsamWrap::toPose3(firstNeighbor->T_BBr_), noiseModel));
-    // no optimization will be performed.
-    pgo_->update(nfgSequentialOdometry, valueSequentialOdometry);
+    gtsam::Values estimates = pgo_->calculateEstimate();
+    bool keyExist = estimates.exists(gtsam::Symbol(firstNeighbor->id_));
+    // The neighbor may have not been added due to packet loss.
+    if (keyExist) {
+      gtsam::NonlinearFactorGraph nfgSequentialOdometry;
+      gtsam::Values valueSequentialOdometry;
+      // We do not use pgo estimates to correct vio estimates for initializing
+      // a pose because its constraint will pull it to the correct pose during PGO.
+      // TODO(jhuai): do we need to correct the initial pose with latest PGO estimates?
+      valueSequentialOdometry.insert(gtsam::Symbol(keyframeInDB.id_),
+                                    GtsamWrap::toPose3(keyframeInDB.vio_T_WB_));
+      gtsam::SharedNoiseModel noiseModel =
+          createRobustNoiseModelSqrtR(firstNeighbor->squareRootInfo_);
+      nfgSequentialOdometry.add(gtsam::BetweenFactor<gtsam::Pose3>(
+          gtsam::Symbol(firstNeighbor->id_), gtsam::Symbol(keyframeInDB.id_),
+          GtsamWrap::toPose3(firstNeighbor->T_BBr_), noiseModel));
+      // no optimization will be performed.
+      pgo_->update(nfgSequentialOdometry, valueSequentialOdometry);
+    }
 
     // non-sequential odometry constraints.
     gtsam::NonlinearFactorGraph nfg;
     gtsam::Values value;
-    for (std::vector<std::shared_ptr<NeighborConstraintInDatabase>>::const_iterator
-        iter = ++constraintList.begin(); iter != constraintList.end(); ++iter) {
-      gtsam::SharedNoiseModel noiseModel = createRobustNoiseModelSqrtR((*iter)->squareRootInfo_);
+    for (std::vector<std::shared_ptr<NeighborConstraintInDatabase>>::
+             const_iterator iter = ++constraintList.begin();
+         iter != constraintList.end(); ++iter) {
+      bool keyExist = estimates.exists(gtsam::Symbol((*iter)->id_));
+      if (!keyExist) {  // The neighbor may have not been added due to packet loss.
+        continue;
+      }
+      gtsam::SharedNoiseModel noiseModel =
+          createRobustNoiseModelSqrtR((*iter)->squareRootInfo_);
+
       nfg.add(gtsam::BetweenFactor<gtsam::Pose3>(
           gtsam::Symbol((*iter)->id_), gtsam::Symbol(keyframeInDB.id_),
           GtsamWrap::toPose3((*iter)->T_BBr_), noiseModel));
