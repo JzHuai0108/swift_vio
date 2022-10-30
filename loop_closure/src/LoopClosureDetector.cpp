@@ -598,7 +598,6 @@ bool LoopClosureDetector::geometricVerificationCheck(
             *queryKeyframe.cameraSystem_.T_SC(query_cam_id));
         Eigen::Matrix<double, 7, 1> optimized_T_BlBq_coeffs = T_BlBq.coeffs();
 
-        // TODO(jhuai): we disable TinySolver because it sometimes converges to a wrong value.
         GtsamPose3Parameterization localParameterization;
         swift_vio::ceres::TinySolver<StackedProjectionFactorDynamic> solver(
             &localParameterization);
@@ -608,14 +607,18 @@ bool LoopClosureDetector::geometricVerificationCheck(
         okvis::kinematics::Transformation optimized_T_BlBq;
         optimized_T_BlBq.setCoeffs(optimized_T_BlBq_coeffs);
         LOG(INFO) << "T_BlBq: opengv:" << T_BlBq.coeffs().transpose()
-                  << "\nTiny Solver: " << optimized_T_BlBq.coeffs().transpose();
-        if (solver.summary.status !=
-            swift_vio::ceres::TinySolver<
-                StackedProjectionFactorDynamic>::Status::HIT_MAX_ITERATIONS) {
+                  << "\nTiny Solver: " << optimized_T_BlBq.coeffs().transpose()
+                  << "\nNumIter " << solver.summary.iterations
+                  << "\nT_BC: " << queryKeyframe.cameraSystem_.T_SC(query_cam_id)->coeffs().transpose();
+
+        LOG(INFO) << "VIO " << (loopFrame->vio_T_WB_.inverse() * queryKeyframe.T_WB_).coeffs().transpose();
+
+        if (!(lcd_params_->refine_pose_ && solver.summary.status == swift_vio::ceres::TinySolver<
+          StackedProjectionFactorDynamic>::Status::HIT_MAX_ITERATIONS)) {
           // compute info of T_BlBq whose perturbation is defined in gtsam::Pose3.
           Eigen::Matrix<double, -1, 6> jacColMajor(numInliers * 2, 6);
           Eigen::Matrix<double, -1, 1> residuals(numInliers * 2, 1);
-          stackedProjectionFactor(optimized_T_BlBq_coeffs.data(), residuals.data(),
+          stackedProjectionFactor(optimized_T_BlBq.coeffs().data(), residuals.data(),
                                   jacColMajor.data());
 
           Eigen::Matrix<double, 6, 6> lambda_B;

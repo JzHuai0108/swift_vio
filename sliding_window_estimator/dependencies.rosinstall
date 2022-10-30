@@ -37,7 +37,7 @@
 - git:
     local-name: okvis
     uri: https://github.com/JzHuai0108/okvis.git
-    version: develop
+    version: master
 - git:
     local-name: csfm_msgs
     uri: git@bitbucket.org:JzHuai0108/csfm_msgs.git

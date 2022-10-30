@@ -14,6 +14,7 @@ max_distance_between_queries: 2
 min_distance_between_queries: 0.1
 min_angle_between_queries: 0.1
 
+refine_pose: 1
 lowe_ratio: 0.7
 matcher_type: 4
 min_correspondences: 12

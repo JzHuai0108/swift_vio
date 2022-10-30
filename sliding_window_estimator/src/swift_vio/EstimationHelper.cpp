@@ -1395,7 +1395,7 @@ void EstimationHelper::updateLandmarksFromMap(
             EstimationHelper::anchoredInverseDepthToWorldCoordinates(
                 mapPtr, cameraRig, lmkParams, it->second.anchorCamera());
       }
-    } else { // update landmark positions for visualization.
+    } else { // update landmark positions for visualization and loop closure.
       constexpr bool showPrematureLandmarks = false;
       if (showPrematureLandmarks) {
         if (it->second.observations.size() < 3u) {
