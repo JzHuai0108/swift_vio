@@ -13,7 +13,7 @@
 - git:
     local-name: okvis
     uri: https://github.com/JzHuai0108/okvis.git
-    version: develop
+    version: master
 - git:
     local-name: DBoW2
     uri: https://github.com/dorian3d/DBoW2.git

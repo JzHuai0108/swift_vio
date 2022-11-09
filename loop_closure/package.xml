@@ -15,7 +15,7 @@
   <build_depend>dbow2</build_depend>
   <build_depend>gtsam</build_depend>
   <build_depend>image_transport</build_depend>
-  <build_depend>kimera_rpgo</build_depend>
+  <build_depend>KimeraRPGO</build_depend>
   <build_depend>libgoogle-glog-dev</build_depend>
   <build_depend>okvis</build_depend>
   <build_depend>rosbag</build_depend>
@@ -34,7 +34,7 @@
   <run_depend>gtsam</run_depend>
   <run_depend>image_geometry</run_depend>
   <run_depend>image_transport</run_depend>
-  <run_depend>kimera_rpgo</run_depend>
+  <run_depend>KimeraRPGO</run_depend>
   <run_depend>libgoogle-glog-dev</run_depend>
   <run_depend>message_runtime</run_depend>
   <run_depend>okvis</run_depend>
