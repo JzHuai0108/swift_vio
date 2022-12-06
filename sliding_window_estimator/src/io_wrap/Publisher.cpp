@@ -715,21 +715,20 @@ void Publisher::csvSaveFullStateAsCallback(
 void StreamPublisher::csvSaveFullStateAsCallback(
     const okvis::Time &t, const okvis::kinematics::Transformation &T_WS,
     const Eigen::Matrix<double, 9, 1> &speedAndBiases,
-    const Eigen::Matrix<double, 3, 1> &/*omega_S*/, uint64_t nframeId) {
+    const Eigen::Matrix<double, 3, 1> &/*omega_S*/, uint64_t /*nframeId*/) {
   if (csvFile_) {
     //LOG(INFO)<<"filePtr: ok; ";
     if (csvFile_->good()) {
       //LOG(INFO)<<"file: good.";
       Eigen::Vector3d p_WS_W = T_WS.r();
       Eigen::Quaterniond q_WS = T_WS.q();
-      *csvFile_ << t << FLAGS_datafile_separator << nframeId
-                << FLAGS_datafile_separator << std::scientific
-                << std::setprecision(8) << p_WS_W[0] << FLAGS_datafile_separator
+      *csvFile_ << t << FLAGS_datafile_separator << std::fixed
+                << std::setprecision(7) << p_WS_W[0] << FLAGS_datafile_separator
                 << p_WS_W[1] << FLAGS_datafile_separator << p_WS_W[2]
-                << FLAGS_datafile_separator << q_WS.x()
+                << FLAGS_datafile_separator << std::setprecision(10) << q_WS.x()
                 << FLAGS_datafile_separator << q_WS.y()
                 << FLAGS_datafile_separator << q_WS.z()
-                << FLAGS_datafile_separator << q_WS.w()
+                << FLAGS_datafile_separator << q_WS.w() << std::setprecision(7)
                 << FLAGS_datafile_separator << speedAndBiases[0]
                 << FLAGS_datafile_separator << speedAndBiases[1]
                 << FLAGS_datafile_separator << speedAndBiases[2]
@@ -762,7 +761,7 @@ void Publisher::csvSaveFullStateWithExtrinsicsAsCallback(
 void StreamPublisher::csvSaveFullStateWithExtrinsicsAsCallback(
     const okvis::Time &t, const okvis::kinematics::Transformation &T_WS,
     const Eigen::Matrix<double, 9, 1> &speedAndBiases,
-    const Eigen::Matrix<double, 3, 1> &/*omega_S*/, uint64_t nframeId,
+    const Eigen::Matrix<double, 3, 1> &/*omega_S*/, uint64_t /*nframeId*/,
     const std::vector<
         okvis::kinematics::Transformation,
         Eigen::aligned_allocator<okvis::kinematics::Transformation>>
@@ -771,14 +770,13 @@ void StreamPublisher::csvSaveFullStateWithExtrinsicsAsCallback(
     if (csvFile_->good()) {
       Eigen::Vector3d p_WS_W = T_WS.r();
       Eigen::Quaterniond q_WS = T_WS.q();
-      *csvFile_ << t << FLAGS_datafile_separator << nframeId
-                << FLAGS_datafile_separator << std::setprecision(6) << p_WS_W[0]
+      *csvFile_ << t << FLAGS_datafile_separator << std::fixed << std::setprecision(7) << p_WS_W[0]
                 << FLAGS_datafile_separator << p_WS_W[1]
-                << FLAGS_datafile_separator << p_WS_W[2]
+                << FLAGS_datafile_separator << p_WS_W[2] << std::setprecision(10)
                 << FLAGS_datafile_separator << q_WS.x()
                 << FLAGS_datafile_separator << q_WS.y()
                 << FLAGS_datafile_separator << q_WS.z()
-                << FLAGS_datafile_separator << q_WS.w()
+                << FLAGS_datafile_separator << q_WS.w() << std::setprecision(7)
                 << FLAGS_datafile_separator << speedAndBiases[0]
                 << FLAGS_datafile_separator << speedAndBiases[1]
                 << FLAGS_datafile_separator << speedAndBiases[2]
@@ -791,9 +789,9 @@ void StreamPublisher::csvSaveFullStateWithExtrinsicsAsCallback(
       for (size_t i = 0; i < extrinsics.size(); ++i) {
         Eigen::Vector3d p_BCi = extrinsics[i].r();
         Eigen::Quaterniond q_BCi = extrinsics[i].q();
-        *csvFile_ << FLAGS_datafile_separator << p_BCi[0]
+        *csvFile_ << std::fixed << std::setprecision(7) << FLAGS_datafile_separator << p_BCi[0]
                   << FLAGS_datafile_separator << p_BCi[1]
-                  << FLAGS_datafile_separator << p_BCi[2]
+                  << FLAGS_datafile_separator << p_BCi[2] << std::setprecision(10)
                   << FLAGS_datafile_separator << q_BCi.x()
                   << FLAGS_datafile_separator << q_BCi.y()
                   << FLAGS_datafile_separator << q_BCi.z()
@@ -825,7 +823,7 @@ void Publisher::csvSaveFullStateWithAllCalibrationAsCallback(
 }
 
 void StreamPublisher::csvSaveFullStateWithAllCalibrationAsCallback(
-    const okvis::Time &t, uint64_t nframeId, const okvis::kinematics::Transformation &T_WS,
+    const okvis::Time &t, uint64_t /*nframeId*/, const okvis::kinematics::Transformation &T_WS,
     const Eigen::Matrix<double, 9, 1> &speedAndBiases, const Eigen::Matrix<double, 3, 1> &/*omega_S*/,
     const Eigen::Matrix<double, Eigen::Dynamic, 1> &imuAugmentedParams,
     const Eigen::AlignedVector<Eigen::Matrix<double, Eigen::Dynamic, 1>> &variableCameraParams,
@@ -836,14 +834,13 @@ void StreamPublisher::csvSaveFullStateWithAllCalibrationAsCallback(
     if (csvFile_->good()) {
       Eigen::Vector3d p_WS_W = T_WS.r();
       Eigen::Quaterniond q_WS = T_WS.q();
-      *csvFile_ << t << FLAGS_datafile_separator << nframeId
-                << FLAGS_datafile_separator << std::setprecision(6) << p_WS_W[0]
+      *csvFile_ << t << FLAGS_datafile_separator << std::fixed << std::setprecision(7) << p_WS_W[0]
                 << FLAGS_datafile_separator << p_WS_W[1]
-                << FLAGS_datafile_separator << p_WS_W[2]
+                << FLAGS_datafile_separator << p_WS_W[2] << std::setprecision(10)
                 << FLAGS_datafile_separator << q_WS.x()
                 << FLAGS_datafile_separator << q_WS.y()
                 << FLAGS_datafile_separator << q_WS.z()
-                << FLAGS_datafile_separator << q_WS.w()
+                << FLAGS_datafile_separator << q_WS.w() << std::setprecision(7)
                 << FLAGS_datafile_separator << speedAndBiases[0]
                 << FLAGS_datafile_separator << speedAndBiases[1]
                 << FLAGS_datafile_separator << speedAndBiases[2]

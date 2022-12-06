@@ -11,9 +11,6 @@
     local-name: eigen_catkin
     uri: https://github.com/ethz-asl/eigen_catkin.git
 - git:
-    local-name: aslam_optimizer
-    uri: https://github.com/ethz-asl/aslam_optimizer.git
-- git:
     local-name: catkin_boost_python_buildtool
     uri: https://github.com/ethz-asl/catkin_boost_python_buildtool.git
 - git:
@@ -25,7 +22,7 @@
 - git:
     local-name: aslam_splines
     uri: git@bitbucket.org:JzHuai0108/aslam_splines.git
-    version: 12e4862d528d50a2f5abc22232891fc24178caca
+    version: 3e526750827a689953ac224b8df38851efe52083
 - git:
     local-name: vio_common
     uri: https://github.com/JzHuai0108/vio_common.git

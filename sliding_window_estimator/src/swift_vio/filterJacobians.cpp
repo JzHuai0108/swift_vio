@@ -22,6 +22,9 @@
 
 #include <glog/logging.h>
 
+DEFINE_bool(mix_projection_jac, true, 
+            "Do we multiply projection Jacobians with other Jacobians computed at different lin points?");
+
 namespace swift_vio {
 static const int kClonedStateMinimalDim = 9;
 
@@ -1245,7 +1248,7 @@ FeatureJacobianStatus FilterJacobians::featureJacobian(
     bool validJacobian = measurementJacobian(
         *pointLandmark, obsList[observationIndex],
         observationIndex, *pointDataPtr, cameraRig, camNoiseVec, statesMap,
-        estimatorOptions, imuParams, &J_x, &J_pfi, &residual, true);
+        estimatorOptions, imuParams, &J_x, &J_pfi, &residual, FLAGS_mix_projection_jac);
     if (!validJacobian) {
         ++observationIter;
         continue;
@@ -1445,7 +1448,7 @@ bool FilterJacobians::slamFeatureJacobian(const MapPoint &mp, const StateMap &st
     bool validJacobian = measurementJacobian(
         homoPointRep, obsList[observationIndex],
         observationIndex, *pointDataPtr, cameraRig, camNoiseVec,
-          statesMap, estimatorOptions, imuParams, &J_x, &J_pfi, &residual, true);
+          statesMap, estimatorOptions, imuParams, &J_x, &J_pfi, &residual, FLAGS_mix_projection_jac);
     if (!validJacobian) {
         ++observationIter;
         continue;
