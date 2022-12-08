@@ -26,12 +26,17 @@
 // Kneip RANSAC
 #include <opengv/sac/Ransac.hpp>
 #include <opengv/sac_problems/absolute_pose/FrameAbsolutePoseSacProblem.hpp>
+#include <opengv/relative_pose/NoncentralRelativeMultiAdapter.hpp>
+#include <opengv/sac/MultiRansac.hpp>
+#include <opengv/sac_problems/relative_pose/MultiNoncentralRelativePoseSacProblem.hpp>
 
 #include "feature_tracker/Feature2d2dMatchingAlgorithm.hpp"
 #include "feature_tracker/StereoMatchingAlgorithm.hpp"
 #include <feature_tracker/SimpleFrameRelativeAdapter.h>
 #include <feature_tracker/SimpleFrameRelativePoseSacProblem.h>
 #include <feature_tracker/SimpleFrameRotationOnlySacProblem.h>
+
+DEFINE_bool(noncentral_relative_pose, false, "Use noncentral relative pose ransac for a camera rig?");
 
 namespace swift_vio {
 void mergeTwoFeatureTracks(
@@ -276,10 +281,10 @@ int FeatureTrackingFrontend::matchToKeyframes(
   okvis::TimerSwitchable matchKeyframesTimer("2.4.2 matchToKeyframes");
   int retCtr = 0;
   for (size_t kfcounter = 0; kfcounter < keyframes.size(); ++kfcounter) {
-    // How about RANSAC with NoncentralRelativePoseSacProblem for all frames of a NFrame? see
-    // https://laurentkneip.github.io/opengv/page_how_to_use.html#sec_ransac.
-    // Empirically, its time cost is larger than the combined time cost for each image pair.
-    for (size_t im = 0; im < nCameraSystem_->numCameras(); ++im) {
+    size_t numCams = nCameraSystem_->numCameras();
+    std::vector<std::shared_ptr<okvis::Matches>> multiMatches(numCams);
+    std::vector<size_t> multiNumNewMatches(numCams);
+    for (size_t im = 0; im < numCams; ++im) {
       Feature2d2dMatchingAlgorithm matchingAlgorithm(
           keyframes[kfcounter], currentNFrame, im, im,
           distanceCallback_,
@@ -291,36 +296,60 @@ int FeatureTrackingFrontend::matchToKeyframes(
       matcher_->match<Feature2d2dMatchingAlgorithm>(matchingAlgorithm);
 
       const okvis::Matches &matches = matchingAlgorithm.getMatches();
-      size_t numMatches = matches.size();
 
       // collect more matches between the currentNFrame and the ealier keyframe by
       // considering the common feature tracks in both NFrames, which were masked out just now.
-      okvis::Matches existingMatches;
+      std::shared_ptr<okvis::Matches> existingMatches(new okvis::Matches());
       findMatches(multiFrame2LandmarkIdMap_.at(keyframes[kfcounter]->id()).landmarkIds(im),
                   multiFrame2LandmarkIdMap_.at(currentNFrame->id()).landmarkIds(im),
-                  &existingMatches);
-      existingMatches.insert(existingMatches.end(), matches.begin(), matches.end());
-      // TODO(jhuai): if existingMatches are many, we may compute an essential mat, and use it to prune outliers in the newly found matches.
-      FrameRansacResult resultF; // it contains match status
-      FrameRansacResult resultH;
-      FrameRansacResult *keepResult;
-      if (kfcounter == 0 && rotationOnly_) {
-        runRansacFundamentalMat(currentNFrame, keyframes[kfcounter], im,
-                                existingMatches, &resultF);
-        runRansacRotationOnly(currentNFrame, keyframes[kfcounter], im,
-                              existingMatches, &resultH);
-        keepResult = resultF.inliers.size() > resultH.inliers.size() ? &resultF
-                                                                     : &resultH;
-        // Use relative pose for constraining IMU prediction in the estimator at the beginning.
-        output_->addRelativePoseInfo(*keepResult);
-        rotationOnly_ = decideOnRotationOnly(resultF, resultH);
-      } else {
-        runRansacFundamentalMat(currentNFrame, keyframes[kfcounter], im, existingMatches, &resultF);
-        keepResult = &resultF;
-      }
+                  existingMatches.get());
+      existingMatches->insert(existingMatches->end(), matches.begin(), matches.end());
+      multiMatches.at(im) = existingMatches;
+      multiNumNewMatches.at(im) = matches.size();
+    }
 
-      int numNewObservations = updateFeatureTracks(existingMatches, *keepResult, (int)(existingMatches.size() - numMatches));
-      retCtr += numNewObservations;
+    // How about RANSAC with NoncentralRelativePoseSacProblem for all frames of a NFrame?
+    // Empirically, its time cost is larger than the combined time cost for each image pair.
+    // https://laurentkneip.github.io/opengv/page_how_to_use.html#sec_ransac.
+    // for better robustness, I prefer using generailized eigensolver for noncentralrelativeposesacproblem.
+    if (nCameraSystem_->numCameras() >= 2 && FLAGS_noncentral_relative_pose) {
+      Eigen::AlignedVector<FrameRansacResult> results;
+      runRansacNoncentralRelativePose(currentNFrame, keyframes[kfcounter],
+                                      multiMatches, &results);
+      for (size_t im = 0; im < nCameraSystem_->numCameras(); ++im) {
+        int numNewObservations = updateFeatureTracks(
+            *multiMatches.at(im), results[im],
+            (int)(multiMatches.at(im)->size() - multiNumNewMatches.at(im)));
+        retCtr += numNewObservations;
+      }
+    } else {
+      for (size_t im = 0; im < nCameraSystem_->numCameras(); ++im) {
+        FrameRansacResult resultF; // it contains match status
+        FrameRansacResult resultH;
+        FrameRansacResult *keepResult;
+        if (kfcounter == 0 && rotationOnly_) {
+          runRansacFundamentalMat(currentNFrame, keyframes[kfcounter], im,
+                                  *multiMatches.at(im), &resultF);
+          runRansacRotationOnly(currentNFrame, keyframes[kfcounter], im,
+                                *multiMatches.at(im), &resultH);
+          keepResult = resultF.inliers.size() > resultH.inliers.size()
+                           ? &resultF
+                           : &resultH;
+          // Use relative pose for constraining IMU prediction in the estimator
+          // at the beginning.
+          output_->addRelativePoseInfo(*keepResult);
+          rotationOnly_ = decideOnRotationOnly(resultF, resultH);
+        } else {
+          runRansacFundamentalMat(currentNFrame, keyframes[kfcounter], im,
+                                  *multiMatches.at(im), &resultF);
+          keepResult = &resultF;
+        }
+
+        int numNewObservations = updateFeatureTracks(
+            *multiMatches.at(im), *keepResult,
+            (int)(multiMatches.at(im)->size() - multiNumNewMatches.at(im)));
+        retCtr += numNewObservations;
+      }
     }
   }
   // Set closestKeyframe to keyframes.back() to see the feature matches to the
@@ -348,6 +377,9 @@ int FeatureTrackingFrontend::matchToLastFrame(ConstMultiFramePtr currentNFrame) 
   }
 
   okvis::TimerSwitchable matchToLastFrameTimer("2.4.3 matchToLastFrame");
+  size_t numCams = nCameraSystem_->numCameras();
+  std::vector<std::shared_ptr<okvis::Matches>> multiMatches(numCams);
+  std::vector<size_t> multiNumNewMatches(numCams);
   for (size_t im = 0u; im < nCameraSystem_->numCameras(); ++im) {
     Feature2d2dMatchingAlgorithm matchingAlgorithm(
         lastNFrame, currentNFrame, im, im, distanceCallback_,
@@ -358,21 +390,39 @@ int FeatureTrackingFrontend::matchToLastFrame(ConstMultiFramePtr currentNFrame) 
 
     matcher_->match<Feature2d2dMatchingAlgorithm>(matchingAlgorithm);
     const okvis::Matches &matches = matchingAlgorithm.getMatches();
-    size_t numMatches = matches.size();
 
     // collect more matches between the currentNFrame and the last NFrame by
     // considering the common feature tracks in both NFrames, which were masked out just now.
-    okvis::Matches existingMatches;
+    std::shared_ptr<okvis::Matches> existingMatches(new okvis::Matches());
     findMatches(multiFrame2LandmarkIdMap_.at(lastNFrame->id()).landmarkIds(im),
                 multiFrame2LandmarkIdMap_.at(currentNFrame->id()).landmarkIds(im),
-                &existingMatches);
-    existingMatches.insert(existingMatches.end(), matches.begin(),
+                existingMatches.get());
+    existingMatches->insert(existingMatches->end(), matches.begin(),
                            matches.end());
+    multiMatches.at(im) = existingMatches;
+    multiNumNewMatches.at(im) = matches.size();
+  }
 
-    FrameRansacResult resultF;
-    runRansacFundamentalMat(currentNFrame, lastNFrame, im, existingMatches, &resultF);
-    int numNewObservations = updateFeatureTracks(existingMatches, resultF, (int)(existingMatches.size() - numMatches));
-    retCtr += numNewObservations;
+  if (nCameraSystem_->numCameras() >= 2 && FLAGS_noncentral_relative_pose) {
+    Eigen::AlignedVector<FrameRansacResult> results;
+    runRansacNoncentralRelativePose(currentNFrame, lastNFrame,
+                                    multiMatches, &results);
+    for (size_t im = 0; im < nCameraSystem_->numCameras(); ++im) {
+      int numNewObservations = updateFeatureTracks(
+          *multiMatches.at(im), results[im],
+          (int)(multiMatches.at(im)->size() - multiNumNewMatches.at(im)));
+      retCtr += numNewObservations;
+    }
+  } else {
+    for (size_t im = 0u; im < nCameraSystem_->numCameras(); ++im) {
+      FrameRansacResult resultF;
+      runRansacFundamentalMat(currentNFrame, lastNFrame, im,
+                              *multiMatches.at(im), &resultF);
+      int numNewObservations = updateFeatureTracks(
+          *multiMatches.at(im), resultF,
+          (int)(multiMatches.at(im)->size() - multiNumNewMatches.at(im)));
+      retCtr += numNewObservations;
+    }
   }
   matchToLastFrameTimer.stop();
   return retCtr;
@@ -754,6 +804,145 @@ int FeatureTrackingFrontend::runRansacPnP(ConstMultiFramePtr /*currentFrame*/) {
 //    }
 //  }
   return numInliers;
+}
+
+void getMulti2D2DCorrespondences(swift_vio::ConstMultiFramePtr frameAPtr,
+                                 swift_vio::ConstMultiFramePtr frameBPtr,
+                                 const std::vector<std::shared_ptr<okvis::Matches>> &matches,
+                                 const swift_vio::CameraRig &nCameraSystem,
+                                 std::vector<std::shared_ptr<opengv::bearingVectors_t>> *multiBearings1,
+                                 std::vector<std::shared_ptr<opengv::bearingVectors_t>> *multiBearings2) {
+  size_t numCams = nCameraSystem.numCameras();
+  multiBearings1->resize(numCams);
+  multiBearings2->resize(numCams);
+  for (size_t im = 0; im < numCams; ++im) {
+    double fu1 = nCameraSystem.cameraGeometry(im)->focalLengthU();
+    size_t numMatch = matches.at(im)->size();
+    double fu2 = nCameraSystem.cameraGeometry(im)->focalLengthU();
+
+    multiBearings1->at(im).reset(new opengv::bearingVectors_t());
+    opengv::bearingVectors_t &bearingVectors1 = *(multiBearings1->at(im));
+    multiBearings2->at(im).reset(new opengv::bearingVectors_t());
+    opengv::bearingVectors_t &bearingVectors2 = *(multiBearings2->at(im));
+    bearingVectors1.resize(numMatch);
+    bearingVectors2.resize(numMatch);
+    std::vector<double> sigmaAngles1, sigmaAngles2;
+    sigmaAngles1.resize(numMatch);
+    sigmaAngles2.resize(numMatch);
+
+    const auto &immatches = *matches.at(im);
+    for (size_t k = 0; k < immatches.size(); ++k) {
+      const size_t idx1 = immatches[k].idxA;
+      const size_t idx2 = immatches[k].idxB;
+      Eigen::Vector2d keypoint;
+      double keypointStdDev;
+      frameAPtr->getKeypoint(im, idx1, keypoint);
+      frameAPtr->getKeypointSize(im, idx1, keypointStdDev);
+      keypointStdDev = 0.8 * keypointStdDev / 12.0;
+      sigmaAngles1[k] = sqrt(2) * keypointStdDev * keypointStdDev
+          / (fu1 * fu1);
+
+      nCameraSystem.cameraGeometry(im)->backProject(
+        keypoint, &bearingVectors1[k]);
+      bearingVectors1[k].normalize();
+
+      frameBPtr->getKeypoint(im, idx2, keypoint);
+      frameBPtr->getKeypointSize(im, idx2, keypointStdDev);
+      keypointStdDev = 0.8 * keypointStdDev / 12.0;
+      sigmaAngles2[k] = sqrt(2) * keypointStdDev * keypointStdDev
+          / (fu2 * fu2);
+
+      nCameraSystem.cameraGeometry(im)->backProject(
+        keypoint, &bearingVectors2[k]);
+      bearingVectors2[k].normalize();
+    }
+  }
+}
+
+void getCameraRelativePoses(const swift_vio::CameraRig &nCameraSystem,
+                           opengv::translations_t *camOffsets,
+                           opengv::rotations_t *camRotations) {
+  size_t numCams = nCameraSystem.numCameras();
+  camOffsets->resize(numCams);
+  camRotations->resize(numCams);
+  okvis::kinematics::Transformation T_C0B = nCameraSystem.T_SC(0)->inverse();
+  camOffsets->at(0).setZero();
+  camRotations->at(0).setIdentity();
+  for (size_t im = 1; im < numCams; ++im) {
+    okvis::kinematics::Transformation T_C0Ci = T_C0B * *(nCameraSystem.T_SC(im));
+    camOffsets->at(im) = T_C0Ci.r();
+    camRotations->at(im) = T_C0Ci.C();
+  }
+}
+
+int FeatureTrackingFrontend::runRansacNoncentralRelativePose(
+    ConstMultiFramePtr currentFrame, ConstMultiFramePtr olderFrame,
+    const std::vector<std::shared_ptr<okvis::Matches>> &matches,
+    Eigen::AlignedVector<FrameRansacResult> *results) {
+  std::vector<std::shared_ptr<opengv::bearingVectors_t>> multiBearingVectors1; // unit ray directions in camera i at pose 1, i = 0, N-1.
+  std::vector<std::shared_ptr<opengv::bearingVectors_t>> multiBearingVectors2; // unit ray directions in camera i at pose 2
+  // need to use the multiCamera for unprojection
+  getMulti2D2DCorrespondences(currentFrame, olderFrame, matches, *nCameraSystem_,
+                              &multiBearingVectors1, &multiBearingVectors2);
+  opengv::translations_t camOffsets; // B_p_Ci
+  opengv::rotations_t camRotations; // B_R_Ci
+  // need to use the multicamera for camera relative poses
+  getCameraRelativePoses(*nCameraSystem_, &camOffsets, &camRotations);
+
+  opengv::relative_pose::NoncentralRelativeMultiAdapter adapter(
+      multiBearingVectors1,
+      multiBearingVectors2,
+      camOffsets,
+      camRotations);
+
+  results->resize(numCameras_);
+  size_t numCorrespondences = 0;
+  for (size_t i = 0; i < numCameras_; ++i)
+    numCorrespondences += adapter.getNumberCorrespondences(i);
+  if (numCorrespondences < 10) {
+    for (size_t i = 0; i < numCameras_; ++i)
+      results->at(i).relPoseInfo.status = RansacStatus::FewMatches;
+    return 0; // won't generate meaningful results. let's hope the few
+              // correspondences we have are all inliers!!
+              // TODO(jhuai): Maybe remove all these matches?
+  }
+
+  opengv::sac::MultiRansac<
+      opengv::sac_problems::relative_pose::MultiNoncentralRelativePoseSacProblem> ransac;
+  // The ransac result in model_coefficients is B1_T_B2.
+  std::shared_ptr<
+      opengv::sac_problems::relative_pose::MultiNoncentralRelativePoseSacProblem> relposeproblem_ptr(
+      new opengv::sac_problems::relative_pose::MultiNoncentralRelativePoseSacProblem(
+      adapter,
+      opengv::sac_problems::relative_pose::MultiNoncentralRelativePoseSacProblem::GE));
+  ransac.sac_model_ = relposeproblem_ptr;
+  float deviation = 3; // in pixels along one axis
+  float fu = nCameraSystem_->cameraGeometry(0)->focalLengthU();
+  ransac.threshold_ = 1.0 - cos(atan2(sqrt(2.0f)*deviation, fu));
+  ransac.max_iterations_ = 50;
+
+  ransac.computeModel();
+
+  size_t totalInliers = 0;
+  FrameRansacResult &result = results->at(0);
+  for (size_t i = 0; i < numCameras_; ++i) {
+    size_t numCorrespondences = adapter.getNumberCorrespondences(i);
+    result.relPoseInfo.cam1.frameId = olderFrame->id();
+    result.relPoseInfo.cam1.cameraIndex = i;
+    result.relPoseInfo.cam2.frameId = currentFrame->id();
+    result.relPoseInfo.cam2.cameraIndex = i;
+
+    result.inliers = ransac.inliers_.at(i);
+    totalInliers += result.inliers.size();
+    Eigen::Matrix4d T_C1C2_mat = Eigen::Matrix4d::Identity();
+    T_C1C2_mat.topLeftCorner<3, 4>() = ransac.model_coefficients_;
+    result.relPoseInfo.T_C1C2.set(T_C1C2_mat);
+    result.numCorrespondences = numCorrespondences;
+    result.inlierRatio =
+        float(ransac.inliers_.size()) / float(numCorrespondences);
+  }
+  result.relPoseInfo.status = RansacStatus::MultiNoncentralOk;
+  return totalInliers;
 }
 
 int FeatureTrackingFrontend::runRansacFundamentalMat(
