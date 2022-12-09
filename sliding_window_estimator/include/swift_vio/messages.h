@@ -18,7 +18,7 @@
 #include <swift_vio/CameraIdentifier.h>
 
 namespace swift_vio {
-enum class RansacStatus {FewMatches = 0, FewInliers, PnPOk, FundamentalMatOk, RotationOnlyOk, MultiNoncentralOk};
+enum class RansacStatus {FewMatches = 0, FewInliers, PnPOk, FundamentalMatOk, RotationOnlyOk, NoncentralOk};
 
 struct RelativePoseInfo {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW

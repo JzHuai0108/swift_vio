@@ -417,14 +417,14 @@ class FixedLagSmoother : public okvis::EstimatorBase {
   OKVIS_DEFINE_EXCEPTION(Exception, std::runtime_error)
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
-  FixedLagSmoother(const BackendParams& backendParams) : EstimatorBase() {}
+  FixedLagSmoother(const BackendParams& backendParams) : okvis::EstimatorBase() {}
 
   /**
    * @brief Constructor if a ceres map is already available.
    * @param mapPtr Shared pointer to ceres map.
    */
   FixedLagSmoother(const BackendParams& backendParams,
-                        std::shared_ptr<okvis::ceres::Map> mapPtr) : EstimatorBase(mapPtr) {}
+                        std::shared_ptr<okvis::ceres::Map> mapPtr) : okvis::EstimatorBase(mapPtr) {}
 };
 }  // namespace swift_vio
 #endif // #ifdef HAVE_GTSAM

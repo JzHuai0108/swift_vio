@@ -180,7 +180,8 @@ class FeatureTrackingFrontend : public CameraFrontendBase {
                               FrameRansacResult *result);
 
   int runRansacNoncentralRelativePose(
-      ConstMultiFramePtr currentFrame, ConstMultiFramePtr olderFrame,
+      ConstMultiFramePtr olderFrame,
+      ConstMultiFramePtr currentFrame,
       const std::vector<std::shared_ptr<okvis::Matches>> & matches,
       Eigen::AlignedVector<FrameRansacResult> *results);
 
