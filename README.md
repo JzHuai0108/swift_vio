@@ -158,6 +158,7 @@ Add this cmake flag to compute timing statistics.
 * USE_SANITIZER=Address
 For debugging tricky memory related bugs, use this option.
 But it noticeably slow down the compilation and running.
+To disable it, pass USE_SANITIZER=off
 
 * Build Error "ceres-solver/include/ceres/jet.h:887:8: error: ‘ScalarBinaryOpTraits’ is not a class template".
 This error arises when the system wide Eigen, e.g., on Ubuntu 16, is incompatible with ceres solver 14.0 

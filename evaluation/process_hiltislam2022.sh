@@ -23,7 +23,7 @@ exp23_the_sheldonian_slam
 )
 
 vioslam() {
-# cd $swift_vio_ws
+cd $swift_vio_ws
 # catkin build loop_closure_module sliding_window_estimator
 
 source devel/setup.bash
@@ -35,7 +35,7 @@ for bag in "${bagnames[@]}"; do
       vio_config:="$swift_vio_ws/src/swift_vio/sliding_window_estimator/config/hiltislam/config_hiltislam2022_mincalib.yaml" \
       lcd_config:="$swift_vio_ws/src/swift_vio/loop_closure/config/lcd_params.yaml" \
       bagname:=$bagpath/$bag.bag camera_topics:="/alphasense/cam0/image_raw,/alphasense/cam1/image_raw,/alphasense/cam2/image_raw,/alphasense/cam3/image_raw,/alphasense/cam4/image_raw" imu_topic:="/alphasense/imu" \
-      output_dir:=$outputpath/$bag/
+      output_dir:=$outputpath/$bag/ loopclosure:=false noncentral_relative_pose:=true
 
 done
 }

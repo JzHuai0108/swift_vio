@@ -15,7 +15,7 @@
       --camera_topics=$(arg camera_topics) --imu_topic=$(arg imu_topic) --skip_first_seconds=$(arg skip_first_seconds)
       --dump_output_option=$(arg dump_output_option) --output_dir=$(arg output_dir) 
       --loopclosure=$(arg loopclosure) --noncentral_relative_pose=$(arg noncentral_relative_pose)"
-      required="$(eval arg('loopclosure') == 'false')" >
+      required="true" >
     <param name="mesh_file" value="firefly.dae" />
   </node>
 

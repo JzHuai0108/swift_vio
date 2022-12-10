@@ -905,11 +905,23 @@ int FeatureTrackingFrontend::runRansacNoncentralRelativePose(
   results->resize(numCameras_);
   size_t numCorrespondences = adapter.getNumberCorrespondences();
   if (numCorrespondences < 10) {
-    for (size_t i = 0; i < numCameras_; ++i)
-      results->at(i).relPoseInfo.status = RansacStatus::FewMatches;
-    return 0; // won't generate meaningful results. let's hope the few
-              // correspondences we have are all inliers!!
-              // TODO(jhuai): Maybe remove all these matches?
+    // won't generate meaningful results. let's hope the few
+    // correspondences we have are all inliers!!
+    // Note we have Mahalanobis gating or robust loss as the last defense layer.
+    for (size_t camId = 0; camId < numCameras_; ++camId) {
+      FrameRansacResult &result = results->at(camId);
+      result.relPoseInfo.cam1.frameId = olderFrame->id();
+      result.relPoseInfo.cam1.cameraIndex = camId;
+      result.relPoseInfo.cam2.frameId = currentFrame->id();
+      result.relPoseInfo.cam2.cameraIndex = camId;
+      size_t numMatch = matches[camId]->size();
+      result.numCorrespondences = numMatch;
+      for (size_t i = 0; i < numMatch; ++i)
+        result.inliers.push_back(i);
+      result.inlierRatio = 1.0;
+      result.relPoseInfo.status = RansacStatus::FewMatches;
+    }
+    return 0;
   }
 
   opengv::sac::Ransac<
@@ -949,6 +961,7 @@ int FeatureTrackingFrontend::runRansacNoncentralRelativePose(
     size_t numMatch = matches[camId]->size();
     result.numCorrespondences = numMatch;
     if (numMatch < 1) {
+      result.relPoseInfo.T_C1C2.setIdentity();
       result.inlierRatio = 0;
       result.relPoseInfo.status = RansacStatus::FewMatches;
     } else {
@@ -978,10 +991,17 @@ int FeatureTrackingFrontend::runRansacFundamentalMat(
   result->numCorrespondences = numCorrespondences;
 
   if (numCorrespondences < 10) {
+    // won't generate meaningful results. let's hope the few
+    // correspondences we have are all inliers!!
+    // Note we have Mahalanobis gating or robust loss as the last defense layer.
     result->relPoseInfo.status = RansacStatus::FewMatches;
-    return 0; // won't generate meaningful results. let's hope the few
-              // correspondences we have are all inliers!!
-              // TODO(jhuai): Maybe remove all these matches?
+    result->inliers.resize(numCorrespondences);
+    for (size_t i = 0; i < numCorrespondences; ++i) {
+      result->inliers[i] = i;
+    }
+    result->relPoseInfo.T_C1C2.setIdentity();
+    result->inlierRatio = 1.0;
+    return 0;
   }
 
   typedef opengv::sac_problems::relative_pose::SimpleFrameRelativePoseSacProblem
@@ -1001,7 +1021,6 @@ int FeatureTrackingFrontend::runRansacFundamentalMat(
   T_C1C2_mat.topLeftCorner<3, 4>() =
       rel_pose_ransac.model_coefficients_;
   result->relPoseInfo.T_C1C2.set(T_C1C2_mat);
-  result->numCorrespondences = numCorrespondences;
   result->inlierRatio =
       float(rel_pose_ransac.inliers_.size()) / float(numCorrespondences);
   result->relPoseInfo.status = RansacStatus::FundamentalMatOk;
