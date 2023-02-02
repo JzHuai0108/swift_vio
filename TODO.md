@@ -1,3 +1,9 @@
+## Correct the loop closure module where the computed relative pose by PnP and that by nonlinear optimization differ by roughly a T_BC.
+In the end, use a loop closure module based on ceres solver instead of gtsam which is rather tricky to install, referring to VINS Mono and OpenVINS.
+
+## Implement a global bundle adjustment that refines all parameters.
+Refer to colmap block bundle adjustment, and Maplab 2.0.
+
 ## Use learning-based feature descriptor instead of brisk for feature description, and matching.
 
 ## Split out simulation and BSpline dependencies
@@ -82,9 +88,6 @@ terminate called after throwing an instance of 'boost::exception_detail::clone_i
 
 The root cause for this issue has nothing to do with the report. It is caused by a seemingly innocuous exit(1) in the codebase.
 
-
-## Use FREAK besides BRISK in the frontend for feature description. And update the immature landmark with depth filtering.
-
 ## The timing entries for waitForOptimization and waitForMatching are often unusually large.
 
 ## OKVIS leniently add triangulated landmarks to the estimator.
@@ -107,5 +110,3 @@ An comparison of the CMakeLists.txt between swift_vio and okvis_ros does not rev
 I believe that marginalization will not cause overconfident covariance for these parameters.
 To test, run SlidingWindowFilter in simulation to estimate camera extrinsic parameters, and compute their NEES.
 
-## Develop a keyframe-based frontend independent of the estimator, based on say FREAK descriptors
-## Simulation directly with ThreadedKFVio
