@@ -258,7 +258,7 @@ target_link_libraries(feature_tracking_frontend_test ${PROJECT_NAME} gtest gflag
 add_executable(time_rotation_calibrator src/apps/time_rotation_calibrator.cpp
     src/swift_vio/TimeAndRotationCalibrator.cpp)
 target_link_libraries(time_rotation_calibrator okvis_util okvis_time okvis_timing
-    okvis_common okvis_kinematics okvis_ceres)
+    okvis_common okvis_kinematics okvis_ceres ${vio_common_LIBRARIES})
 
 add_executable(vi_bundle_adjustment src/apps/vi_bundle_adjustment.cpp)
 target_link_libraries(vi_bundle_adjustment ${PROJECT_NAME})

@@ -15,7 +15,7 @@ Table of Contents
 - [README](#readme)
   - [Installation Guide](#installation-guide)
     - [Dependencies](#dependencies)
-    - [Build swift_vio](#build-swift_vio)
+    - [Build swift\_vio](#build-swift_vio)
     - [Run Tests](#run-tests)
   - [Simulation test](#simulation-test)
   - [Process Datasets](#process-datasets)

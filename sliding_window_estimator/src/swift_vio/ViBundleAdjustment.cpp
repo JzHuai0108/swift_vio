@@ -163,13 +163,16 @@ void ViBundleAdjustment::addStateVariables(const VisualInertialBAOptions& baOpti
   idToParameterBlocks_.emplace(id, gravityDirectionBlock);
   gravityDirectionBlockId_ = id;
   VLOG(1) << "Initial gravity direction " << gravityDirectionBlock->estimate().transpose();
-  // addImuParameters();
+  addImuParameters();
   addCameraParameters(baOptions);
   addLandmarks();
 }
 
 void ViBundleAdjustment::addImuParameters() {
-  // No need to add Tg Ts Ta because we only calibrate biases for now.
+  // TODO: add IMU parameters including Mg, Ts, Ma.
+  //  typedef okvis::ceres::DynamicImuError<swift_vio::Imu_BG_BA_MG_TS_MA> DynamicImuErrorT;
+  // see TestDynamicImuError.cpp
+  // They may be fixed by setVariableConstant().
 }
 
 void ViBundleAdjustment::addCameraParameters(const VisualInertialBAOptions& baOptions) {
@@ -415,6 +418,7 @@ void ViBundleAdjustment::addImuFactors() {
     std::shared_ptr<const okvis::ImuMeasurementDeque> imuMeasDequePtr =
         vertexToState_.at(vertexIdContainer[refIndex]).imuMeasCanopy;
     for (size_t i = 0; i < imuParametersVec_.size(); ++i) {
+      // use DynamicImuError to consider extra IMU parameters.
       std::shared_ptr<okvis::ceres::ImuErrorWithGravity> ImuErrorWithGravity(
           new okvis::ceres::ImuErrorWithGravity(*imuMeasDequePtr,
                                                 *imuParametersVec_.at(i),
