@@ -1,5 +1,5 @@
-cmake_minimum_required(VERSION 2.8.3)
-project(sliding_window_estimator)
+cmake_minimum_required(VERSION 3.0.0)
+project(sliding_window_estimator VERSION 1.0.0 LANGUAGES CXX)
 
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
@@ -24,6 +24,7 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall")
 
 # https://github.com/StableCoder/cmake-scripts.git
 include(../cmake/sanitizers.cmake)
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../cmake")
 
 if(${CMAKE_HOST_SYSTEM_PROCESSOR} MATCHES "arm*")
   message(STATUS "ARM processor detected, will attempt to use NEON.")
@@ -52,10 +53,9 @@ list(APPEND BSPLINE_PACKAGES
   sm_eigen
   sm_kinematics
   sm_timing
-  sparse_block_matrix
-  eigen_catkin)
+  sparse_block_matrix)
 
-if($ENV{ROS_DISTRO} STREQUAL "melodic")
+if(($ENV{ROS_DISTRO} STREQUAL "melodic") OR ($ENV{ROS_DISTRO} STREQUAL "noetic"))
   LIST(APPEND ROS_DEPENDENT_PACKAGES
     pcl_conversions
     pcl_ros)
@@ -65,8 +65,7 @@ elseif($ENV{ROS_DISTRO} STREQUAL "kinetic")
       " libpcl-dev on Ubuntu 16 depends on the system-wide Eigen \nwhich"
       " is incompatible with ceres solver 14.0.")
 else()
-  message("Unknown ROS distro:")
-  message($ENV{ROS_DISTRO})
+  message("Unknown ROS distro: $ENV{ROS_DISTRO}.")
 endif()
 
 find_package(catkin
@@ -91,6 +90,9 @@ endif()
 # doesn't exist yet. Create it at configure time!
 file(MAKE_DIRECTORY ${CATKIN_DEVEL_PREFIX}/include)
 
+find_package(Eigen3 REQUIRED)
+include_directories(${EIGEN3_INCLUDE_DIR})
+
 # require OpenCV
 # find_package(OpenCV COMPONENTS core highgui imgproc features2d REQUIRED)
 # include_directories(BEFORE ${OpenCV_INCLUDE_DIRS})
@@ -106,12 +108,40 @@ include_directories(${BRISK_INCLUDE_DIRS})
 # require OpenGV
 find_package(opengv REQUIRED)
 
+# Find OpenMP
+if(APPLE)
+    if(CMAKE_C_COMPILER_ID MATCHES "Clang")
+        set(OpenMP_C "${CMAKE_C_COMPILER}")
+        set(OpenMP_C_LIB_NAMES "/usr/local/opt/libomp/lib/libomp.dylib")
+        set(OpenMP_libomp_LIBRARY ${OpenMP_C_LIB_NAMES})
+        set(OpenMP_libgomp_LIBRARY ${OpenMP_C_LIB_NAMES})
+        set(OpenMP_libiomp5_LIBRARY ${OpenMP_C_LIB_NAMES})
+        set(OpenMP_LIBRARY ${OpenMP_C_LIB_NAMES})
+    endif()
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+      set(OpenMP_CXX "${CMAKE_CXX_COMPILER}")
+      set(OpenMP_CXX_LIB_NAMES "/usr/local/opt/libomp/lib/libomp.dylib")
+      set(OpenMP_libomp_LIBRARY ${OpenMP_CXX_LIB_NAMES})
+      set(OpenMP_libgomp_LIBRARY ${OpenMP_CXX_LIB_NAMES})
+      set(OpenMP_libiomp5_LIBRARY ${OpenMP_CXX_LIB_NAMES})
+      set(OpenMP_LIBRARY ${OpenMP_CXX_LIB_NAMES})
+    endif()
+    set(OpenMP_FOUND TRUE)
+else()
+    find_package(OpenMP REQUIRED)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${OpenMP_CXX_FLAGS}")
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${OpenMP_C_FLAGS}")
+    set(CMAKE_CXX_FLAGS_EXTERNAL_PROJECTS "${CMAKE_CXX_FLAGS_EXTERNAL_PROJECTS} ${OpenMP_CXX_FLAGS}")
+endif()
+
+FIND_PACKAGE(SUITESPARSE)
+include_directories(${SUITESPARSE_INCLUDE_DIRS})
+
 find_package(Ceres REQUIRED)
 include_directories(${CERES_INCLUDE_DIRS})
 
 find_package(Sophus)
 include_directories(${Sophus_INCLUDE_DIRS})
-
 
 find_package(GTSAM)
 if(GTSAM_FOUND)
@@ -229,6 +259,8 @@ list(APPEND LINK_LIBRARIES
     ${OKVIS_LIBRARIES}
     ${BRISK_LIBRARIES}
     ${CERES_LIBRARIES}
+    ${SUITESPARSE_LIBRARIES}
+    ${OpenMP_LIBRARY}
     pthread
 )
 

@@ -20,8 +20,8 @@ cv::Mat drawFeatureMatches(const PointMap &featureTracks,
   cv::Mat current = outimg(cv::Rect(0, rowJump, im_cols, im_rows));
   cv::Mat actKeyframe = outimg(cv::Rect(0, 0, im_cols, im_rows));
 
-  cv::cvtColor(frame->image(image_number), current, CV_GRAY2BGR);
-  cv::cvtColor(keyframe->image(image_number), actKeyframe, CV_GRAY2BGR);
+  cv::cvtColor(frame->image(image_number), current, cv::COLOR_GRAY2BGR);
+  cv::cvtColor(keyframe->image(image_number), actKeyframe, cv::COLOR_GRAY2BGR);
 
   for (auto it = featureTracks.begin(); it != featureTracks.end(); ++it) {
     const auto &obsList = it->second.observations;
@@ -41,9 +41,9 @@ cv::Mat drawFeatureMatches(const PointMap &featureTracks,
       const Eigen::Vector2f &keyframePt = oitk->second.uv;
       cv::line(outimg, cv::Point2f(keyframePt[0], keyframePt[1]),
                cv::Point2f(keypoint[0], keypoint[1] + rowJump), color, 1,
-               CV_AA);
+               cv::LINE_AA);
       cv::circle(actKeyframe, cv::Point2f(keyframePt[0], keyframePt[1]),
-                 0.5 * oitk->second.size, color, 1, CV_AA);
+                 0.5 * oitk->second.size, color, 1, cv::LINE_AA);
 
     } else {
       color = cv::Scalar(0, 0, 255); // red
@@ -52,14 +52,14 @@ cv::Mat drawFeatureMatches(const PointMap &featureTracks,
     // draw keypoint in current frame.
     const double r = 0.5 * oit->second.size;
     cv::circle(current, cv::Point2f(keypoint[0], keypoint[1]), r, color, 1,
-               CV_AA);
+               cv::LINE_AA);
     cv::KeyPoint cvKeypoint;
     frame->getCvKeypoint(image_number, oit->first.keypointIndex, cvKeypoint);
     const double angle = cvKeypoint.angle / 180.0 * M_PI;
     cv::line(outimg, cv::Point2f(keypoint[0], keypoint[1] + rowJump),
              cv::Point2f(keypoint[0], keypoint[1] + rowJump) +
                  cv::Point2f(cos(angle), sin(angle)) * r,
-             color, 1, CV_AA);
+             color, 1, cv::LINE_AA);
 
   } // for every track
   return outimg;

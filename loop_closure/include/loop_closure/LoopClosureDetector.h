@@ -26,7 +26,7 @@
 #include <utility>
 #include <vector>
 
-#include <opencv/cv.hpp>
+#include <opencv2/opencv.hpp>
 #include <opencv2/features2d.hpp>
 
 #include <DBoW2/DBoW2.h>

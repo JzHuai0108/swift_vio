@@ -1,5 +1,5 @@
-cmake_minimum_required(VERSION 2.8.3)
-project(loop_closure_module)
+cmake_minimum_required(VERSION 3.0.0)
+project(loop_closure_module VERSION 1.0.0 LANGUAGES CXX)
 
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
@@ -24,6 +24,7 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall")
 
 # https://github.com/StableCoder/cmake-scripts.git
 include(../cmake/sanitizers.cmake)
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../../okvis/cmake")
 
 if(${CMAKE_HOST_SYSTEM_PROCESSOR} MATCHES "arm*")
   message(STATUS "ARM processor detected, will attempt to use NEON.")
@@ -61,6 +62,9 @@ catkin_package(
 # doesn't exist yet. Create it at configure time!
 file(MAKE_DIRECTORY ${CATKIN_DEVEL_PREFIX}/include)
 
+find_package(Glog REQUIRED)
+include_directories(BEFORE ${GLOG_INCLUDE_DIRS})
+
 # require OpenCV
 find_package(OpenCV COMPONENTS core highgui imgproc features2d REQUIRED)
 include_directories(BEFORE ${OpenCV_INCLUDE_DIRS})
@@ -97,6 +101,32 @@ if(GTSAM_FOUND)
   message(STATUS "Found GTSAM at ${GTSAM_INCLUDE_DIR}.")
 else()
   message(WARNING "GTSAM not found")
+endif()
+
+# Find OpenMP
+if(APPLE)
+    if(CMAKE_C_COMPILER_ID MATCHES "Clang")
+        set(OpenMP_C "${CMAKE_C_COMPILER}")
+        set(OpenMP_C_LIB_NAMES "/usr/local/opt/libomp/lib/libomp.dylib")
+        set(OpenMP_libomp_LIBRARY ${OpenMP_C_LIB_NAMES})
+        set(OpenMP_libgomp_LIBRARY ${OpenMP_C_LIB_NAMES})
+        set(OpenMP_libiomp5_LIBRARY ${OpenMP_C_LIB_NAMES})
+        set(OpenMP_LIBRARY ${OpenMP_C_LIB_NAMES})
+    endif()
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+      set(OpenMP_CXX "${CMAKE_CXX_COMPILER}")
+      set(OpenMP_CXX_LIB_NAMES "/usr/local/opt/libomp/lib/libomp.dylib")
+      set(OpenMP_libomp_LIBRARY ${OpenMP_CXX_LIB_NAMES})
+      set(OpenMP_libgomp_LIBRARY ${OpenMP_CXX_LIB_NAMES})
+      set(OpenMP_libiomp5_LIBRARY ${OpenMP_CXX_LIB_NAMES})
+      set(OpenMP_LIBRARY ${OpenMP_CXX_LIB_NAMES})
+    endif()
+    set(OpenMP_FOUND TRUE)
+else()
+    find_package(OpenMP REQUIRED)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${OpenMP_CXX_FLAGS}")
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${OpenMP_C_FLAGS}")
+    set(CMAKE_CXX_FLAGS_EXTERNAL_PROJECTS "${CMAKE_CXX_FLAGS_EXTERNAL_PROJECTS} ${OpenMP_CXX_FLAGS}")
 endif()
 
 include_directories(
@@ -167,8 +197,8 @@ list(APPEND LINK_LIBRARIES
     ${catkin_LIBRARIES}
     ${OKVIS_LIBRARIES}
     ${DBoW2_LIBRARIES}
+    ${GLOG_LIBRARY}
     pthread
-    glog
     gflags
 )
 

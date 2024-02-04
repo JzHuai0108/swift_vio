@@ -82,8 +82,8 @@ cv::Mat VioVisualizer::drawMatches(VisualizationData::Ptr& data,
   const size_t pad = 2;
   cv::Mat border = outimg(cv::Rect(0, rowJump - pad, im_cols, pad * 2));
 
-  cv::cvtColor(downscaleImage(frame->image(image_number), downscaleFactor), current, CV_GRAY2BGR);
-  cv::cvtColor(downscaleImage(keyframe->image(image_number), downscaleFactor), actKeyframe, CV_GRAY2BGR);
+  cv::cvtColor(downscaleImage(frame->image(image_number), downscaleFactor), current, cv::COLOR_GRAY2BGR);
+  cv::cvtColor(downscaleImage(keyframe->image(image_number), downscaleFactor), actKeyframe, cv::COLOR_GRAY2BGR);
   border.setTo(cv::Scalar(0x9e, 0xff, 0x8c));
 
   // the keyframe trafo
@@ -147,15 +147,15 @@ cv::Mat VioVisualizer::drawMatches(VisualizationData::Ptr& data,
         // found in the keyframe. draw line
         cv::line(outimg, cv::Point2f(keyframePt[0] / downscaleFactor, keyframePt[1] / downscaleFactor),
                  cv::Point2f(keypoint[0] / downscaleFactor, keypoint[1] / downscaleFactor + rowJump), color, 1,
-                 CV_AA);
+                 cv::LINE_AA);
         cv::circle(actKeyframe, cv::Point2f(keyframePt[0] / downscaleFactor, keyframePt[1] / downscaleFactor),
-                   0.5 * it->keypointSize, color, 1, CV_AA);
+                   0.5 * it->keypointSize, color, 1, cv::LINE_AA);
       }
     }
     // draw keypoint
     const double r = 0.5 * it->keypointSize;
     cv::circle(current, cv::Point2f(keypoint[0] / downscaleFactor, keypoint[1] / downscaleFactor), r, color, 1,
-    CV_AA);
+    cv::LINE_AA);
     cv::KeyPoint cvKeypoint;
     frame->getCvKeypoint(image_number, it->keypointIdx, cvKeypoint);
     const double angle = cvKeypoint.angle / 180.0 * M_PI;
@@ -165,7 +165,7 @@ cv::Mat VioVisualizer::drawMatches(VisualizationData::Ptr& data,
         cv::Point2f(keypoint[0] / downscaleFactor, keypoint[1] / downscaleFactor + rowJump)
             + cv::Point2f(cos(angle), sin(angle)) * r,
         color, 1,
-        CV_AA);
+        cv::LINE_AA);
   }
   return outimg;
 }
@@ -177,7 +177,7 @@ cv::Mat VioVisualizer::drawColoredKeypoints(
   std::shared_ptr<const MultiFrame> frame = data->currentFrames;
   cv::Mat outimg;
   int downscaleFactor = parameters_.visualization.downscaleFactor;
-  cv::cvtColor(downscaleImage(frame->image(image_number), downscaleFactor), outimg, CV_GRAY2BGR);
+  cv::cvtColor(downscaleImage(frame->image(image_number), downscaleFactor), outimg, cv::COLOR_GRAY2BGR);
 
   for (auto it = data->observations.begin(); it != data->observations.end();
        ++it) {
@@ -189,14 +189,14 @@ cv::Mat VioVisualizer::drawColoredKeypoints(
       // draw keypoint
       const double r = 0.5 * it->keypointSize;
       cv::circle(outimg, cv::Point2f(keypoint[0] / downscaleFactor, keypoint[1] / downscaleFactor), r, color, 2,
-                 CV_AA);
+                 cv::LINE_AA);
       cv::KeyPoint cvKeypoint;
       frame->getCvKeypoint(image_number, it->keypointIdx, cvKeypoint);
       const double angle = cvKeypoint.angle / 180.0 * M_PI;
       cv::line(outimg, cv::Point2f(keypoint[0] / downscaleFactor, keypoint[1] / downscaleFactor),
                cv::Point2f(keypoint[0] / downscaleFactor, keypoint[1] / downscaleFactor) +
                    cv::Point2f(cos(angle), sin(angle)) * r,
-               color, 1, CV_AA);
+               color, 1, cv::LINE_AA);
     }
   }
   return outimg;
@@ -209,7 +209,7 @@ cv::Mat VioVisualizer::drawKeypoints(VisualizationData::Ptr& data,
   const cv::Mat currentImage = currentFrames->image(cameraIndex);
   int downscaleFactor = parameters_.visualization.downscaleFactor;
   cv::Mat outimg;
-  cv::cvtColor(downscaleImage(currentImage, downscaleFactor), outimg, CV_GRAY2BGR);
+  cv::cvtColor(downscaleImage(currentImage, downscaleFactor), outimg, cv::COLOR_GRAY2BGR);
   cv::Scalar greenColor(0, 255, 0);  // green
 
   cv::KeyPoint keypoint;

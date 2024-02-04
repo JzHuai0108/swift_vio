@@ -50,8 +50,7 @@ void BetweenFactorPose3Wrap::toMeasurmentJacobian(
   Eigen::Matrix<double, 6, 1> deltaz = Eigen::Matrix<double, 6, 1>::Zero();
   const double* const parameters[] = {deltaz.data()};
   double* jacobians[] = {autoJ->data()};
-  ::ceres::internal::AutoDifferentiate<
-      ::ceres::internal::StaticParameterDims<6>>(*this, parameters, 6,
+  ::ceres::internal::AutoDifferentiate<6, ::ceres::internal::StaticParameterDims<6>>(*this, parameters, 6,
                                                  residual->data(), jacobians);
 }
 

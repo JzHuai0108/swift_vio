@@ -152,7 +152,8 @@ TEST(CovarianceEstimation, Powell){
                              &x1, &x4);
 
     x1 = 2.56;
-    problem.AddParameterBlock(&x1, 1, NULL);
+    ceres::Manifold *manifold = nullptr;
+    problem.AddParameterBlock(&x1, 1, manifold);
     Solver::Options options;
     ceres::StringToMinimizerType("trust_region", &options.minimizer_type);
 

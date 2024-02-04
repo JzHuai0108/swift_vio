@@ -1,6 +1,6 @@
 <launch>
   <arg name="bagname"  default="MH_01.bag" />
-  <arg name="loopclosure"  default="true" />
+  <arg name="loopclosure"  default="false" />
   <arg name="skip_first_seconds"  default="0.0" />
   <arg name="vio_config" default="$(find sliding_window_estimator)/config/euroc/config_fpga_p2_euroc.yaml" />
   <arg name="lcd_config" default="$(find loop_closure_module)/config/lcd_params.yaml" />
@@ -9,6 +9,7 @@
   <arg name="dump_output_option" default="3"/>
   <arg name="noncentral_relative_pose" default="true"/>
   <arg name="output_dir" default=""/>
+  <arg name="vocabulary_path" default="$(find loop_closure_module)/vocabulary/ORBvoc.yml" />
 
   <node name="swift_vio_node" pkg="sliding_window_estimator" type="swift_vio_node_synchronous" 
       output="screen" args="$(arg vio_config) --bagname=$(arg bagname) 

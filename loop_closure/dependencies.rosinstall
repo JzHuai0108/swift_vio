@@ -4,15 +4,15 @@
 
 - git:
     local-name: sophus
-    uri: https://github.com/JzHuai0108/Sophus.git
+    uri: git@github.com:JzHuai0108/Sophus.git
     version: master
 - git:
     local-name: kimera_rpgo
-    uri: https://github.com/JzHuai0108/Kimera-RPGO.git
+    uri: git@github.com:JzHuai0108/Kimera-RPGO.git
     version: master
 - git:
     local-name: okvis
-    uri: https://github.com/JzHuai0108/okvis.git
+    uri: git@github.com:JzHuai0108/okvis.git
     version: master
 - git:
     local-name: DBoW2

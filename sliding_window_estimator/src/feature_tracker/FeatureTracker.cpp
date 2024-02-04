@@ -1183,7 +1183,7 @@ cv::Mat FeatureTracker::drawFeaturesMono() {
   int img_height = cam0_curr_img_.rows;
   int img_width = cam0_curr_img_.cols;
   Mat out_img(img_height, img_width, CV_8UC3);
-  cvtColor(cam0_curr_img_, out_img, CV_GRAY2RGB);
+  cvtColor(cam0_curr_img_, out_img, cv::COLOR_GRAY2RGB);
 
   // Draw grids on the image.
   for (int i = 1; i < processor_config.grid_row; ++i) {
@@ -1257,9 +1257,9 @@ cv::Mat FeatureTracker::drawFeaturesStereo() {
   int img_width = cam0_curr_img_.cols;
   Mat out_img(img_height, img_width*2, CV_8UC3);
   cvtColor(cam0_curr_img_,
-            out_img.colRange(0, img_width), CV_GRAY2RGB);
+            out_img.colRange(0, img_width), cv::COLOR_GRAY2RGB);
   cvtColor(cam1_curr_img_,
-            out_img.colRange(img_width, img_width*2), CV_GRAY2RGB);
+            out_img.colRange(img_width, img_width*2), cv::COLOR_GRAY2RGB);
 
   // Draw grids on the image.
   for (int i = 1; i < processor_config.grid_row; ++i) {

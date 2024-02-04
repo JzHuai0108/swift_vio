@@ -659,7 +659,7 @@ Eigen::Vector3d WavyCircle::computeGlobalAngularRate(const okvis::Time time) con
   const double* const parameters[] = {&timeVal};
   Eigen::Matrix<double, 9, 1> j;
   double * jacobians[] = {j.data()};
-  ::ceres::internal::AutoDifferentiate<::ceres::internal::StaticParameterDims<1>>(
+  ::ceres::internal::AutoDifferentiate<9, ::ceres::internal::StaticParameterDims<1>>(
           *this, parameters, 9, residual.data(), jacobians);
   Eigen::Matrix3d Rprime = Eigen::Map<Eigen::Matrix3d>(j.data());
   Eigen::Matrix3d OmegaW = Rprime * R_WB.transpose();

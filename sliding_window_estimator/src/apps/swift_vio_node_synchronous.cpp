@@ -185,13 +185,12 @@ int main(int argc, char **argv) {
       parameters.nCameraSystem.numCameras(), parameters.frontendOptions);
 
   swift_vio::KeyframePublisher keyframePublisher(*nh);
-  keyframePublisher.waitForSubscriber(FLAGS_loopclosure);
+  // wait can got the main thread stuck.
+  // keyframePublisher.waitForSubscriber(FLAGS_loopclosure);
 
   std::shared_ptr<swift_vio::VioSystemBase> vioSystem(new swift_vio::VioSystem(
       parameters, initializer, estimator, frontend));
-  swift_vio::registerCallbacks(
-      FLAGS_output_dir, parameters, vioSystem, publisher.get(), &keyframePublisher);
-
+  swift_vio::registerCallbacks(FLAGS_output_dir, parameters, vioSystem, publisher.get(), &keyframePublisher); 
   vioSystem->setBlocking(true);
 
   if (FLAGS_bagname.empty()) {

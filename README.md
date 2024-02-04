@@ -35,7 +35,7 @@ Table of Contents
 
 This catkin package requires the following dependencies,
 
-* ROS (currently supported: kinetic, and melodic). 
+* ROS (currently supported: kinetic, melodic, noetic). 
 Read the ROS installation [instructions](http://wiki.ros.org/melodic/Installation/Ubuntu).
 
 * google-glog + gflags,
@@ -95,8 +95,7 @@ cd gtsam
 git checkout b1f441dea9c2c59354c363a60c6e0f01305985ee
 # 6c85850147751d45cf9c595f1a7e623d239305fc
 # 342f30d148fae84c92ff71705c9e50e0a3683bda(previously tested commit)
-mkdir build
-cd build
+mkdir build && cd build
 
 # GTSAM can be installed locally, e.g., at $HOME/slam_devel, but 
 # /usr/local is recommended as it has no issue when debugging swift_vio in QtCreator.
@@ -110,7 +109,7 @@ cmake -DCMAKE_INSTALL_PREFIX=/usr/local -DCMAKE_BUILD_TYPE=Release \
 
 
 make -j $(nproc) check # (optional, runs unit tests)
-make -j $(nproc) install
+sudo make -j $(nproc) install
 ```
 
 ### Build swift_vio
@@ -136,7 +135,10 @@ wstool merge swift_vio/sliding_window_estimator/dependencies.rosinstall
 wstool merge swift_vio/loop_closure/dependencies.rosinstall
 wstool update -j 8
 
-catkin build loop_closure_module sliding_window_estimator -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release -j4
+catkin build loop_closure_module sliding_window_estimator \
+  -DCeres_DIR=/home/$USER/Documents/slam_devel/lib/cmake/Ceres \
+  -DGLOG_INCLUDE_DIR_HINTS=/usr/include -DGLOG_LIBRARY_DIR_HINTS=/usr/lib \
+  -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release -j4
 # -DCMAKE_PREFIX_PATH=/opt/ros/$ROS_DISTRO
 # -DDO_TIMING=ON
 # -DUSE_SANITIZER=Address

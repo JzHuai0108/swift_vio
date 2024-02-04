@@ -123,8 +123,10 @@ void registerCallbacks(
   vioSystem->setStateCallback(
       std::bind(&StreamPublisher::publishStateAsCallback, publisher,
                 std::placeholders::_1, std::placeholders::_2));
-  vioSystem->setKeyframeCallback(
-      std::bind(&KeyframePublisher::publish, keyframePublisher, std::placeholders::_1));
+  if (keyframePublisher) {
+    vioSystem->setKeyframeCallback(
+        std::bind(&KeyframePublisher::publish, keyframePublisher, std::placeholders::_1));
+  }
 }
 }  // namespace swift_vio
 

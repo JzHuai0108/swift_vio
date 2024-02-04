@@ -13,7 +13,6 @@
   <build_depend>bsplines</build_depend>
   <build_depend>csfm_msgs</build_depend>
   <build_depend>cv_bridge</build_depend>
-  <build_depend>eigen_catkin</build_depend>
   <build_depend>geometry_msgs</build_depend>
   <build_depend>gps_common</build_depend>
   <build_depend>gtsam</build_depend>
