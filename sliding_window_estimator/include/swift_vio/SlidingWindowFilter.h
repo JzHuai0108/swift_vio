@@ -35,7 +35,7 @@ public:
    * the initialState needs to respect this.
    * @param currentNFrame
    */
-  void initializeFrom(const InitialNavState &initialState, ConstMultiFramePtr currentNFrame) override;
+  void initializeFromState(const InitialNavState &initialState, ConstMultiFramePtr currentNFrame) override;
 
   bool initializeCovByFisherInfo(const VioInitializer &initializer, bool trySvd);
 

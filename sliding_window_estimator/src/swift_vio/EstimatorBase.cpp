@@ -14,7 +14,7 @@ namespace swift_vio {
 EstimatorBase::EstimatorBase(const okvis::EstimatorOptions &estimatorOptions) :
   mapPtr_(new okvis::ceres::Map()), estimatorOptions_(estimatorOptions) {}
 
-void EstimatorBase::initializeFrom(const InitialNavState &/*initialState*/,
+void EstimatorBase::initializeFromState(const InitialNavState &/*initialState*/,
                                    ConstMultiFramePtr /*currentNFrame*/) {}
 
 void EstimatorBase::initializeFrom(std::shared_ptr<EstimatorBase> other,
@@ -288,11 +288,12 @@ void EstimatorBase::getImuBiases(uint64_t poseId, size_t imuIdx, Eigen::Matrix<d
 
 void EstimatorBase::getImuAugmentedStatesEstimate(uint64_t poseId,
     size_t imuId, Eigen::Matrix<double, Eigen::Dynamic, 1> *extraParams) const {
-  std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
-      imuAugmentedParamPtrs = EstimationHelper::getImuAugmentedParameterPtrs(
-          statesMap_.at(poseId), mapPtr_, imuId);
-  swift_vio::getImuAugmentedStatesEstimate(imuAugmentedParamPtrs, extraParams,
-                                           imuRig_.getModelId(imuId));
+  std::vector<const double *> imuAugmentedParamPtrs;
+  std::vector<size_t> imuAugmentedParamDims;
+  EstimationHelper::getImuAugmentedParameterPtrs(statesMap_.at(poseId), mapPtr_, imuId,
+      &imuAugmentedParamPtrs, &imuAugmentedParamDims);
+  swift_vio::getImuAugmentedStatesEstimate(imuAugmentedParamPtrs, imuAugmentedParamDims,
+      extraParams, imuRig_.getModelId(imuId));
 }
 
 void EstimatorBase::getVariableCameraIntrinsics(uint64_t poseId,

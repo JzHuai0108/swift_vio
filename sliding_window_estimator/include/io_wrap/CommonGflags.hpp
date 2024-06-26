@@ -25,6 +25,8 @@ DECLARE_int32(finish_index);
 
 DECLARE_double(skip_first_seconds);
 
+DECLARE_double(duration);
+
 DECLARE_string(bagname);
 
 DECLARE_string(camera_topics);

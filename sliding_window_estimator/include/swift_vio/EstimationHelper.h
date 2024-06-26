@@ -152,15 +152,14 @@ public:
   static void getCameraTimeParameterPtrs(
       const States &currentState,
       std::shared_ptr<const okvis::ceres::Map> mapPtr,
-      std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
-          *cameraDelayParameterPtrs,
-      std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
-          *cameraReadoutTimeParameterPtrs);
+      std::vector<const double *> *cameraDelayParameterPtrs,
+      std::vector<const double *> *cameraReadoutTimeParameterPtrs);
 
-  static std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
-  getImuAugmentedParameterPtrs(const States &currentState,
-                               std::shared_ptr<const okvis::ceres::Map> mapPtr,
-                               const size_t imuIdx);
+  static void getImuAugmentedParameterPtrs(const States &currentState,
+      std::shared_ptr<const okvis::ceres::Map> mapPtr,
+      const size_t imuIdx, 
+      std::vector<const double *> *imuAugmentedParamPtrs,
+      std::vector<size_t> *imuAugmentedParamDims);
 
   static void propagatePoseAndVelocityForMapPoint(
       const StateMap & statesMap, std::shared_ptr<const okvis::ceres::Map> mapPtr,

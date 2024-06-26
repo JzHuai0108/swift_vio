@@ -215,6 +215,10 @@ int main(int argc, char **argv) {
   std::vector<bool> compressedStatus = swift_vio::isCompressed(camera_topics);
   std::string imu_topic = FLAGS_imu_topic;
   ros::Time startTime = bagBeginTime + ros::Duration(FLAGS_skip_first_seconds);
+  okvis::Time endTime = okvis::Time(startTime.sec, startTime.nsec) + okvis::Duration(1e7);
+  if (FLAGS_duration > 0) {
+    endTime = okvis::Time(startTime.sec, startTime.nsec) + okvis::Duration(FLAGS_duration);
+  }
   rosbag::View view_imu(bag, rosbag::TopicQuery(imu_topic), startTime);
   if (view_imu.size() == 0) {
     LOG(ERROR) << "no imu topic";
@@ -312,6 +316,10 @@ int main(int argc, char **argv) {
 
         view_imu_iterator++;
       } while (view_imu_iterator != view_imu.end() && t_imu <= t);
+      if (t_imu > endTime) {
+        LOG(INFO) << "Finished processing as the time exceeds the end time.";
+        return 0;
+      }
 
       // add the image to the frontend for (blocking) processing
       if (t - start > deltaT)

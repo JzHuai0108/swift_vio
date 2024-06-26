@@ -2,6 +2,7 @@
   <arg name="bagname"  default="MH_01.bag" />
   <arg name="loopclosure"  default="false" />
   <arg name="skip_first_seconds"  default="0.0" />
+  <arg name="duration" default="-1" />
   <arg name="vio_config" default="$(find sliding_window_estimator)/config/euroc/config_fpga_p2_euroc.yaml" />
   <arg name="lcd_config" default="$(find loop_closure_module)/config/lcd_params.yaml" />
   <arg name="camera_topics" default="/cam0/image_raw,/cam1/image_raw" />
@@ -12,8 +13,9 @@
   <arg name="vocabulary_path" default="$(find loop_closure_module)/vocabulary/ORBvoc.yml" />
 
   <node name="swift_vio_node" pkg="sliding_window_estimator" type="swift_vio_node_synchronous" 
-      output="screen" args="$(arg vio_config) --bagname=$(arg bagname) 
-      --camera_topics=$(arg camera_topics) --imu_topic=$(arg imu_topic) --skip_first_seconds=$(arg skip_first_seconds)
+      output="screen" args="$(arg vio_config) --bagname=$(arg bagname)
+      --camera_topics=$(arg camera_topics) --imu_topic=$(arg imu_topic)
+      --skip_first_seconds=$(arg skip_first_seconds) --duration=$(arg duration)
       --dump_output_option=$(arg dump_output_option) --output_dir=$(arg output_dir) 
       --loopclosure=$(arg loopclosure) --noncentral_relative_pose=$(arg noncentral_relative_pose)"
       required="true" >

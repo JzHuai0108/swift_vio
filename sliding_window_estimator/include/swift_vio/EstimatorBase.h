@@ -52,7 +52,7 @@ public:
    * the initialState needs to respect this.
    * @param currentNFrame
    */
-  virtual void initializeFrom(const InitialNavState &initialState, ConstMultiFramePtr currentNFrame);
+  virtual void initializeFromState(const InitialNavState &initialState, ConstMultiFramePtr currentNFrame);
 
   virtual ~EstimatorBase();
 
@@ -317,15 +317,15 @@ public:
    * @param camIdx
    * @return
    */
-  void getVariableCameraExtrinsics(
+  virtual void getVariableCameraExtrinsics(
       uint64_t poseId, size_t camIdx,
       Eigen::Matrix<double, Eigen::Dynamic, 1> *extrinsicParams) const;
 
-  void getVariableCameraIntrinsics(
+  virtual void getVariableCameraIntrinsics(
       uint64_t poseId, size_t camIdx,
       Eigen::Matrix<double, Eigen::Dynamic, 1> *intrinsicParams) const;
 
-  void getImuAugmentedStatesEstimate(
+  virtual void getImuAugmentedStatesEstimate(
       uint64_t poseId,
       size_t imuId,
       Eigen::Matrix<double, Eigen::Dynamic, 1>* extraParams) const;

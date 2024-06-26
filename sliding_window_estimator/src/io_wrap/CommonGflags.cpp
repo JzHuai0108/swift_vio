@@ -34,6 +34,8 @@ DEFINE_int32(finish_index, 0, "index of the last frame to be processed");
 
 DEFINE_double(skip_first_seconds, 0, "Number of seconds to skip from the beginning!");
 
+DEFINE_double(duration, -1, "Duration of the sequence to be processed since skip_first_seconds. If negative, will process the whole sequence.");
+
 DEFINE_string(bagname, "", "Bag filename.");
 
 DEFINE_string(camera_topics, "/cam0/image_raw,/cam1/image_raw",

@@ -514,13 +514,14 @@ int EstimationHelper::propagateNavStateAndCov(
                     "time. Is temporal_imu_data_overlap too small?";
   }
 
-  std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
-      imuAugmentedParamPtrs = getImuAugmentedParameterPtrs(
-          previousState, mapPtr, imuParameters.imuIdx);
+  std::vector<const double *> imuAugmentedParamPtrs;
+  std::vector<size_t> imuAugmentedParamDims;
+  getImuAugmentedParameterPtrs(previousState, mapPtr, imuParameters.imuIdx, &imuAugmentedParamPtrs, &imuAugmentedParamDims);
   int imuModelId = ImuModelNameToId(imuParameters.model_name);
   Eigen::VectorXd imuAugmentedParams;
-  swift_vio::getImuAugmentedStatesEstimate(imuAugmentedParamPtrs, &imuAugmentedParams,
-                                           imuModelId);
+  swift_vio::getImuAugmentedStatesEstimate(
+      imuAugmentedParamPtrs, imuAugmentedParamDims, &imuAugmentedParams, imuModelId);
+
   uint64_t bid = previousState.sensors.at(SensorStates::Imu).at(imuParameters.imuIdx).at(ImuSensorStates::Bias).id;
 
   uint64_t T_WS_id = previousState.id;
@@ -801,12 +802,12 @@ void EstimationHelper::computeKeypointOpticFlow(
     const Eigen::AlignedMap<okvis::KeypointIdentifier, KeypointObservation> &matchList =
         it->second.observations;
 
-    std::map<okvis::KeypointIdentifier, KeypointObservation>::const_iterator lastMatchIt =
+    Eigen::AlignedMap<okvis::KeypointIdentifier, KeypointObservation>::const_iterator lastMatchIt =
         matchList.end();
     Eigen::Vector2f lastObs;
     size_t lastStateOrder = 0u;
 
-    for (std::map<okvis::KeypointIdentifier, KeypointObservation>::const_iterator matchIt =
+    for (Eigen::AlignedMap<okvis::KeypointIdentifier, KeypointObservation>::const_iterator matchIt =
              matchList.begin(); matchIt != matchList.end(); ++matchIt) {
       if (matchIt->first.cameraIndex != camId) {
         continue;
@@ -1008,10 +1009,8 @@ size_t EstimationHelper::gatherMapPointObservations(
 void EstimationHelper::getCameraTimeParameterPtrs(
     const States &currentState,
     std::shared_ptr<const okvis::ceres::Map> mapPtr,
-    std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
-        *cameraDelayParameterPtrs,
-    std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
-        *cameraReadoutTimeParameterPtrs) {
+    std::vector<const double *> *cameraDelayParameterPtrs,
+    std::vector<const double *> *cameraReadoutTimeParameterPtrs) {
   size_t numCameras = currentState.sensors.at(SensorStates::Camera).size();
   cameraDelayParameterPtrs->reserve(numCameras);
   cameraReadoutTimeParameterPtrs->reserve(numCameras);
@@ -1025,26 +1024,26 @@ void EstimationHelper::getCameraTimeParameterPtrs(
     uint64_t trId = camInfo.at(CameraSensorStates::TR).id;
     std::shared_ptr<const okvis::ceres::ParameterBlock> trParamBlockPtr =
         mapPtr->parameterBlockPtr(trId);
-    cameraDelayParameterPtrs->push_back(tdParamBlockPtr);
-    cameraReadoutTimeParameterPtrs->push_back(trParamBlockPtr);
+    cameraDelayParameterPtrs->push_back(tdParamBlockPtr->parameters());
+    cameraReadoutTimeParameterPtrs->push_back(trParamBlockPtr->parameters());
   }
 }
 
-std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
-EstimationHelper::getImuAugmentedParameterPtrs(
+void EstimationHelper::getImuAugmentedParameterPtrs(
     const States &currentState, std::shared_ptr<const okvis::ceres::Map> mapPtr,
-    const size_t imuIdx) {
-  std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
-      imuParameterPtrs;
+    const size_t imuIdx, std::vector<const double *> *imuAugmentedParamPtrs,
+    std::vector<size_t> *imuAugmentedParamDims) {
   const SpecificSensorStatesContainer &oneImu =
       currentState.sensors.at(SensorStates::Imu).at(imuIdx);
-  imuParameterPtrs.reserve(3);
+  imuAugmentedParamPtrs->reserve(3);
+  imuAugmentedParamDims->reserve(3);
   for (size_t i = ImuSensorStates::Bias + 1; i < oneImu.size(); ++i) {
     if (oneImu.at(i).exists) {
-      imuParameterPtrs.push_back(mapPtr->parameterBlockPtr(oneImu.at(i).id));
+      const auto paramBlock = mapPtr->parameterBlockPtr(oneImu.at(i).id);
+      imuAugmentedParamPtrs->push_back(paramBlock->parameters());
+      imuAugmentedParamDims->push_back(paramBlock->dimension());
     }
   }
-  return imuParameterPtrs;
 }
 
 void EstimationHelper::propagatePoseAndVelocityForMapPoint(
@@ -1060,7 +1059,6 @@ void EstimationHelper::propagatePoseAndVelocityForMapPoint(
                                 statesIter->second.imuReadingWindow,
                                 statesIter->second.isKeyframe);
 
-    std::shared_ptr<okvis::ceres::ParameterBlock> parameterBlockPtr;
     const size_t imuIdx = imuParams->imuIdx;
     uint64_t vid = statesMap.at(frameId).global.at(GlobalStates::v_WS).id;
     uint64_t bid = statesMap.at(frameId).sensors.at(SensorStates::Imu).at(imuIdx).at(ImuSensorStates::Bias).id;
@@ -1074,20 +1072,18 @@ void EstimationHelper::propagatePoseAndVelocityForMapPoint(
     ++observationIndex;
   }
 
-  std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
-      cameraDelayParameterPtrs;
-  std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
-      cameraReadoutTimeParameterPtrs;
-  getCameraTimeParameterPtrs(
-        statesMap.rbegin()->second, mapPtr, &cameraDelayParameterPtrs,
+  std::vector<const double *> cameraDelayParameterPtrs;
+  std::vector<const double *> cameraReadoutTimeParameterPtrs;
+  getCameraTimeParameterPtrs(statesMap.rbegin()->second, mapPtr, &cameraDelayParameterPtrs,
                              &cameraReadoutTimeParameterPtrs);
   pointDataPtr->setCameraTimeParameterPtrs(cameraDelayParameterPtrs,
                                            cameraReadoutTimeParameterPtrs);
 
-  std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
-      imuAugmentedParameterPtrs = getImuAugmentedParameterPtrs(
-          statesMap.rbegin()->second, mapPtr, imuParams->imuIdx);
-  pointDataPtr->setImuAugmentedParameterPtrs(imuAugmentedParameterPtrs,
+  std::vector<const double *> imuAugmentedParamPtrs;
+  std::vector<size_t> imuAugmentedParamDims;
+  getImuAugmentedParameterPtrs(statesMap.rbegin()->second, mapPtr, imuParams->imuIdx,
+      &imuAugmentedParamPtrs, &imuAugmentedParamDims);
+  pointDataPtr->setImuAugmentedParameterPtrs(imuAugmentedParamPtrs, imuAugmentedParamDims,
                                              imuParams);
   pointDataPtr->computePoseAndVelocityAtObservation();
 }
@@ -1493,11 +1489,12 @@ void EstimationHelper::updateImuRig(
           mapPtr->parameterBlockPtr(lastState.sensors.at(SensorStates::Imu).at(i).at(ImuSensorStates::Bias).id));
     imuRig->at(i).setGyroBias(bPtr->estimate().head<3>());
     imuRig->at(i).setAccelBias(bPtr->estimate().tail<3>());
-    std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
-        imuAugmentedParamPtrs = getImuAugmentedParameterPtrs(lastState, mapPtr, i);
+    std::vector<const double *> imuAugmentedParamPtrs;
+    std::vector<size_t> imuAugmentedParamDims;
+    getImuAugmentedParameterPtrs(lastState, mapPtr, i, &imuAugmentedParamPtrs,
+                                 &imuAugmentedParamDims);
     Eigen::Matrix<double, Eigen::Dynamic, 1> extraParams;
-    getImuAugmentedStatesEstimate(
-            imuAugmentedParamPtrs, &extraParams, imuRig->getModelId(i));
+    getImuAugmentedStatesEstimate(imuAugmentedParamPtrs, imuAugmentedParamDims, &extraParams, imuRig->getModelId(i));
     imuRig->setImuAugmentedParams(i, extraParams);
   }
 }

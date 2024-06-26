@@ -255,7 +255,7 @@ void SlidingWindowFilter::initializeLandmarksInFilter() {
   updateLandmarksTimer.stop();
 }
 
-void SlidingWindowFilter::initializeFrom(const InitialNavState &initialState, ConstMultiFramePtr currentNFrame) {
+void SlidingWindowFilter::initializeFromState(const InitialNavState &initialState, ConstMultiFramePtr currentNFrame) {
   initialNavState_ = initialState;
   CHECK_GE(cameraRig_.numCameras(), 1) << "Add at least one camera before calling initializeFrom!";
   CHECK_GE(imuParametersVec_.size(), 1) << "Add at least one IMU before calling initializeFrom!";
@@ -303,7 +303,7 @@ void SlidingWindowFilter::initializeFrom(std::shared_ptr<EstimatorBase> other,
   EstimatorBase::initializeFrom(other, currentNFrame);
   if (other->typeInfo() == "ImuInitializer") {
     LOG(INFO) << "Initializing the SlidingWindowFilter from an ImuInitializer.";
-    initializeFrom(initialNavState_, currentNFrame); // initial nav state was just copied from the initializer.
+    initializeFromState(initialNavState_, currentNFrame); // initial nav state was just copied from the initializer.
   } else if (other->typeInfo() == "SlidingWindowSmoother") {
     LOG(INFO) << "Initializing the SlidingWindowFilter from a VioInitializer.";
     std::shared_ptr<const VioInitializer> initializer =

@@ -573,9 +573,9 @@ bool FilterJacobians::measurementJacobianAutoDiff(
   cameraRig.cameraGeometry(camIdx)->getIntrinsics(intrinsicParams);
   int intrinsicDim = intrinsicParams.size();
 
-  std::shared_ptr<const okvis::ceres::ParameterBlock> tdParamBlockPtr =
+  const double *tdParamBlockPtr =
       pointData.cameraTimeDelayParameterBlockPtr(camIdx);
-  std::shared_ptr<const okvis::ceres::ParameterBlock> trParamBlockPtr =
+  const double *trParamBlockPtr =
       pointData.frameReadoutTimeParameterBlockPtr(camIdx);
 
   switch (estimatorOptions.cameraObservationModelId) {
@@ -615,8 +615,8 @@ bool FilterJacobians::measurementJacobianAutoDiff(
                                   pointLandmark.data(),
                                   T_BCt.parameterPtr(),
                                   intrinsicParams.data(),
-                                  trParamBlockPtr->parameters(),
-                                  tdParamBlockPtr->parameters(),
+                                  trParamBlockPtr,
+                                  tdParamBlockPtr,
                                   sbParamBlockPtr->parameters(),
                                   unitgWBlockPtr->parameters()};
     bool resEvaluateOk = observationError->EvaluateWithMinimalJacobians(
@@ -797,11 +797,12 @@ bool FilterJacobians::measurementJacobianAutoDiff(
         pointData.poseParameterBlockPtr(anchorObservationId);
     okvis::kinematics::Transformation T_BCh =
         cameraRig.getCameraExtrinsic(anchorCameraId);
-    std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
-        imuAugmentedParameterPtrs = pointData.imuAugmentedParameterPtrs();
+    std::vector<const double *> imuAugmentedParameterPtrs = pointData.imuAugmentedParameterPtrs();
+    Eigen::Matrix<double, 9, 1> shapeMatrices[3];
     if (imuAugmentedParameterPtrs.size() == 0) {
       for (int j = 0; j < 3; ++j) {
-        imuAugmentedParameterPtrs.emplace_back(new okvis::ceres::ShapeMatrixParamBlock());
+        shapeMatrices[j] = Eigen::Matrix<double, 9, 1>::Zero();
+        imuAugmentedParameterPtrs.emplace_back(shapeMatrices[j].data());
       }
     }
     // compute residual with the latest estimate.
@@ -811,13 +812,13 @@ bool FilterJacobians::measurementJacobianAutoDiff(
                                   T_BCt.parameterPtr(),
                                   T_BCh.parameterPtr(),
                                   intrinsicParams.data(),
-                                  trParamBlockPtr->parameters(),
-                                  tdParamBlockPtr->parameters(),
+                                  trParamBlockPtr,
+                                  tdParamBlockPtr,
                                   speedParamBlockPtr->parameters(),
                                   biasParamBlockPtr->parameters(),
-                                  imuAugmentedParameterPtrs[0]->parameters(),
-                                  imuAugmentedParameterPtrs[1]->parameters(),
-                                  imuAugmentedParameterPtrs[2]->parameters()};
+                                  imuAugmentedParameterPtrs[0],
+                                  imuAugmentedParameterPtrs[1],
+                                  imuAugmentedParameterPtrs[2]};
 
     bool resEvaluateOk = observationError->EvaluateWithMinimalJacobians(
         parameters, residual->data(), nullptr, nullptr);
@@ -1051,8 +1052,8 @@ bool FilterJacobians::measurementJacobianAutoDiff(
         pointLandmark.data(),
         T_BCt.parameterPtr(),
         intrinsicParams.data(),
-        trParamBlockPtr->parameters(),
-        tdParamBlockPtr->parameters(),
+        trParamBlockPtr,
+        tdParamBlockPtr,
         sbParamBlockPtr->parameters(),
         anchorSpeedAndBiasBlockPtrs[0]->parameters(),
         anchorSpeedAndBiasBlockPtrs[1]->parameters()};

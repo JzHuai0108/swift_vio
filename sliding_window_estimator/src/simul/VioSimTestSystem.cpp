@@ -575,7 +575,7 @@ void VioSimTestSystem::run(const simul::SimParameters &simParameters,
 
         if (!hasStarted) {
           hasStarted = true;
-          estimator_->initializeFrom(initialNavState_, mf);
+          estimator_->initializeFromState(initialNavState_, mf);
         } else {
           frameFeatureTally(trackedFeatures);
           estimator_->estimate(featureMatches);
@@ -1263,7 +1263,7 @@ void VioSimTestSystem::runNoiseFree(const simul::SimParameters &simParameters,
 
         if (!hasStarted) {
           hasStarted = true;
-          estimator_->initializeFrom(initialNavState_, mf);
+          estimator_->initializeFromState(initialNavState_, mf);
         } else {
           estimator_->estimate(featureMatches);
           swift_vio::MapPointVector removedLandmarks;
