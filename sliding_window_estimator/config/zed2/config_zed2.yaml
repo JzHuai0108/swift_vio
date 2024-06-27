@@ -63,7 +63,7 @@ camera_params:
     sigma_focal_length: 0.0
     sigma_principal_point: 0.0
     sigma_distortion: [0.0, 0.0, 0.0, 0.0, 0.0]
-    sigma_td: 0.03
+    sigma_td: 0.02
     sigma_tr: 0.0
 
 imu_params:
