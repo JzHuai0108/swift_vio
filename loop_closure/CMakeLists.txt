@@ -62,7 +62,7 @@ catkin_package(
 # doesn't exist yet. Create it at configure time!
 file(MAKE_DIRECTORY ${CATKIN_DEVEL_PREFIX}/include)
 
-find_package(Glog REQUIRED)
+find_package(glog REQUIRED)
 include_directories(BEFORE ${GLOG_INCLUDE_DIRS})
 
 # require OpenCV

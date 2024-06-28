@@ -5,6 +5,7 @@
  */
 
 #include <swift_vio/VioSystem.hpp>
+#include <fstream>
 #include <map>
 
 #include <Eigen/Core>

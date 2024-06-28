@@ -2,6 +2,8 @@
 #include "simul/LandmarkGrid.h"
 #include "vio/Sample.h"
 
+#include <fstream>
+
 namespace simul {
 bool EnumFromString(std::string description, LandmarkGridType *g) {
   std::transform(description.begin(), description.end(), description.begin(), ::toupper);

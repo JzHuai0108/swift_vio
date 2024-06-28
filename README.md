@@ -135,9 +135,9 @@ wstool merge swift_vio/sliding_window_estimator/dependencies.rosinstall
 wstool merge swift_vio/loop_closure/dependencies.rosinstall
 wstool update -j 8
 
-catkin build loop_closure_module sliding_window_estimator \
-  -DCeres_DIR=/home/$USER/Documents/slam_devel/lib/cmake/Ceres \
-  -DGLOG_INCLUDE_DIR_HINTS=/usr/include -DGLOG_LIBRARY_DIR_HINTS=/usr/lib \
+catkin build sliding_window_estimator \
+  -DCeres_DIR=$HOME/Documents/slam_devel/lib/cmake/Ceres \
+  -Dglog_DIR=$HOME/Documents/slam_devel/lib/cmake/glog \
   -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release -j4
 # -DCMAKE_PREFIX_PATH=/opt/ros/$ROS_DISTRO
 # -DDO_TIMING=ON

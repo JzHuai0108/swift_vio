@@ -1,5 +1,6 @@
 #include "swift_vio/StatAccumulator.h"
 #include <okvis/assert_macros.hpp>
+#include <fstream>
 
 namespace swift_vio {
 void StatAccumulator::refreshBuffer(int expectedNumEntries) {

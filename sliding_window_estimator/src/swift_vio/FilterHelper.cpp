@@ -4,6 +4,8 @@
 #include <swift_vio/ceres/EuclideanParamBlock.hpp>
 #include <swift_vio/IoUtil.hpp>
 
+#include <fstream>
+
 #include <Eigen/QR>
 
 namespace swift_vio {
