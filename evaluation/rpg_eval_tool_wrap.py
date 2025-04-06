@@ -5,7 +5,7 @@ import yaml
 import utility_functions
 
 def run_rpg_evaluation(rpg_eval_dir, eval_config_yaml, num_trials,
-                       results_dir, eval_output_dir):
+                       results_dir, eval_output_dir, max_diff=0.02):
     """
 
     :param rpg_eval_dir:
@@ -18,8 +18,8 @@ def run_rpg_evaluation(rpg_eval_dir, eval_config_yaml, num_trials,
     analyze_traj_script = os.path.join(rpg_eval_dir, "scripts/analyze_trajectories.py")
     cmd = "python3 {} {} --output_dir={} --results_dir={} --platform laptop " \
           "--odometry_error_per_dataset --plot_trajectories --recalculate_errors " \
-          "--rmse_table --rmse_boxplot --mul_trials={} --overall_odometry_error". \
-        format(analyze_traj_script, eval_config_yaml, eval_output_dir, results_dir, num_trials)
+          "--rmse_table --rmse_boxplot --mul_trials={} --overall_odometry_error --max_diff {}". \
+        format(analyze_traj_script, eval_config_yaml, eval_output_dir, results_dir, num_trials, max_diff)
     user_msg = 'cmd to rpg eval tool\n{}\n'.format(cmd)
     out_stream = open(os.path.join(eval_output_dir, "out.log"), 'w')
     err_stream = open(os.path.join(eval_output_dir, "err.log"), 'w')
