@@ -29,7 +29,7 @@ import os
 import cv2
 import numpy as np
 import pandas as pd
-# import yaml
+import time
 
 from rosbags.rosbag1 import Reader
 from rosbags.typesys import Stores, get_typestore
@@ -178,6 +178,7 @@ def main():
     right_msgs = {}
     reader = Reader(args.bag)
     reader.open()
+    frame_rate = 30.0
     for connection, timestamp, rawdata in reader.messages():
         if connection.topic == args.left_topic:
             msg = typestore.deserialize_ros1(rawdata, connection.msgtype)
@@ -187,6 +188,8 @@ def main():
             msg = typestore.deserialize_ros1(rawdata, connection.msgtype)
             t = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
             right_msgs[t] = msg
+        if vertex_id == len(paired_timestamps):
+            break
         t_left = paired_timestamps[vertex_id][0]
         t_right = paired_timestamps[vertex_id][1]
         if t_left not in left_msgs or t_right not in right_msgs:
@@ -207,6 +210,8 @@ def main():
             left_time = left_msg.header.stamp.sec + left_msg.header.stamp.nanosec * 1e-9
             right_time = right_msg.header.stamp.sec + right_msg.header.stamp.nanosec * 1e-9
 
+
+        tic = time.time()
         # 1. Extract features for left and right images.
         feats_left = disk_model.extract(left_img_tensor)
         feats_right = disk_model.extract(right_img_tensor)
@@ -246,6 +251,7 @@ def main():
         else:
             matches_ll_filtered = []
             matches_rr_filtered = []
+        toc = time.time()
 
         # 4. Update feature tracks.
         # Initialize current vertex track id lists.
@@ -279,6 +285,10 @@ def main():
             for i_prev, i_curr in matches_rr_filtered:
                 if prev_right_ids[i_prev] != -1 and right_track_ids[i_curr] == -1:
                     right_track_ids[i_curr] = prev_right_ids[i_prev]
+        toc2 = time.time()
+        frame_rate = 0.7 * frame_rate + 0.3 / (toc2 - tic)
+        if vertex_id % 100 == 50:
+            print(f"Vertex {vertex_id}: {toc - tic:.3f}s, {toc2 - toc:.3f}s, frame rate: {frame_rate:.2f} fps")
 
         # 5. Visualization.
         show_vertex = 6
@@ -429,6 +439,7 @@ def main():
     pd.DataFrame(observations_data).to_csv(observations_csv, index=False)
     pd.DataFrame(landmarks_data).to_csv(landmarks_csv, index=False)
 
+    print(f"Saved vertices to: {vertices_csv}")
     print(f"Saved tracks to: {tracks_csv}")
     print(f"Saved descriptors to: {descriptors_csv}")
     print(f"Saved observations to: {observations_csv}")
