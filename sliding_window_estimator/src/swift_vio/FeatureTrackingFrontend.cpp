@@ -152,19 +152,6 @@ bool FeatureTrackingFrontend::detectAndDescribe(size_t cameraIndex,
   descriptorExtractors_[cameraIndex]->compute(frameOut->image(cameraIndex),
                                               frameOut->keypoints(cameraIndex),
                                               frameOut->descriptors(cameraIndex));
-  // check every keypoint's y value
-  for (size_t i = 0; i < frameOut->keypoints(cameraIndex).size(); ++i) {
-    if (frameOut->keypoints(cameraIndex)[i].pt.y > 290) {
-      frameOut->keypoints(cameraIndex)[i].pt.y = -1;
-      // set its descriptor to random
-      cv::Mat randrow = cv::Mat::ones(1, 64, CV_8U);
-      for (int j = 0; j < 64; ++j) {
-        randrow.at<uint8_t>(0, j) = std::rand() % 2;
-      }
-      frameOut->descriptors(cameraIndex).row(i) = randrow;
-    }
-  }
-
   return true;
 }
 

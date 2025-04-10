@@ -104,6 +104,13 @@ def ransac_filter_matches(kpts0, kpts1, matches, ransac_thresh=3.0, confidence=0
     return filtered
 
 
+def odd_int(value):
+    ivalue = int(value)
+    if ivalue % 2 == 0:
+        raise argparse.ArgumentTypeError("%s is not an odd integer" % value)
+    return ivalue
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Extract robust stereo feature tracks with temporal tracking using DISK + LightGlue."
@@ -112,6 +119,12 @@ def main():
     parser.add_argument("--left_topic", default="/zed2i/zed_node/left_raw/image_raw_gray/compressed", help="Left image topic.")
     parser.add_argument("--right_topic", default="/zed2i/zed_node/right_raw/image_raw_gray/compressed", help="Right image topic.")
     parser.add_argument("--camera_yaml", default="cameras.yaml", help="Path to camera parameters YAML file.")
+    parser.add_argument(
+        "--nms_window_size",
+        type=odd_int,
+        default=15,
+        help="Odd window size for NMS (non-maximum suppression) to suppress repetitive feature points."
+    )
     parser.add_argument("--output_dir", required=True, help="Directory to save output CSV files.")
     parser.add_argument("--max_frames", default=-1, type=int,
                         help="Maximum number of frames to process (-1 for no limit).")
@@ -123,7 +136,7 @@ def main():
     # print("Loaded camera parameters from", args.camera_yaml)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    disk_model = DISK(max_num_keypoints=2048).eval().to(device)
+    disk_model = DISK(max_num_keypoints=2048, nms_window_size=args.nms_window_size).eval().to(device)
     matcher = LightGlue(features="disk").eval().to(device)
     global_track_id = 0
 
@@ -406,6 +419,7 @@ def main():
                     "landmark_id": right_track_ids[i],
                 })
                 landmarks_set.add(right_track_ids[i])
+
         vertex_id += 1
         # remove those msgs earlier than t_left - 1 and t_right - 1
         for t in list(left_msgs.keys()):
@@ -414,6 +428,13 @@ def main():
         for t in list(right_msgs.keys()):
             if t < t_right - 1:
                 del right_msgs[t]
+        if vertex_id % 200 == 0:
+            # descriptors_csv = os.path.join(args.output_dir, f"descriptors_{vertex_id}.csv")
+            # pd.DataFrame(descriptors_data).to_csv(descriptors_csv, index=False, header=False)
+            # print(f"Saved descriptors to: {descriptors_csv}")
+            descriptors_data = []
+
+        torch.cuda.empty_cache()
     reader.close()
 
     # Build landmarks data.
@@ -423,7 +444,6 @@ def main():
     # Save CSV files.
     vertices_csv = os.path.join(args.output_dir, "vertices.csv")
     tracks_csv = os.path.join(args.output_dir, "tracks.csv")
-    descriptors_csv = os.path.join(args.output_dir, "descriptors.csv")
     observations_csv = os.path.join(args.output_dir, "observations.csv")
     landmarks_csv = os.path.join(args.output_dir, "landmarks.csv")
 
@@ -435,13 +455,15 @@ def main():
     df['time'] = df['time'].apply(lambda x: f"{x:.9f}")
     df.to_csv(tracks_csv, index=False)
 
-    pd.DataFrame(descriptors_data).to_csv(descriptors_csv, index=False, header=False)
     pd.DataFrame(observations_data).to_csv(observations_csv, index=False)
     pd.DataFrame(landmarks_data).to_csv(landmarks_csv, index=False)
 
+    descriptors_csv = os.path.join(args.output_dir, f"descriptors_{vertex_id}.csv")
+    pd.DataFrame(descriptors_data).to_csv(descriptors_csv, index=False, header=False)
+    print(f"Saved final descriptors to: {descriptors_csv}")
+
     print(f"Saved vertices to: {vertices_csv}")
     print(f"Saved tracks to: {tracks_csv}")
-    print(f"Saved descriptors to: {descriptors_csv}")
     print(f"Saved observations to: {observations_csv}")
     print(f"Saved landmarks to: {landmarks_csv}")
 

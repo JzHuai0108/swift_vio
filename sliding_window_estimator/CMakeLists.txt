@@ -195,6 +195,7 @@ list(APPEND SOURCEFILES
     src/swift_vio/EkfUpdater.cpp
     src/swift_vio/EstimatorBase.cpp
     src/swift_vio/EstimationHelper.cpp
+    src/swift_vio/ExternalFramewiseFrontend.cpp
     src/swift_vio/FrameSynchronizer.cpp
     src/swift_vio/FeatureTrackingFrontend.cpp
     src/swift_vio/FeatureTriangulation.cpp

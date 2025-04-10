@@ -2,7 +2,6 @@
 # camera IMU relative pose refers to https://stereolabs.github.io/zed-open-capture/
 # and https://www.stereolabs.com/docs/positional-tracking/coordinate-frames/
 
-%YAML:1.0
 # Zed2i camera calibration parameters can be downloaded from https://www.stereolabs.com/developers/calib.
 # The serial number is provided in imu.txt.
 # Per [discussion](https://community.stereolabs.com/t/zed-calibration-multiple-distortion-coefficients-what-are-these/3337),

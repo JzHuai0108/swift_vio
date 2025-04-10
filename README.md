@@ -112,6 +112,25 @@ make -j $(nproc) check # (optional, runs unit tests)
 sudo make -j $(nproc) install
 ```
 
+## Install on mamba ros noetic venv ros_env
+First, create the robostack ros noetic venv ros_env following offical instructions.
+
+Second, build ceres solver using the ros_env glog, and set CMAKE_INSTALL_PREFIX to current_ws/devel
+
+```
+cd ceres-solver
+git checkout ce9e902b86be52d347a142429be1dbe3f326de0b
+cd build
+cmake .. -DCMAKE_INSTALL_PREFIX=/home/pi/Documents/vision/swift_vio_ws/devel/ -DCMAKE_CUDA_ARCHITECTURES=89 \
+    -DCMAKE_CUDA_COMPILER=/usr/local/cuda/bin/nvcc
+```
+
+Third, build swift_vio with catkin build, using ros_env glog, and the locally installed ceres solver.
+
+```
+catkin build sliding_window_estimator
+```
+
 ### Build swift_vio
 
 ```

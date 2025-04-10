@@ -5,6 +5,7 @@
 #include <gtsam/VioBackEndParams.h>
 
 #include <swift_vio/FeatureTrackingFrontend.hpp>
+#include <swift_vio/ExternalFramewiseFrontend.hpp>
 #include <swift_vio/ImuInitializer.h>
 #include <swift_vio/IoUtil.hpp>
 #include <swift_vio/SlidingWindowFilter.h>
@@ -22,6 +23,9 @@ namespace swift_vio {
 std::shared_ptr<CameraFrontendBase> createFrontend(
     int numCameras, const FrontendOptions& frontendOptions) {
   switch (frontendOptions.featureTrackingMethod) {
+    case FeatureTrackingScheme::ExternalFramewiseMatching:
+      return std::shared_ptr<CameraFrontendBase>(
+            new swift_vio::ExternalFramewiseFrontend(numCameras, frontendOptions));
     default:
       return std::shared_ptr<CameraFrontendBase>(
             new swift_vio::FeatureTrackingFrontend(numCameras, frontendOptions));
