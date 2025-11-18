@@ -138,7 +138,6 @@ FIND_PACKAGE(SUITESPARSE)
 include_directories(${SUITESPARSE_INCLUDE_DIRS})
 
 find_package(Ceres REQUIRED)
-include_directories(${CERES_INCLUDE_DIRS})
 
 find_package(Sophus)
 include_directories(${Sophus_INCLUDE_DIRS})

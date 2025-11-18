@@ -293,16 +293,17 @@ void CameraObservationJacobianTest::propagatePoseAndVelocityForMapPoint(
     pointDataPtr->setVelocityAndBiasParameterBlockPtr(observationIndex,
                                                       speedBlockPtr, biasBlockPtr);
   }
-  pointDataPtr->setCameraTimeParameterPtrs({cameraParameterBlocks_[CameraParamIndex::TD]},
-                                           {cameraParameterBlocks_[CameraParamIndex::TR]});
+  pointDataPtr->setCameraTimeParameterPtrs({cameraParameterBlocks_[CameraParamIndex::TD]->parameters()},
+                                           {cameraParameterBlocks_[CameraParamIndex::TR]->parameters()});
 
-  std::vector<std::shared_ptr<const okvis::ceres::ParameterBlock>>
-      imuAugmentedBlocks;
+  std::vector<const double*> imuAugmentedBlocks;
+  std::vector<size_t> imuAugmentedParamBlockDims;
   for (auto &ptr : imuAugmentedBlocks_) {
-    imuAugmentedBlocks.push_back(ptr);
+    imuAugmentedBlocks.push_back(ptr->parameters());
+    imuAugmentedParamBlockDims.push_back(ptr->dimension());
   }
   pointDataPtr->setImuAugmentedParameterPtrs(imuAugmentedBlocks,
-                                             imuParameters_);
+      imuAugmentedParamBlockDims, imuParameters_);
   pointDataPtr->computePoseAndVelocityAtObservation();
 }
 

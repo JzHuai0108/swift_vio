@@ -96,7 +96,7 @@ struct CovPropConfig {
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
-  CovPropConfig(bool nominalPose, bool _nominalImuIntrinsics)
+  CovPropConfig(bool nominalPose, bool _nominalImuIntrinsics, unsigned int seed = time(0))
       : g(9.81),
         sigma_g_c(5e-2),
         sigma_a_c(3e-2),
@@ -104,7 +104,7 @@ struct CovPropConfig {
         sigma_aw_c(2e-3),
         dt(0.1),
         nominalImuIntrinsics(_nominalImuIntrinsics) {
-    srand((unsigned int)time(0));
+    srand(seed);
 
     imuParams.g_max = 7.8;
     imuParams.a_max = 176;
@@ -124,7 +124,7 @@ struct CovPropConfig {
                                  vio::gauss_rand(0, 1), vio::gauss_rand(0, 1));
       q_WS0.normalize();
     }
-    sb0 << 0, 0, 0, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1;
+    sb0 << vio::gauss_rand(0, 1), vio::gauss_rand(0, 1), vio::gauss_rand(0, 1), 0.1, 0.1, 0.1, 0.1, 0.1, 0.1;
     for (int jack = 0; jack < 1000; ++jack) {
       Eigen::Vector3d gyr = Eigen::Vector3d::Random();  // range from [-1, 1]
       Eigen::Vector3d acc = Eigen::Vector3d::Random();

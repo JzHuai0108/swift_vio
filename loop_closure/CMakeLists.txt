@@ -81,7 +81,6 @@ include_directories(${BRISK_INCLUDE_DIRS})
 find_package(opengv REQUIRED)
 
 find_package(Ceres REQUIRED)
-include_directories(${CERES_INCLUDE_DIRS})
 
 find_package(Sophus)
 include_directories(${Sophus_INCLUDE_DIRS})

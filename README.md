@@ -15,7 +15,9 @@ Table of Contents
 - [README](#readme)
   - [Installation Guide](#installation-guide)
     - [Dependencies](#dependencies)
+  - [Install on mamba ros noetic venv ros\_env](#install-on-mamba-ros-noetic-venv-ros_env)
     - [Build swift\_vio](#build-swift_vio)
+    - [Build Tests for a package](#build-tests-for-a-package)
     - [Run Tests](#run-tests)
   - [Simulation test](#simulation-test)
   - [Process Datasets](#process-datasets)
@@ -69,7 +71,7 @@ However, in Ubuntu 16, the system wide Eigen library (usually of version 3.2) do
 meet the requirements of ceres solver used by swift_vio.
 Therefore, a newer Eigen library (newer than 3.3.4) should be downloaded from 
 [here](https://github.com/eigenteam/eigen-git-mirror/releases)
-and installed in a local directory say $HOME/slam_devel by the below commands.
+and installed in a local directory say $HOME/Documents/slam_devel by the below commands.
 
 ```
 mkdir -p $HOME/slam_src
@@ -80,7 +82,7 @@ mv eigen-git-mirror-3.3.4 eigen-3.3.4
 cd $HOME/slam_src/eigen-3.3.4
 mkdir build
 cd build
-cmake .. -DCMAKE_INSTALL_PREFIX="$HOME/slam_devel"
+cmake .. -DCMAKE_INSTALL_PREFIX="$HOME/Documents/slam_devel"
 make install
 ```
 
@@ -97,13 +99,13 @@ git checkout b1f441dea9c2c59354c363a60c6e0f01305985ee
 # 342f30d148fae84c92ff71705c9e50e0a3683bda(previously tested commit)
 mkdir build && cd build
 
-# GTSAM can be installed locally, e.g., at $HOME/slam_devel, but 
+# GTSAM can be installed locally, e.g., at $HOME/Documents/slam_devel, but 
 # /usr/local is recommended as it has no issue when debugging swift_vio in QtCreator.
 
 cmake -DCMAKE_INSTALL_PREFIX=/usr/local -DCMAKE_BUILD_TYPE=Release \
   -DGTSAM_TANGENT_PREINTEGRATION=OFF -DGTSAM_POSE3_EXPMAP=ON -DGTSAM_ROT3_EXPMAP=ON \
   -DGTSAM_USE_SYSTEM_EIGEN=ON -DGTSAM_BUILD_WITH_MARCH_NATIVE=OFF ..
-# -DEIGEN3_INCLUDE_DIR=$HOME/slam_devel/include/eigen3 -DEIGEN_INCLUDE_DIR=$HOME/slam_devel/include/eigen3 # for Ubuntu 16
+# -DEIGEN3_INCLUDE_DIR=$HOME/Documents/slam_devel/include/eigen3 -DEIGEN_INCLUDE_DIR=$HOME/Documents/slam_devel/include/eigen3 # for Ubuntu 16
 # In Ubuntu 16, to circumvent the incompatible system-wide Eigen, passing the local Eigen by EIGEN_INCLUDE_DIR is needed.
 # -DGTSAM_BUILD_WITH_MARCH_NATIVE=OFF # for linux, https://github.com/gisbi-kim/FAST_LIO_SLAM/issues/8
 
@@ -121,7 +123,7 @@ Second, build ceres solver using the ros_env glog, and set CMAKE_INSTALL_PREFIX 
 cd ceres-solver
 git checkout ce9e902b86be52d347a142429be1dbe3f326de0b
 cd build
-cmake .. -DCMAKE_INSTALL_PREFIX=/home/pi/Documents/vision/swift_vio_ws/devel/ -DCMAKE_CUDA_ARCHITECTURES=89 \
+cmake .. -DCMAKE_INSTALL_PREFIX=/home/jhuai/Documents/slam_devel/ -DCMAKE_CUDA_ARCHITECTURES=89 \
     -DCMAKE_CUDA_COMPILER=/usr/local/cuda/bin/nvcc
 ```
 
@@ -142,7 +144,7 @@ catkin config --merge-devel # Necessary for catkin_tools >= 0.4.
 catkin config --extend /opt/ros/$ROS_DISTRO
 catkin config --cmake-args -DBUILD_TESTS=ON \
  -DGTSAM_DIR=/usr/local/lib/cmake/GTSAM
-# -DEIGEN3_INCLUDE_DIR=$HOME/slam_devel/include/eigen3 -DEIGEN_INCLUDE_DIR=$HOME/slam_devel/include/eigen3 # for Ubuntu 16
+# -DEIGEN3_INCLUDE_DIR=$HOME/Documents/slam_devel/include/eigen3 -DEIGEN_INCLUDE_DIR=$HOME/Documents/slam_devel/include/eigen3 # for Ubuntu 16
 
 # Clone the repository and its dependencies.
 cd src
@@ -156,8 +158,9 @@ wstool update -j 8
 
 catkin build sliding_window_estimator \
   -DCeres_DIR=$HOME/Documents/slam_devel/lib/cmake/Ceres \
-  -Dglog_DIR=$HOME/Documents/slam_devel/lib/cmake/glog \
-  -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release -j4
+  -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release -j4 -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+# -Dglog_DIR=$HOME/Documents/slam_devel/lib/cmake/glog # if glog is installed from source
+
 # -DCMAKE_PREFIX_PATH=/opt/ros/$ROS_DISTRO
 # -DDO_TIMING=ON
 # -DUSE_SANITIZER=Address
@@ -190,6 +193,11 @@ which depends on system wide Eigen.
 The latter has been taken care in [CMakeLists.txt](CMakeLists.txt).
 In the end, the workspace should be clear of traces of system wide Eigen. That is, 
 no /usr/include/eigen3 should appear when searching in files of the workspace.
+
+### Build Tests for a package
+```
+catkin build sliding_window_estimator --catkin-make-args tests
+```
 
 ### Run Tests
 You may build and run tests to check the quality of the code.

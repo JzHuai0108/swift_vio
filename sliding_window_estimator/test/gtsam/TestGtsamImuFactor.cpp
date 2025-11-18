@@ -5,6 +5,7 @@
  * @author  J. Huai
  */
 #include <gtest/gtest.h>
+#include <fstream>
 
 #include <gtsam/navigation/CombinedImuFactor.h>
 #include <gtsam/navigation/ImuBias.h>
@@ -163,73 +164,104 @@ void ImuOdometryGtsam(const Eigen::Vector3d& p_WS_W0,
 
 TEST(ImuOdometry, CovariancePropagationFromZero) {
   bool verbose = true;
-  srand((unsigned int)time(0));
-  CovPropConfig<swift_vio::Imu_BG_BA> cpc(false, true);
-  okvis::kinematics::Transformation T_WS =
-      okvis::kinematics::Transformation(cpc.get_p_WS_W0(), cpc.get_q_WS0());
-  Eigen::Vector3d speed = cpc.get_v_WS0();
-  Eigen::Matrix<double, 6, 1> bias = cpc.get_bias0();
-  okvis::timing::Timer timer("RK4", false);
-  Eigen::Matrix<double, 15, 15> covRK4, jacobianRK4;
-  covRK4.setZero();
-  jacobianRK4.setIdentity();
+  const std::string outputdir = "./";
+  const std::string baseOutputPath =
+    outputdir.empty() ? "./"
+                      : (outputdir.back() == '/' ? outputdir : outputdir + "/");
+  for (int seed = 0; seed < 100; ++seed) {
+    CovPropConfig<swift_vio::Imu_BG_BA> cpc(false, true, seed);
+    okvis::kinematics::Transformation T_WS =
+        okvis::kinematics::Transformation(cpc.get_p_WS_W0(), cpc.get_q_WS0());
+    Eigen::Vector3d speed = cpc.get_v_WS0();
+    Eigen::Matrix<double, 6, 1> bias = cpc.get_bias0();
+    okvis::timing::Timer timer("RK4", false);
+    Eigen::Matrix<double, 15, 15> covRK4, jacobianRK4;
+    covRK4.setZero();
+    jacobianRK4.setIdentity();
 
-  swift_vio::Imu_BG_BA imuModel;
-  imuModel.updateParameters(bias.data(), cpc.getImuExtraParamPtr());
-  int numUsedImuMeasurements = swift_vio::ImuOdometry::propagation_RungeKutta(
-      cpc.get_imu_measurements(), cpc.get_imu_params(), T_WS, speed,
-      imuModel, cpc.get_meas_begin_time(), cpc.get_meas_end_time(), &covRK4, &jacobianRK4);
-  double timeElapsed = timer.stop();
+    swift_vio::Imu_BG_BA imuModel;
+    imuModel.updateParameters(bias.data(), cpc.getImuExtraParamPtr());
+    int numUsedImuMeasurements = swift_vio::ImuOdometry::propagation_RungeKutta(
+        cpc.get_imu_measurements(), cpc.get_imu_params(), T_WS, speed,
+        imuModel, cpc.get_meas_begin_time(), cpc.get_meas_end_time(), &covRK4, &jacobianRK4);
+    double timeElapsed = timer.stop();
 
-  Eigen::Vector3d p_WS_RK4 = T_WS.r();
-  Eigen::Quaterniond q_WS_RK4 = T_WS.q();
-  Eigen::Vector3d speedRK4 = speed;
-  Eigen::Matrix<double, 6, 1> biasRK4 = bias;
-  Eigen::Matrix<double, 15, 1> covDiagonalRK4 = covRK4.diagonal();
-  Eigen::Matrix<double, 15, 1> sqrtCovDiagonalRK4 = covDiagonalRK4.cwiseSqrt();
+    Eigen::Vector3d p_WS_RK4 = T_WS.r();
+    Eigen::Quaterniond q_WS_RK4 = T_WS.q();
+    Eigen::Vector3d speedRK4 = speed;
+    Eigen::Matrix<double, 6, 1> biasRK4 = bias;
+    Eigen::Matrix<double, 15, 1> covDiagonalRK4 = covRK4.diagonal();
+    Eigen::Matrix<double, 15, 1> sqrtCovDiagonalRK4 = covDiagonalRK4.cwiseSqrt();
 
-  std::cout << "\n>>> Time used by RK4 forward propagtion with "
-               "0 initial covariance " << timeElapsed << std::endl;
-  if (verbose) {
-    std::cout << "numUsedMeas " << numUsedImuMeasurements << " totalMeas "
-              << (int)cpc.get_meas_size() << std::endl;
-    std::cout << "q_WS " << q_WS_RK4.w() << " " << q_WS_RK4.x() << " "
-              << q_WS_RK4.y() << " " << q_WS_RK4.z() << std::endl;
-    std::cout << "p_WS_W " << p_WS_RK4.transpose() << std::endl;
-    std::cout << "speed and bias " << speedRK4.transpose() << " " << biasRK4.transpose() << std::endl;
-    std::cout << "cov diagonal sqrt " << std::endl;
-    std::cout << sqrtCovDiagonalRK4.transpose() << std::endl;
-    std::cout << "Jacobian super diagonal " << std::endl;
-    std::cout << vio::superdiagonal(jacobianRK4).transpose() << std::endl;
-//    std::cout << "Covariance\n" << covRK4.format(commaInitFmt) << "\n";
-//    std::cout << "Jacobian\n" << jacobianRK4.format(commaInitFmt) << std::endl;
+    std::cout << "\n>>> Time used by RK4 forward propagtion with "
+                "0 initial covariance " << timeElapsed << std::endl;
+    if (verbose) {
+        std::cout << "numUsedMeas " << numUsedImuMeasurements << " totalMeas "
+                << (int)cpc.get_meas_size() << std::endl;
+        std::cout << "q_WS " << q_WS_RK4.w() << " " << q_WS_RK4.x() << " "
+                << q_WS_RK4.y() << " " << q_WS_RK4.z() << std::endl;
+        std::cout << "p_WS_W " << p_WS_RK4.transpose() << std::endl;
+        std::cout << "speed and bias " << speedRK4.transpose() << " " << biasRK4.transpose() << std::endl;
+        std::cout << "cov diagonal sqrt " << std::endl;
+        std::cout << sqrtCovDiagonalRK4.transpose() << std::endl;
+        std::cout << "Jacobian super diagonal " << std::endl;
+        std::cout << vio::superdiagonal(jacobianRK4).transpose() << std::endl;
+    //    std::cout << "Covariance\n" << covRK4.format(commaInitFmt) << "\n";
+    //    std::cout << "Jacobian\n" << jacobianRK4.format(commaInitFmt) << std::endl;
+    }
+
+    Eigen::Vector3d p_WS_gtsam;
+    Eigen::Quaterniond q_WS_gtsam;
+    okvis::SpeedAndBiases speedAndBiasGtsam;
+    Eigen::Matrix<double, 15, 15> covGtsam;
+    Eigen::Matrix<double, 15, 15> jacobianGtsam;
+    ImuOdometryGtsam(cpc.get_p_WS_W0(), cpc.get_q_WS0(), cpc.get_sb0(),
+                    cpc.get_imu_measurements(), cpc.get_imu_params(),
+                    &p_WS_gtsam, &q_WS_gtsam, &speedAndBiasGtsam, &covGtsam,
+                    &jacobianGtsam, verbose);
+
+    EXPECT_LT((p_WS_RK4 - p_WS_gtsam).norm() / p_WS_RK4.norm(),  5e-3);
+    check_q_near(q_WS_RK4, q_WS_gtsam, 1e-5);
+    EXPECT_LT((speedRK4 - speedAndBiasGtsam.head<3>()).norm() / speedRK4.norm(), 3e-3);
+    EXPECT_LT((biasRK4 - speedAndBiasGtsam.tail<6>()).norm(), 1e-6);
+
+    std::cout << "Check jacobians of RK4 and gtsam\n";
+    checkSelectiveRatio(jacobianRK4.topLeftCorner<15, 9>(),
+                        jacobianGtsam.topLeftCorner<15, 9>(), 0.09, 1e-3);
+    checkSelectiveRatio(jacobianRK4.topRightCorner<15, 6>(),
+                        jacobianGtsam.topRightCorner<15, 6>(), 0.2, 1e-3);
+
+    std::cout << "Check P, V, Q covariance of RK4 and gtsam\n";
+    checkSelectiveRatio(covRK4.topLeftCorner<15, 9>(),
+                        covGtsam.topLeftCorner<15, 9>(), 0.35, 2, 1);
+    std::cout << "Check Bg, Ba covariance of RK4 and gtsam\n";
+    checkSelectiveRatio(covRK4.topRightCorner<15, 6>(),
+                        covGtsam.topRightCorner<15, 6>(), 2.5e-1, 10, 5);
+    auto saveMatrix = [&](const std::string& name,
+                          const Eigen::Matrix<double, 15, 15>& mat) {
+      const std::string filename =
+          (baseOutputPath.empty() ? "" : baseOutputPath) + name + "_" +
+          std::to_string(seed) + ".txt";
+      std::ofstream ofs(filename, std::ios::trunc);
+      if (!ofs.is_open()) {
+        std::cerr << "Failed to open " << filename << " for writing\n";
+        return;
+      }
+      ofs.setf(std::ios::fixed);
+      ofs.precision(18);
+      for (int r = 0; r < 15; ++r) {
+        for (int c = 0; c < 15; ++c) {
+          ofs << mat(r, c);
+          if (c < 14) {
+            ofs << ' ';
+          }
+        }
+        ofs << '\n';
+      }
+    };
+    saveMatrix("jacobianRK4", jacobianRK4);
+    saveMatrix("jacobianGtsam", jacobianGtsam);
+    saveMatrix("covRK4", covRK4);
+    saveMatrix("covGtsam", covGtsam);
   }
-
-  Eigen::Vector3d p_WS_gtsam;
-  Eigen::Quaterniond q_WS_gtsam;
-  okvis::SpeedAndBiases speedAndBiasGtsam;
-  Eigen::Matrix<double, 15, 15> covGtsam;
-  Eigen::Matrix<double, 15, 15> jacobianGtsam;
-  ImuOdometryGtsam(cpc.get_p_WS_W0(), cpc.get_q_WS0(), cpc.get_sb0(),
-                   cpc.get_imu_measurements(), cpc.get_imu_params(),
-                   &p_WS_gtsam, &q_WS_gtsam, &speedAndBiasGtsam, &covGtsam,
-                   &jacobianGtsam, verbose);
-
-  EXPECT_LT((p_WS_RK4 - p_WS_gtsam).norm() / p_WS_RK4.norm(),  5e-3);
-  check_q_near(q_WS_RK4, q_WS_gtsam, 1e-5);
-  EXPECT_LT((speedRK4 - speedAndBiasGtsam.head<3>()).norm() / speedRK4.norm(), 3e-3);
-  EXPECT_LT((biasRK4 - speedAndBiasGtsam.tail<6>()).norm(), 1e-6);
-
-  std::cout << "Check jacobians of RK4 and gtsam\n";
-  checkSelectiveRatio(jacobianRK4.topLeftCorner<15, 9>(),
-                      jacobianGtsam.topLeftCorner<15, 9>(), 0.09, 1e-3);
-  checkSelectiveRatio(jacobianRK4.topRightCorner<15, 6>(),
-                      jacobianGtsam.topRightCorner<15, 6>(), 0.2, 1e-3);
-
-  std::cout << "Check P, V, Q covariance of RK4 and gtsam\n";
-  checkSelectiveRatio(covRK4.topLeftCorner<15, 9>(),
-                      covGtsam.topLeftCorner<15, 9>(), 0.35, 2, 1);
-  std::cout << "Check Bg, Ba covariance of RK4 and gtsam\n";
-  checkSelectiveRatio(covRK4.topRightCorner<15, 6>(),
-                      covGtsam.topRightCorner<15, 6>(), 2.5e-1, 10, 5);
 }
