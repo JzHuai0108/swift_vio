@@ -87,6 +87,7 @@ struct CovPropConfig {
   Eigen::Vector3d p_WS_W0;
   Eigen::Quaterniond q_WS0;
   Eigen::Matrix<double, 9, 1> sb0;
+  Eigen::Matrix<double, 15, 15> cov0;
   okvis::ImuMeasurementDeque imuMeasurements;
   Eigen::Matrix<double, ImuModelT::kAugmentedMinDim, 1> imuAugmentedParams;
 
@@ -102,7 +103,7 @@ struct CovPropConfig {
         sigma_a_c(3e-2),
         sigma_gw_c(7e-3),
         sigma_aw_c(2e-3),
-        dt(0.1),
+        dt(0.005),
         nominalImuIntrinsics(_nominalImuIntrinsics) {
     srand(seed);
 
@@ -113,6 +114,7 @@ struct CovPropConfig {
     imuParams.sigma_gw_c = sigma_gw_c;
     imuParams.sigma_aw_c = sigma_aw_c;
     imuParams.g = g;
+    int freq = std::round(1.0 / dt);
 
     if (nominalPose) {
       p_WS_W0 = Eigen::Vector3d(0, 0, 0);
@@ -125,10 +127,18 @@ struct CovPropConfig {
       q_WS0.normalize();
     }
     sb0 << vio::gauss_rand(0, 1), vio::gauss_rand(0, 1), vio::gauss_rand(0, 1), 0.1, 0.1, 0.1, 0.1, 0.1, 0.1;
-    for (int jack = 0; jack < 1000; ++jack) {
+
+    cov0.setIdentity();
+    cov0.diag().head<3>()        = vio::uniform_rand(0.1, 1) * 10;  // p
+    cov0.diag().segment<3>(3)    = vio::uniform_rand(0.1, 1) * 5;   // q
+    cov0.diag().segment<3>(6)    = vio::uniform_rand(0.1, 1) * 20;  // v
+    cov0.diag().segment<3>(9)    = vio::uniform_rand(0.1, 1) * 0.1; // bg
+    cov0.diag().segment<3>(12)   = vio::uniform_rand(0.1, 1) * 0.2; // ba
+
+    for (int jack = 0; jack < freq * 10; ++jack) {
       Eigen::Vector3d gyr = Eigen::Vector3d::Random();  // range from [-1, 1]
       Eigen::Vector3d acc = Eigen::Vector3d::Random();
-      acc[2] = 10 + vio::gauss_rand(0.0, 0.1);
+      acc[2] = g + vio::gauss_rand(0.0, 0.1);
       imuMeasurements.push_back(okvis::ImuMeasurement(
           okvis::Time(jack * dt), okvis::ImuSensorReadings(gyr, acc)));
     }
@@ -151,6 +161,8 @@ struct CovPropConfig {
   Eigen::Matrix<double, 9, 1> get_sb0() const { return sb0; }
   Eigen::Matrix<double, 3, 1> get_v_WS0() const { return sb0.head<3>(); }
   Eigen::Matrix<double, 6, 1> get_bias0() const { return sb0.tail<6>(); }
+  Eigen::Matrix<double, 15, 15> get_cov0() const { return cov0; }
+
   const okvis::ImuMeasurementDeque& get_imu_measurements() const {
     return imuMeasurements;
   }
