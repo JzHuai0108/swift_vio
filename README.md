@@ -86,6 +86,20 @@ cmake .. -DCMAKE_INSTALL_PREFIX="$HOME/Documents/slam_devel"
 make install
 ```
 
+* sophus
+
+```
+git clone https://github.com/stevenlovegrove/Sophus.git
+cd Sophus
+
+mkdir -p build && cd build
+cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$HOME/Documents/slam_devel
+
+make -j $(nproc)
+make install
+```
+
+
 * gtsam (Optional)
 
 ```
@@ -158,6 +172,7 @@ wstool update -j 8
 
 catkin build sliding_window_estimator \
   -DCeres_DIR=$HOME/Documents/slam_devel/lib/cmake/Ceres \
+  -DSophus_DIR=$HOME/Documents/slam_devel/lib/cmake/Sophus \
   -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release -j4 -DCMAKE_POLICY_VERSION_MINIMUM=3.5
 # -Dglog_DIR=$HOME/Documents/slam_devel/lib/cmake/glog # if glog is installed from source
 

@@ -19,7 +19,7 @@
 
 #include "sophus/se3.hpp"
 
-#include "CovPropConfig.hpp"
+#include "swift_vio/CovPropConfig.hpp"
 #include "eigen/gtest.hpp"
 
 // compare RungeKutta and Euler forward and backward integration
