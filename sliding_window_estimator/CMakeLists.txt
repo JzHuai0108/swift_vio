@@ -295,6 +295,9 @@ target_link_libraries(time_rotation_calibrator okvis_util okvis_time okvis_timin
 add_executable(vi_bundle_adjustment src/apps/vi_bundle_adjustment.cpp)
 target_link_libraries(vi_bundle_adjustment ${PROJECT_NAME})
 
+add_executable(propag_by_preint src/apps/propag_by_preint.cpp)
+target_link_libraries(propag_by_preint ${PROJECT_NAME} GTest::gtest)
+
 find_package(Boost COMPONENTS filesystem system thread REQUIRED)
 add_executable(average_transformations src/apps/average_transformations.cpp)
 target_link_libraries(average_transformations  ${Boost_FILESYSTEM_LIBRARY} ${Boost_SYSTEM_LIBRARY})

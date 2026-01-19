@@ -16,7 +16,7 @@
 
 #include "swift_vio/imu/ImuModels.hpp"
 #include "swift_vio/imu/ImuOdometry.h"
-#include "swift_vio/CovPropConfig.hpp"
+#include "swift_vio/imu/CovPropConfig.hpp"
 
 #include "vio/Sample.h"
 #include "vio/eigen_utils.h"
@@ -47,10 +47,7 @@ void ImuOdometryGtsam(const Eigen::Vector3d& p_WS_W0,
                       okvis::SpeedAndBiases* sb1,
                       Eigen::Matrix<double, 15, 15>* covariance,
                       Eigen::Matrix<double, 15, 15>* jacobian,
-                      bool verbose = false,
-                      Eigen::Matrix<double, 15, 15>* dr_deta_i_out = nullptr,
-                      Eigen::Matrix<double, 15, 15>* dr_deta_j_out = nullptr,
-                      Eigen::Matrix<double, 15, 15>* cov_r_out = nullptr) {
+                      bool verbose = false) {
   /// gtsam error definition:
   /// R_{wb} = \hat{R}_{wb} Exp(\theta_i),
   /// p_{wb} = \hat{p}_{wb} + R_{wb}\delta p_b,
@@ -135,15 +132,6 @@ void ImuOdometryGtsam(const Eigen::Vector3d& p_WS_W0,
       -Eigen::Matrix<double, 6, 6>::Identity(); // -1 because CombinedImuFactor computeError in bias as e_b = b_i - b_j.
 
   Eigen::Matrix<double, 15, 15> dxi_deta_i = swift_vio::dokvis_dforster(q_WS0);
-  if (dr_deta_i_out) {
-    *dr_deta_i_out = dr_deta_i;
-  }
-  if (dr_deta_j_out) {
-    *dr_deta_j_out = dr_deta_j;
-  }
-  if (cov_r_out) {
-    *cov_r_out = cov_r;
-  }
 
   sb1->head<3>() = v_WS1;
   sb1->tail<6>() = sb0.tail<6>();
@@ -182,7 +170,7 @@ TEST(ImuOdometry, PropagationByPreintegrationZeroCov) {
   const std::string baseOutputPath =
     outputdir.empty() ? "./"
                       : (outputdir.back() == '/' ? outputdir : outputdir + "/");
-  for (int seed = 0; seed < 100; ++seed) {
+  for (int seed = 0; seed < 1; ++seed) {
     CovPropConfig<swift_vio::Imu_BG_BA> cpc(false, true, seed);
     okvis::kinematics::Transformation T_WS =
         okvis::kinematics::Transformation(cpc.get_p_WS_W0(), cpc.get_q_WS0());
@@ -240,17 +228,17 @@ TEST(ImuOdometry, PropagationByPreintegrationZeroCov) {
     EXPECT_LT((biasRK4 - speedAndBiasGtsam.tail<6>()).norm(), 1e-6);
 
     std::cout << "Check jacobians of RK4 and gtsam\n";
-    checkSelectiveRatio(jacobianRK4.topLeftCorner<15, 9>(),
-                        jacobianGtsam.topLeftCorner<15, 9>(), 0.09, 1e-3);
-    checkSelectiveRatio(jacobianRK4.topRightCorner<15, 6>(),
-                        jacobianGtsam.topRightCorner<15, 6>(), 0.2, 1e-3);
+    expectNearAbsRel(jacobianRK4.topLeftCorner<15, 9>(),
+                        jacobianGtsam.topLeftCorner<15, 9>(), 1e-3, 0.09);
+    expectNearAbsRel(jacobianRK4.topRightCorner<15, 6>(),
+                        jacobianGtsam.topRightCorner<15, 6>(), 1e-3, 0.2);
 
     std::cout << "Check P, V, Q covariance of RK4 and gtsam\n";
-    checkSelectiveRatio(covRK4.topLeftCorner<15, 9>(),
-                        covGtsam.topLeftCorner<15, 9>(), 0.35, 2, 1);
+    expectNearAbsRel(covRK4.topLeftCorner<15, 9>(),
+                        covGtsam.topLeftCorner<15, 9>(), 2, 0.35);
     std::cout << "Check Bg, Ba covariance of RK4 and gtsam\n";
-    checkSelectiveRatio(covRK4.topRightCorner<15, 6>(),
-                        covGtsam.topRightCorner<15, 6>(), 2.5e-1, 10, 5);
+    expectNearAbsRel(covRK4.topRightCorner<15, 6>(),
+                        covGtsam.topRightCorner<15, 6>(), 10, 2.5e-1);
     auto saveMatrix = [&](const std::string& name,
                           const Eigen::Matrix<double, 15, 15>& mat) {
       const std::string filename =

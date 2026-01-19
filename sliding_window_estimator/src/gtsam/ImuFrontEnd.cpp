@@ -112,13 +112,14 @@ int ImuFrontEnd::preintegrateImuMeasurements(
   double Delta_t = 0;
   bool hasStarted = false;
   int i = 0;
-  for (okvis::ImuMeasurementDeque::const_iterator it = imuMeasurements.begin();
-       it != imuMeasurements.end(); ++it) {
-    Eigen::Vector3d omega_S_0 = it->measurement.gyroscopes;
-    Eigen::Vector3d acc_S_0 = it->measurement.accelerometers;
-    Eigen::Vector3d omega_S_1 = (it + 1)->measurement.gyroscopes;
-    Eigen::Vector3d acc_S_1 = (it + 1)->measurement.accelerometers;
-
+  okvis::ImuMeasurementDeque::const_iterator it = imuMeasurements.begin();
+  for (int k = 0; k + 1 < imuMeasurements.size(); ++k, ++it) {
+    const auto& m0 = imuMeasurements[k];
+    const auto& m1 = imuMeasurements[k + 1];
+    Eigen::Vector3d omega_S_0 = m0.measurement.gyroscopes;
+    Eigen::Vector3d acc_S_0 = m0.measurement.accelerometers;
+    Eigen::Vector3d omega_S_1 = m1.measurement.gyroscopes;
+    Eigen::Vector3d acc_S_1 = m1.measurement.accelerometers;
     // time delta
     okvis::Time nexttime;
     if ((it + 1) == imuMeasurements.end()) {

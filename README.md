@@ -170,9 +170,11 @@ wstool merge swift_vio/sliding_window_estimator/dependencies.rosinstall
 wstool merge swift_vio/loop_closure/dependencies.rosinstall
 wstool update -j 8
 
+catkin config -DCMAKE_PREFIX_PATH=$HOME/Documents/slam_devel
 catkin build sliding_window_estimator \
   -DCeres_DIR=$HOME/Documents/slam_devel/lib/cmake/Ceres \
   -DSophus_DIR=$HOME/Documents/slam_devel/lib/cmake/Sophus \
+  -Dopengv_DIR=$HOME/Documents/slam_devel/lib/cmake/opengv-1.0 \
   -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release -j4 -DCMAKE_POLICY_VERSION_MINIMUM=3.5
 # -Dglog_DIR=$HOME/Documents/slam_devel/lib/cmake/glog # if glog is installed from source
 

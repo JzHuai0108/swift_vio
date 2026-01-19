@@ -19,7 +19,7 @@
 
 #include "sophus/se3.hpp"
 
-#include "swift_vio/CovPropConfig.hpp"
+#include "swift_vio/imu/CovPropConfig.hpp"
 #include "eigen/gtest.hpp"
 
 // compare RungeKutta and Euler forward and backward integration
@@ -284,11 +284,11 @@ TEST(ImuOdometry, positionVelocityLinMGTSMA) {
                            &jacobianLin, zeroVarForImuExtraParams,
                            usePositionVelocityLin, verbose);
 
-  checkSelectiveRatio(p_WS, p_WS_lin, 1e-4, 1e-4, 1e-3);
+  expectNearAbsRel(p_WS, p_WS_lin, 1e-4, 1e-4);
   check_q_near(q_WS, q_WS_lin, 1e-6);
-  checkSelectiveRatio(v_WS, v_WS_lin, 1e-4, 1e-4, 1e-3);
-  checkSelectiveRatio(cov, covLin, 1e-4, 1e-4, 1e-3);
-  checkSelectiveRatio(jacobian, jacobianLin, 1e-4, 1e-4, 1e-3);
+  expectNearAbsRel(v_WS, v_WS_lin, 1e-4, 1e-4);
+  expectNearAbsRel(cov, covLin, 1e-4, 1e-4);
+  expectNearAbsRel(jacobian, jacobianLin, 1e-4, 1e-4);
 }
 
 TEST(ImuOdometry, positionVelocityLin) {
@@ -323,11 +323,11 @@ TEST(ImuOdometry, positionVelocityLin) {
                            &jacobianLin, zeroVarForImuExtraParams,
                            usePositionVelocityLin, verbose);
 
-  checkSelectiveRatio(p_WS, p_WS_lin, 1e-4, 1e-4, 1e-3);
+  expectNearAbsRel(p_WS, p_WS_lin, 1e-4, 1e-4);
   check_q_near(q_WS, q_WS_lin, 1e-6);
-  checkSelectiveRatio(v_WS, v_WS_lin, 1e-4, 1e-4, 1e-3);
-  checkSelectiveRatio(cov, covLin, 1e-4, 1e-4, 1e-3);
-  checkSelectiveRatio(jacobian, jacobianLin, 1e-4, 1e-4, 1e-3);
+  expectNearAbsRel(v_WS, v_WS_lin, 1e-4, 1e-4);
+  expectNearAbsRel(cov, covLin, 1e-4, 1e-4);
+  expectNearAbsRel(jacobian, jacobianLin, 1e-4, 1e-4);
 }
 
 TEST(ImuOdometry, StatePropagationMGTSMA) {
@@ -969,17 +969,17 @@ void propagateRiCovarianceFromZero(
   }
 
   std::cout << "Check jacobians of okvis and right invariant error\n";
-  checkSelectiveRatio(jacobianRK4.topLeftCorner<15, 9>(),
-                      jacobian_ri.topLeftCorner<15, 9>(), 0.09, 1e-3);
-  checkSelectiveRatio(jacobianRK4.topRightCorner<15, 6>(),
-                      jacobian_ri.topRightCorner<15, 6>(), 0.1, 1e-3);
+  expectNearAbsRel(jacobianRK4.topLeftCorner<15, 9>(),
+                      jacobian_ri.topLeftCorner<15, 9>(), 1e-3, 0.09);
+  expectNearAbsRel(jacobianRK4.topRightCorner<15, 6>(),
+                      jacobian_ri.topRightCorner<15, 6>(), 1e-3, 0.1);
 
   std::cout << "Check P, Q, V covariance of okvis and right invariant error\n";
-  checkSelectiveRatio(covRK4.topLeftCorner<15, 9>(),
-                      covariance_ri.topLeftCorner<15, 9>(), 0.35, 3, 1);
+  expectNearAbsRel(covRK4.topLeftCorner<15, 9>(),
+                      covariance_ri.topLeftCorner<15, 9>(), 3, 0.35);
   std::cout << "Check Bg Ba covariance of okvis and right invariant error\n";
-  checkSelectiveRatio(covRK4.topRightCorner<15, 6>(),
-                      covariance_ri.topRightCorner<15, 6>(), 2.5e-1, 10, 5);
+  expectNearAbsRel(covRK4.topRightCorner<15, 6>(),
+                      covariance_ri.topRightCorner<15, 6>(), 10, 2.5e-1);
 }
 
 TEST(ImuOdometry, RiCovariancePropagationFromZero) {

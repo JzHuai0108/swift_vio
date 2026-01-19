@@ -12,7 +12,7 @@
 
 #include "gtsam/ImuFrontEnd.h"
 #include "gtsam/RiImuFactor.h"
-#include "swift_vio/CovPropConfig.hpp"
+#include "swift_vio/imu/CovPropConfig.hpp"
 
 class RiImuFactorTest : public ::testing::Test {
  public:
@@ -80,7 +80,7 @@ class RiImuFactorTest : public ::testing::Test {
     Eigen::Matrix<double, 9, 3> aHg = aH3.rightCols(3);
 
     EXPECT_TRUE(gtsam::assert_equal(nHa, aHa, 1e-4));
-    checkSelectiveRatio(nHg, aHg, 5e-3, 1e-4, 1e-3);
+    expectNearAbsRel(nHg, aHg, 1e-4, 5e-3);
   }
 
   gtsam::RiExtendedPose3 extendedPosei_;
@@ -129,7 +129,7 @@ TEST_F(RiImuFactorTest, evaluateError) {
       << "Rotation error: Ri " << error.head<3>().transpose() << "\nGtsam "
       << errorRef.head<3>().transpose();
 
-  checkSelectiveRatio(errorRef.segment<3>(3), error.segment<3>(3), 5e-2, 0.1);
+  expectNearAbsRel(errorRef.segment<3>(3), error.segment<3>(3), 0.1, 5e-2);
 
   EXPECT_LT(diff.tail<3>()
                 .cwiseQuotient(errorRef.tail<3>())
@@ -164,11 +164,11 @@ TEST_F(RiImuFactorTest, predict) {
   gtsam::NavState predictedState_j = combinedPim->predict(state_i, biasi_);
   EXPECT_TRUE(gtsam::assert_equal(predictedState_j.pose().rotation(),
                                   extendedPosej.rotation()));
-  checkSelectiveRatio(predictedState_j.velocity(),
-                      extendedPosej.velocity(), 8e-2, 1e-4, 1e-3);
+  expectNearAbsRel(predictedState_j.velocity(),
+                      extendedPosej.velocity(), 1e-4, 8e-2);
   Eigen::Vector3d predictedPosition_j = predictedState_j.position();
-  checkSelectiveRatio(predictedPosition_j, extendedPosej.position(),
-                      8e-2, 1e-3, 1e-3);
+  expectNearAbsRel(predictedPosition_j, extendedPosej.position(),
+                      1e-3, 8e-2);
 }
 
 TEST_F(RiImuFactorTest, predict2) {
