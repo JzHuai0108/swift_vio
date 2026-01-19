@@ -47,7 +47,7 @@ class RiImuFactorTest : public ::testing::Test {
                                    const gtsam::imuBias::ConstantBias&)>
         f = std::bind(&gtsam::RiImuFactor::evaluateError, riFactor_, 
             std::placeholders::_1, std::placeholders::_2, std::placeholders::_3,
-                        boost::none, boost::none, boost::none);
+                        {}, {}, {});
 
     EXPECT_TRUE(gtsam::assert_equal(
         gtsam::numericalDerivative31(f, extendedPosei_, extendedPosej, biasi_),

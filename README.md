@@ -175,6 +175,7 @@ catkin build sliding_window_estimator \
   -DCeres_DIR=$HOME/Documents/slam_devel/lib/cmake/Ceres \
   -DSophus_DIR=$HOME/Documents/slam_devel/lib/cmake/Sophus \
   -Dopengv_DIR=$HOME/Documents/slam_devel/lib/cmake/opengv-1.0 \
+  -DGTSAM_DIR=/home/jhuai/Documents/gtsam_devel/lib/cmake/GTSAM \
   -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release -j4 -DCMAKE_POLICY_VERSION_MINIMUM=3.5
 # -Dglog_DIR=$HOME/Documents/slam_devel/lib/cmake/glog # if glog is installed from source
 

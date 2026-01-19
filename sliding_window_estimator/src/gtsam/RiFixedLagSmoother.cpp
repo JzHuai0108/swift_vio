@@ -55,7 +55,7 @@ void RiFixedLagSmoother::addInitialPriorFactors() {
   // Add RVP prior.
   // Lock Jacobian for the prior factor is unneeded.
   new_imu_prior_and_other_factors_.push_back(
-      boost::make_shared<gtsam::RiExtendedPose3Prior>(
+      std::make_shared<gtsam::RiExtendedPose3Prior>(
           gtsam::Symbol('x', frameId),
           gtsam::RiExtendedPose3(gtsam::Rot3(T_WB.q()), vel_bias.head<3>(),
                                  T_WB.r()),
@@ -71,7 +71,7 @@ void RiFixedLagSmoother::addInitialPriorFactors() {
   Eigen::Vector3d ba = vel_bias.tail<3>();
   gtsam::imuBias::ConstantBias imuBias(ba, bg);
   new_imu_prior_and_other_factors_.push_back(
-      boost::make_shared<gtsam::PriorFactor<gtsam::imuBias::ConstantBias>>(
+      std::make_shared<gtsam::PriorFactor<gtsam::imuBias::ConstantBias>>(
           gtsam::Symbol('b', frameId), imuBias, imu_bias_prior_noise));
 }
 
@@ -120,7 +120,7 @@ void RiFixedLagSmoother::addImuFactor() {
   uint64_t to_id = lastElementIter->first;
 
   new_imu_prior_and_other_factors_.push_back(
-      boost::make_shared<gtsam::RiImuFactor>(
+      std::make_shared<gtsam::RiImuFactor>(
           gtsam::Symbol('x', from_id), gtsam::Symbol('x', to_id),
           gtsam::Symbol('b', from_id), ripim, FLAGS_rifls_lock_jacobian));
 
@@ -136,7 +136,7 @@ void RiFixedLagSmoother::addImuFactor() {
       gtsam::noiseModel::Diagonal::Sigmas(biasSigmas);
 
   new_imu_prior_and_other_factors_.push_back(
-      boost::make_shared<gtsam::BetweenFactor<gtsam::imuBias::ConstantBias>>(
+      std::make_shared<gtsam::BetweenFactor<gtsam::imuBias::ConstantBias>>(
           gtsam::Symbol('b', from_id), gtsam::Symbol('b', to_id), zero_bias,
           bias_noise_model));
 }
@@ -199,7 +199,7 @@ bool RiFixedLagSmoother::addLandmarkToGraph(
       // landmark is marginalized.
       // This also means better "locality", see Ila 2017 3DV fast incremental...
       gtsam::RiProjectionFactorIDPAnchor::shared_ptr factor =
-          boost::make_shared<gtsam::RiProjectionFactorIDPAnchor>(
+          std::make_shared<gtsam::RiProjectionFactorIDPAnchor>(
               gtsam::Symbol('l', lmkId), variance, measurement,
               cameraRig_.cameraGeometry(obsIter->first.cameraIndex),
               cameraRig_.getCameraExtrinsic(obsIter->first.cameraIndex),
@@ -211,7 +211,7 @@ bool RiFixedLagSmoother::addLandmarkToGraph(
     } else {
       gtsam::RiProjectionFactorIDP::shared_ptr factor;
       if (FLAGS_rifls_huber_threshold > 0.01) {
-        factor = boost::make_shared<gtsam::RiProjectionFactorIDP>(
+        factor = std::make_shared<gtsam::RiProjectionFactorIDP>(
             gtsam::Symbol('x', observingFrameId),
             gtsam::Symbol('x', mp.anchorStateId), gtsam::Symbol('l', lmkId),
             variance, measurement,
@@ -219,7 +219,7 @@ bool RiFixedLagSmoother::addLandmarkToGraph(
             cameraRig_.getCameraExtrinsic(obsIter->first.cameraIndex),
             cameraRig_.getCameraExtrinsic(0), FLAGS_rifls_huber_threshold);
       } else {
-        factor = boost::make_shared<gtsam::RiProjectionFactorIDP>(
+        factor = std::make_shared<gtsam::RiProjectionFactorIDP>(
             gtsam::Symbol('x', observingFrameId),
             gtsam::Symbol('x', mp.anchorStateId), gtsam::Symbol('l', lmkId),
             variance, measurement,
@@ -259,7 +259,7 @@ void RiFixedLagSmoother::updateLandmarkInGraph(uint64_t lmkId) {
 
   gtsam::RiProjectionFactorIDP::shared_ptr factor;
   if (FLAGS_rifls_huber_threshold > 0.01) {
-    factor = boost::make_shared<gtsam::RiProjectionFactorIDP>(
+    factor = std::make_shared<gtsam::RiProjectionFactorIDP>(
         gtsam::Symbol('x', obsIter->first.frameId),
         gtsam::Symbol('x', mp.anchorStateId), gtsam::Symbol('l', lmkId),
         variance, measurement,
@@ -267,7 +267,7 @@ void RiFixedLagSmoother::updateLandmarkInGraph(uint64_t lmkId) {
         cameraRig_.getCameraExtrinsic(obsIter->first.cameraIndex),
         cameraRig_.getCameraExtrinsic(0), FLAGS_rifls_huber_threshold);
   } else {
-    factor = boost::make_shared<gtsam::RiProjectionFactorIDP>(
+    factor = std::make_shared<gtsam::RiProjectionFactorIDP>(
         gtsam::Symbol('x', obsIter->first.frameId),
         gtsam::Symbol('x', mp.anchorStateId), gtsam::Symbol('l', lmkId),
         variance, measurement,
@@ -296,7 +296,7 @@ void RiFixedLagSmoother::addLandmarkSmartFactorToGraph(const LandmarkId& lmkId) 
   // horizon and then reappears.
 
   gtsam::RiSmartProjectionFactor<gtsam::Cal3DS2>::shared_ptr new_factor =
-      boost::make_shared<gtsam::RiSmartProjectionFactor<gtsam::Cal3DS2>>(
+      std::make_shared<gtsam::RiSmartProjectionFactor<gtsam::Cal3DS2>>(
           smart_noise_, body_P_cam0_, cal0_, cameraRig_.cameraGeometry(0),
           smart_factors_params_);
 
@@ -351,12 +351,12 @@ void RiFixedLagSmoother::updateLandmarkSmartFactorInGraph(
   CHECK(old_smart_factors_it != old_smart_factors_.end())
       << "Landmark not found in old_smart_factors_ with id: " << lmkId;
   const gtsam::RiSmartProjectionFactor<gtsam::Cal3DS2>::shared_ptr old_factor =
-      boost::static_pointer_cast<
+      std::static_pointer_cast<
           gtsam::RiSmartProjectionFactor<gtsam::Cal3DS2>>(
           old_smart_factors_it->second.first);
   // Clone old factor to keep all previous measurements, now append one.
   gtsam::RiSmartProjectionFactor<gtsam::Cal3DS2>::shared_ptr new_factor =
-      boost::make_shared<gtsam::RiSmartProjectionFactor<gtsam::Cal3DS2>>(
+      std::make_shared<gtsam::RiSmartProjectionFactor<gtsam::Cal3DS2>>(
           *old_factor);
   new_factor->add(measurement, gtsam::Symbol('x', obsIter->first.frameId));
 

@@ -12,6 +12,7 @@
 
 #include <gtsam/geometry/Point3.h>
 #include <gtsam/nonlinear/NonlinearFactor.h>
+#include <gtsam/nonlinear/NoiseModelFactorN.h>
 #include <gtsam/linear/NoiseModel.h>
 
 #include "gtsam/RiExtendedPose3.h"
@@ -91,9 +92,9 @@ class RiProjectionFactorIDP
 
   gtsam::Vector evaluateError(const RiExtendedPose3& state_j,
                               const RiExtendedPose3& state_a, const Point3& state_p,
-                              boost::optional<Matrix&> H1 = boost::none,
-                              boost::optional<Matrix&> H2 = boost::none,
-                              boost::optional<Matrix&> H3 = boost::none) const;
+                              Matrix* H1 = nullptr,
+                              Matrix* H2 = nullptr,
+                              Matrix* H3 = nullptr) const;
 
   GTSAM_EXPORT
   friend std::ostream& operator<<(std::ostream& os,

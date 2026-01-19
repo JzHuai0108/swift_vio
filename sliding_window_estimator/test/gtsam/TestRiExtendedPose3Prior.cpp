@@ -43,7 +43,7 @@ TEST_F(RiExtendedPose3PriorTest, Jacobian) {
   factor_.evaluateError(state_, actualH);
 
   std::function<gtsam::Vector(const gtsam::RiExtendedPose3&)> f =
-      std::bind(&gtsam::RiExtendedPose3Prior::evaluateError, factor_, std::placeholders::_1, boost::none);
+      std::bind(&gtsam::RiExtendedPose3Prior::evaluateError, factor_, std::placeholders::_1, {});
 
   Eigen::MatrixXd expectedH = gtsam::numericalDerivative11(f, state_);
   EXPECT_TRUE(gtsam::assert_equal(expectedH, actualH));

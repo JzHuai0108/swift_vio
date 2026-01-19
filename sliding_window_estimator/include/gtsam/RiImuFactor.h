@@ -7,6 +7,7 @@
 #ifndef RIIMUFACTOR_H
 #define RIIMUFACTOR_H
 
+#include <gtsam/nonlinear/NoiseModelFactorN.h>
 #include <gtsam/nonlinear/NonlinearFactor.h>
 #include <gtsam/navigation/ImuBias.h>
 #include <gtsam/RiExtendedPose3.h>
@@ -279,9 +280,9 @@ class RiImuFactor : public NoiseModelFactor3<RiExtendedPose3, RiExtendedPose3,
   gtsam::Vector evaluateError(
       const RiExtendedPose3& state_i, const RiExtendedPose3& state_j,
       const imuBias::ConstantBias& bias_i,
-      boost::optional<Matrix&> H1 = boost::none,
-      boost::optional<Matrix&> H2 = boost::none,
-      boost::optional<Matrix&> H3 = boost::none) const override;
+      Matrix* H1 = nullptr,
+      Matrix* H2 = nullptr,
+      Matrix* H3 = nullptr) const override;
 
   /**
    * @brief evaluateErrorCheck evaluate error with gtsam preintegrated imu

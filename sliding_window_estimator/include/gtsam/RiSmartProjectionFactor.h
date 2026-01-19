@@ -82,7 +82,7 @@ public:
    */
   RiSmartProjectionFactor(
       const SharedNoiseModel& sharedNoiseModel,      
-      const boost::optional<Pose3> body_P_sensor,
+      const std::optional<Pose3> body_P_sensor,
       const boost::shared_ptr<CALIBRATION> K,
       std::shared_ptr<const okvis::cameras::CameraBase> cameraGeometry,
       const SmartProjectionParams& params = SmartProjectionParams())
@@ -308,7 +308,7 @@ public:
     // As in expressionFactor, RHS vector b = - (h(x_bar) - z) = z-h(x_bar)
     // Indeed, nonlinear error |h(x_bar+dx)-z| ~ |h(x_bar) + A*dx - z|
     //                                         = |A*dx - (z-h(x_bar))|
-    b = -unwhitenedError(stateList, abrho, Fs, E);
+    b = -unwhitenedError(stateList, abrho, &Fs, &E);
   }
 
   /// Compute reprojection errors [h(x)-z] = [cameras.project(p)-z] and
@@ -317,8 +317,8 @@ public:
       const std::vector<RiExtendedPose3,
                         Eigen::aligned_allocator<RiExtendedPose3>>& stateList,
       const Eigen::Vector3d& abrho,
-      boost::optional<Matrix&> Fs = boost::none,
-      boost::optional<Matrix&> E = boost::none) const {
+      Matrix* Fs = nullptr,
+      Matrix* E = nullptr) const {
     int m = stateList.size();
     okvis::kinematics::Transformation T_BC(
         Base::body_P_sensor_->translation(),
@@ -406,7 +406,7 @@ public:
    * to transform it to \f$ (h(x)-z)^2/\sigma^2 \f$, and then multiply by 0.5.
    */
   double totalReprojectionError(const Cameras& cameras,
-      boost::optional<Point3> externalPoint = boost::none) const {
+      std::optional<Point3> externalPoint = {}) const {
     if (externalPoint)
       result_ = TriangulationResult(*externalPoint);
     else

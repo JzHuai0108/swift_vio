@@ -240,13 +240,13 @@ if(GTSAM_FOUND)
 list(APPEND SOURCEFILES
     src/gtsam/ImuFrontEnd.cpp
     src/gtsam/ImuFrontEndParams.cpp
-    src/gtsam/RiProjectionFactorIDP.cpp
-    src/gtsam/RiProjectionFactorIDPAnchor.cpp
-    src/gtsam/RiExtendedPose3.cpp
-    src/gtsam/RiExtendedPose3Prior.cpp
-    src/gtsam/RiImuFactor.cpp
-    src/gtsam/RiFixedLagSmoother.cpp
-    src/gtsam/FixedLagSmoother.cpp
+    # src/gtsam/RiProjectionFactorIDP.cpp
+    # src/gtsam/RiProjectionFactorIDPAnchor.cpp
+    # src/gtsam/RiExtendedPose3.cpp
+    # src/gtsam/RiExtendedPose3Prior.cpp
+    # src/gtsam/RiImuFactor.cpp
+    # src/gtsam/RiFixedLagSmoother.cpp
+    # src/gtsam/FixedLagSmoother.cpp
 )
 endif(GTSAM_FOUND)
 

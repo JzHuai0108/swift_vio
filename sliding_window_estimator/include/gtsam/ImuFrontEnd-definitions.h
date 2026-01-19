@@ -67,13 +67,13 @@ enum class ImuPreintegrationType {
 };
 
 inline const gtsam::PreintegratedImuMeasurements&
-safeCastToPreintegratedImuMeasurements(const gtsam::PreintegrationType& pim) {
+safeCastToPreintegratedImuMeasurements(const gtsam::PreintegrationBase& pim) {
   return dynamic_cast<const gtsam::PreintegratedImuMeasurements&>(pim);
 }
 
 inline const gtsam::PreintegratedCombinedMeasurements&
 safeCastToPreintegratedCombinedImuMeasurements(
-    const gtsam::PreintegrationType& pim) {
+    const gtsam::PreintegrationBase& pim) {
   return dynamic_cast<const gtsam::PreintegratedCombinedMeasurements&>(pim);
 }
 }  // namespace swift_vio

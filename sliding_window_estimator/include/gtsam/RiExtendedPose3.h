@@ -139,9 +139,9 @@ class GTSAM_EXPORT RiExtendedPose3 {
   /// Named constructor with derivatives
   //    static RiExtendedPose3 Create(const Rot3& R, const Point3& v, const
   //    Point3& p,
-  //                        OptionalJacobian<9, 3> HR = boost::none,
-  //                        OptionalJacobian<9, 3> Hv = boost::none,
-  //                        OptionalJacobian<9, 3> Hp = boost::none);
+  //                        OptionalJacobian<9, 3> HR = {},
+  //                        OptionalJacobian<9, 3> Hv = {},
+  //                        OptionalJacobian<9, 3> Hp = {});
 
   /// @}
   /// @name Testable
@@ -207,12 +207,12 @@ class GTSAM_EXPORT RiExtendedPose3 {
   /// Exponential map at identity - create a rotation from canonical coordinates
   /// \f$ [R_x,R_y,R_z,V_x,V_y,V_z,P_x,P_y,P_z] \f$
   static RiExtendedPose3 Expmap(const Vector9& xi,
-                                OptionalJacobian<9, 9> Hxi = boost::none);
+                                OptionalJacobian<9, 9> Hxi = {});
 
   /// Log map at identity - return the canonical coordinates \f$
   /// [R_x,R_y,R_z,V_x,V_y,V_z,P_x,P_y,P_z] \f$ of this rotation
   static Vector9 Logmap(const RiExtendedPose3& pose,
-                        OptionalJacobian<9, 9> Hpose = boost::none);
+                        OptionalJacobian<9, 9> Hpose = {});
 
   /// @name gtsam conventional Lie functions.
   /// @brief The below 4 compose and between functions are copied from gtsam/gtsam/base/Lie.h.
@@ -224,14 +224,14 @@ class GTSAM_EXPORT RiExtendedPose3 {
   }
 
   RiExtendedPose3 compose(const RiExtendedPose3& g, ChartJacobian H1,
-                          ChartJacobian H2 = boost::none) const {
+                          ChartJacobian H2 = {}) const {
     if (H1) *H1 = g.inverse().AdjointMap();
     if (H2) *H2 = Eigen::Matrix<double, 9, 9>::Identity();
     return *this * g;
   }
 
   RiExtendedPose3 between(const RiExtendedPose3& g, ChartJacobian H1,
-                          ChartJacobian H2 = boost::none) const {
+                          ChartJacobian H2 = {}) const {
     RiExtendedPose3 result = inverse() * g;
     if (H1) *H1 = -result.inverse().AdjointMap();
     if (H2) *H2 = Eigen::Matrix<double, 9, 9>::Identity();
@@ -279,7 +279,7 @@ class GTSAM_EXPORT RiExtendedPose3 {
    * derivatives
    */
   static Vector9 adjoint(const Vector9& xi, const Vector9& y,
-                         OptionalJacobian<9, 9> Hxi = boost::none);
+                         OptionalJacobian<9, 9> Hxi = {});
 
   // temporary fix for wrappers until case issue is resolved
   static Matrix9 adjointMap_(const Vector9& xi) { return adjointMap(xi); }
@@ -292,7 +292,7 @@ class GTSAM_EXPORT RiExtendedPose3 {
    * Lie-algebra vector space.
    */
   static Vector9 adjointTranspose(const Vector9& xi, const Vector9& y,
-                                  OptionalJacobian<9, 9> Hxi = boost::none);
+                                  OptionalJacobian<9, 9> Hxi = {});
 
   /**
    * @brief ExpmapDerivative Derivative of Expmap
@@ -315,9 +315,9 @@ class GTSAM_EXPORT RiExtendedPose3 {
   // Chart at origin, depends on compile-time flag GTSAM_POSE3_EXPMAP
   struct ChartAtOrigin {
     static RiExtendedPose3 Retract(const Vector9& xi,
-                                   ChartJacobian Hxi = boost::none);
+                                   ChartJacobian Hxi = {});
     static Vector9 Local(const RiExtendedPose3& pose,
-                         ChartJacobian Hpose = boost::none);
+                         ChartJacobian Hpose = {});
   };
 
   Vector9 boxminus(const RiExtendedPose3& g) const;
@@ -353,8 +353,8 @@ class GTSAM_EXPORT RiExtendedPose3 {
    * @return point in world coordinates
    */
   Point3 transformFrom(const Point3& point,
-                       OptionalJacobian<3, 9> Hself = boost::none,
-                       OptionalJacobian<3, 3> Hpoint = boost::none) const;
+                       OptionalJacobian<3, 9> Hself = {},
+                       OptionalJacobian<3, 3> Hpoint = {}) const;
 
   /** syntactic sugar for transformFrom */
   inline Point3 operator*(const Point3& point) const {
@@ -370,23 +370,23 @@ class GTSAM_EXPORT RiExtendedPose3 {
    * @return point in Pose coordinates
    */
   Point3 transformTo(const Point3& point,
-                     OptionalJacobian<3, 9> Hself = boost::none,
-                     OptionalJacobian<3, 3> Hpoint = boost::none) const;
+                     OptionalJacobian<3, 9> Hself = {},
+                     OptionalJacobian<3, 3> Hpoint = {}) const;
 
   /// @}
   /// @name Standard Interface
   /// @{
 
   /// get rotation
-  const Rot3& rotation(OptionalJacobian<3, 9> Hself = boost::none) const;
+  const Rot3& rotation(OptionalJacobian<3, 9> Hself = {}) const;
 
   /// get translation
-  const Point3& velocity(OptionalJacobian<3, 9> Hself = boost::none) const;
+  const Point3& velocity(OptionalJacobian<3, 9> Hself = {}) const;
 
   /// get position
-  const Point3& position(OptionalJacobian<3, 9> Hself = boost::none) const;
+  const Point3& position(OptionalJacobian<3, 9> Hself = {}) const;
 
-  const Point3& translation(OptionalJacobian<3, 9> Hself = boost::none) const;
+  const Point3& translation(OptionalJacobian<3, 9> Hself = {}) const;
 
   /// get x
   double x() const { return p_.x(); }
@@ -405,16 +405,16 @@ class GTSAM_EXPORT RiExtendedPose3 {
    * and transforms it to local coordinates aTb = inv(wTa) * wTb
    */
   RiExtendedPose3 transformPoseTo(
-      const RiExtendedPose3& wTb, OptionalJacobian<9, 9> Hself = boost::none,
-      OptionalJacobian<9, 9> HwTb = boost::none) const;
+      const RiExtendedPose3& wTb, OptionalJacobian<9, 9> Hself = {},
+      OptionalJacobian<9, 9> HwTb = {}) const;
 
   /**
    * Calculate range to a landmark
    * @param point 3D location of landmark
    * @return range (double)
    */
-  double range(const Point3& point, OptionalJacobian<1, 9> Hself = boost::none,
-               OptionalJacobian<1, 3> Hpoint = boost::none) const;
+  double range(const Point3& point, OptionalJacobian<1, 9> Hself = {},
+               OptionalJacobian<1, 3> Hpoint = {}) const;
 
   /**
    * Calculate range to another pose
@@ -422,16 +422,16 @@ class GTSAM_EXPORT RiExtendedPose3 {
    * @return range (double)
    */
   double range(const RiExtendedPose3& pose,
-               OptionalJacobian<1, 9> Hself = boost::none,
-               OptionalJacobian<1, 9> Hpose = boost::none) const;
+               OptionalJacobian<1, 9> Hself = {},
+               OptionalJacobian<1, 9> Hpose = {}) const;
 
   /**
    * Calculate bearing to a landmark
    * @param point 3D location of landmark
    * @return bearing (Unit3)
    */
-  Unit3 bearing(const Point3& point, OptionalJacobian<2, 9> Hself = boost::none,
-                OptionalJacobian<2, 3> Hpoint = boost::none) const;
+  Unit3 bearing(const Point3& point, OptionalJacobian<2, 9> Hself = {},
+                OptionalJacobian<2, 3> Hpoint = {}) const;
 
   /**
    * Calculate bearing to another pose
@@ -440,8 +440,8 @@ class GTSAM_EXPORT RiExtendedPose3 {
    * @return bearing (Unit3)
    */
   Unit3 bearing(const RiExtendedPose3& pose,
-                OptionalJacobian<2, 9> Hself = boost::none,
-                OptionalJacobian<2, 9> Hpose = boost::none) const;
+                OptionalJacobian<2, 9> Hself = {},
+                OptionalJacobian<2, 9> Hpose = {}) const;
 
   /// @}
   /// @name Advanced Interface

@@ -50,9 +50,9 @@ void RiPreintegratedImuMeasurements::redoPreintegration(
 gtsam::Vector RiImuFactor::evaluateError(
     const RiExtendedPose3& x_i, const RiExtendedPose3& x_j,
     const imuBias::ConstantBias& bias_i,
-    boost::optional<Matrix&> H1,
-    boost::optional<Matrix&> H2,
-    boost::optional<Matrix&> H3) const {
+    Matrix* H1,
+    Matrix* H2,
+    Matrix* H3) const {
   Vector9 error;
   redo_ = redo_ || pim_.needToRedoPreintegration(bias_i);
   if (redo_) {

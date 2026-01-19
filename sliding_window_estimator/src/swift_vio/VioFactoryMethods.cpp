@@ -150,13 +150,13 @@ std::shared_ptr<EstimatorBase> createBackend(
   case swift_vio::EstimatorAlgorithm::OkvisEstimator:
     return std::shared_ptr<okvis::EstimatorBase>(new okvis::Estimator());
 
-  case swift_vio::EstimatorAlgorithm::FixedLagSmoother:
-    return std::shared_ptr<okvis::EstimatorBase>(
-        new swift_vio::FixedLagSmoother(backendParams));
+  // case swift_vio::EstimatorAlgorithm::FixedLagSmoother:
+  //   return std::shared_ptr<okvis::EstimatorBase>(
+  //       new swift_vio::FixedLagSmoother(backendParams));
 
-  case swift_vio::EstimatorAlgorithm::RiFixedLagSmoother:
-    return std::shared_ptr<okvis::EstimatorBase>(
-        new swift_vio::RiFixedLagSmoother(backendParams));
+  // case swift_vio::EstimatorAlgorithm::RiFixedLagSmoother:
+  //   return std::shared_ptr<okvis::EstimatorBase>(
+  //       new swift_vio::RiFixedLagSmoother(backendParams));
 
   default:
     LOG(ERROR) << "Unsupported Estimator " << options.algorithm << "!";

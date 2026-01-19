@@ -10,6 +10,7 @@
 #include <gtsam/base/Vector.h>
 #include <gtsam/geometry/Pose3.h>
 #include <gtsam/nonlinear/NonlinearFactor.h>
+#include <gtsam/nonlinear/NoiseModelFactorN.h>
 #include <Eigen/Dense>
 #include <Eigen/Eigen>
 
@@ -63,7 +64,7 @@ class RiExtendedPose3Prior : public NoiseModelFactor1<RiExtendedPose3> {
    * @return measurement.localCoordinates(state_i)
    */
   gtsam::Vector evaluateError(const RiExtendedPose3 &state_i,
-                              boost::optional<Matrix &> H1 = boost::none) const;
+                              Matrix* H1 = nullptr) const;
 
   /// How this node gets printed in the ostream
   GTSAM_EXPORT

@@ -233,7 +233,7 @@ void FixedLagSmoother::addInitialPriorFactors() {
   gtsam::SharedNoiseModel noise_init_pose =
       gtsam::noiseModel::Gaussian::Covariance(pose_prior_covariance);
   new_imu_prior_and_other_factors_.push_back(
-      boost::make_shared<gtsam::PriorFactor<gtsam::Pose3>>(
+      std::make_shared<gtsam::PriorFactor<gtsam::Pose3>>(
           gtsam::Symbol('x', frameId), GtsamWrap::toPose3(T_WB), noise_init_pose));
 
   Eigen::Matrix<double, 9, 1> vel_bias;
@@ -243,7 +243,7 @@ void FixedLagSmoother::addInitialPriorFactors() {
       gtsam::noiseModel::Diagonal::Sigmas(initialNavState_.sigma_v_WS);
   Eigen::Vector3d vel = vel_bias.head<3>();
   new_imu_prior_and_other_factors_.push_back(
-      boost::make_shared<gtsam::PriorFactor<gtsam::Vector3>>(
+      std::make_shared<gtsam::PriorFactor<gtsam::Vector3>>(
           gtsam::Symbol('v', frameId), vel, noise_init_vel_prior));
 
   // Add initial bias priors:
@@ -256,7 +256,7 @@ void FixedLagSmoother::addInitialPriorFactors() {
   Eigen::Vector3d ba = vel_bias.tail<3>();
   gtsam::imuBias::ConstantBias imuBias(ba, bg);
   new_imu_prior_and_other_factors_.push_back(
-      boost::make_shared<gtsam::PriorFactor<gtsam::imuBias::ConstantBias>>(
+      std::make_shared<gtsam::PriorFactor<gtsam::imuBias::ConstantBias>>(
           gtsam::Symbol('b', frameId), imuBias, imu_bias_prior_noise));
 }
 
@@ -296,7 +296,7 @@ void FixedLagSmoother::addImuFactor() {
   switch (imuParams_.imu_preintegration_type_) {
     case ImuPreintegrationType::kPreintegratedCombinedMeasurements:
       new_imu_prior_and_other_factors_.push_back(
-          boost::make_shared<gtsam::CombinedImuFactor>(
+          std::make_shared<gtsam::CombinedImuFactor>(
               gtsam::Symbol('x', from_id), gtsam::Symbol('v', from_id),
               gtsam::Symbol('x', to_id), gtsam::Symbol('v', to_id),
               gtsam::Symbol('b', from_id), gtsam::Symbol('b', to_id),
@@ -305,7 +305,7 @@ void FixedLagSmoother::addImuFactor() {
 
     case ImuPreintegrationType::kPreintegratedImuMeasurements: {
       new_imu_prior_and_other_factors_.push_back(
-          boost::make_shared<gtsam::ImuFactor>(
+          std::make_shared<gtsam::ImuFactor>(
               gtsam::Symbol('x', from_id), gtsam::Symbol('v', from_id),
               gtsam::Symbol('x', to_id), gtsam::Symbol('v', to_id),
               gtsam::Symbol('b', from_id),
@@ -326,7 +326,7 @@ void FixedLagSmoother::addImuFactor() {
           gtsam::noiseModel::Diagonal::Sigmas(biasSigmas);
 
       new_imu_prior_and_other_factors_.push_back(
-          boost::make_shared<
+          std::make_shared<
               gtsam::BetweenFactor<gtsam::imuBias::ConstantBias>>(
               gtsam::Symbol('b', from_id), gtsam::Symbol('b', to_id), zero_bias,
               bias_noise_model));
@@ -380,7 +380,7 @@ void FixedLagSmoother::addCameraExtrinsicFactor() {
 
       gtsam::Pose3 from_id_Pose_to_id = gtsam::Pose3::identity();
       new_imu_prior_and_other_factors_.push_back(
-          boost::make_shared<gtsam::BetweenFactor<gtsam::Pose3>>(
+          std::make_shared<gtsam::BetweenFactor<gtsam::Pose3>>(
               gtsam::Symbol('C', penultimateElementIter->second.sensors
                                      .at(SensorStates::Camera)
                                      .at(i)
@@ -788,7 +788,7 @@ bool FixedLagSmoother::addLandmarkToGraph(uint64_t lmkId, const Eigen::Vector4d&
     // reprojection factor.
     gtsam::GenericProjectionFactor<gtsam::Pose3, gtsam::Point3,
                                    gtsam::Cal3DS2>::shared_ptr factor =
-        boost::make_shared<gtsam::GenericProjectionFactor<
+        std::make_shared<gtsam::GenericProjectionFactor<
             gtsam::Pose3, gtsam::Point3, gtsam::Cal3DS2>>(
             measurement, noise, gtsam::Symbol('x', obsIter->first.frameId),
             gtsam::Symbol('l', lmkId), cal0_, body_P_cam0_);
@@ -825,7 +825,7 @@ void FixedLagSmoother::updateLandmarkInGraph(uint64_t lmkId) {
   // reprojection factor.
   gtsam::GenericProjectionFactor<gtsam::Pose3, gtsam::Point3,
                                  gtsam::Cal3DS2>::shared_ptr factor =
-      boost::make_shared<gtsam::GenericProjectionFactor<
+      std::make_shared<gtsam::GenericProjectionFactor<
           gtsam::Pose3, gtsam::Point3, gtsam::Cal3DS2>>(
           measurement, noise, gtsam::Symbol('x', obsIter->first.frameId),
           gtsam::Symbol('l', lmkId), cal0_, body_P_cam0_);
@@ -849,7 +849,7 @@ void FixedLagSmoother::addLandmarkSmartFactorToGraph(const LandmarkId& lmkId) {
   // horizon and then reappears.
 
   gtsam::SmartProjectionPoseFactor<gtsam::Cal3DS2>::shared_ptr new_factor =
-      boost::make_shared<gtsam::SmartProjectionPoseFactor<gtsam::Cal3DS2>>(
+      std::make_shared<gtsam::SmartProjectionPoseFactor<gtsam::Cal3DS2>>(
           smart_noise_, cal0_, body_P_cam0_, smart_factors_params_);
   okvis::IsObservedInFrame lastImageId(0u, 0u);
   for (std::map<okvis::KeypointIdentifier, uint64_t>::const_iterator obsIter =
@@ -916,12 +916,12 @@ void FixedLagSmoother::updateLandmarkSmartFactorInGraph(
   CHECK(old_smart_factors_it != old_smart_factors_.end())
       << "Landmark not found in old_smart_factors_ with id: " << lmkId;
   const gtsam::SmartProjectionPoseFactor<gtsam::Cal3DS2>::shared_ptr
-      old_factor = boost::static_pointer_cast<
+      old_factor = std::static_pointer_cast<
           gtsam::SmartProjectionPoseFactor<gtsam::Cal3DS2>>(
           old_smart_factors_it->second.first);
   // Clone old factor to keep all previous measurements, now append one.
   gtsam::SmartProjectionPoseFactor<gtsam::Cal3DS2>::shared_ptr new_factor =
-      boost::make_shared<gtsam::SmartProjectionPoseFactor<gtsam::Cal3DS2>>(
+      std::make_shared<gtsam::SmartProjectionPoseFactor<gtsam::Cal3DS2>>(
           *old_factor);
   new_factor->add(measurement, gtsam::Symbol('x', obsIter->first.frameId));
 
@@ -1586,7 +1586,7 @@ bool FixedLagSmoother::getStateStd(
 }
 
 void printSmartFactor(
-    boost::shared_ptr<
+    std::shared_ptr<
         gtsam::SmartProjectionFactor<gtsam::PinholePose<gtsam::Cal3DS2>>>
         gsf) {
   CHECK(gsf);
@@ -1597,7 +1597,7 @@ void printSmartFactor(
   gsf->printKeys();
 }
 
-void printReprojectionFactor(boost::shared_ptr<gtsam::GenericProjectionFactor<
+void printReprojectionFactor(std::shared_ptr<gtsam::GenericProjectionFactor<
                              gtsam::Pose3, gtsam::Point3, gtsam::Cal3DS2>> gpf) {
   CHECK(gpf);
   std::cout << "Reprojection Factor: keys \t";
@@ -1605,21 +1605,21 @@ void printReprojectionFactor(boost::shared_ptr<gtsam::GenericProjectionFactor<
 }
 
 void printPointPrior(
-    boost::shared_ptr<gtsam::PriorFactor<gtsam::Point3>> ppp) {
+    std::shared_ptr<gtsam::PriorFactor<gtsam::Point3>> ppp) {
   CHECK(ppp);
   std::cout << "Point Prior: point key \t";
   ppp->printKeys();
 }
 
 void printLinearContainerFactor(
-    boost::shared_ptr<gtsam::LinearContainerFactor> lcf) {
+    std::shared_ptr<gtsam::LinearContainerFactor> lcf) {
   CHECK(lcf);
   std::cout << "Linear Container Factor: \t";
   lcf->printKeys();
 }
 
 void printSelectedFactors(
-    const boost::shared_ptr<gtsam::NonlinearFactor> g,
+    const std::shared_ptr<gtsam::NonlinearFactor> g,
     const size_t slot,
     const bool print_reprojection_factors,
     const bool print_smart_factors,
@@ -1627,7 +1627,7 @@ void printSelectedFactors(
     const bool print_linear_container_factors) {
   if (print_reprojection_factors) {
     const auto& gpf =
-        boost::dynamic_pointer_cast<gtsam::GenericProjectionFactor<
+        std::dynamic_pointer_cast<gtsam::GenericProjectionFactor<
             gtsam::Pose3, gtsam::Point3, gtsam::Cal3DS2>>(g);
     if (gpf) {
       std::cout << "\tSlot # " << slot << ": ";
@@ -1637,7 +1637,7 @@ void printSelectedFactors(
   }
 
   if (print_smart_factors) {
-    const auto& gsf = boost::dynamic_pointer_cast<
+    const auto& gsf = std::dynamic_pointer_cast<
         gtsam::SmartProjectionFactor<gtsam::PinholePose<gtsam::Cal3DS2>>>(g);
     if (gsf) {
       std::cout << "\tSlot # " << slot << ": ";
@@ -1648,7 +1648,7 @@ void printSelectedFactors(
 
   if (print_point_priors) {
     const auto& ppp =
-        boost::dynamic_pointer_cast<gtsam::PriorFactor<gtsam::Point3>>(g);
+        std::dynamic_pointer_cast<gtsam::PriorFactor<gtsam::Point3>>(g);
     if (ppp) {
       std::cout << "\tSlot # " << slot << ": ";
       printPointPrior(ppp);
@@ -1658,7 +1658,7 @@ void printSelectedFactors(
 
   if (print_linear_container_factors) {
     const auto& lcf =
-        boost::dynamic_pointer_cast<gtsam::LinearContainerFactor>(g);
+        std::dynamic_pointer_cast<gtsam::LinearContainerFactor>(g);
     if (lcf) {
       std::cout << "\tSlot # " << slot << ": ";
       printLinearContainerFactor(lcf);
@@ -1910,12 +1910,12 @@ void deleteAllFactorsWithKeyFromFactorGraph(
       if ((*it)->find(key) != (*it)->end()) {
         // We found our lmk in the list of keys of the factor.
         // Sanity check, this lmk has no priors right?
-        CHECK(!boost::dynamic_pointer_cast<gtsam::PriorFactor<gtsam::Point3>>(
+        CHECK(!std::dynamic_pointer_cast<gtsam::PriorFactor<gtsam::Point3>>(
             *it));
         // We are not deleting a smart factor right?
         // Otherwise we need to update structure:
         // lmk_ids_of_new_smart_factors...
-        CHECK(!boost::dynamic_pointer_cast<
+        CHECK(!std::dynamic_pointer_cast<
               gtsam::SmartProjectionFactor<gtsam::PinholePose<gtsam::Cal3DS2>>>(
             *it));
         // Whatever factor this is, it has our lmk...
@@ -1980,17 +1980,17 @@ void findSlotsOfFactorsWithKey(
   CHECK_NOTNULL(slots_of_factors_with_key);
   slots_of_factors_with_key->resize(0);
   size_t slot = 0;
-  for (const boost::shared_ptr<gtsam::NonlinearFactor>& g : graph) {
+  for (const std::shared_ptr<gtsam::NonlinearFactor>& g : graph) {
     if (g) {
       // Found a valid factor.
       if (g->find(key) != g->end()) {
         // Whatever factor this is, it has our lmk...
         // Sanity check, this lmk has no priors right?
-        CHECK(!boost::dynamic_pointer_cast<gtsam::LinearContainerFactor>(g));
+        CHECK(!std::dynamic_pointer_cast<gtsam::LinearContainerFactor>(g));
         CHECK(
-            !boost::dynamic_pointer_cast<gtsam::PriorFactor<gtsam::Point3>>(g));
+            !std::dynamic_pointer_cast<gtsam::PriorFactor<gtsam::Point3>>(g));
         // Sanity check that we are not deleting a smart factor.
-        CHECK(!boost::dynamic_pointer_cast<
+        CHECK(!std::dynamic_pointer_cast<
               gtsam::SmartProjectionFactor<gtsam::PinholePose<gtsam::Cal3DS2>>>(
             g));
         // Delete it.
@@ -2049,7 +2049,7 @@ void FixedLagSmoother::updateNewSmartFactorsSlots(
     DCHECK(it != old_smart_factors->end())
         << "Trying to access unavailable factor.";
     const gtsam::NonlinearFactorGraph& graph = smoother_->getFactors();
-    auto factor = boost::dynamic_pointer_cast<
+    auto factor = std::dynamic_pointer_cast<
         gtsam::SmartProjectionFactor<gtsam::PinholePose<gtsam::Cal3DS2>>>(graph.at(slot));
     if (factor) {
       // CHECK that shared ptrs point to the same smart factor.
@@ -2153,16 +2153,16 @@ PointsWithIdMap FixedLagSmoother::getMapLmkIdsTo3dPointsInTimeHorizon(
     // such as the triangulated point, whether it is valid or not
     // and the number of observations...
     // Is graph more up to date?
-    boost::shared_ptr<
+    std::shared_ptr<
         gtsam::SmartProjectionFactor<gtsam::PinholePose<gtsam::Cal3DS2>>>
-        gsf = boost::dynamic_pointer_cast<
+        gsf = std::dynamic_pointer_cast<
             gtsam::SmartProjectionFactor<gtsam::PinholePose<gtsam::Cal3DS2>>>(
             graph.at(slot_id));
     CHECK(gsf) << "Cannot cast factor in graph to a smart stereo factor.";
 
     // Get triangulation result from smart factor.
     const gtsam::TriangulationResult& result = gsf->point();
-    // Check that the boost::optional result is initialized.
+    // Check that the std::optional result is initialized.
     // Otherwise we will be dereferencing a nullptr and we will head
     // directly to undefined behaviour wonderland.
     if (result.is_initialized()) {

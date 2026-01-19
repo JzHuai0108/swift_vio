@@ -45,8 +45,8 @@ RiProjectionFactorIDP::RiProjectionFactorIDP(
 
 gtsam::Vector RiProjectionFactorIDP::evaluateError(
     const RiExtendedPose3& state_j, const RiExtendedPose3& state_a,
-    const Point3& abrho, boost::optional<Matrix&> H1,
-    boost::optional<Matrix&> H2, boost::optional<Matrix&> H3) const {
+    const Point3& abrho, Matrix* H1,
+    Matrix* H2, Matrix* H3) const {
   Eigen::Vector2d error;
   Eigen::Matrix<double, 4, 1> ab1rho(abrho[0], abrho[1], 1, abrho[2]);
 

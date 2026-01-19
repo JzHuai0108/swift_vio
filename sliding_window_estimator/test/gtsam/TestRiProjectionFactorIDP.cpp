@@ -108,7 +108,7 @@ TEST_F(RiProjectionFactorIDPTest, jacobians) {
                                   const gtsam::Point3&)>
       evaluate =
           std::bind(&gtsam::RiProjectionFactorIDP::evaluateError, factor_, std::placeholders::_1,
-                      std::placeholders::_2, std::placeholders::_3, boost::none, boost::none, boost::none);
+                      std::placeholders::_2, std::placeholders::_3, {}, {}, {});
   EXPECT_TRUE(gtsam::assert_equal(
       gtsam::numericalDerivative31(evaluate, state_list_[kObservingIndex],
                                    state_list_[kAnchorIndex], abrho_),
@@ -130,7 +130,7 @@ TEST_F(RiProjectionFactorIDPTest, jacobiansAnchor) {
   std::function<Eigen::Vector2d(const gtsam::Point3&)>
       evaluate =
           std::bind(&gtsam::RiProjectionFactorIDPAnchor::evaluateError, 
-          factorAnchor_, std::placeholders::_1, boost::none);
+          factorAnchor_, std::placeholders::_1, {});
   EXPECT_TRUE(gtsam::assert_equal(
       gtsam::numericalDerivative11(evaluate, abrho_),
       aHp, 1e-8));

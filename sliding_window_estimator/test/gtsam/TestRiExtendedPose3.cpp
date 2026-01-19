@@ -283,7 +283,7 @@ TEST(RiExtendedPose3, ExpmapDerivative) {
   Vector9 w; w << 0.1, 0.2, 0.3, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0;
   RiExtendedPose3::Expmap(w,actualH);
   Matrix expectedH = numericalDerivative21<RiExtendedPose3, Vector9,
-      OptionalJacobian<9, 9> >(&RiExtendedPose3::Expmap, w, boost::none);
+      OptionalJacobian<9, 9> >(&RiExtendedPose3::Expmap, w, {});
   EXPECT_TRUE(assert_equal(expectedH, actualH));
 }
 
@@ -293,7 +293,7 @@ TEST( RiExtendedPose3, LogmapDerivative) {
   RiExtendedPose3 p = RiExtendedPose3::Expmap(w);
   EXPECT_TRUE(assert_equal(w, RiExtendedPose3::Logmap(p,actualH), 1e-5));
   Matrix expectedH = numericalDerivative21<Vector9, RiExtendedPose3,
-      OptionalJacobian<9, 9> >(&RiExtendedPose3::Logmap, p, boost::none);
+      OptionalJacobian<9, 9> >(&RiExtendedPose3::Logmap, p, {});
   EXPECT_TRUE(assert_equal(expectedH, actualH));
 }
 
@@ -415,7 +415,7 @@ TEST( RiExtendedPose3, stream)
 //  Matrix93 actualH1, actualH2, actualH3;
 //  RiExtendedPose3 actual = RiExtendedPose3::Create(R, V2, P2, actualH1, actualH2, actualH3);
 //  EXPECT_TRUE(assert_equal(T, actual));
-//  boost::function<RiExtendedPose3(Rot3,Point3,Point3)> create = boost::bind(RiExtendedPose3::Create,_1,_2,_3,boost::none,boost::none,boost::none);
+//  boost::function<RiExtendedPose3(Rot3,Point3,Point3)> create = boost::bind(RiExtendedPose3::Create,_1,_2,_3,{},{},{});
 //  EXPECT_TRUE(assert_equal(numericalDerivative31<RiExtendedPose3,Rot3,Point3,Point3>(create, R, V2, P2), actualH1, 1e-9));
 //  EXPECT_TRUE(assert_equal(numericalDerivative32<RiExtendedPose3,Rot3,Point3,Point3>(create, R, V2, P2), actualH2, 1e-9));
 //  EXPECT_TRUE(assert_equal(numericalDerivative33<RiExtendedPose3,Rot3,Point3,Point3>(create, R, V2, P2), actualH3, 1e-9));

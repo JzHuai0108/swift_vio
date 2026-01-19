@@ -47,8 +47,8 @@ namespace swift_vio {
  */
 class ImuFrontEnd {
 public:
- using PimPtr = std::shared_ptr<gtsam::PreintegrationType>;
- using PimUniquePtr = std::unique_ptr<gtsam::PreintegrationType>;
+ using PimPtr = std::shared_ptr<gtsam::PreintegrationBase>;
+ using PimUniquePtr = std::unique_ptr<gtsam::PreintegrationBase>;
 
 public:
  POINTER_TYPEDEFS(ImuFrontEnd);
@@ -110,19 +110,19 @@ public:
   }
 
   /* ------------------------------------------------------------------------ */
-  inline gtsam::PreintegrationType::Params getGtsamImuParams() const {
+  inline gtsam::PreintegrationBase::Params getGtsamImuParams() const {
     return *(pim_->params());
   }
 
   /* ------------------------------------------------------------------------ */
   // Convert parameters for imu preintegration from the given ImuParams.
-  static gtsam::PreintegrationType::Params convertVioImuParamsToGtsam(
+  static gtsam::PreintegrationBase::Params convertVioImuParamsToGtsam(
       const ImuParams& imu_params);
 
-  static boost::shared_ptr<gtsam::PreintegratedCombinedMeasurements::Params>
+  static std::shared_ptr<gtsam::PreintegratedCombinedMeasurements::Params>
   generateCombinedImuParams(const ImuParams& imu_params);
 
-  static boost::shared_ptr<gtsam::PreintegratedImuMeasurements::Params>
+  static std::shared_ptr<gtsam::PreintegratedImuMeasurements::Params>
   generateRegularImuParams(const ImuParams& imu_params);
 
  private:
@@ -130,6 +130,6 @@ public:
 
  private:
   ImuParams imu_params_;
-  PimUniquePtr pim_ = nullptr;
+  PimPtr pim_ = nullptr;
 };
 }  // namespace swift_vio

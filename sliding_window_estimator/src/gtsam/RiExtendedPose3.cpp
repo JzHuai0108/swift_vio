@@ -464,7 +464,7 @@ Unit3 RiExtendedPose3::bearing(const RiExtendedPose3& pose, OptionalJacobian<2, 
     Hpose->setZero();
     return bearing(pose.translation(), Hself, Hpose.cols<3>(3));
   }
-  return bearing(pose.translation(), Hself, boost::none);
+  return bearing(pose.translation(), Hself, {});
 }
 
 

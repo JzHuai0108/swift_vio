@@ -10,6 +10,7 @@
 
 #include <gtsam/geometry/Point3.h>
 #include <gtsam/nonlinear/NonlinearFactor.h>
+#include <gtsam/nonlinear/NoiseModelFactorN.h>
 
 #include <okvis/cameras/CameraBase.hpp>
 #include <okvis/kinematics/Transformation.hpp>
@@ -61,7 +62,7 @@ class RiProjectionFactorIDPAnchor : public NoiseModelFactor1<Point3> {
   }
 
   gtsam::Vector evaluateError(const Point3& state_p,
-                              boost::optional<Matrix&> H1 = boost::none) const;
+                              Matrix* H1 = nullptr) const;
 
   GTSAM_EXPORT
   friend std::ostream& operator<<(std::ostream& os,
