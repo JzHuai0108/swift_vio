@@ -65,12 +65,14 @@ struct Maps15 {
   Eigen::Matrix<double,15,15> F;    // df_e(x_s, Dx)/dx_s (OKVIS error state, x=[p,q,v,bg,ba])
   Eigen::Matrix<double,15,15> G;    // dx_e/dz for transition matrix (z=[dtheta,dp,dv,dba,dbg] of gtsam)
   Eigen::Matrix<double,15,15> covG; // dx_e/dz for covariance (z=[dtheta,dp,dv,dba,dbg] of gtsam)
+  Eigen::Matrix<double,15,15> G_inv;
+  Eigen::Matrix<double,15,15> covG_inv;
   Eigen::Matrix<double,15,15> Phi;  // dx_e/dx_s (OKVIS)
 };
 
 // We assume the combined preint covariance is in GTSAM order z=[dtheta,dp,dv,dba,dbg].
 // We map it into OKVIS state error ordering [dp,dtheta,dv,dbg,dba] at the end.
-static inline Maps15 BuildMaps15_Combined(
+static inline Maps15 BuildMaps15_Manifold(
     const Eigen::Matrix3d& Rws,
     const Eigen::Matrix3d& dR,
     const Eigen::Vector3d& dP,
@@ -114,6 +116,7 @@ static inline Maps15 BuildMaps15_Combined(
   m.covG.block<3,3>(9,12) = -I;
   // dba_e <- dba
   m.covG.block<3,3>(12,9) = -I;
+  m.covG_inv = m.covG.transpose();
 
   // G for computing transition matrix because the residual error state is defined like
   // \Delta R_{se} = \Delta\hat{R}_{se} \boxplus \delta \theta_{se}
@@ -126,9 +129,65 @@ static inline Maps15 BuildMaps15_Combined(
   // dv_e <- Rs * dv
   m.G.block<3,3>(6,6) = Rws;
   // dbg_e <- dbg
-  m.G.block<3,3>(9,12) = I;
+  m.G.block<3,3>(9,12) = -I;
   // dba_e <- dba
-  m.G.block<3,3>(12,9) = I;
+  m.G.block<3,3>(12,9) = -I;
+  m.G_inv = m.G.transpose();
+  return m;
+}
+
+static inline Maps15 BuildMaps15_Tangent(
+    const Eigen::Matrix3d& Rws,
+    const Eigen::Matrix3d& dR,
+    const Eigen::Vector3d& dP,
+    const Eigen::Vector3d& dV,
+    double dt)
+{
+  Maps15 m;
+  m.F.setZero();
+  m.G.setZero();
+  m.covG.setZero();
+
+  const Eigen::Matrix3d I = Eigen::Matrix3d::Identity();
+
+  m.F.block<3,3>(0,0) = I; // dp_e / dp_s
+  m.F.block<3,3>(0,6) = dt * I; // dp_e / dv_s
+  m.F.block<3,3>(0,3) = - okvis::kinematics::crossMx(Rws *dP); // dp_e / dtheta_s
+
+  m.F.block<3,3>(3,3) = I;
+  m.F.block<3,3>(6,6) = I;
+  m.F.block<3,3>(6,3) = - okvis::kinematics::crossMx(Rws * dV);
+
+  m.F.block<3,3>(9,9)   = I;
+  m.F.block<3,3>(12,12) = I;
+
+  // Now G maps combined preint residual-space error z to end-state error.
+  // z layout GTSAM [dphi, dp, dv, dba, dbg] defined in right perturbation sense.
+  // End-state OKVIS [dp, dtheta, dv, dbg, dba] defined in left perturbation sense.
+  Eigen::Matrix3d Rwe_from_s = Rws * dR;
+  gtsam::Vector3 phi = gtsam::Rot3::Logmap(gtsam::Rot3(dR));
+  Eigen::Matrix3d Jr = gtsam::so3::DexpFunctor(phi).rightJacobian();
+  Eigen::Matrix3d Jr_inv = gtsam::so3::DexpFunctor(phi).rightJacobianInverse();
+
+  // G for computing transition matrix because the residual error state is defined like
+  // \Delta \phi_{se} = \Delta (\hat{\phi}_{se} + \delta \phi_{se})
+  // \Delta p_{se} = \Delta\hat{p}_{se} + \delta p_{se}
+  // \Delta v_{se} = \Delta\hat{v}_{se} + \delta v_{se}
+  // dp_e <- Rs * dp
+  m.G.block<3,3>(0,3) = Rws;
+  // dtheta_e <- dtheta
+  m.G.block<3,3>(3,0) = Rwe_from_s * Jr;
+  // dv_e <- Rs * dv
+  m.G.block<3,3>(6,6) = Rws;
+  // dbg_e <- dbg
+  m.G.block<3,3>(9,12) = -I;
+  // dba_e <- dba
+  m.G.block<3,3>(12,9) = -I;
+  m.G_inv = m.G.transpose();
+  m.G_inv.block<3,3>(0,3) = Jr_inv * Rwe_from_s.transpose();
+
+  m.covG = m.G;
+  m.covG_inv = m.G_inv;
 
   return m;
 }
@@ -154,7 +213,7 @@ static inline Eigen::Matrix<double, 15, 15> PropJac15_Combined(
 }
 
 template <typename PimT>
-static int PropagationByPreintegrationImpl(bool use_manifold) {
+static int PropagationByPreintegrationImpl(bool use_manifold, bool zero_cov) {
   std::cout << "\n=== TEST: PropagationByPreintegration ===\n";
   std::string tag = use_manifold ? "Manifold" : "Tangent";
   std::cout << "Preintegration: " << (use_manifold ? "Manifold" : "Tangent") << "\n";
@@ -170,12 +229,16 @@ static int PropagationByPreintegrationImpl(bool use_manifold) {
   // --- RK4 ---
   okvis::timing::Timer timer("RK4", false);
   Eigen::Matrix<double,15,15> covRK4, jacobianRK4;
-  covRK4.setIdentity();
-  covRK4.diagonal().head<3>().setConstant(100);
-  covRK4.diagonal().segment<3>(3).setConstant(1);
-  covRK4.diagonal().segment<3>(6).setConstant(10);
-  covRK4.diagonal().segment<3>(9).setConstant(0.01);
-  covRK4.diagonal().tail<3>().setConstant(0.1);
+  if (zero_cov) {
+    covRK4.setZero();
+  } else {
+    covRK4.setIdentity();
+    covRK4.diagonal().head<3>().setConstant(100);
+    covRK4.diagonal().segment<3>(3).setConstant(1);
+    covRK4.diagonal().segment<3>(6).setConstant(10);
+    covRK4.diagonal().segment<3>(9).setConstant(0.01);
+    covRK4.diagonal().tail<3>().setConstant(0.1);
+  }
   jacobianRK4.setIdentity();
 
   Eigen::Matrix<double,15,15> Sigma_s = covRK4;
@@ -351,8 +414,12 @@ static int PropagationByPreintegrationImpl(bool use_manifold) {
 
   Eigen::Matrix<double,15,15> Sigma_z = pim.preintMeasCov();
 
-  // ---- propagate ----
-  Maps15 maps = BuildMaps15_Combined(Rws.matrix(), dR, dP, dV, DT);
+  Maps15 maps;
+  if (use_manifold)
+    maps = BuildMaps15_Manifold(Rws.matrix(), dR, dP, dV, DT);
+  else
+    maps = BuildMaps15_Tangent(Rws.matrix(), dR, dP, dV, DT);
+
   Eigen::Matrix<double,15,15> Jac_e_preint = PropJac15_Combined(maps, JincBias_bg_ba);
 
   Eigen::Matrix<double,15,15> Sigma_e_preint = PropCov15_Combined(maps, Sigma_s, Jac_e_preint, Sigma_z);
@@ -395,13 +462,13 @@ static int PropagationByPreintegrationImpl(bool use_manifold) {
   return 0;
 }
 
-int PropagationByPreintegration(bool use_manifold) {
+int PropagationByPreintegration(bool use_manifold, bool zero_cov) {
   if (use_manifold) {
     using PimT = gtsam::PreintegratedCombinedMeasurementsT<gtsam::ManifoldPreintegration>;
-    return PropagationByPreintegrationImpl<PimT>(true);
+    return PropagationByPreintegrationImpl<PimT>(true, zero_cov);
   } else {
     using PimT = gtsam::PreintegratedCombinedMeasurementsT<gtsam::TangentPreintegration>;
-    return PropagationByPreintegrationImpl<PimT>(false);
+    return PropagationByPreintegrationImpl<PimT>(false, zero_cov);
   }
 }
 
@@ -505,12 +572,15 @@ static int PreintegrationByPropagationImpl(bool use_manifold) {
   Eigen::Vector3d dP = pim.deltaPij();
   Eigen::Vector3d dV = pim.deltaVij();
   double DT = pim.deltaTij();
+  Maps15 maps;
+  if (use_manifold)
+    maps = BuildMaps15_Manifold(Rws.matrix(), dR, dP, dV, DT);
+  else
+    maps = BuildMaps15_Tangent(Rws.matrix(), dR, dP, dV, DT);
 
-  Maps15 maps = BuildMaps15_Combined(Rws.matrix(), dR, dP, dV, DT);
-
-  const Eigen::Matrix<double,9,9> G9 = maps.G.topLeftCorner<9, 9>();
+  const Eigen::Matrix<double,9,9> G9_inv = maps.G_inv.topLeftCorner<9, 9>();
   Eigen::Matrix<double,9,6> JincBias_bg_ba_rk4 =
-      G9.transpose() * jacobianRK4.topRightCorner<9, 6>();
+      G9_inv * jacobianRK4.topRightCorner<9, 6>();
 
   Eigen::Matrix<double,6,6> P = Eigen::Matrix<double,6,6>::Zero();
   P.block<3,3>(0,3) = Eigen::Matrix3d::Identity();
@@ -518,9 +588,8 @@ static int PreintegrationByPropagationImpl(bool use_manifold) {
   Eigen::Matrix<double,9,6> JincBias_ba_bg_rk4 =
       JincBias_bg_ba_rk4 * P.transpose();
 
-  Eigen::Matrix<double,15,15> covG_inv = maps.covG.transpose();
   Eigen::Matrix<double,15,15> Sigma_z_rk4 =
-      covG_inv * covRK4 * covG_inv.transpose();
+      maps.covG_inv * covRK4 * maps.covG_inv.transpose();
 
   Eigen::Matrix<double,9,6> JincBias_ba_bg_gtsam;
   if constexpr (std::is_same_v<PimT, gtsam::PreintegratedCombinedMeasurementsT<gtsam::ManifoldPreintegration>>) {
@@ -566,6 +635,7 @@ int main(int argc, char** argv) {
   bool run_prop_by_preint = true;
   bool run_preint_by_prop = true;
   bool mode_specified = false;
+  bool zero_cov = false;
 
   for (int i = 1; i < argc; ++i) {
     const std::string arg(argv[i]);
@@ -591,15 +661,17 @@ int main(int argc, char** argv) {
       run_prop_by_preint = true;
       run_preint_by_prop = true;
       mode_specified = true;
+    } else if (arg == "zero_cov" || arg == "zero-cov") {
+      zero_cov = true;
     } else {
       std::cout << "Usage: " << argv[0]
-                << " [manifold|tangent] [both|prop_by_preint|preint_by_prop]\n";
+                << " [manifold|tangent] [both|prop_by_preint|preint_by_prop] [zero_cov]\n";
       return 1;
     }
   }
 
   if (run_prop_by_preint) {
-    PropagationByPreintegration(use_manifold);
+    PropagationByPreintegration(use_manifold, zero_cov);
   }
   if (run_preint_by_prop) {
     PreintegrationByPropagation(use_manifold);
