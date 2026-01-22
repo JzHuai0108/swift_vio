@@ -19,6 +19,7 @@ Table of Contents
     - [Build swift\_vio](#build-swift_vio)
     - [Build Tests for a package](#build-tests-for-a-package)
     - [Run Tests](#run-tests)
+    - [Error while loading shared libraries: libmetis-gtsam.so](#error-while-loading-shared-libraries-libmetis-gtsamso)
   - [Simulation test](#simulation-test)
   - [Process Datasets](#process-datasets)
     - [Process Data from ROS Topics](#process-data-from-ros-topics)
@@ -108,7 +109,7 @@ cd $HOME/Documents/slam_src
 git clone https://github.com/borglab/gtsam.git --recursive
 cd gtsam
 
-git checkout b1f441dea9c2c59354c363a60c6e0f01305985ee
+git checkout 8c98eefb24f846267119f7f81466dd660f195b06
 # 6c85850147751d45cf9c595f1a7e623d239305fc
 # 342f30d148fae84c92ff71705c9e50e0a3683bda(previously tested commit)
 mkdir build && cd build
@@ -116,9 +117,9 @@ mkdir build && cd build
 # GTSAM can be installed locally, e.g., at $HOME/Documents/slam_devel, but 
 # /usr/local is recommended as it has no issue when debugging swift_vio in QtCreator.
 
-cmake -DCMAKE_INSTALL_PREFIX=/usr/local -DCMAKE_BUILD_TYPE=Release \
-  -DGTSAM_TANGENT_PREINTEGRATION=OFF -DGTSAM_POSE3_EXPMAP=ON -DGTSAM_ROT3_EXPMAP=ON \
-  -DGTSAM_USE_SYSTEM_EIGEN=ON -DGTSAM_BUILD_WITH_MARCH_NATIVE=OFF ..
+cmake -DCMAKE_INSTALL_PREFIX=$HOME/Documents/gtsam_devel -DCMAKE_BUILD_TYPE=Release \
+  -DGTSAM_BUILD_UNSTABLE=ON -DGTSAM_USE_SYSTEM_EIGEN=ON ..
+# -DGTSAM_TANGENT_PREINTEGRATION=OFF -DGTSAM_POSE3_EXPMAP=ON -DGTSAM_ROT3_EXPMAP=ON
 # -DEIGEN3_INCLUDE_DIR=$HOME/Documents/slam_devel/include/eigen3 -DEIGEN_INCLUDE_DIR=$HOME/Documents/slam_devel/include/eigen3 # for Ubuntu 16
 # In Ubuntu 16, to circumvent the incompatible system-wide Eigen, passing the local Eigen by EIGEN_INCLUDE_DIR is needed.
 # -DGTSAM_BUILD_WITH_MARCH_NATIVE=OFF # for linux, https://github.com/gisbi-kim/FAST_LIO_SLAM/issues/8
@@ -170,13 +171,15 @@ wstool merge swift_vio/sliding_window_estimator/dependencies.rosinstall
 wstool merge swift_vio/loop_closure/dependencies.rosinstall
 wstool update -j 8
 
-catkin config -DCMAKE_PREFIX_PATH=$HOME/Documents/slam_devel
-catkin build sliding_window_estimator \
+catkin build sliding_window_estimator -j4 --cmake-args \
   -DCeres_DIR=$HOME/Documents/slam_devel/lib/cmake/Ceres \
   -DSophus_DIR=$HOME/Documents/slam_devel/lib/cmake/Sophus \
-  -Dopengv_DIR=$HOME/Documents/slam_devel/lib/cmake/opengv-1.0 \
   -DGTSAM_DIR=/home/jhuai/Documents/gtsam_devel/lib/cmake/GTSAM \
-  -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release -j4 -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+  -DGTSAM_UNSTABLE_DIR=/home/jhuai/Documents/gtsam_devel/lib/cmake/GTSAM_UNSTABLE \
+  -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+  -DUSE_SYSTEM_OPENGV=OFF
+
+#  -Dopengv_DIR=$HOME/Documents/slam_devel/lib/cmake/opengv-1.0 \ # if opengv is installed beforehand, otherwise pass -DUSE_SYSTEM_OPENGV=OFF
 # -Dglog_DIR=$HOME/Documents/slam_devel/lib/cmake/glog # if glog is installed from source
 
 # -DCMAKE_PREFIX_PATH=/opt/ros/$ROS_DISTRO
@@ -265,6 +268,14 @@ pip3 install numpy matplotlib colorama pyyaml ruamel.yaml
 For tests, download the EuRoC dataset.
 Then run swift_vio/evaluation/smoke_test.py which tests the estimators with one data session from the EuRoC dataset.
 Finally, run swift_vio/evaluation/main_evaluation.py which tests the program with multiple data sessions from the EuRoC dataset.
+
+### Error while loading shared libraries: libmetis-gtsam.so 
+
+cannot open shared object file: No such file or directory
+
+```bash
+export LD_LIBRARY_PATH=/home/jhuai/Documents/gtsam_devel/lib:$LD_LIBRARY_PATH
+```
 
 ## Simulation test
 

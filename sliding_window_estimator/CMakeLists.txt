@@ -142,17 +142,15 @@ find_package(Ceres REQUIRED)
 find_package(Sophus)
 include_directories(${Sophus_INCLUDE_DIRS})
 
-find_package(GTSAM)
-if(GTSAM_FOUND)
-  add_definitions(-DHAVE_GTSAM)
-  include_directories(${GTSAM_INCLUDE_DIR})
+find_package(GTSAM CONFIG REQUIRED)
+find_package(GTSAM_UNSTABLE CONFIG REQUIRED)
 
-  list(APPEND LINK_LIBRARIES
-    gtsam
-    gtsam_unstable)
-  message(STATUS "Found GTSAM at ${GTSAM_INCLUDE_DIR}.")
+# If exported targets exist, just use them (best)
+if(TARGET gtsam AND TARGET gtsam_unstable)
+  add_definitions(-DHAVE_GTSAM)
+  list(APPEND LINK_LIBRARIES gtsam gtsam_unstable)
 else()
-  message(WARNING "GTSAM not found")
+  message(FATAL_ERROR "GTSAM targets not exported (expected targets: gtsam, gtsam_unstable). Check GTSAM-exports.cmake.")
 endif()
 
 include_directories(
