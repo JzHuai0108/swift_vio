@@ -2,6 +2,9 @@
 
 #include <gtsam/navigation/CombinedImuFactor.h>
 #include <gtsam/navigation/ImuBias.h>
+#include <gtsam/navigation/ImuFactor.h>
+#include <gtsam/navigation/NavStateImuEKF.h>
+
 #include <gtsam/geometry/Rot3.h>
 #include <iostream>
 #include <cassert>
@@ -61,10 +64,11 @@ static inline Eigen::Matrix<double,9,6> swapBias(
   return JincBias_bg_ba;
 }
 
+// Jacobians for X_{e|s} = X_s \boxplus \Delta X = f(x_s, Dx), Dx can be viewed as z.
 struct Maps15 {
-  Eigen::Matrix<double,15,15> F;    // df_e(x_s, Dx)/dx_s (OKVIS error state, x=[p,q,v,bg,ba])
-  Eigen::Matrix<double,15,15> G;    // dx_e/dz for transition matrix (z=[dtheta,dp,dv,dba,dbg] of gtsam)
-  Eigen::Matrix<double,15,15> covG; // dx_e/dz for covariance (z=[dtheta,dp,dv,dba,dbg] of gtsam)
+  Eigen::Matrix<double,15,15> F;    // df_e(x_s, Dx)/dx_s, both error states are in OKVIS error state conventions, x=[p,q,v,bg,ba]
+  Eigen::Matrix<double,15,15> G;    // df_e/dz for transition matrix (z=[dtheta,dp,dv,dba,dbg] of gtsam)
+  Eigen::Matrix<double,15,15> covG; // df_e/dz for covariance (z=[dtheta,dp,dv,dba,dbg] of gtsam)
   Eigen::Matrix<double,15,15> G_inv;
   Eigen::Matrix<double,15,15> covG_inv;
   Eigen::Matrix<double,15,15> Phi;  // dx_e/dx_s (OKVIS)
@@ -99,13 +103,13 @@ static inline Maps15 BuildMaps15_Manifold(
 
   // Now G maps combined preint residual-space error z to end-state error.
   // z layout GTSAM [dtheta, dp, dv, dba, dbg] defined in right perturbation sense.
-  // End-state OKVIS [dp, dtheta, dv, dbg, dba] defined in left perturbation sense.
+  // End-state OKVIS [dp, dtheta, dv, dbg, dba] defined in left perturbation sense, R3xSO3xR3xR6
   Eigen::Matrix3d Rwe_from_s = Rws * dR;
   // G for computing covariance because the cov error state is defined like
   // \Delta X_{se} = \Delta\hat{X}_{se} \boxplus [\delta \theta_{se}, \delta p_{se}, \delta v_{se}]
   // where \boxplus is defined as a NavState boxplus.
-  // With this, we note that for gtsam 4.1.1, the cov error state is different from the residual error state, 
-  // thus the CombinedImuFactor weighting is wrong. 
+  // With this, we note that for gtsam 4.2, the cov error state is different from the residual error state, 
+  // thus the CombinedImuFactor weighting is wrong/inconsistent in gtsam 4.2.
   // dp_e <- Rs * dp
   m.covG.block<3,3>(0,3) = Rwe_from_s;
   // dtheta_e <- dtheta
@@ -213,14 +217,22 @@ static inline Eigen::Matrix<double, 15, 15> PropJac15_Combined(
 }
 
 template <typename PimT>
-static int PropagationByPreintegrationImpl(bool use_manifold, bool zero_cov) {
+static int PropagationByPreintegrationImpl(bool use_manifold, bool zero_cov, bool zero_bias) {
   std::cout << "\n=== TEST: PropagationByPreintegration ===\n";
   std::string tag = use_manifold ? "Manifold" : "Tangent";
   std::cout << "Preintegration: " << (use_manifold ? "Manifold" : "Tangent") << "\n";
 
   int seed = 0;
+  bool to_9d = false; // if you'd like to compare the jac and cov of 15D prop and those of 9D prop.
   CovPropConfig<swift_vio::Imu_BG_BA> cpc(false, true, seed);
-
+  if (zero_bias) {
+    cpc.zeroBias0();
+  }
+  okvis::ImuParameters imu_params = cpc.get_imu_params();
+  if (to_9d) {
+    imu_params.sigma_gw_c = 0.0;
+    imu_params.sigma_aw_c = 0.0;
+  }
   okvis::kinematics::Transformation T_WS(cpc.get_p_WS_W0(), cpc.get_q_WS0());
   Eigen::Vector3d speed = cpc.get_v_WS0();
   Eigen::Matrix<double,6,1> bias = cpc.get_bias0();
@@ -238,6 +250,10 @@ static int PropagationByPreintegrationImpl(bool use_manifold, bool zero_cov) {
     covRK4.diagonal().segment<3>(6).setConstant(10);
     covRK4.diagonal().segment<3>(9).setConstant(0.01);
     covRK4.diagonal().tail<3>().setConstant(0.1);
+    if (to_9d) {
+      covRK4.diagonal().segment<3>(9).setConstant(0.0);
+      covRK4.diagonal().tail<3>().setConstant(0.0);
+    }
   }
   jacobianRK4.setIdentity();
 
@@ -280,21 +296,20 @@ static int PropagationByPreintegrationImpl(bool use_manifold, bool zero_cov) {
       cfgOfs << "  accel: [" << bias.tail<3>().x() << ", " << bias.tail<3>().y()
              << ", " << bias.tail<3>().z() << "]\n";
       cfgOfs << "imu_params:\n";
-      cfgOfs << "  g_max: " << cpc.get_imu_params().g_max << "\n";
-      cfgOfs << "  a_max: " << cpc.get_imu_params().a_max << "\n";
-      cfgOfs << "  sigma_g_c: " << cpc.get_imu_params().sigma_g_c << "\n";
-      cfgOfs << "  sigma_a_c: " << cpc.get_imu_params().sigma_a_c << "\n";
-      cfgOfs << "  sigma_gw_c: " << cpc.get_imu_params().sigma_gw_c << "\n";
-      cfgOfs << "  sigma_aw_c: " << cpc.get_imu_params().sigma_aw_c << "\n";
-      cfgOfs << "  g: " << cpc.get_imu_params().g << "\n";
-      cfgOfs << "  rate: " << cpc.get_imu_params().rate << "\n";
-      cfgOfs << "  tau: " << cpc.get_imu_params().tau << "\n";
+      cfgOfs << "  g_max: " << imu_params.g_max << "\n";
+      cfgOfs << "  a_max: " << imu_params.a_max << "\n";
+      cfgOfs << "  sigma_g_c: " << imu_params.sigma_g_c << "\n";
+      cfgOfs << "  sigma_a_c: " << imu_params.sigma_a_c << "\n";
+      cfgOfs << "  sigma_gw_c: " << imu_params.sigma_gw_c << "\n";
+      cfgOfs << "  sigma_aw_c: " << imu_params.sigma_aw_c << "\n";
+      cfgOfs << "  g: " << imu_params.g << "\n";
+      cfgOfs << "  rate: " << imu_params.rate << "\n";
+      cfgOfs << "  tau: " << imu_params.tau << "\n";
       cfgOfs << "  dt: " << cpc.get_dt() << "\n";
       cfgOfs << "gravity: [0, 0, " << -cpc.get_g() << "]\n";
     }
   }
   swift_vio::Imu_BG_BA imuModel;
-  okvis::ImuParameters imu_params = cpc.get_imu_params();
   imuModel.updateParameters(bias.data(), cpc.getImuExtraParamPtr());
   (void)swift_vio::ImuOdometry::propagation_RungeKutta(
       cpc.get_imu_measurements(), imu_params, T_WS, speed,
@@ -462,13 +477,13 @@ static int PropagationByPreintegrationImpl(bool use_manifold, bool zero_cov) {
   return 0;
 }
 
-int PropagationByPreintegration(bool use_manifold, bool zero_cov) {
+int PropagationByPreintegration(bool use_manifold, bool zero_cov, bool zero_bias) {
   if (use_manifold) {
     using PimT = gtsam::PreintegratedCombinedMeasurementsT<gtsam::ManifoldPreintegration>;
-    return PropagationByPreintegrationImpl<PimT>(true, zero_cov);
+    return PropagationByPreintegrationImpl<PimT>(true, zero_cov, zero_bias);
   } else {
     using PimT = gtsam::PreintegratedCombinedMeasurementsT<gtsam::TangentPreintegration>;
-    return PropagationByPreintegrationImpl<PimT>(false, zero_cov);
+    return PropagationByPreintegrationImpl<PimT>(false, zero_cov, zero_bias);
   }
 }
 
@@ -629,13 +644,245 @@ int PreintegrationByPropagation(bool use_manifold) {
   }
 }
 
+static inline void computePhiAndCovTangent(
+    const gtsam::PreintegratedImuMeasurementsT<gtsam::TangentPreintegration>& pim,
+    const gtsam::Rot3& Rws,
+    Eigen::Matrix<double,9,9>* jac,
+    Eigen::Matrix<double,9,9>* cov) {
+  gtsam::Rot3 dR_gs = pim.deltaRij();
+  Eigen::Matrix3d dR = dR_gs.matrix();
+  Eigen::Vector3d dP = pim.deltaPij();
+  Eigen::Vector3d dV = pim.deltaVij();
+  double DT = pim.deltaTij();
+
+  Maps15 maps = BuildMaps15_Tangent(Rws.matrix(), dR, dP, dV, DT);
+
+  *jac = maps.F.topLeftCorner<9,9>();
+  const Eigen::Matrix<double,9,9> G9 = maps.covG.topLeftCorner<9,9>();
+  const auto Sigma_z = pim.preintMeasCov();
+  const Eigen::Matrix<double,9,9> Sigma_s = *cov;
+  cov->noalias() = (*jac) * Sigma_s * jac->transpose();
+  cov->noalias() += G9 * Sigma_z * G9.transpose();
+}
+
+static inline void computePhiAndCovManifold(
+    const gtsam::PreintegratedImuMeasurementsT<gtsam::ManifoldPreintegration>& pim,
+    const gtsam::Rot3& Rws,
+    Eigen::Matrix<double,9,9>* jac,
+    Eigen::Matrix<double,9,9>* cov) {
+  gtsam::Rot3 dR_gs = pim.deltaRij();
+  Eigen::Matrix3d dR = dR_gs.matrix();
+  Eigen::Vector3d dP = pim.deltaPij();
+  Eigen::Vector3d dV = pim.deltaVij();
+  double DT = pim.deltaTij();
+
+  Maps15 maps = BuildMaps15_Manifold(Rws.matrix(), dR, dP, dV, DT);
+
+  *jac = maps.F.topLeftCorner<9,9>();
+  const Eigen::Matrix<double,9,9> G9 = maps.covG.topLeftCorner<9,9>();
+  const auto Sigma_z = pim.preintMeasCov();
+  const Eigen::Matrix<double,9,9> Sigma_s = *cov;
+  cov->noalias() = (*jac) * Sigma_s * jac->transpose();
+  cov->noalias() += G9 * Sigma_z * G9.transpose();
+}
+
+static inline Eigen::Matrix<double,9,9> JacNavstateToOkvis(
+    const Eigen::Matrix3d& Rws) {
+  Eigen::Matrix<double,9,9> J = Eigen::Matrix<double,9,9>::Zero();
+  // navstate error: [dtheta, dp, dv] in body frame (right perturbation SE_2(3))
+  // okvis error:    [dp, dtheta, dv] in world frame (left perturbation R3xSO3xR3)
+  J.block<3,3>(0,3) = Rws;
+  J.block<3,3>(3,0) = Rws;
+  J.block<3,3>(6,6) = Rws;
+  return J;
+}
+
+static inline Eigen::Matrix<double,9,9> JacOkvisToNavstate(
+    const Eigen::Matrix3d& Rws) {
+  Eigen::Matrix<double,9,9> J = Eigen::Matrix<double,9,9>::Zero();
+  const Eigen::Matrix3d Rsw = Rws.transpose();
+  J.block<3,3>(0,3) = Rsw;
+  J.block<3,3>(3,0) = Rsw;
+  J.block<3,3>(6,6) = Rsw;
+  return J;
+}
+
+static inline void computePhiAndCovEkf(
+    const Eigen::Matrix<double,9,9>& jac_nav,
+    const Eigen::Matrix<double,9,9>& cov_nav,
+    const gtsam::Rot3& Rws_start,
+    const gtsam::Rot3& Rws_end,
+    Eigen::Matrix<double,9,9>* jac_okvis,
+    Eigen::Matrix<double,9,9>* cov_okvis) {
+  const Eigen::Matrix<double,9,9> J_s_inv = JacOkvisToNavstate(Rws_start.matrix());
+  const Eigen::Matrix<double,9,9> J_e     = JacNavstateToOkvis(Rws_end.matrix());
+  jac_okvis->noalias() = J_e * jac_nav * J_s_inv;
+  cov_okvis->noalias() = J_e * cov_nav * J_e.transpose();
+}
+
+int Gtsam9DPropagations(bool zero_cov) {
+  std::cout << "\n=== TEST: Gtsam9DPropagations ===\n";
+
+  int seed = 0;
+  CovPropConfig<swift_vio::Imu_BG_BA> cpc(false, true, seed);
+  cpc.zeroBias0();
+
+  okvis::kinematics::Transformation T_WS(cpc.get_p_WS_W0(), cpc.get_q_WS0());
+  Eigen::Vector3d speed = cpc.get_v_WS0();
+  Eigen::Matrix<double,6,1> bias = cpc.get_bias0();
+
+  Eigen::Matrix<double,9,9> cov0 = Eigen::Matrix<double,9,9>::Zero();
+  if (!zero_cov) {
+    cov0.diagonal().head<3>().setConstant(100);
+    cov0.diagonal().segment<3>(3).setConstant(1);
+    cov0.diagonal().tail<3>().setConstant(10);
+  }
+
+  okvis::ImuParameters imu_params = cpc.get_imu_params();
+  imu_params.sigma_gw_c = 0.0;
+  imu_params.sigma_aw_c = 0.0;
+
+  Eigen::Matrix<double,15,15> covRK4 = Eigen::Matrix<double,15,15>::Zero();
+  Eigen::Matrix<double,15,15> jacobianRK4 = Eigen::Matrix<double,15,15>::Zero();
+  covRK4.topLeftCorner<9,9>() = cov0;
+  jacobianRK4.topLeftCorner<9,9>().setIdentity();
+
+  swift_vio::Imu_BG_BA imuModel;
+  imuModel.updateParameters(bias.data(), cpc.getImuExtraParamPtr());
+  (void)swift_vio::ImuOdometry::propagation_RungeKutta(
+      cpc.get_imu_measurements(), imu_params, T_WS, speed,
+      imuModel, cpc.get_meas_begin_time(), cpc.get_meas_end_time(),
+      &covRK4, &jacobianRK4);
+
+  Eigen::Matrix<double,9,9> covRK4_9 = covRK4.topLeftCorner<9,9>();
+  Eigen::Matrix<double,9,9> jacRK4_9 = jacobianRK4.topLeftCorner<9,9>();
+
+  gtsam::Rot3 Rws(cpc.get_q_WS0());
+  Eigen::Vector3d pws = cpc.get_p_WS_W0();
+  Eigen::Vector3d vws = cpc.get_v_WS0();
+  gtsam::NavState s0(Rws, pws, vws);
+  gtsam::imuBias::ConstantBias bias_gtsam(bias.tail<3>(), bias.head<3>());
+
+  const Eigen::Matrix3d I = Eigen::Matrix3d::Identity();
+  gtsam::Vector3 n_gravity(0, 0, -cpc.get_g());
+  auto pimParams =
+      std::make_shared<gtsam::PreintegratedImuMeasurements::Params>(n_gravity);
+  pimParams->gyroscopeCovariance     = std::pow(imu_params.sigma_g_c, 2.0) * I;
+  pimParams->accelerometerCovariance = std::pow(imu_params.sigma_a_c, 2.0) * I;
+  pimParams->integrationCovariance   = 1e-16 * I;
+  pimParams->use2ndOrderCoriolis     = false;
+
+  typedef gtsam::PreintegratedImuMeasurementsT<gtsam::TangentPreintegration> PreintegratedImuMeasurementsTangent;
+  typedef gtsam::PreintegratedImuMeasurementsT<gtsam::ManifoldPreintegration> PreintegratedImuMeasurementsManifold;
+
+  PreintegratedImuMeasurementsTangent pim_tangent(pimParams, bias_gtsam);
+  PreintegratedImuMeasurementsManifold pim_manifold(pimParams, bias_gtsam);
+
+  const Eigen::Matrix<double,9,9> J_okvis_to_nav = JacOkvisToNavstate(Rws.matrix());
+  Eigen::Matrix<double,9,9> cov0_nav;
+  cov0_nav.noalias() = J_okvis_to_nav * cov0 * J_okvis_to_nav.transpose();
+  gtsam::NavStateImuEKF ekf(s0, cov0_nav, pimParams);
+  Eigen::Matrix<double,9,9> jac_ekf = Eigen::Matrix<double,9,9>::Identity();
+
+  const auto imuMeasurements = cpc.get_imu_measurements();
+  okvis::Time t_start = imuMeasurements.front().timeStamp;
+  okvis::Time t_end   = imuMeasurements.back().timeStamp;
+
+  okvis::Time time = t_start;
+  bool hasStarted = false;
+  auto it = imuMeasurements.begin();
+
+  for (size_t k = 0; k + 1 < imuMeasurements.size(); ++k, ++it) {
+    const auto& m0 = imuMeasurements[k];
+    const auto& m1 = imuMeasurements[k + 1];
+
+    Eigen::Vector3d omega0 = m0.measurement.gyroscopes;
+    Eigen::Vector3d acc0   = m0.measurement.accelerometers;
+    Eigen::Vector3d omega1 = m1.measurement.gyroscopes;
+    Eigen::Vector3d acc1   = m1.measurement.accelerometers;
+
+    okvis::Time nexttime = ((it + 1) == imuMeasurements.end()) ? t_end : (it + 1)->timeStamp;
+    double dt = (nexttime - time).toSec();
+
+    if (t_end < nexttime) {
+      double interval = (nexttime - it->timeStamp).toSec();
+      nexttime = t_end;
+      dt = (nexttime - time).toSec();
+      const double r = dt / interval;
+      omega1 = ((1.0 - r) * omega0 + r * omega1).eval();
+      acc1   = ((1.0 - r) * acc0   + r * acc1  ).eval();
+    }
+    if (dt <= 0.0) continue;
+
+    if (!hasStarted) {
+      hasStarted = true;
+      const double r = dt / (nexttime - it->timeStamp).toSec();
+      omega0 = (r * omega0 + (1.0 - r) * omega1).eval();
+      acc0   = (r * acc0   + (1.0 - r) * acc1  ).eval();
+    }
+
+    const Eigen::Vector3d omega = 0.5 * (omega0 + omega1);
+    const Eigen::Vector3d acc   = 0.5 * (acc0   + acc1);
+
+    pim_tangent.integrateMeasurement(acc, omega, dt);
+    pim_manifold.integrateMeasurement(acc, omega, dt);
+
+    gtsam::NavStateImuEKF::Jacobian A;
+    ekf.Dynamics(pimParams->n_gravity, ekf.state(), omega, acc, dt, A);
+    jac_ekf = A * jac_ekf;
+    ekf.predict(omega, acc, dt);
+
+    time = nexttime;
+    if (nexttime == t_end) break;
+  }
+
+  Eigen::Matrix<double,9,9> jac_tangent, cov_tangent = cov0;
+  Eigen::Matrix<double,9,9> jac_manifold, cov_manifold = cov0;
+  computePhiAndCovTangent(pim_tangent, Rws, &jac_tangent, &cov_tangent);
+  computePhiAndCovManifold(pim_manifold, Rws, &jac_manifold, &cov_manifold);
+  const gtsam::Rot3 Rws_end = ekf.state().attitude();
+  Eigen::Matrix<double,9,9> jac_ekf_okvis, cov_ekf_okvis;
+  computePhiAndCovEkf(jac_ekf, ekf.covariance(), Rws, Rws_end,
+                      &jac_ekf_okvis, &cov_ekf_okvis);
+
+  std::cout << "\nComparing 9D Jacobians (RK4 vs GTSAM tangent)\n";
+  std::cout << "jacRK4_9\n" << jacRK4_9
+            << "\njacGtsamTangent_9\n" << jac_tangent << '\n';
+  expectNearAbsRel(jacRK4_9, jac_tangent, 1e-4, 2e-2);
+  std::cout << "\nComparing 9D Covariances (RK4 vs GTSAM tangent)\n";
+  std::cout << "covRK4_9\n" << covRK4_9
+            << "\ncovGtsamTangent_9\n" << cov_tangent << '\n';
+  expectNearAbsRel(covRK4_9, cov_tangent, 1e-4, 2e-2);
+
+  std::cout << "\nComparing 9D Jacobians (RK4 vs GTSAM manifold)\n";
+  std::cout << "jacRK4_9\n" << jacRK4_9
+            << "\njacGtsamManifold_9\n" << jac_manifold << '\n';
+  expectNearAbsRel(jacRK4_9, jac_manifold, 1e-4, 2e-2);
+  std::cout << "\nComparing 9D Covariances (RK4 vs GTSAM manifold)\n";
+  std::cout << "covRK4_9\n" << covRK4_9
+            << "\ncovGtsamManifold_9\n" << cov_manifold << '\n';
+  expectNearAbsRel(covRK4_9, cov_manifold, 1e-4, 2e-2);
+
+  std::cout << "\nComparing 9D Jacobians (RK4 vs GTSAM EKF)\n";
+  std::cout << "jacRK4_9\n" << jacRK4_9
+            << "\njacGtsamEkf_9\n" << jac_ekf_okvis << '\n';
+  expectNearAbsRel(jacRK4_9, jac_ekf_okvis, 1e-4, 2e-2);
+  std::cout << "\nComparing 9D Covariances (RK4 vs GTSAM EKF)\n";
+  std::cout << "covRK4_9\n" << covRK4_9
+            << "\ncovGtsamEkf_9\n" << cov_ekf_okvis << '\n';
+  expectNearAbsRel(covRK4_9, cov_ekf_okvis, 1e-4, 2e-2);
+
+  return 0;
+}
 
 int main(int argc, char** argv) {
   bool use_manifold = true;
   bool run_prop_by_preint = true;
   bool run_preint_by_prop = true;
+  bool run_gtsam9d = false;
   bool mode_specified = false;
   bool zero_cov = false;
+  bool zero_bias = false;
 
   for (int i = 1; i < argc; ++i) {
     const std::string arg(argv[i]);
@@ -654,27 +901,42 @@ int main(int argc, char** argv) {
       if (!mode_specified) {
         run_prop_by_preint = false;
         run_preint_by_prop = false;
+        run_gtsam9d = false;
         mode_specified = true;
       }
       run_preint_by_prop = true;
-    } else if (arg == "both") {
+    } else if (arg == "all") {
       run_prop_by_preint = true;
       run_preint_by_prop = true;
+      run_gtsam9d = true;
       mode_specified = true;
+    } else if (arg == "gtsam9d" || arg == "gtsam-9d" || arg == "gtsam_9d") {
+      if (!mode_specified) {
+        run_prop_by_preint = false;
+        run_preint_by_prop = false;
+        run_gtsam9d = false;
+        mode_specified = true;
+      }
+      run_gtsam9d = true;
     } else if (arg == "zero_cov" || arg == "zero-cov") {
       zero_cov = true;
+    } else if (arg == "zero_bias" || arg == "zero-bias") {
+      zero_bias = true;
     } else {
       std::cout << "Usage: " << argv[0]
-                << " [manifold|tangent] [both|prop_by_preint|preint_by_prop] [zero_cov]\n";
+                << " [manifold|tangent] [all|prop_by_preint|preint_by_prop|gtsam9d] [zero_cov] [zero_bias]\n";
       return 1;
     }
   }
 
   if (run_prop_by_preint) {
-    PropagationByPreintegration(use_manifold, zero_cov);
+    PropagationByPreintegration(use_manifold, zero_cov, zero_bias);
   }
   if (run_preint_by_prop) {
     PreintegrationByPropagation(use_manifold);
+  }
+  if (run_gtsam9d) {
+    Gtsam9DPropagations(zero_cov);
   }
   return 0;
 }
