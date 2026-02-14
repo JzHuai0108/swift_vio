@@ -117,16 +117,24 @@ mkdir build && cd build
 # GTSAM can be installed locally, e.g., at $HOME/Documents/slam_devel, but 
 # /usr/local is recommended as it has no issue when debugging swift_vio in QtCreator.
 
-cmake -DCMAKE_INSTALL_PREFIX=$HOME/Documents/gtsam_devel -DCMAKE_BUILD_TYPE=Release \
-  -DGTSAM_BUILD_UNSTABLE=ON -DGTSAM_USE_SYSTEM_EIGEN=ON ..
+cmake .. -DCMAKE_INSTALL_PREFIX=$HOME/Documents/gtsam_devel -DCMAKE_BUILD_TYPE=Release \
+  -DGTSAM_BUILD_TESTS=ON -DGTSAM_BUILD_UNSTABLE=OFF -DGTSAM_USE_SYSTEM_EIGEN=ON \
+  -DGTSAM_BUILD_PYTHON=ON -DGTSAM_PYTHON_BUILD_STUBS=OFF -DPYTHON_EXECUTABLE=/home/jhuai/miniconda3/envs/laz2mesh/bin/python
 # -DGTSAM_TANGENT_PREINTEGRATION=OFF -DGTSAM_POSE3_EXPMAP=ON -DGTSAM_ROT3_EXPMAP=ON
 # -DEIGEN3_INCLUDE_DIR=$HOME/Documents/slam_devel/include/eigen3 -DEIGEN_INCLUDE_DIR=$HOME/Documents/slam_devel/include/eigen3 # for Ubuntu 16
 # In Ubuntu 16, to circumvent the incompatible system-wide Eigen, passing the local Eigen by EIGEN_INCLUDE_DIR is needed.
 # -DGTSAM_BUILD_WITH_MARCH_NATIVE=OFF # for linux, https://github.com/gisbi-kim/FAST_LIO_SLAM/issues/8
-
+# Note laz2mesh is the conda venv for building gtsam python binding with python 3.10.
 
 make -j $(nproc) check # (optional, runs unit tests)
 sudo make -j $(nproc) install
+
+make python-install # if including python bindings.
+
+cmake --build . --target check -j # build tests
+./gtsam/navigation/tests/testImuFactor # run a specific test
+
+# start a jupiter notebook of gtsam
 ```
 
 ## Install on mamba ros noetic venv ros_env
