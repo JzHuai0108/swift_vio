@@ -10,6 +10,7 @@
 
 #include <Eigen/Core>
 #include <glog/logging.h>
+#include <gflags/gflags.h>
 
 #include <okvis/assert_macros.hpp>
 #include <okvis/ceres/ImuError.hpp>
@@ -20,6 +21,9 @@
 #include <swift_vio/imu/ImuOdometry.h>
 #include <swift_vio/TimingUtilities.h>
 
+DEFINE_double(temporal_imu_data_overlap_s, 0.02,
+              "IMU support beyond corrected image time, including calibration updates [s]");
+
 namespace swift_vio {
 
 static const int max_camera_input_queue_size = 10;
@@ -29,7 +33,6 @@ static const int max_camera_input_queue_size = 10;
 // max(frame k time + camera k delay + camera k readout time * 0.5) + temporal_imu_data_overlap
 // for the corresponding IMU data.
 
-static const okvis::Duration temporal_imu_data_overlap(0.02);
 
 VioSystem::VioSystem(
     okvis::VioParameters &parameters,
@@ -67,6 +70,9 @@ void VioSystem::setBlocking(bool blocking) {
 void VioSystem::init() {
   assert(parameters_.nCameraSystem.numCameras() > 0);
   numCameras_ = parameters_.nCameraSystem.numCameras();
+  nominalCameraStateDelays_.resize(numCameras_);
+  for (size_t i = 0; i < numCameras_; ++i)
+    nominalCameraStateDelays_[i] = parameters_.nCameraSystem.cameraGeometry(i)->imageDelay();
   for (size_t i = 0; i < numCameras_; ++i) {
     cameraMeasurementsReceived_.emplace_back(
           std::shared_ptr<okvis::threadsafe::ThreadSafeQueue<std::shared_ptr<okvis::CameraMeasurement> > >
@@ -411,7 +417,10 @@ bool VioSystem::matchVisualFeatures(VisualMatchingTimerRefs &timerRefs) {
   timerRefs.copyLatestStateTimer.stop();
 
   okvis::Time imuDataEndTime = TimingUtilities::computeImuDataWaitUntilTime(
-      frontend_->cameraSystem(), frame, temporal_imu_data_overlap);
+      frontend_->cameraSystem(), frame, okvis::Duration(FLAGS_temporal_imu_data_overlap_s));
+  const okvis::Time stateEpoch = TimingUtilities::computeStateTimestamp(nominalCameraStateDelays_, frame);
+  imuDataEndTime = std::max(imuDataEndTime,
+      stateEpoch + okvis::Duration(FLAGS_temporal_imu_data_overlap_s));
 
   okvis::Time imuDataBeginTime;
   if (lastAddedStateTimestamp_ == okvis::Time()) {  // first state not yet added
@@ -449,6 +458,11 @@ bool VioSystem::matchVisualFeatures(VisualMatchingTimerRefs &timerRefs) {
   // no measurements in timeframe, should not happen, as we waited for measurements
   if (imuData.size() == 0)
     return false;
+  VLOG(1) << "IMU support frame=" << frame->id() << " raw=" << frame->timestamp(0)
+          << " nominal_td=" << nominalCameraStateDelays_[0]
+          << " parameter_td=" << parameters_.nCameraSystem.cameraGeometry(0)->imageDelay()
+          << " state_epoch=" << stateEpoch << " requested_end=" << imuDataEndTime
+          << " returned_end=" << imuData.back().timeStamp;
 
   omega_S = imuData.back().measurement.gyroscopes - bg;
   std::shared_ptr<VisualSubmap> vsubmap(new VisualSubmap());
@@ -472,7 +486,7 @@ bool VioSystem::matchVisualFeatures(VisualMatchingTimerRefs &timerRefs) {
     optTimeLimitMillisec = std::max<double>(0.0, timeLimit) * 1000;
   }
   // A rough value is good enough because we will retrieve more IMU data by half_window_.
-  lastAddedStateTimestamp_ = TimingUtilities::computeStateTimestamp(*(frontend_->cameraSystem()), frame);
+  lastAddedStateTimestamp_ = stateEpoch;
 
   // use queue size 1 to propagate a congestion to the _matchedFrames queue
   if (matchedFrames_.PushBlockingIfFull(matcherOutput, 1) == false)

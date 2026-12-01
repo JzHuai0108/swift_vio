@@ -15,6 +15,9 @@ public:
                               ConstMultiFramePtr frame,
                               okvis::Duration temporal_overlap);
   static okvis::Time
+  computeStateTimestamp(const std::vector<double> &cameraDelays,
+                        ConstMultiFramePtr frame);
+  static okvis::Time
   computeStateTimestamp(const CameraRig &cameraSystem,
                         ConstMultiFramePtr frame);
 };

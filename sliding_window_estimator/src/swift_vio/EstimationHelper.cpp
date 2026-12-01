@@ -506,13 +506,16 @@ int EstimationHelper::propagateNavStateAndCov(
   Eigen::MatrixXd Pkm1 =
       covariance->topLeftCorner(navAndImuParamsDim, navAndImuParamsDim);
   Eigen::MatrixXd F_tot = Eigen::MatrixXd::Identity(navAndImuParamsDim, navAndImuParamsDim);
+  OKVIS_ASSERT_TRUE(Exception, !imuMeasurements.empty(), "Cannot propagate without IMU support");
   okvis::Time latestImuEpoch = imuMeasurements.back().timeStamp;
   okvis::Time propagationTargetTime = currentStateTime;
-  if (latestImuEpoch < currentStateTime) {
-    propagationTargetTime = latestImuEpoch;
-    LOG(WARNING) << "Latest IMU readings does not extend to corrected state "
-                    "time. Is temporal_imu_data_overlap too small?";
-  }
+  // A partially propagated state must never be labelled with a later epoch.
+  OKVIS_ASSERT_TRUE(Exception, currentStateTime >= startTime,
+                    "State timestamps must not run backward during forward propagation");
+  OKVIS_ASSERT_TRUE(Exception, imuMeasurements.front().timeStamp <= startTime &&
+                    latestImuEpoch >= currentStateTime,
+                    "IMU data do not bracket state propagation. Increase "
+                    "--temporal_imu_data_overlap_s and offline --imu_lookahead_s.");
 
   std::vector<const double *> imuAugmentedParamPtrs;
   std::vector<size_t> imuAugmentedParamDims;

@@ -330,6 +330,7 @@ class VioSystem : public VioSystemBase {
 
   /// \warning Lock lastState_mutex_.
   std::shared_ptr<CameraRig> lastOptimizedCameraSystem_;
+  std::vector<double> nominalCameraStateDelays_;
 
   std::shared_ptr<ImuRig> lastOptimizedImuRig_;
 

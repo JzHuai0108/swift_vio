@@ -470,6 +470,7 @@ public:
   /// @}
 
 protected:
+  okvis::Time computeStateTimestamp(ConstMultiFramePtr frame) const;
   okvis::Time removeState(uint64_t stateId);
 
   void correctPoseByCameraMotion(
@@ -494,6 +495,8 @@ protected:
   // An evolving camera rig to store the optimized camera
   // parameters and interface with the camera models.
   swift_vio::CameraRig cameraRig_;
+  // Fixed coordinate epochs; optimized delays must not reorder navigation states.
+  std::vector<double> stateEpochCameraDelays_;
 
   // An evolving imu rig to store the optimized imu parameters and
   // interface with the IMU models.

@@ -28,8 +28,7 @@ bool ImuInitializer::getStateStd(
 
 void ImuInitializer::estimate(
     std::shared_ptr<const VisualMatcherOutput> syncedData) {
-  okvis::Time stateTime = TimingUtilities::computeStateTimestamp(
-      cameraRig_, syncedData->currentNFrame);
+  okvis::Time stateTime = computeStateTimestamp(syncedData->currentNFrame);
 
   inertialMeasForStates_.push_back(syncedData->imuMeasurements);
 

@@ -40,6 +40,8 @@ PreconditionedEkfUpdater::computeCorrection(
   VecX SVecI = SVec.cwiseInverse();
 
   PyScaled_ = SVecI.asDiagonal() * Py * SVecI.asDiagonal();
+  HScaled_ = SVecI.asDiagonal() * T_H;
+  RScaled_ = SVecI.asDiagonal() * R_q * SVecI.asDiagonal();
   VecX rqScaled = SVecI.asDiagonal() * r_q;
 
   Eigen::LLT<Eigen::MatrixXd> llt_py(PyScaled_);
@@ -110,18 +112,7 @@ PreconditionedEkfUpdater::computeCorrection(
 
 void PreconditionedEkfUpdater::updateCovariance(
     Eigen::MatrixXd *cov_ptr) const {
-  (*cov_ptr) = (*cov_ptr) - KScaled_ * PyScaled_ * KScaled_.transpose();
-  Eigen::MatrixXd cov_symm = (cov_ptr->transpose() + (*cov_ptr)) * 0.5;
-  (*cov_ptr) = cov_symm;
-  if (cov_ptr->diagonal().minCoeff() < 0) {
-    std::cout << "Warn: negative entry in cov diagonal\n"
-              << cov_ptr->diagonal().transpose() << std::endl;
-    cov_ptr->diagonal() = cov_ptr->diagonal().cwiseAbs();
-  }
-  if (!cov_ptr->allFinite()) {
-    std::cout << "allFinite? PyScaled " << PyScaled_.allFinite() << " KScaled "
-              << KScaled_.allFinite() << "\n";
-  }
+  DefaultEkfUpdater::updateCovariance(cov_ptr);
 }
 
 DefaultEkfUpdater::DefaultEkfUpdater(const Eigen::MatrixXd &cov,
@@ -142,6 +133,8 @@ Eigen::Matrix<double, Eigen::Dynamic, 1> DefaultEkfUpdater::computeCorrection(
     const Eigen::Matrix<double, Eigen::Dynamic, 1> &r_q,
     const Eigen::MatrixXd &R_q,
     const Eigen::Matrix<double, Eigen::Dynamic, 1> *totalCorrection) {
+  HScaled_ = T_H;
+  RScaled_ = R_q;
   PyScaled_ = T_H *
                   covRef_.block(observationVariableStartIndex_,
                                  observationVariableStartIndex_,
@@ -209,17 +202,13 @@ Eigen::Matrix<double, Eigen::Dynamic, 1> DefaultEkfUpdater::computeCorrection(
 
 void DefaultEkfUpdater::updateCovariance(
     Eigen::MatrixXd *cov_ptr) const {
-  (*cov_ptr) = (*cov_ptr) - KScaled_ * PyScaled_ * KScaled_.transpose();
-  Eigen::MatrixXd cov_symm = (cov_ptr->transpose() + (*cov_ptr)) * 0.5;
-  (*cov_ptr) = cov_symm;
-  if (cov_ptr->diagonal().minCoeff() < 0) {
-    std::cout << "Warn: negative entry in cov diagonal\n"
-              << cov_ptr->diagonal().transpose() << std::endl;
-    cov_ptr->diagonal() = cov_ptr->diagonal().cwiseAbs();
-  }
-  if (!cov_ptr->allFinite()) {
-    std::cout << "allFinite? PyScaled " << PyScaled_.allFinite() << " KScaled "
-              << KScaled_.allFinite() << "\n";
-  }
+  // Joseph form avoids subtracting two nearly equal, large covariances.
+  // Taking absolute diagonal entries cannot repair an indefinite matrix.
+  Eigen::MatrixXd A = Eigen::MatrixXd::Identity(covDim_, covDim_);
+  A.middleCols(observationVariableStartIndex_, variableDim_) -= KScaled_ * HScaled_;
+  Eigen::MatrixXd posterior = A * (*cov_ptr) * A.transpose() +
+                             KScaled_ * RScaled_ * KScaled_.transpose();
+  *cov_ptr = (0.5 * (posterior + posterior.transpose())).eval();
+  OKVIS_ASSERT_TRUE(Exception, cov_ptr->allFinite(), "Non-finite posterior covariance");
 }
 }  // namespace swift_vio

@@ -1,0 +1,20 @@
+<launch>
+  <!-- Headless camera-clock recalibration. Use raw gray calibration for raw gray topics. -->
+  <arg name="bagname" />
+  <arg name="vio_config" />
+  <arg name="output_dir" />
+  <arg name="skip_first_seconds" default="0" />
+  <arg name="duration" default="240" />
+  <arg name="imu_overlap_s" default="0.2" />
+  <arg name="imu_lookahead_s" default="0.5" />
+  <arg name="extra_args" default="" />
+  <arg name="camera_topics" default="/zed2i/zed_node/left_raw/image_raw_gray/compressed,/zed2i/zed_node/right_raw/image_raw_gray/compressed" />
+  <node name="swift_vio_camera_calibration" pkg="sliding_window_estimator"
+        type="swift_vio_node_synchronous" output="screen" required="true"
+        args="$(arg vio_config) --bagname=$(arg bagname)
+        --camera_topics=$(arg camera_topics)
+        --imu_topic=/zed2i/zed_node/imu/data --output_dir=$(arg output_dir)
+        --skip_first_seconds=$(arg skip_first_seconds) --duration=$(arg duration)
+        --temporal_imu_data_overlap_s=$(arg imu_overlap_s) --imu_lookahead_s=$(arg imu_lookahead_s)
+        --dump_output_option=3 --loopclosure=false --publish_via_ros=true $(arg extra_args)" />
+</launch>

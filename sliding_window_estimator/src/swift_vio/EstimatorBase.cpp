@@ -6,6 +6,7 @@
 
 #include "swift_vio/EstimationHelper.h"
 #include "swift_vio/IoUtil.hpp"
+#include "swift_vio/TimingUtilities.h"
 #include "swift_vio/ceres/NormalVectorParameterBlock.hpp"
 #include "okvis/ceres/PoseParameterBlock.hpp"
 #include "swift_vio/ceres/EuclideanParamBlockSizedLin.hpp"
@@ -26,6 +27,7 @@ void EstimatorBase::initializeFrom(std::shared_ptr<EstimatorBase> other,
   cameraNoiseParametersVec_ = other->cameraNoiseParametersVec_; ///< Extrinsics parameters.
   imuParametersVec_ = other->imuParametersVec_;
   cameraRig_ = other->cameraRig_;
+  stateEpochCameraDelays_ = other->stateEpochCameraDelays_;
   imuRig_ = other->imuRig_;
   inertialMeasForStates_ = other->inertialMeasForStates_;
   initialNavState_ = other->initialNavState_;
@@ -48,11 +50,18 @@ int EstimatorBase::addCameraParameterStds(
 }
 
 void EstimatorBase::addCameraSystem(const okvis::cameras::NCameraSystem& cameras) {
-  cameraRig_ = CameraRig::deepCopy(cameras);
+  addCameraSystem(CameraRig::deepCopy(cameras));
 }
 
 void EstimatorBase::addCameraSystem(const swift_vio::CameraRig& cameras) {
   cameraRig_ = cameras.deepCopy();
+  stateEpochCameraDelays_.resize(cameraRig_.numCameras());
+  for (size_t i = 0; i < cameraRig_.numCameras(); ++i)
+    stateEpochCameraDelays_[i] = cameraRig_.getImageDelay(i);
+}
+
+okvis::Time EstimatorBase::computeStateTimestamp(ConstMultiFramePtr frame) const {
+  return TimingUtilities::computeStateTimestamp(stateEpochCameraDelays_, frame);
 }
 
 int EstimatorBase::addImu(const okvis::ImuParameters & imuParameters)

@@ -12,6 +12,7 @@
 #include <okvis/IdProvider.hpp>
 #include "okvis/ceres/ImuError.hpp"
 #include <okvis/timing/Timers.hpp>
+#include <limits>
 
 namespace swift_vio {
 SlidingWindowSmoother::SlidingWindowSmoother(const okvis::EstimatorOptions &options) :
@@ -53,7 +54,7 @@ void SlidingWindowSmoother::setPointLandmarkOptions(const swift_vio::PointLandma
 
 void SlidingWindowSmoother::estimate(
     std::shared_ptr<const VisualMatcherOutput> syncedData) {
-  okvis::Time stateTime = TimingUtilities::computeStateTimestamp(cameraRig_, syncedData->currentNFrame);
+  okvis::Time stateTime = computeStateTimestamp(syncedData->currentNFrame);
 
   inertialMeasForStates_.push_back(syncedData->imuMeasurements);
 
@@ -121,6 +122,15 @@ void SlidingWindowSmoother::estimate(
   Eigen::Vector3d v_WS;
   okvis::ImuMeasurementDeque imuMeas = inertialMeasForStates_.find(
       statesMap_.rbegin()->second.timestamp, stateTime, true);
+  const auto &buffer = inertialMeasForStates_.getAllImuMeasurements();
+  CHECK(!imuMeas.empty()) << "No IMU support for smoother propagation: previous="
+      << statesMap_.rbegin()->second.timestamp << " current=" << stateTime
+      << " buffer_count=" << buffer.size()
+      << " raw=" << syncedData->currentNFrame->timestamp(0)
+      << " nominal_td=" << stateEpochCameraDelays_[0]
+      << " input_imu_last=" << (syncedData->imuMeasurements.empty() ? okvis::Time() : syncedData->imuMeasurements.back().timeStamp)
+      << " first=" << (buffer.empty() ? okvis::Time() : buffer.front().timeStamp)
+      << " last=" << (buffer.empty() ? okvis::Time() : buffer.back().timeStamp);
   EstimationHelper::predictNavState(imuMeas, statesMap_.rbegin()->second,
                                     mapPtr_, *imuParametersVec_.at(0),
                                     stateTime, &T_WS, &v_WS);
@@ -134,7 +144,6 @@ void SlidingWindowSmoother::estimate(
       std::forward_as_tuple(syncedData->currentNFrame->id(), stateTime,
                             syncedData->currentNFrame->isKeyframe()));
 
-  uint64_t currentStateId = statesMap_.rbegin()->first;
   States &currentState = statesMap_.rbegin()->second;
   const States &previousState = (++statesMap_.rbegin())->second;
   EstimationHelper::setImuWindow(inertialMeasForStates_, &currentState, half_window_);
@@ -227,12 +236,12 @@ void SlidingWindowSmoother::estimate(
 
   EstimationHelper::configureSolver(mapPtr_, estimatorOptions_.max_iterations, 2, false);
 
-  okvis::kinematics::Transformation T_W0B0;
-  EstimationHelper::get_T_WB(mapPtr_, currentStateId, T_W0B0);
-
   mapPtr_->solve();
-
-  EstimationHelper::transferWorldFrame(statesMap_, T_W0B0, currentStateId, mapPtr_, &landmarksMap_);
+  CHECK(mapPtr_->summary.IsSolutionUsable()) << "Smoother optimization failed: "
+      << mapPtr_->summary.BriefReport();
+  // Pose and marginalization priors already anchor this world frame. Moving
+  // only poses/velocities/landmarks after solving invalidates those priors and
+  // erases the visual correction to the newest published pose.
 
   EstimationHelper::updateLandmarksFromMap(mapPtr_, cameraRig_, &landmarksMap_);
   EstimationHelper::updateCameraRig(currentState, mapPtr_, cameraNoiseParametersVec_, &cameraRig_);
@@ -611,8 +620,8 @@ std::vector<std::string> SlidingWindowSmoother::perturbationLabels() const {
 
 bool SlidingWindowSmoother::getStateStd(
     Eigen::Matrix<double, Eigen::Dynamic, 1>* stateStd) const {
-  // skip computing covariance in processing real world data.
-  *stateStd = Eigen::MatrixXd::Constant(15, 1, 1.0);
+  // Covariance is not computed in this path. Do not publish fake unit uncertainty.
+  *stateStd = Eigen::MatrixXd::Constant(15, 1, std::numeric_limits<double>::quiet_NaN());
   return true;
 }
 

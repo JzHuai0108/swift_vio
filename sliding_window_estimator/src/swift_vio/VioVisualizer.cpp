@@ -39,6 +39,9 @@ VioVisualizer::~VioVisualizer() {
 
 void VioVisualizer::updateParameters(const okvis::VioParameters &parameters) {
   parameters_ = parameters;
+  // NCameraSystem's ordinary copy shares mutable camera geometries. Estimated
+  // display calibration must never overwrite the estimator's nominal input.
+  parameters_.nCameraSystem = *parameters.nCameraSystem.deepCopyPtr();
   setupDisplays();
 }
 

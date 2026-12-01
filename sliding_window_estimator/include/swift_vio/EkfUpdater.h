@@ -17,6 +17,8 @@ class DefaultEkfUpdater {
   const int variableDim_; /// dim of variables involved in observations.
   Eigen::MatrixXd KScaled_;
   Eigen::MatrixXd PyScaled_;
+  Eigen::MatrixXd HScaled_;
+  Eigen::MatrixXd RScaled_;
 
  public:
   DefaultEkfUpdater(const Eigen::MatrixXd &cov, int obsVarStartIndex,

@@ -267,6 +267,7 @@ target_link_libraries(${PROJECT_NAME}
 )
 
 # now the actual applications
+find_package(GTest REQUIRED)
 add_executable(swift_vio_node src/apps/swift_vio_node.cpp)
 target_link_libraries(swift_vio_node ${PROJECT_NAME})
 
@@ -294,7 +295,7 @@ add_executable(vi_bundle_adjustment src/apps/vi_bundle_adjustment.cpp)
 target_link_libraries(vi_bundle_adjustment ${PROJECT_NAME})
 
 add_executable(propag_by_preint src/apps/propag_by_preint.cpp)
-target_link_libraries(propag_by_preint ${PROJECT_NAME} GTest::gtest)
+target_link_libraries(propag_by_preint ${PROJECT_NAME} ${GTEST_LIBRARIES})
 
 find_package(Boost COMPONENTS filesystem system thread REQUIRED)
 add_executable(average_transformations src/apps/average_transformations.cpp)
@@ -374,6 +375,12 @@ list(APPEND TEST_SRC_FILES
 endif(GTSAM_FOUND)
 
 # In a catkin package, do not use or link gtest which is supported poorly.
+option(SWIFT_BUILD_CALIBRATION_TESTS "Build focused calibration regression tests" OFF)
+if(SWIFT_BUILD_CALIBRATION_TESTS)
+  add_executable(swift_vio_calibration_test test/swift_vio/TestCalibrationConsistency.cpp)
+  target_link_libraries(swift_vio_calibration_test ${PROJECT_NAME} ${GTEST_LIBRARIES})
+endif()
+
 if(CATKIN_ENABLE_TESTING)
   set(PROJECT_TEST_NAME ${PROJECT_NAME}_test)
   catkin_add_gtest(${PROJECT_TEST_NAME} ${TEST_SRC_FILES})

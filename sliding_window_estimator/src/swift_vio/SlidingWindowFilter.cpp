@@ -260,7 +260,7 @@ void SlidingWindowFilter::initializeFromState(const InitialNavState &initialStat
   CHECK_GE(cameraRig_.numCameras(), 1) << "Add at least one camera before calling initializeFrom!";
   CHECK_GE(imuParametersVec_.size(), 1) << "Add at least one IMU before calling initializeFrom!";
 
-  okvis::Time stateTime = TimingUtilities::computeStateTimestamp(cameraRig_, currentNFrame);
+  okvis::Time stateTime = computeStateTimestamp(currentNFrame);
 
   auto res = nframeToLandmarkIds_.emplace(
         std::piecewise_construct, std::forward_as_tuple(currentNFrame->id()),
@@ -433,7 +433,7 @@ bool SlidingWindowFilter::initializeCovByHeuristics() {
 }
 
 void SlidingWindowFilter::estimate(std::shared_ptr<const VisualMatcherOutput> syncedData) {
-  okvis::Time stateTime = TimingUtilities::computeStateTimestamp(cameraRig_, syncedData->currentNFrame);
+  okvis::Time stateTime = computeStateTimestamp(syncedData->currentNFrame);
 
   inertialMeasForStates_.push_back(syncedData->imuMeasurements);
 

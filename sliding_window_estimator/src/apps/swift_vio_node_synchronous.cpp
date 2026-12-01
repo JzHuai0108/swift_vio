@@ -43,9 +43,11 @@
  */
 
 #include <fstream>
+#include <algorithm>
 #include <functional>
 #include <iostream>
 #include <memory>
+#include <set>
 #include <stdlib.h>
 
 #include <gflags/gflags.h>
@@ -75,6 +77,9 @@
 DEFINE_bool(
     publish_via_ros, true,
     "If to publish via ros, rosnode will be created, and rostopics registers.");
+DEFINE_double(imu_lookahead_s, 0.5,
+              "Feed future IMU before blocking on an image, covering td, tr, and overlap [s]");
+DECLARE_double(temporal_imu_data_overlap_s);
 
 class RosbagIteratorChecker {
 public:
@@ -86,12 +91,7 @@ public:
 
   bool atImuEnd(rosbag::View::iterator view_imu_iterator) const {
     if (view_imu_iterator == view_imu_.end()) {
-      LOG(INFO) << "Finished IMU data. Press any key to exit.";
-      char k = 0;
-      while (k == 0 && ros::ok()) {
-        k = cv::waitKey(1);
-        ros::spinOnce();
-      }
+      LOG(INFO) << "Finished IMU data.";
       LOG(INFO) << "Returning from swift_vio_node_sync IMU branch!";
       return true;
     } else {
@@ -103,12 +103,7 @@ public:
       const std::vector<rosbag::View::iterator> &view_cam_iterators) const {
     for (size_t i = 0; i < numCameras_; ++i) {
       if (view_cam_iterators[i] == view_cams_ptr_[i]->end()) {
-        LOG(INFO) << "Finished images. Press any key to exit.";
-        char k = 0;
-        while (k == 0 && ros::ok()) {
-          k = cv::waitKey(1);
-          ros::spinOnce();
-        }
+        LOG(INFO) << "Finished images.";
         LOG(INFO) << "Returning from swift_vio_node_sync image branch!";
         return true;
       }
@@ -163,6 +158,12 @@ int main(int argc, char **argv) {
   swift_vio::RosParametersReader vio_parameters_reader(configFilename);
   okvis::VioParameters parameters;
   vio_parameters_reader.getParameters(parameters);
+  // Bound nested parallelism when processing recorded data in CPU-limited jobs.
+  cv::setNumThreads(parameters.frontendOptions.numThreads > 0
+                        ? parameters.frontendOptions.numThreads : 1);
+  Eigen::setNbThreads(1);
+  LOG(INFO) << "OpenCV workers " << cv::getNumThreads()
+            << ", Eigen workers " << Eigen::nbThreads();
   swift_vio::setInputParameters(&parameters.input);
 
   // Caution: Objects including shared_ptrs are destroyed in reverse order of
@@ -184,13 +185,14 @@ int main(int argc, char **argv) {
   std::shared_ptr<swift_vio::CameraFrontendBase> frontend = swift_vio::createFrontend(
       parameters.nCameraSystem.numCameras(), parameters.frontendOptions);
 
-  swift_vio::KeyframePublisher keyframePublisher(*nh);
+  std::unique_ptr<swift_vio::KeyframePublisher> keyframePublisher;
+  if (nh) keyframePublisher.reset(new swift_vio::KeyframePublisher(*nh));
   // wait can got the main thread stuck.
   // keyframePublisher.waitForSubscriber(FLAGS_loopclosure);
 
   std::shared_ptr<swift_vio::VioSystemBase> vioSystem(new swift_vio::VioSystem(
       parameters, initializer, estimator, frontend));
-  swift_vio::registerCallbacks(FLAGS_output_dir, parameters, vioSystem, publisher.get(), &keyframePublisher); 
+  swift_vio::registerCallbacks(FLAGS_output_dir, parameters, vioSystem, publisher.get(), keyframePublisher.get());
   vioSystem->setBlocking(true);
 
   if (FLAGS_bagname.empty()) {
@@ -212,6 +214,19 @@ int main(int argc, char **argv) {
 
   std::vector<std::string> camera_topics =
       swift_vio::parseCommaSeparatedTopics(FLAGS_camera_topics);
+  CHECK_EQ(camera_topics.size(), numCameras) << "Specify exactly one topic per camera";
+  CHECK_EQ(std::set<std::string>(camera_topics.begin(), camera_topics.end()).size(), numCameras)
+      << "Each camera must use a distinct image topic";
+  double requiredLookahead = FLAGS_temporal_imu_data_overlap_s;
+  CHECK_GE(requiredLookahead, 0);
+  for (size_t i = 0; i < numCameras; ++i) {
+    requiredLookahead = std::max(requiredLookahead,
+        parameters.nCameraSystem.cameraGeometry(i)->imageDelay() +
+        std::abs(parameters.nCameraSystem.cameraGeometry(i)->readoutTime()) * 0.5 +
+        FLAGS_temporal_imu_data_overlap_s);
+  }
+  CHECK_GT(FLAGS_imu_lookahead_s, requiredLookahead)
+      << "IMU lookahead must cover corrected rows and temporal overlap";
   std::vector<bool> compressedStatus = swift_vio::isCompressed(camera_topics);
   std::string imu_topic = FLAGS_imu_topic;
   ros::Time startTime = bagBeginTime + ros::Duration(FLAGS_skip_first_seconds);
@@ -230,7 +245,7 @@ int main(int argc, char **argv) {
   std::vector<std::shared_ptr<rosbag::View>> view_cams_ptr;
   std::vector<rosbag::View::iterator> view_cam_iterators;
   std::vector<okvis::Time> times;
-  okvis::Time latest(0);
+  size_t imageMessageCount = 0;
   for (size_t i = 0; i < numCameras; ++i) {
     std::string camera_topic = camera_topics[i];
     std::shared_ptr<rosbag::View> view_ptr(
@@ -252,19 +267,14 @@ int main(int argc, char **argv) {
       times.push_back(
           okvis::Time(msg1->header.stamp.sec, msg1->header.stamp.nsec));
     }
-    if (times.back() > latest)
-      latest = times.back();
+    imageMessageCount += view_ptr->size();
     LOG(INFO) << "No. cam " << i
               << " messages: " << view_cams_ptr.back()->size();
   }
 
-  for (size_t i = 0; i < numCameras; ++i) {
-    if ((latest - times[i]).toSec() > 0.01)
-      view_cam_iterators[i]++;
-  }
-
   int counter = 0;
   okvis::Time start(0.0);
+  okvis::Time lastFedImuTime(0.0);
   RosbagIteratorChecker endGuard(view_imu, view_cams_ptr);
   while (messageCenterOk()) {
     messageCenterSpinOnce();
@@ -281,7 +291,10 @@ int main(int argc, char **argv) {
     // add images
     okvis::Time t;
     cv::Mat filtered;
-    for (size_t i = 0; i < numCameras; ++i) {
+    {
+      // Merge by capture time. Advancing all cameras once per loop pairs
+      // indices rather than timestamps and fails after missing stereo frames.
+      const size_t i = std::min_element(times.begin(), times.end()) - times.begin();
       if (compressedStatus[i]) {
         sensor_msgs::CompressedImageConstPtr msg1 =
             view_cam_iterators[i]->instantiate<sensor_msgs::CompressedImage>();
@@ -296,10 +309,14 @@ int main(int argc, char **argv) {
       if (start == okvis::Time(0.0)) {
         start = t;
       }
+      if (t > endTime) {
+        LOG(INFO) << "Finished processing as the time exceeds the end time.";
+        return 0;
+      }
 
       // get all IMU measurements till then
-      okvis::Time t_imu = start;
-      do {
+      while (view_imu_iterator != view_imu.end() &&
+             lastFedImuTime <= t + okvis::Duration(FLAGS_imu_lookahead_s)) {
         sensor_msgs::ImuConstPtr msg =
             view_imu_iterator->instantiate<sensor_msgs::Imu>();
         Eigen::Vector3d gyr(msg->angular_velocity.x, msg->angular_velocity.y,
@@ -308,17 +325,12 @@ int main(int argc, char **argv) {
                             msg->linear_acceleration.y,
                             msg->linear_acceleration.z);
 
-        t_imu = okvis::Time(msg->header.stamp.sec, msg->header.stamp.nsec);
+        lastFedImuTime = okvis::Time(msg->header.stamp.sec, msg->header.stamp.nsec);
 
         // add the IMU measurement for (blocking) processing
-        if (t_imu - start > deltaT)
-          vioSystem->addImuMeasurement(t_imu, acc, gyr);
+        vioSystem->addImuMeasurement(lastFedImuTime, acc, gyr);
 
         view_imu_iterator++;
-      } while (view_imu_iterator != view_imu.end() && t_imu <= t);
-      if (t_imu > endTime) {
-        LOG(INFO) << "Finished processing as the time exceeds the end time.";
-        return 0;
       }
 
       // add the image to the frontend for (blocking) processing
@@ -329,13 +341,20 @@ int main(int argc, char **argv) {
         return 0;
       }
       view_cam_iterators[i]++;
+      if (view_cam_iterators[i] != view_cams_ptr[i]->end()) {
+        const ros::Time nextStamp = compressedStatus[i]
+            ? view_cam_iterators[i]->instantiate<sensor_msgs::CompressedImage>()->header.stamp
+            : view_cam_iterators[i]->instantiate<sensor_msgs::Image>()->header.stamp;
+        times[i] = okvis::Time(nextStamp.sec, nextStamp.nsec);
+        CHECK(times[i] >= t) << "Camera capture times must be ordered within each topic";
+      }
     }
     ++counter;
 
     // display progress
     if (counter % 20 == 0) {
       LOG(INFO) << "Progress: "
-                << int(double(counter) / double(view_cams_ptr.back()->size()) *
+                << int(double(counter) / double(imageMessageCount) *
                        100)
                 << "%  ";
     }

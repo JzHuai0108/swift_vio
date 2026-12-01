@@ -9,13 +9,14 @@
 # (https://docs.opencv.org/4.x/d9/d0c/group__calib3d.html#ga7dfb72c9cf9780a347fbe3d1c47e5d5a)
 #  which extends the 5 param radial tangential distortion model.
 # Fortunately, the zed calibration also provides the legacy radial tangential distortion model for both cameras at different resolutions.
-# The below uses these legacy parameters for the VGA resolution 1280 x 720.
+# These 640x360 images are half-resolution HD720, not the factory 672x376 VGA mode.
+# Scale HD720 focal lengths and principal points by 0.5; distortion is unchanged.
 
 # The zed right camera extrinsic parameters refer to https://community.stereolabs.com/t/baseline-value-in-conf-calibration-file/283
 # and https://github.com/stereolabs/zed-ros-wrapper/issues/39
-# so the pose of the right camera wrt the left camera is 
-# L_p_R = [-Baseline, TY, TZ]
-# L_R_R = Rodrigues([RX_HD, CV_HD, RZ_HD])
+# The factory entries define right_T_left in optical coordinates:
+# right_p_left = [-Baseline, TY, TZ], right_R_left = Rodrigues([RX_HD, CV_HD, RZ_HD]).
+# Invert this transform to get left_T_right, then compose T_SC_right = T_SC_left * left_T_right.
 
 # The zed camera IMU relative pose refers to https://stereolabs.github.io/zed-open-capture/
 # and https://www.stereolabs.com/docs/positional-tracking/coordinate-frames/
@@ -30,7 +31,7 @@ cameras:
         distortion_coefficients: [-0.0567891, 0.032141, 0.000169392, -0.000430803, -0.0128658],
         distortion_type: radialtangential,
         focal_length: [266.52, 266.8025],
-        principal_point: [345.01, 189.99125],
+        principal_point: [329.51, 182.49125],
         projection_intrinsic_rep: FIXED,
         extrinsic_rep: FIXED,
         image_delay: 0.0,
@@ -44,7 +45,7 @@ cameras:
         distortion_coefficients: [-0.0546932, 0.0277079, 0.000347954, -2.13118e-05, -0.0109198],
         distortion_type: radialtangential,
         focal_length: [266.35, 266.5125],
-        principal_point: [338.65, 194.67525],
+        principal_point: [323.15, 187.17525],
         projection_intrinsic_rep: FIXED,
         extrinsic_rep: FIXED,
         image_delay: 0.0,

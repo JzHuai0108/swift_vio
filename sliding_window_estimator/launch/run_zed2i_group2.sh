@@ -1,4 +1,4 @@
-camera_topics="/zed2i/zed_node/left_raw/image_raw_gray/compressed,/zed2i/zed_node/left_raw/image_raw_gray/compressed"
+camera_topics="/zed2i/zed_node/left_raw/image_raw_gray/compressed,/zed2i/zed_node/right_raw/image_raw_gray/compressed"
 process_bags() {
 count=0
 for bagname in "${bagnames[@]}"; do

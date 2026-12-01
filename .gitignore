@@ -43,3 +43,5 @@ loop_closure/vocabulary/ORBvoc.yml
 loop_closure/vocabulary/ORBvoc.zip
 
 sensor_calib/build/
+
+evaluation/avgdiff_out/

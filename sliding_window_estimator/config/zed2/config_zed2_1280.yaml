@@ -13,9 +13,9 @@
 
 # The zed right camera extrinsic parameters refer to https://community.stereolabs.com/t/baseline-value-in-conf-calibration-file/283
 # and https://github.com/stereolabs/zed-ros-wrapper/issues/39
-# so the pose of the right camera wrt the left camera is 
-# L_p_R = [-Baseline, TY, TZ]
-# L_R_R = Rodrigues([RX_HD, CV_HD, RZ_HD])
+# The factory entries define right_T_left in optical coordinates:
+# right_p_left = [-Baseline, TY, TZ], right_R_left = Rodrigues([RX_HD, CV_HD, RZ_HD]).
+# Invert this transform to get left_T_right, then compose T_SC_right = T_SC_left * left_T_right.
 
 # The zed camera IMU relative pose refers to https://stereolabs.github.io/zed-open-capture/
 # and https://www.stereolabs.com/docs/positional-tracking/coordinate-frames/
