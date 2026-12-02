@@ -3,31 +3,8 @@
 **Sliding WIndow FilTers for Visual–Inertial Odometry**
 
 SwiftVIO is a research codebase for visual–inertial odometry and related SLAM experiments. It brings
-together a keyframe-based sliding-window filter, an OKVIS-derived optimization-based smoother, and
+together a keyframe-based sliding-window filter, an optimization-based smoother, and
 camera/IMU calibration research.
-
-## A note from the maintainer
-
-I am **Jianzhu Huai**. I have maintained this codebase since my doctoral studies at **The Ohio State
-University**. It has grown alongside my thesis work [1], the MARS logger paper [2], rolling-shutter
-readout calibration [3], the AAAI consistency-analysis paper [4], continuous-time rolling-shutter
-camera–IMU calibration in IEEE Sensors Journal [5], the SwiftVIO work published in IEEE Transactions
-on Robotics [6], and the SNAIL Radar benchmark [7].
-
-I postponed opening this repository because I was worried about maintenance commitments and the work
-needed to tidy up a research codebase. Maintenance has fallen behind. Some publication-specific
-modules may no longer work as described in the papers without restoring their historical
-dependencies, configurations, and data.
-
-As the maintainer, I stand behind this historical statement: **the codebase contained the code
-necessary to reproduce the VIO/SLAM results reported in these papers at the time they were
-published.** This does not mean that today's checkout reproduces every paper unchanged, or that
-every companion experiment is a supported entry point in this repository.
-
-With the arrival of AI agents, I would like to share this work so that researchers, developers, and
-AI-assisted tools can draw inspiration from our previous research. Please examine the assumptions,
-preserve attribution, and verify experimental results when building on it. Reproducible bug reports,
-documentation improvements, and carefully checked contributions are welcome.
 
 ## What is implemented
 
@@ -42,11 +19,14 @@ documentation improvements, and carefully checked contributions are welcome.
   estimated; the recent SNAIL runs fix intrinsics, distortion, extrinsics and readout. Additional
   IMU-calibration research paths are also present; their coverage differs between backends.
 - **`SlidingWindowFilter`:** the keyframe-based structureless sliding-window filter described in the
-  T-RO paper [6], combining structureless measurements with persistent state/landmark information.
+  T-RO paper [6]. It combines MSCKF-style structureless feature constraints across cloned poses with
+  EKF-SLAM-style explicit landmark states. It can therefore be viewed as a hybrid of MSCKF and
+  EKF-SLAM, enhanced by a keyframe scheme that retains informative views in the estimation window.
 - **`SlidingWindowSmoother`:** an optimization-based keyframe smoother derived from OKVIS, extended
   here with per-camera time-offset and readout-time estimation alongside camera-extrinsic
-  calibration. It is a research implementation and has received less testing than the filter. Recent
-  SNAIL trials also show that it can be more sensitive to initialization.
+  calibration. It jointly optimizes navigation states, landmarks and enabled calibration states
+  within the window. It is a research implementation and has received less testing than the filter.
+  Recent SNAIL trials also show that it can be more sensitive to initialization.
 - **Discrete-time batch visual–inertial calibration:**
   [ViBundleAdjustment](sliding_window_estimator/include/swift_vio/ViBundleAdjustment.h), with the
   [vi_bundle_adjustment application](sliding_window_estimator/src/apps/vi_bundle_adjustment.cpp),
@@ -56,16 +36,28 @@ documentation improvements, and carefully checked contributions are welcome.
   Intrinsic/distortion optimization is available through `VisualInertialBAOptions`; the supplied
   application keeps intrinsics fixed by default. This historical research entry point needs
   configuration maintenance and has not been validated in the recent SNAIL tests.
-- **Related research modules:** loop closure and pose-graph tooling, simulations, and historical
-  OKVIS/GTSAM/right-invariant estimator experiments. Their presence does not imply that every legacy
-  backend is selectable through the current synchronous node; its main backend factory selects the
-  filter or the smoother.
+- **Historical GTSAM variants:** `FixedLagSmoother` maintains a window defined by a time horizon,
+  rather than the keyframe scheme above. `RiFixedLagSmoother` extends it with right-invariant errors
+  [4]. Their sources remain available, but their implementation files are commented out in the
+  current build and their backend-factory cases are disabled; installing GTSAM does not enable them.
+- **Original OKVIS path and related modules:** `okvis::Estimator` retains the original OKVIS
+  sliding-window backend with adaptations that separate feature association from estimation. It is
+  used by the separate `okvis_node_synchronous` application. The repository also contains loop
+  closure, pose-graph tooling and simulations. The main SwiftVIO node's backend factory selects
+  `SlidingWindowFilter` or `SlidingWindowSmoother`.
 
 Implementation entry points include [the backend
 factory](sliding_window_estimator/src/swift_vio/VioFactoryMethods.cpp), [the
 filter](sliding_window_estimator/src/swift_vio/SlidingWindowFilter.cpp), [the
 smoother](sliding_window_estimator/src/swift_vio/SlidingWindowSmoother.cpp), and [the calibration
 parameter blocks](sliding_window_estimator/src/swift_vio/EstimationHelper.cpp).
+
+The filter and Ceres smoother share `swift_vio::EstimatorBase`, with data structures and
+infrastructure adapted from OKVIS. The older OKVIS/GTSAM path uses `okvis::EstimatorBase`.
+Separating the frontend and backend lets the estimators reuse feature associations. The
+`frontend.featureTrackingMethod` setting selects keyframe descriptor matching (`0`), frame-to-frame
+KLT (`1`), or frame-to-frame descriptor matching (`2`); the descriptor frontend uses BRISK. An
+external framewise-matching interface is also present for research integrations.
 
 Calibration requires informative motion. Enabling a parameter does not make it observable: planar or
 weakly excited motion can leave extrinsics and temporal parameters poorly constrained. Fixing
@@ -125,6 +117,14 @@ The dependency manifests now use anonymous HTTPS URLs and verified revisions for
 Historical configurations and research modules may require additional dependencies; see the build
 notes for the currently tested core targets.
 
+### Building from source
+
+Follow the [build guide](doc/PUBLIC_BUILD.md) for source checkout, dependency installation, catkin
+configuration and focused calibration tests. It also explains timing/sanitizer options, the older
+test suites, and how the historical `zed2i` installation recipes relate to the current `main` branch.
+The current build uses ROS 1 Noetic and C++17; the older Ubuntu 16 / ROS Kinetic and Melodic recipes
+and RoboStack environment notes have not been revalidated for this revision.
+
 ### Running a ROS 1 bag
 
 After building and sourcing the workspace, a typical synchronous invocation is:
@@ -148,6 +148,28 @@ Select `SlidingWindowFilter` or `SlidingWindowSmoother` under `optimization.algo
 uses `VioInitializer`; initializing it from `ImuInitializer` is not supported by the current
 implementation. Calibration values in example files are initial conditions/configuration, not
 automatically approved corrections for a dataset.
+
+### Configuration, coordinate frames and output
+
+Command-line flags specify input/output paths and ROS topics; YAML files describe the sensor and
+estimator. Example files are under [config](sliding_window_estimator/config).
+`optimization.numKeyframes` and `optimization.numImuFrames` control the keyframe and ordinary-frame
+parts of the window. Camera representations and calibration priors control the estimated states;
+in particular, `sigma_td: 0.0` fixes the camera delay and `sigma_tr: 0.0` fixes the readout time.
+The initial values are `image_delay` and `image_readout_time`, both in seconds.
+
+Following the notation inherited from OKVIS, `W` is the world frame with gravity along negative z,
+`S` is the IMU sensor frame, `C_i` is camera i, and `B` is a user-defined body frame. `T_WS` maps
+sensor-frame coordinates into the world frame; `T_SC` maps camera coordinates into the sensor frame.
+Check the configured body and publishing transforms when interpreting ROS output.
+
+The SwiftVIO CSV contains the sensor pose `T_WS` (position and quaternion in x, y, z, w order),
+world-frame velocity, gyro/accelerometer biases and, depending on `--dump_output_option`, calibration
+estimates and their standard deviations. Option `1` saves navigation states, `2` adds camera
+extrinsics, and `3` saves all calibration states. Option `4` additionally records IMU data, feature
+tracks and landmarks for offline research. See the [output
+callbacks](sliding_window_estimator/src/io_wrap/Publisher.cpp) and the historical [MATLAB
+plotter](tools/matlab/plotters/drawSwiftVioResult.m) for the corresponding formats.
 
 ### Timestamp convention
 
@@ -227,10 +249,33 @@ between seeds or cameras measures consistency.
   self-calibration](https://www.youtube.com/watch?v=DeylCUuS-zU&t=4s)
 - [SwiftVIO on Hilti SLAM 2022, exp01](https://www.youtube.com/watch?v=5q5tZYWdxsc)
 
+## A note from the maintainer
+
+SwiftVIO has been maintained by **Jianzhu Huai** since his doctoral studies at **The Ohio State
+University**. The codebase has supported his dissertation research [1] and subsequent work on the
+MARS logger [2], rolling-shutter readout calibration [3], VIO consistency analysis [4],
+continuous-time rolling-shutter camera–IMU calibration in IEEE Sensors Journal [5], SwiftVIO in IEEE
+Transactions on Robotics [6], and the SNAIL Radar benchmark [7].
+
+Public release was delayed by concerns about maintenance commitments and the work needed to prepare
+a research codebase for wider use. Maintenance has fallen behind. Some publication-specific
+modules may no longer work as described in the papers without restoring their historical
+dependencies, configurations, and data.
+
+Jianzhu Huai affirms that **the codebase contained the code necessary to reproduce the VIO/SLAM
+results reported in these papers at the time they were published.** This does not mean that
+today's checkout reproduces every paper unchanged, or that
+every companion experiment is a supported entry point in this repository.
+
+The repository is being shared so that researchers, developers, and AI-assisted tools can draw
+inspiration from this research as AI agents become more widely used. Please examine the assumptions,
+preserve attribution, and verify experimental results when building on it. Reproducible bug reports,
+documentation improvements, and carefully checked contributions are welcome.
+
 ## Acknowledgments and licensing
 
-We especially thank **Stefan Leutenegger and the authors and contributors of OKVIS**. Much of the
-frontend, data structures and optimization infrastructure builds on their work [8]. We also
+We especially thank **Stefan Leutenegger and contributors of OKVIS**. Much of the
+frontend, data structures builds on their work [8]. We also
 acknowledge the authors of the libraries and related systems linked above.
 
 SwiftVIO is released under the [BSD 3-clause license](LICENSE), with the original OKVIS notice
@@ -269,3 +314,4 @@ acquisition.
    *Keyframe-Based Visual–Inertial Odometry Using Nonlinear Optimization.* The International Journal
    of Robotics Research, 2015. [OKVIS project and publication
    links](https://github.com/ethz-asl/okvis).
+
