@@ -1,9 +1,6 @@
 ## Correct the loop closure module where the computed relative pose by PnP and that by nonlinear optimization differ by roughly a T_BC.
 In the end, use a loop closure module based on ceres solver instead of gtsam which is rather tricky to install, referring to VINS Mono and OpenVINS.
 
-## Implement a global bundle adjustment that refines all parameters.
-Refer to colmap block bundle adjustment, and Maplab 2.0.
-
 ## Use learning-based feature descriptor instead of brisk for feature description, and matching.
 
 ## Split out simulation and BSpline dependencies

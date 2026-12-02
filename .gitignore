@@ -45,3 +45,13 @@ loop_closure/vocabulary/ORBvoc.zip
 sensor_calib/build/
 
 evaluation/avgdiff_out/
+
+# Local editor, agent settings and credentials
+.vscode/
+.idea/
+.claude/settings.local.json
+.env
+.env.*
+!.env.example
+__pycache__/
+*.log

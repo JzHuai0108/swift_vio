@@ -142,15 +142,21 @@ find_package(Ceres REQUIRED)
 find_package(Sophus)
 include_directories(${Sophus_INCLUDE_DIRS})
 
-find_package(GTSAM CONFIG REQUIRED)
-find_package(GTSAM_UNSTABLE CONFIG REQUIRED)
+find_package(GTSAM CONFIG QUIET)
+if(GTSAM_FOUND)
+  find_package(GTSAM_UNSTABLE CONFIG QUIET)
+endif()
 
-# If exported targets exist, just use them (best)
-if(TARGET gtsam AND TARGET gtsam_unstable)
+# These research modules need both libraries. The filter and Ceres smoother
+# remain available when either package (or its exported target) is missing.
+set(SWIFT_HAVE_GTSAM FALSE)
+if(GTSAM_FOUND AND GTSAM_UNSTABLE_FOUND AND TARGET gtsam AND TARGET gtsam_unstable)
+  set(SWIFT_HAVE_GTSAM TRUE)
   add_definitions(-DHAVE_GTSAM)
   list(APPEND LINK_LIBRARIES gtsam gtsam_unstable)
+  message(STATUS "GTSAM research modules enabled.")
 else()
-  message(FATAL_ERROR "GTSAM targets not exported (expected targets: gtsam, gtsam_unstable). Check GTSAM-exports.cmake.")
+  message(STATUS "GTSAM research modules disabled: GTSAM and gtsam_unstable with exported targets are required.")
 endif()
 
 include_directories(
@@ -176,6 +182,7 @@ list(APPEND SOURCEFILES
     src/feature_tracker/SimpleFrameRelativeAdapter.cpp
     src/feature_tracker/StereoMatchingAlgorithm.cpp
 
+    # Shared parameter/Jacobian helpers; these do not depend on GTSAM itself.
     src/gtsam/VioBackEndParams.cpp
     src/gtsam/ImuFactorTestHelpers.cpp
 
@@ -234,7 +241,7 @@ list(APPEND SOURCEFILES
     src/simul/VioSimTestSystem.cpp
 )
 
-if(GTSAM_FOUND)
+if(SWIFT_HAVE_GTSAM)
 list(APPEND SOURCEFILES
     src/gtsam/ImuFrontEnd.cpp
     src/gtsam/ImuFrontEndParams.cpp
@@ -246,7 +253,7 @@ list(APPEND SOURCEFILES
     # src/gtsam/RiFixedLagSmoother.cpp
     # src/gtsam/FixedLagSmoother.cpp
 )
-endif(GTSAM_FOUND)
+endif()
 
 add_library(${PROJECT_NAME} STATIC
   ${SOURCEFILES}
@@ -294,8 +301,10 @@ target_link_libraries(time_rotation_calibrator okvis_util okvis_time okvis_timin
 add_executable(vi_bundle_adjustment src/apps/vi_bundle_adjustment.cpp)
 target_link_libraries(vi_bundle_adjustment ${PROJECT_NAME})
 
-add_executable(propag_by_preint src/apps/propag_by_preint.cpp)
-target_link_libraries(propag_by_preint ${PROJECT_NAME} ${GTEST_LIBRARIES})
+if(SWIFT_HAVE_GTSAM)
+  add_executable(propag_by_preint src/apps/propag_by_preint.cpp)
+  target_link_libraries(propag_by_preint ${PROJECT_NAME} ${GTEST_LIBRARIES})
+endif()
 
 find_package(Boost COMPONENTS filesystem system thread REQUIRED)
 add_executable(average_transformations src/apps/average_transformations.cpp)
@@ -359,7 +368,7 @@ list(APPEND TEST_SRC_FILES
     test/std/TestStdAccumulate.cpp
 )
 
-if(GTSAM_FOUND)
+if(SWIFT_HAVE_GTSAM)
 list(APPEND TEST_SRC_FILES
     test/gtsam/TestTriangulate.cpp
     test/gtsam/TestGtsamImuFactor.cpp
@@ -372,7 +381,7 @@ list(APPEND TEST_SRC_FILES
     test/gtsam/TestRiSmartProjectionFactor.cpp
     test/gtsam/TestRiTransformPointJacobian.cpp
 )
-endif(GTSAM_FOUND)
+endif()
 
 # In a catkin package, do not use or link gtest which is supported poorly.
 option(SWIFT_BUILD_CALIBRATION_TESTS "Build focused calibration regression tests" OFF)

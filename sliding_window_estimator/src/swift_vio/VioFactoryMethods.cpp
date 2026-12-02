@@ -1,7 +1,5 @@
 #include <swift_vio/VioFactoryMethods.hpp>
 
-#include <gtsam/FixedLagSmoother.hpp>
-#include <gtsam/RiFixedLagSmoother.hpp>
 #include <gtsam/VioBackEndParams.h>
 
 #include <swift_vio/FeatureTrackingFrontend.hpp>

@@ -1,7 +1,5 @@
 #include "simul/VioSimTestSystem.hpp"
 
-#include <gtsam/FixedLagSmoother.hpp>
-
 #include <okvis/IdProvider.hpp>
 
 #include <swift_vio/IoUtil.hpp>
