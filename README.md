@@ -249,6 +249,19 @@ between seeds or cameras measures consistency.
   self-calibration](https://www.youtube.com/watch?v=DeylCUuS-zU&t=4s)
 - [SwiftVIO on Hilti SLAM 2022, exp01](https://www.youtube.com/watch?v=5q5tZYWdxsc)
 
+## Related data collection and calibration projects
+
+- **[MARS Logger](https://github.com/OSUPCVLab/mobile-ar-sensor-logger):** open-source Android and
+  iOS applications for recording camera and IMU measurements on a shared clock [2]. The recorded
+  data can be converted to suitable inputs for visual–inertial estimation and calibration.
+- **[SNAIL Radar](https://snail-radar.github.io/):** a multi-sensor SLAM benchmark collected with
+  handheld, e-bike and SUV platforms, including stereo cameras, IMUs, LiDARs and 4D radars [7].
+  Its ZED data are used in the SwiftVIO examples above.
+- **[JzHuai0108/Kalibr](https://github.com/JzHuai0108/kalibr):** a fork of the ETH Zurich Kalibr
+  toolbox with continuous-time rolling-shutter camera–IMU calibration, including spatial and
+  temporal calibration [5], IMU noise identification and static-frame detection. It complements
+  SwiftVIO's discrete-time calibration and online estimation methods.
+
 ## A note from the maintainer
 
 SwiftVIO has been maintained by **Jianzhu Huai** since his doctoral studies at **The Ohio State
