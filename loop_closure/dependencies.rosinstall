@@ -1,4 +1,4 @@
-# Public HTTPS source revisions checked on 2026-12-02.
+# Custom dependency revisions are pinned below; see doc/build.md.
 - git:
     local-name: catkin_simple
     uri: https://github.com/catkin/catkin_simple.git
@@ -10,7 +10,7 @@
 - git:
     local-name: kimera_rpgo
     uri: https://github.com/JzHuai0108/Kimera-RPGO.git
-    version: 4b15f07c8ce1e44ff350738371bd7c1c5c47cfde
+    version: c08641ce039b0b07e35446d8e987812a29498cb7
 - git:
     local-name: okvis
     uri: https://github.com/JzHuai0108/okvis.git
@@ -22,5 +22,5 @@
 
 - git:
     local-name: csfm_msgs
-    uri: https://bitbucket.org/JzHuai0108/csfm_msgs.git
-    version: 9b0ff9a45883a1a6de52421a17866c09faf5611a
+    uri: https://github.com/JzHuai0108/csfm_msgs.git
+    version: 68c139aa1a902fc1b1f3f34c5a99aabf7a823296

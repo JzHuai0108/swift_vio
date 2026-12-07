@@ -1,22 +1,18 @@
-# Public HTTPS source revisions checked on 2026-12-02.
+# Custom dependency revisions are pinned below; see doc/build.md.
 - git:
     local-name: catkin_simple
     uri: https://github.com/catkin/catkin_simple.git
 - git:
     local-name: schweizer_messer
     uri: https://github.com/ethz-asl/schweizer_messer.git
-# - git:
-#     local-name: aslam_splines
-#     uri: git@bitbucket.org:JzHuai0108/aslam_splines.git
-#     version: 3e526750827a689953ac224b8df38851efe52083
 - git:
     local-name: lie_splines
-    uri: https://bitbucket.org/JzHuai0108/lie_splines.git
-    version: e92016ff767665300061f9c78ee55187d6c9f6bb
+    uri: https://github.com/JzHuai0108/lie_splines.git
+    version: 3fb26db35d9d86a15b07f44476423d81c58ca43b
 - git:
     local-name: vio_common
     uri: https://github.com/JzHuai0108/vio_common.git
-    version: 0a218123e32d7210628f8a9dbad83dabd6d79d20
+    version: b1390e8156ffb75fdbf1232fddc30bc24257d0eb
 - git:
     local-name: sophus
     uri: https://github.com/JzHuai0108/Sophus.git
@@ -27,6 +23,6 @@
     version: bcb910d08941e73545ea9a4a41a0f5d9899fc245
 - git:
     local-name: csfm_msgs
-    uri: https://bitbucket.org/JzHuai0108/csfm_msgs.git
-    version: 9b0ff9a45883a1a6de52421a17866c09faf5611a
+    uri: https://github.com/JzHuai0108/csfm_msgs.git
+    version: 68c139aa1a902fc1b1f3f34c5a99aabf7a823296
 

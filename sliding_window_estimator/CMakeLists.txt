@@ -142,16 +142,12 @@ find_package(Ceres REQUIRED)
 find_package(Sophus)
 include_directories(${Sophus_INCLUDE_DIRS})
 
-find_package(GTSAM CONFIG QUIET)
-if(GTSAM_FOUND)
-  find_package(GTSAM_UNSTABLE CONFIG QUIET)
-endif()
+include(../cmake/SwiftGtsam.cmake)
+swift_find_gtsam()
 
 # These research modules need both libraries. The filter and Ceres smoother
 # remain available when either package (or its exported target) is missing.
-set(SWIFT_HAVE_GTSAM FALSE)
-if(GTSAM_FOUND AND GTSAM_UNSTABLE_FOUND AND TARGET gtsam AND TARGET gtsam_unstable)
-  set(SWIFT_HAVE_GTSAM TRUE)
+if(SWIFT_HAVE_GTSAM)
   add_definitions(-DHAVE_GTSAM)
   list(APPEND LINK_LIBRARIES gtsam gtsam_unstable)
   message(STATUS "GTSAM research modules enabled.")

@@ -62,7 +62,7 @@ catkin_package(
 # doesn't exist yet. Create it at configure time!
 file(MAKE_DIRECTORY ${CATKIN_DEVEL_PREFIX}/include)
 
-find_package(glog REQUIRED)
+find_package(Glog REQUIRED)
 include_directories(BEFORE ${GLOG_INCLUDE_DIRS})
 
 # require OpenCV
@@ -88,18 +88,20 @@ include_directories(${Sophus_INCLUDE_DIRS})
 find_package(DBoW2)
 include_directories(${DBoW2_INCLUDE_DIRS})
 
-find_package(GTSAM)
-if(GTSAM_FOUND)
+include(../cmake/SwiftGtsam.cmake)
+swift_find_gtsam()
+if(SWIFT_HAVE_GTSAM)
   add_definitions(-DHAVE_GTSAM)
   include_directories(${GTSAM_INCLUDE_DIR})
   find_package(KimeraRPGO REQUIRED)
+  swift_check_gtsam_installation()
 
   list(APPEND LINK_LIBRARIES
     gtsam
     gtsam_unstable KimeraRPGO)
   message(STATUS "Found GTSAM at ${GTSAM_INCLUDE_DIR}.")
 else()
-  message(WARNING "GTSAM not found")
+  message(FATAL_ERROR "Loop closure requires installed GTSAM and GTSAM_UNSTABLE exported targets.")
 endif()
 
 # Find OpenMP
@@ -181,12 +183,12 @@ list(APPEND SOURCEFILES
     src/LoopClosureParameters.cpp
 )
 
-if(GTSAM_FOUND)
+if(SWIFT_HAVE_GTSAM)
 list(APPEND SOURCEFILES
     src/GtsamWrap.cpp
     src/LoopClosureDetector.cpp
 )
-endif(GTSAM_FOUND)
+endif()
 
 add_library(${PROJECT_NAME} STATIC
   ${SOURCEFILES}
@@ -218,14 +220,14 @@ list(APPEND TEST_SRC_FILES
     test/TestLcdThirdPartyWrapper.cpp
 )
 
-if(GTSAM_FOUND)
+if(SWIFT_HAVE_GTSAM)
 list(APPEND TEST_SRC_FILES
     test/TestGtsamBetweenFactor.cpp
     test/TestLoopClosureMethod.cpp
     test/TestRPGO.cpp
     test/TestSimpleProjectionFactor.cpp
 )
-endif(GTSAM_FOUND)
+endif()
 
 # In a catkin package, do not use or link gtest which is supported poorly.
 if(CATKIN_ENABLE_TESTING)

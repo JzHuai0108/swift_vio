@@ -1,6 +1,7 @@
 #include "gtest/gtest.h"
 
 #include "loop_closure/GtsamWrap.hpp"
+#include "KimeraRPGO/utils/geometry_utils.h"
 #include <gtsam/slam/PriorFactor.h>
 #include <gtsam/nonlinear/NonlinearFactorGraph.h>
 #include <gtsam/nonlinear/GaussNewtonOptimizer.h>
@@ -170,11 +171,11 @@ TEST(RobustNoiseModel, sqrtInfoR) {
     nfg.add(BetweenFactor<Pose3>(firstKey, secondKey, Pose3(), noiseModel));
 
     gtsam::BetweenFactor<gtsam::Pose3> castFactor =
-        *boost::dynamic_pointer_cast<gtsam::BetweenFactor<gtsam::Pose3>>(
+        *KimeraRPGO::dynamic_pointer_cast<gtsam::BetweenFactor<gtsam::Pose3>>(
             nfg[0]);
 
     gtsam::Pose3 pose = castFactor.measured();
-    auto castNoiseModel = boost::dynamic_pointer_cast<gtsam::noiseModel::Gaussian>(
+    auto castNoiseModel = KimeraRPGO::dynamic_pointer_cast<gtsam::noiseModel::Gaussian>(
         castFactor.noiseModel());
     EXPECT_EQ(castNoiseModel.get(), nullptr);
 //    gtsam::Matrix covar = castNoiseModel->covariance();

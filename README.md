@@ -108,8 +108,8 @@ modules, tests and `propag_by_preint` application are enabled only when both GTS
 them. Set `-DCMAKE_DISABLE_FIND_PACKAGE_GTSAM=ON` to explicitly skip GTSAM discovery. B-spline
 simulation packages are optional in CMake but remain listed in historical package manifests.
 
-See the [dependency notes](doc/DEPENDENCY_AUDIT.md) and [build instructions](doc/PUBLIC_BUILD.md).
-The dependency manifests now use anonymous HTTPS URLs and verified revisions for the custom forks:
+See the [dependency notes](doc/dependency.md) and [build instructions](doc/build.md).
+The dependency manifests use anonymous HTTPS URLs and pin revisions for the custom forks:
 
 - [Estimator dependencies](sliding_window_estimator/dependencies.rosinstall)
 - [Loop-closure dependencies](loop_closure/dependencies.rosinstall)
@@ -119,7 +119,7 @@ notes for the currently tested core targets.
 
 ### Building from source
 
-Follow the [build guide](doc/PUBLIC_BUILD.md) for source checkout, dependency installation, catkin
+Follow the [build guide](doc/build.md) for source checkout, dependency installation, catkin
 configuration and focused calibration tests. It also explains timing/sanitizer options, the older
 test suites, and how the historical `zed2i` installation recipes relate to the current `main` branch.
 The current build uses ROS 1 Noetic and C++17; the older Ubuntu 16 / ROS Kinetic and Melodic recipes
@@ -293,7 +293,7 @@ acknowledge the authors of the libraries and related systems linked above.
 
 SwiftVIO is released under the [BSD 3-clause license](LICENSE), with the original OKVIS notice
 retained for derived portions. Third-party components and the optional ORB-SLAM2 vocabulary retain
-their own licenses; see the [dependency notes](doc/DEPENDENCY_AUDIT.md). Optional MATLAB scripts
+their own licenses; see the [dependency notes](doc/dependency.md). Optional MATLAB scripts
 require MATLAB; the offline ROS-bag estimator does not require the proprietary ZED SDK used for
 acquisition.
 

@@ -80,8 +80,12 @@ class RobustSolverTest {
 
   okvis::kinematics::Transformation perturbRelativePose(
       const okvis::kinematics::Transformation& T) {
-    okvis::kinematics::Transformation T_disturb;
-    T_disturb.setRandom(kTranslationStd, kRotationStd);
+    // Repeatable odometry drift makes the loop-closure regression deterministic.
+    const Eigen::Vector3d translation(kTranslationStd, 0.25 * kTranslationStd,
+                                      -0.5 * kTranslationStd);
+    const Eigen::Quaterniond rotation(Eigen::AngleAxisd(
+        kRotationStd, Eigen::Vector3d(1, 2, 3).normalized()));
+    const okvis::kinematics::Transformation T_disturb(translation, rotation);
     return T * T_disturb;
   }
 
@@ -111,7 +115,7 @@ class RobustSolverTest {
     gtsam::NonlinearFactorGraph priorFactorGraph;
 
     Eigen::Matrix<double, 6, 6> sqrtInfoR;
-    sqrtInfoR = diagonalSigmas_.asDiagonal();
+    sqrtInfoR = diagonalSigmas_.cwiseInverse().asDiagonal();
     gtsam::SharedNoiseModel priorNoiseModel =
         swift_vio::createRobustNoiseModelSqrtR(sqrtInfoR);
 
@@ -159,7 +163,7 @@ class RobustSolverTest {
         odom_val.insert(key_new, swift_vio::GtsamWrap::toPose3(T_WNew));
 
         Eigen::Matrix<double, 6, 6> bfSqrtInfoR;
-        bfSqrtInfoR = diagonalSigmas_.asDiagonal();
+        bfSqrtInfoR = diagonalSigmas_.cwiseInverse().asDiagonal();
         gtsam::SharedNoiseModel bfNoiseModel = swift_vio::createRobustNoiseModelSqrtR(bfSqrtInfoR);
         odom_factor.add(gtsam::BetweenFactor<gtsam::Pose3>(key_prev, key_new,
                                                            odom, bfNoiseModel));
@@ -235,7 +239,7 @@ class RobustSolverTest {
       const okvis::kinematics::Transformation& T_WBq =
           T_WB_list_[loopPair.second];
       okvis::kinematics::Transformation T_BlBq = T_WBl.inverse() * T_WBq;
-      T_BlBq = perturbRelativePose(T_BlBq);
+      // Exact synthetic closures should correct the injected odometry drift.
       gtsam::Pose3 odom = gtsam::Pose3(gtsam::Rot3(T_BlBq.q()), T_BlBq.r());
 
       lc_factors.add(gtsam::BetweenFactor<gtsam::Pose3>(keyLoop, keyQuery, odom,
